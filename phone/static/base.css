@@ -1,0 +1,498 @@
+/* kvit-ui's stylesheet for an app's phone pages (phone/static/base.css),
+   which every page has before the app's own (/app.css). Every colour is a
+   design value of kvit-ui's themes, named by what it is for (/theme.css,
+   written by phone/theme.go); the spacing is kvit-ui's scale, in the phone's
+   own units. */
+
+:root {
+  --space-tight: 2px;
+  --space-snug: 4px;
+  --space-near: 8px;
+  --space: 12px;
+  --space-wide: 16px;
+  --space-loose: 24px;
+  --radius: 8px;
+  --radius-small: 4px;
+  --control: 44px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+/* Hidden is hidden, whatever display a rule below gives the element. */
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font: 16px/1.45 var(--font);
+  color: var(--text-primary);
+  background: var(--window-background);
+  padding-bottom: calc(var(--control) + var(--space-wide) + env(safe-area-inset-bottom));
+}
+body.no-tabs { padding-bottom: env(safe-area-inset-bottom); }
+
+a { color: var(--link); }
+
+/* The bar at the top: Back, the page's title and the line under it. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-near);
+  padding: calc(env(safe-area-inset-top) + var(--space-near)) var(--space-wide) var(--space-near);
+  background: var(--panel-background);
+  border-bottom: 1px solid var(--border);
+}
+.bar .heading { flex: 1; min-width: 0; }
+.bar h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar .sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar .back, .bar .refresh {
+  flex: none;
+  min-height: var(--control);
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  font-size: 16px;
+}
+.bar .back::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-right: var(--space-snug);
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+main { padding: var(--space) var(--space-wide); max-width: 760px; margin: 0 auto; }
+
+/* The tabs at the foot; the page's own is underlined as well as coloured. */
+.tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  background: var(--panel-background);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabs a {
+  flex: 1;
+  min-height: var(--control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 15px;
+  border-top: 2px solid transparent;
+}
+.tabs a[aria-current="page"] {
+  color: var(--accent);
+  border-top-color: var(--accent);
+  font-weight: 600;
+}
+/* A tab's count, after its label: the tab is a flex box, which drops a
+   space at the start of the count's own text. */
+.tabs .tab-count:not(:empty) { margin-left: 0.25em; }
+
+/* What a form did, or why it did not. */
+.notice {
+  margin: var(--space-near) var(--space-wide);
+  padding: var(--space-near) var(--space);
+  border-radius: var(--radius-small);
+  border-left: 4px solid var(--border-strong);
+  background: var(--list-background);
+}
+main .notice { margin: 0 0 var(--space); }
+.notice.said { border-left-color: var(--success); }
+.notice.refused { border-left-color: var(--danger); }
+.notice.warned { border-left-color: var(--warning); }
+
+/* The line at the foot that says the page changed: "Changed · Reload". */
+.changed {
+  position: fixed;
+  left: var(--space-wide);
+  right: var(--space-wide);
+  bottom: calc(var(--control) + var(--space-near) + env(safe-area-inset-bottom));
+  z-index: 3;
+  margin: 0;
+  padding: var(--space-near) var(--space);
+  border-radius: var(--radius);
+  background: var(--popup-background);
+  border: 1px solid var(--border-strong);
+}
+
+.empty { color: var(--text-muted); text-align: center; padding: var(--space-loose) 0; margin: 0; }
+.hint { color: var(--text-muted); font-size: 13px; margin: calc(-1 * var(--space-snug)) 0 0; }
+
+/* Rows: a list whose every row opens a page (a.row-link), with its title,
+   the line under it, a note, and what stands at its right. */
+.rows { list-style: none; margin: 0; padding: 0; }
+.row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.row-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-near);
+  padding: var(--space) 0;
+  color: inherit;
+  text-decoration: none;
+  min-height: var(--control);
+}
+.row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row-title { font-weight: 600; overflow-wrap: anywhere; }
+.row-sub { font-size: 13px; color: var(--text-muted); }
+.row-note { font-size: 14px; color: var(--text-secondary); margin-top: var(--space-tight); }
+.row-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+.row-side .state { color: var(--text-secondary); }
+.row-action { flex: none; margin-left: var(--space-near); }
+.row-link .row-action { margin: 0; flex: none; }
+.row-link > .tile { align-self: center; }
+
+/* How a thing stands: its word always, and a mark whose shape differs as
+   well as its colour. */
+.mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 50%;
+}
+.mark.question { background: var(--accent); }
+.mark.finished { background: var(--success); }
+.mark.failed { background: var(--danger); border-radius: 2px; }
+.mark.running {
+  background: none;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  animation: turning 1s linear infinite;
+}
+.mark.question.running { background: var(--accent); border: none; animation: none; }
+/* Opened and still waiting: the same colour as an outline. */
+.mark.read, .mark.question.running.read { background: none; animation: none; border: 2px solid var(--accent); }
+.mark.finished.read { border-color: var(--success); }
+.mark.failed.read { border-color: var(--danger); }
+.mark.closed, .mark.idle { background: var(--muted-glyph); }
+@keyframes turning { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mark.running { animation: none; } }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-near);
+  margin: 0 0 var(--space);
+  color: var(--text-secondary);
+}
+.status .mark { margin-top: 0; }
+
+/* A conversation's turns: each a heading over its words, a reply framed. */
+.turn { margin: 0 0 var(--space-wide); }
+.turn-head {
+  margin: 0 0 var(--space-snug);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.turn.reply {
+  padding: var(--space) var(--space-wide);
+  background: var(--list-background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.section {
+  margin: var(--space-loose) 0 var(--space-near);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.section a { color: inherit; }
+.more { display: block; text-align: center; padding: var(--space) 0; }
+
+/* Markdown, as kvit-notes' export draws it. */
+.md { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md h1, .md h2, .md h3, .md h4 { line-height: 1.25; margin: 1.1em 0 .4em; }
+.md h1 { font-size: 20px; }
+.md h2 { font-size: 18px; }
+.md h3, .md h4 { font-size: 16px; }
+.md code {
+  font-family: var(--mono);
+  font-size: 14px;
+  background: var(--inline-code-background);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.md pre {
+  tab-size: 4;
+  background: var(--code-panel-background);
+  padding: var(--space-near) var(--space);
+  border-radius: var(--radius-small);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.md pre code { background: none; padding: 0; font-size: 13px; }
+.md pre.diff code span { display: inline-block; min-width: 100%; }
+.md pre.diff .added { background: var(--added-text-background); }
+.md pre.diff .removed { background: var(--removed-text-background); }
+.md pre.diff .hunk { color: var(--text-muted); }
+.md blockquote {
+  margin: var(--space-near) 0;
+  padding: var(--space-tight) var(--space);
+  border-left: 3px solid var(--quote-bar);
+  color: var(--text-secondary);
+}
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--border); padding: var(--space-snug) var(--space-near); }
+.md th { background: var(--code-panel-background); }
+.md img { max-width: 100%; height: auto; }
+.md figure { margin: var(--space) 0; text-align: center; }
+.md hr { border: none; border-top: 1px solid var(--border); }
+.md mark { background: var(--highlight-background); color: inherit; }
+.md .callout { border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-small); padding: var(--space-near) var(--space); margin: var(--space) 0; }
+.md .callout .title { font-weight: 600; }
+.md pre.mermaid { background: none; text-align: center; }
+.md .diagram-source { color: var(--text-muted); font-size: 13px; }
+
+/* Forms: the question card, each question a fieldset whose legend asks it,
+   with large options and a field for words; the message box; fields. */
+.compose { display: flex; flex-direction: column; gap: var(--space); margin: var(--space-wide) 0; }
+fieldset { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-near); }
+legend { padding: 0; margin-bottom: var(--space-near); font-weight: 600; }
+.chip {
+  display: inline-block;
+  margin-right: var(--space-near);
+  padding: 0 var(--space-near);
+  border-radius: 10px;
+  background: var(--chip-background);
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  vertical-align: 2px;
+}
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space);
+  padding: var(--space) var(--space);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--list-background);
+}
+.option input { margin-top: 3px; width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.option:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.option > span { display: flex; flex-direction: column; }
+.option-note { color: var(--text-secondary); font-size: 14px; }
+.field { display: flex; flex-direction: column; gap: var(--space-snug); font-size: 14px; color: var(--text-secondary); }
+textarea, input:not([type]), input[type="text"], input[type="search"], select {
+  width: 100%;
+  font: 16px/1.4 var(--font);
+  color: var(--text-primary);
+  background: var(--list-background);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: var(--space-near) var(--space);
+  min-height: var(--control);
+}
+textarea { resize: vertical; }
+/* Pictures chosen for a form: with the script, each choice is added to a
+   list under the field, so the field's own words (the last choice alone)
+   are put out of sight. */
+.pictures { display: flex; flex-direction: column; gap: var(--space-snug); font-size: 14px; color: var(--text-secondary); }
+.pictures input { font-size: 14px; }
+.pictures.adds { position: relative; flex-direction: row; }
+.pictures.adds span { color: var(--link); font-size: 16px; min-height: var(--control); display: inline-flex; align-items: center; }
+.pictures.adds input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.pictures.adds:focus-within span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.chosen-pictures:empty { display: none; }
+.chosen-pictures { display: flex; flex-wrap: wrap; gap: var(--space-near); }
+.chosen-picture { display: flex; flex-direction: column; align-items: center; gap: var(--space-snug); }
+.chosen-picture img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-small); background: var(--list-background); }
+.chosen-picture button.quiet { min-height: 32px; padding: 0; font-size: 14px; }
+
+/* Buttons: the accent for the one a form is for, secondary beside it,
+   quiet as a link, danger for one that throws something away. */
+button, .button {
+  font: 600 16px/1 var(--font);
+  min-height: var(--control);
+  padding: 0 var(--space-wide);
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+button.secondary, .button.secondary {
+  background: var(--list-background);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+button.quiet {
+  background: none;
+  border: none;
+  color: var(--link);
+  font-weight: 400;
+  padding: 0 var(--space-near);
+}
+button.danger { background: var(--list-background); color: var(--danger); border-color: var(--danger); }
+.button.small { min-height: 32px; padding: 0 var(--space); font-size: 14px; }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-near); margin: 0 0 var(--space); }
+.actions.after { margin-top: var(--space-wide); }
+.inline { margin: var(--space) 0; }
+.notify { margin: var(--space-loose) 0; text-align: center; }
+
+/* Segments: the pages of one thing, side by side under the bar. */
+.segments {
+  display: flex;
+  gap: var(--space-snug);
+  margin: 0 0 var(--space);
+  border-bottom: 1px solid var(--border);
+}
+.segments a {
+  padding: var(--space-near) var(--space);
+  color: var(--text-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.segments a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* A fold: what is folded away under the line that says what it holds. */
+.fold { margin: 0 0 var(--space); }
+.fold > summary {
+  min-height: var(--control);
+  display: flex;
+  align-items: center;
+  gap: var(--space-near);
+  color: var(--text-secondary);
+  font-size: 14px;
+  list-style: none;
+  cursor: pointer;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 var(--space-tight) 0 var(--space-snug);
+  border-right: 2px solid var(--muted-glyph);
+  border-bottom: 2px solid var(--muted-glyph);
+  transform: rotate(-45deg);
+}
+.fold[open] > summary::before { transform: rotate(45deg); }
+
+/* The press back to the question, or the message box, while it is off the
+   screen, in the middle; its arrow points the way to it. */
+.go-to {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--control) + var(--space-wide) + env(safe-area-inset-bottom));
+  z-index: 3;
+  gap: var(--space-near);
+  border-radius: calc(var(--control) / 2);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text-primary) 25%, transparent);
+}
+.go-to::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.go-to.above::after { margin-top: 4px; transform: rotate(-135deg); }
+/* Over the line that asks for a reload, it stands above it. */
+body:has(.changed:not([hidden])) .go-to {
+  bottom: calc(2 * var(--control) + var(--space-wide) + env(safe-area-inset-bottom));
+}
+
+/* A picture standing for a thing, such as a project's, in a row or the bar. */
+.tile {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: var(--space-snug);
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: var(--chip-background);
+}
+.tile.small { width: 32px; height: 32px; padding: var(--space-tight); }
+.chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted-glyph);
+  border-top: 2px solid var(--muted-glyph);
+  transform: rotate(45deg);
+}
+
+/* A press shows at once, before the next page comes: what was pressed
+   darkens while the finger is on it, and a bar runs under the top bar until
+   the next page is drawn. */
+a, button, summary, .option { -webkit-tap-highlight-color: transparent; }
+.row-link:active, .option:active, .segments a:active, .tabs a:active,
+summary:active, button.secondary:active, .button.secondary:active {
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+/* Written with :where so that an app's own press, drawn otherwise, says how
+   it darkens with a rule of a class and :active alone. */
+button:where(:not(.secondary, .quiet, .danger)):active, .button:where(:not(.secondary)):active {
+  background: color-mix(in srgb, var(--accent) 82%, var(--text-primary));
+}
+.bar .back:active, .bar .refresh:active, button.quiet:active, .md a:active, .more:active { opacity: .5; }
+body.leaving::after {
+  content: "";
+  position: fixed;
+  top: env(safe-area-inset-top);
+  left: 0;
+  z-index: 4;
+  height: 3px;
+  width: 30%;
+  background: var(--accent);
+  animation: leaving 1.1s ease-in-out infinite;
+}
+@keyframes leaving { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { body.leaving::after { animation: none; width: 100%; opacity: .6; } }

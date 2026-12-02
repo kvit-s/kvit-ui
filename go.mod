@@ -12,8 +12,10 @@ require (
 	github.com/richardwilkes/toolbox/v2 v2.20.0
 	github.com/richardwilkes/unison v0.108.1
 	golang.org/x/image v0.46.0
+	golang.org/x/net v0.59.0
 	golang.org/x/sys v0.48.0
 	golang.org/x/text v0.42.0
+	rsc.io/qr v0.2.0
 )
 
 require (
@@ -21,7 +23,6 @@ require (
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/yuin/goldmark v1.8.6 // indirect
 	github.com/zeebo/xxh3 v1.1.0 // indirect
-	golang.org/x/net v0.59.0 // indirect
 )
 
 replace github.com/go-text/typesetting => ./third_party/typesetting

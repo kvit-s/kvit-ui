@@ -1,0 +1,13 @@
+{{define "content"}}{{with .Data}}
+{{- if .Problem}}
+<p class="notice refused" role="alert">{{.Problem}}</p>
+{{- end}}
+<form class="compose" method="post" action="/pair">
+  <input type="hidden" name="next" value="{{.Next}}">
+  <label class="field"><span>Code</span>
+    <input name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" inputmode="text"></label>
+  <p class="hint">{{.Hint}}</p>
+  <label class="field"><span>Name</span><input name="name" value="iPhone"></label>
+  <button type="submit">Pair</button>
+</form>
+{{end}}{{end}}

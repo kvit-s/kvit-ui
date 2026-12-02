@@ -6,6 +6,7 @@ import (
 	"time"
 
 	kvitui "github.com/kvit-s/kvit-ui"
+	"github.com/kvit-s/kvit-ui/phone"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/align"
@@ -81,6 +82,35 @@ func settingsWindowOpen(ui *kvitui.UI) unison.Paneler {
 	open.OnClick = func() { _ = window.Open() }
 	return kvitui.Left(open)
 }
+
+func phoneSettingsPairing(ui *kvitui.UI) unison.Paneler {
+	// An app gives the section its *phone.Server; here, pages that stand still.
+	pages := &galleryPhonePages{status: phone.Status{On: true, Address: "https://aorus.tail585a76.ts.net:8443",
+		Code: "K7QM-3RXA", Expires: time.Now().Add(9*time.Minute + 20*time.Second),
+		Phones: []phone.Phone{
+			{ID: "3f9a0c71", Name: "iPhone", PairedAt: time.Date(2026, 11, 2, 19, 4, 0, 0, time.UTC), Notifies: true},
+			{ID: "77aa01be", Name: "iPad", PairedAt: time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)},
+		}}}
+	return kvitui.Width(ui, kvitui.Px(560), kvitui.NewPhoneSettings(ui, pages, "phone.pages"))
+}
+
+func phoneSettingsSetUp(ui *kvitui.UI) unison.Paneler {
+	pages := &galleryPhonePages{status: phone.Status{On: true, Listening: "127.0.0.1:47410", Tailscale: phone.MissingServe}}
+	return kvitui.Width(ui, kvitui.Px(560), kvitui.NewPhoneSettings(ui, pages, "phone.pages"))
+}
+
+// galleryPhonePages are phone pages whose status stands still, for the
+// gallery, which serves no pages.
+type galleryPhonePages struct{ status phone.Status }
+
+func (g *galleryPhonePages) Status() phone.Status { return g.status }
+func (g *galleryPhonePages) NewCode() (string, time.Time, error) {
+	g.status.Code, g.status.Expires = "K7QM-3RXA", time.Now().Add(phone.CodeLifetime)
+	return g.status.Code, g.status.Expires, nil
+}
+func (g *galleryPhonePages) Unpair(string) error             { return nil }
+func (g *galleryPhonePages) SetUpTailscale(done func(error)) { go done(nil) }
+func (g *galleryPhonePages) RefreshTailscale()               {}
 
 func sidebarFooter(ui *kvitui.UI) unison.Paneler {
 	// Settings is the last item of the sidebar, at its foot, below Help; a

@@ -532,6 +532,15 @@ var catalog = []entry{
 		},
 	},
 	{
+		name:    "KvitPhoneSettings",
+		group:   "Controls",
+		summary: "The Phone section of an app's settings, for the pages the app serves to the owner's iPhone over Tailscale (package `phone`, `docs/phone-pages.md`): the switch that serves them, with their address under it; what Tailscale lacks, with Connect Tailscale or Check again; Pair phone, with the code it shows and a QR code of the address beside it; and each phone paired, with Unpair, which asks first. It takes the app's `*phone.Server` and the settings key of the switch, which the server follows. The QR code is dark on light in every theme, as a camera reads it.",
+		specimens: []specimen{
+			{caption: "Serving, with a code waiting and two phones paired", build: phoneSettingsPairing},
+			{caption: "Turned on, before Tailscale passes the phone's requests", build: phoneSettingsSetUp},
+		},
+	},
+	{
 		name:    "KvitTooltip",
 		group:   "Feedback",
 		summary: "A short label next to a control after a pause. Never the only place a control's meaning lives — a control explained only by its tooltip is unusable on a keyboard, a screen reader and a touch screen. `SetTooltip` gives any control a tooltip or other words for the one it has. `AddTooltip` puts one on any panel and returns a `Tooltip`, whose fields say how it learns of the keyboard (`Focus`, `Keyboard`, `FocusAtOnce`), whether it stays while the pointer rests (`Stays`), and whether the caller reports the pointer itself (`HoverTold`).",

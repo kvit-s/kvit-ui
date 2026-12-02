@@ -1,0 +1,59 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{appName}}">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="{{asset "theme.css"}}">
+<link rel="stylesheet" href="{{asset "base.css"}}">
+{{- if hasAsset "app.css"}}
+<link rel="stylesheet" href="{{asset "app.css"}}">
+{{- end}}
+<title>{{.Title}}</title>
+{{- with .Head}}
+{{.}}
+{{- end}}
+<script src="{{asset "base.js"}}" defer></script>
+{{- if hasAsset "app.js"}}
+<script src="{{asset "app.js"}}" defer></script>
+{{- end}}
+</head>
+<body{{if .Live}} data-live="{{.Live}}"{{end}}{{if .ClearDraft}} data-clear-draft="{{.ClearDraft}}"{{end}}{{if .Refresh}} data-refresh="1"{{end}}{{if .Again}} data-again="1"{{end}}{{if .Listing}} data-listing="1"{{end}}{{if not .Tabs}} class="no-tabs"{{end}}>
+<header class="bar">
+  {{- if .Back}}<a class="back" href="{{.Back}}">Back</a>{{end}}
+  {{- if .Icon}}<img class="tile small" src="{{.Icon}}" alt="" width="32" height="32">{{end}}
+  <div class="heading"><h1>{{.Title}}</h1>{{if .Sub}}<p class="sub">{{.Sub}}</p>{{end}}</div>
+  {{- if .Refresh}}<a class="refresh" href="" aria-label="Refresh">Refresh</a>{{end}}
+</header>
+{{- if .Said}}
+<p class="notice said" role="status">{{.Said}}</p>
+{{- end}}
+{{- if .Refused}}
+<p class="notice refused" role="alert">{{.Refused}}</p>
+{{- end}}
+<main>
+{{block "content" .}}{{end}}
+</main>
+<p class="changed" role="status" hidden>Changed · <a href="">Reload</a></p>
+{{- if .Tabs}}
+<nav class="tabs">
+  {{- range .Tabs}}
+  <a href="{{.Link}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}
+    {{- if .CountFrom}}<span class="tab-count" data-count-from="{{.CountFrom}}">{{if gt .Count 0}}({{.Count}}){{end}}</span>
+    {{- else if gt .Count 0}}<span class="tab-count">({{.Count}})</span>{{end}}</a>
+  {{- end}}
+</nav>
+{{- end}}
+</body>
+</html>
+{{end}}
+{{- define "allow-notifications"}}
+<div class="notify" data-subscribed="{{if .Phone}}{{.Phone.Notifies}}{{else}}false{{end}}" hidden>
+  <button type="button" class="secondary" data-notify>Allow notifications</button>
+</div>
+{{- end}}

@@ -44,12 +44,12 @@ cancel capture change check choose clear close collapse collect compare connect 
 delete deny deselect detach disable discard dismiss done download draw duplicate edit email empty enable end enter
 erase exit expand explain export fetch filter find finish fix flag follow format forward generate get go group hide
 highlight hold ignore import insert install invite join keep label launch leave link list load lock log mark measure merge
-minimize move mute narrow new next note notify open order paste pause pick pin play post preview print publish
+minimize move mute narrow new next note notify open order pair paste pause pick pin play post preview print publish
 quit quote rate read reconcile reconnect record redo refresh refuse reject reload remove rename reopen reorder
 repeat replace reply report request reset resize restore resume retry return reveal review revert rotate run save
 scan schedule scroll search select send share show shrink sign skip snooze sort split star start step stop store
 submit subscribe suspend swap switch sync tag take test track trash trim try turn undo unarchive unlink unlock
-unmute unpin unstar unsubscribe update upgrade upload use validate verify view wake watch widen withdraw wrap
+unmute unpair unpin unstar unsubscribe update upgrade upload use validate verify view wake watch widen withdraw wrap
 write zoom`)
 
 // Verbless are the labels that may stand without a verb (WRD-1): the
@@ -59,7 +59,7 @@ properties settings help done bold italic underline strikethrough code heading`)
 
 // ProperNouns are words a sentence-case label may capitalise inside it, such
 // as the app's own name; an app adds its own.
-var ProperNouns = wordSet(`Kvit Windows Linux Mac macOS Apple Microsoft`)
+var ProperNouns = wordSet(`Kvit Windows Linux Mac macOS Apple Microsoft Tailscale`)
 
 func wordSet(words string) map[string]bool {
 	out := map[string]bool{}

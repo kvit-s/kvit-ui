@@ -16,7 +16,7 @@ the build.
 
 ## What there is
 
-93 components, grouped by what they are for.
+94 components, grouped by what they are for.
 
 **Foundation** — `KvitLabel`, `KvitIcon`, `KvitIconButton`, `KvitLink`
 **Structure** — `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`
@@ -2964,6 +2964,44 @@ func settingsWindowOpen(ui *kvitui.UI) unison.Paneler {
     open := kvitui.NewButton(ui, "Open settings window")
     open.OnClick = func() { _ = window.Open() }
     return kvitui.Left(open)
+}
+```
+
+### KvitPhoneSettings
+
+The Phone section of an app's settings, for the pages the app serves to the owner's iPhone over Tailscale (package `phone`, `docs/phone-pages.md`): the switch that serves them, with their address under it; what Tailscale lacks, with Connect Tailscale or Check again; Pair phone, with the code it shows and a QR code of the address beside it; and each phone paired, with Unpair, which asks first. It takes the app's `*phone.Server` and the settings key of the switch, which the server follows. The QR code is dark on light in every theme, as a camera reads it.
+
+```go
+func NewPhoneSettings(ui *UI, pages PhonePages, key string) *PhoneSettings
+```
+
+| Field | Type | |
+|---|---|---|
+| `Key` | `string` | Key is the settings key of the switch that serves the pages. |
+
+Methods: `Changed`, `Confirming`, `Refresh`.
+
+*Serving, with a code waiting and two phones paired*
+
+```go
+func phoneSettingsPairing(ui *kvitui.UI) unison.Paneler {
+    // An app gives the section its *phone.Server; here, pages that stand still.
+    pages := &galleryPhonePages{status: phone.Status{On: true, Address: "https://aorus.tail585a76.ts.net:8443",
+        Code: "K7QM-3RXA", Expires: time.Now().Add(9*time.Minute + 20*time.Second),
+        Phones: []phone.Phone{
+            {ID: "3f9a0c71", Name: "iPhone", PairedAt: time.Date(2026, 11, 2, 19, 4, 0, 0, time.UTC), Notifies: true},
+            {ID: "77aa01be", Name: "iPad", PairedAt: time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)},
+        }}}
+    return kvitui.Width(ui, kvitui.Px(560), kvitui.NewPhoneSettings(ui, pages, "phone.pages"))
+}
+```
+
+*Turned on, before Tailscale passes the phone's requests*
+
+```go
+func phoneSettingsSetUp(ui *kvitui.UI) unison.Paneler {
+    pages := &galleryPhonePages{status: phone.Status{On: true, Listening: "127.0.0.1:47410", Tailscale: phone.MissingServe}}
+    return kvitui.Width(ui, kvitui.Px(560), kvitui.NewPhoneSettings(ui, pages, "phone.pages"))
 }
 ```
 

@@ -18,7 +18,8 @@ interface size from 10 to 24 px that every size and spacing follows, and
 document typography; settings shared across the apps; the Phosphor icons,
 named by what they mean; a text package that shapes text (kerning, emoji
 sequences, other scripts); the desktop's tray icon, notifications and file
-dialog; and the components, from labels and buttons to tables, charts, menus,
+dialog; the pages an app serves to the owner's iPhone over Tailscale
+(`phone`, `docs/phone-pages.md`); and the components, from labels and buttons to tables, charts, menus,
 trees and split views. Kvit Notes, Kvit Works, Kvit Cash, Kvit Hub and the
 kvit-term terminal are built on it.
 
