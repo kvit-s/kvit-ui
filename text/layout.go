@@ -9,9 +9,9 @@ import (
 	"github.com/go-text/typesetting/di"
 	gfont "github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
-	"github.com/go-text/typesetting/fontscan"
 	"github.com/go-text/typesetting/language"
 	"github.com/go-text/typesetting/shaping"
+	"github.com/kvit-s/kvit-ui/text/internal/fontscan"
 	"golang.org/x/image/math/fixed"
 )
 

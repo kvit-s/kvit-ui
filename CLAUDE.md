@@ -20,7 +20,7 @@ Kvit desktop app draws with. It is built on the unison toolkit
 | `cmd/kvit-ui-gallery` | The gallery, its screenshot mode, `--catalog`, which writes the skill's component catalogue, and its icon (`icons/kvit-ui-gallery.svg`, with the pictures drawn from it and the Windows resources in `winres/`) |
 | `agent/skills` | The two agent skills, `kvit-ui` (the vocabulary, with the generated `catalog.md`) and `kvit-preview` |
 | `ux` | The drawing layer for proposing a screen as HTML: `tokens.css`, written by `tools/tokens-to-css`, and the hand-written `frame.css`, `render.sh`, `PATTERN.md` and `visual-language.md` |
-| `third_party/typesetting` | go-text v0.3.5 with one patch (see below) |
+| `text/internal/fontscan` | go-text's `fontscan` package (v0.3.5), which picks the installed font for each character, with one patch (see below) |
 
 The generated files are rebuilt with:
 
@@ -41,15 +41,17 @@ go run ./tools/appicon
 cmd/kvit-ui-gallery/winres/make-syso.sh
 ```
 
-**go-text is a patched copy.** `third_party/typesetting` is go-text v0.3.5
-with one addition, a font-loader option in its font finder, used through a
-`replace` line in `go.mod`. `KVIT-PATCH.md` there says what, why and when
-it goes away. Every app built on kvit-ui needs the same line:
-
-    replace github.com/go-text/typesetting => ../kvit-ui/third_party/typesetting
-
-Without it the app still compiles against go-text's own release, which
-lacks `SetFaceLoader`, so the build fails and the missing line is visible.
+**One go-text package is a patched copy.** `text/internal/fontscan` is
+go-text v0.3.5's `fontscan` package with one addition, `SetFaceLoader`, which
+lets the `text` package give it fonts parsed without their glyph outlines.
+`KVIT-PATCH.md` there says what, why, what the copy costs and when it goes
+away. The copy sits under kvit-ui's own import path because Go ignores
+`replace` lines in the `go.mod` of a dependency, so a patched go-text reached
+through one would reach kvit-ui's own builds and not an app's. The rest of
+go-text is its own v0.3.5 release, required in `go.mod`, and neither kvit-ui
+nor an app needs a `replace` line for go-text. When `go.mod` moves to another
+go-text release, copy that release's `fontscan` into the folder and reapply
+`face-loader.patch`, as `KVIT-PATCH.md` describes.
 
 **Draw text with the `text` package, never with unison's `Text` or
 `Label`.** unison's own text draws one glyph per character, without
@@ -119,7 +121,15 @@ not run the tests, so run `./build.sh --test` before committing work
 
 ## Conventions
 
-- **Module path.** It is `github.com/kvit-s/kvit-ui`. Apps use it through a `replace` line in their `go.mod`, pointing at `../kvit-ui`.
+- **Module path.** It is `github.com/kvit-s/kvit-ui`. Apps take it from
+  GitHub by commit: an app's `go.mod` requires the pseudo-version of a
+  kvit-ui commit (`go get github.com/kvit-s/kvit-ui@<commit>`), with no
+  `replace` line, so `tools/check-all.sh` tests each app against the commit
+  it names. To test an app against this working copy without changing the
+  app, copy its `go.mod` and `go.sum` to `/tmp/app.mod` and `/tmp/app.sum`,
+  run `go mod edit -replace=github.com/kvit-s/kvit-ui=$HOME/kvit-ui
+  /tmp/app.mod`, and run `go test -mod=mod -modfile=/tmp/app.mod ./...` in
+  the app's folder.
 - **unison version.** One version is used across all the Kvit Go
   repositories. Change it only with `tools/bump-unison.sh <version>`, which
   moves every repository and then runs `tools/check-all.sh`. unison is a 0.x

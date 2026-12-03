@@ -24,5 +24,3 @@ require (
 	github.com/yuin/goldmark v1.8.6 // indirect
 	github.com/zeebo/xxh3 v1.1.0 // indirect
 )
-
-replace github.com/go-text/typesetting => ./third_party/typesetting
