@@ -145,6 +145,25 @@ func TestResolveFamilyNamesAFace(t *testing.T) {
 	}
 }
 
+// A list of families is tried in order: a family that is not installed is
+// passed over, and the first one that is wins over those after it.
+func TestAListOfFamiliesIsTriedInOrder(t *testing.T) {
+	f := sharedFonts(t)
+	sans, mono := f.ResolveFamily(""), f.ResolveFamily(text.Monospace)
+	if sans == mono {
+		t.Skipf("the desktop's proportional and fixed-pitch faces are both %q", sans)
+	}
+	if got := f.ResolveFamily("No Such Family, " + mono); got != mono {
+		t.Errorf("a missing family then %q resolved to %q", mono, got)
+	}
+	if got := f.ResolveFamily(mono + ", " + sans); got != mono {
+		t.Errorf("%q then %q resolved to %q", mono, sans, got)
+	}
+	if got := f.ResolveFamily("No Such Family, Nor This One"); got != sans {
+		t.Errorf("two missing families resolved to %q, not the desktop's own %q", got, sans)
+	}
+}
+
 // TestDrawSample draws the kinds of text the checks above cover and saves the
 // picture next to the test's output, to look at.
 func TestDrawSample(t *testing.T) {

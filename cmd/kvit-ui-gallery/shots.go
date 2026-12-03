@@ -19,10 +19,17 @@ var shotSizes = []int{tokens.DefaultInterfaceSize, tokens.MinInterfaceSize, toke
 
 // shotName names a screenshot: "<theme>-<page>.png"
 // at the default size, "<theme>-<size>px-<page>.png" otherwise, and
-// "mac-<theme>-<page>.png" for the macOS form.
-func shotName(form kvitui.Form, theme string, size int, page string) string {
+// "mac-<theme>-<page>.png" for the macOS form. A page in a system look is
+// "look-windows-<theme>-<page>.png" or "look-mac-<theme>-<page>.png", in the
+// form of the same system.
+func shotName(form kvitui.Form, look kvitui.Look, theme string, size int, page string) string {
 	prefix := ""
-	if form == kvitui.FormMac {
+	switch {
+	case look == kvitui.LookWindows:
+		prefix = "look-windows-"
+	case look == kvitui.LookMac:
+		prefix = "look-mac-"
+	case form == kvitui.FormMac:
 		prefix = "mac-"
 	}
 	if size == tokens.DefaultInterfaceSize {
@@ -31,9 +38,11 @@ func shotName(form kvitui.Form, theme string, size int, page string) string {
 	return fmt.Sprintf("%s%s-%dpx-%s.png", prefix, theme, size, page)
 }
 
-// shot is one screenshot in the set: a form, a theme and an interface size.
+// shot is one screenshot in the set: a form, a look, a theme and an
+// interface size.
 type shot struct {
 	form  kvitui.Form
+	look  kvitui.Look
 	theme string
 	size  int
 }
@@ -46,10 +55,34 @@ func shots() []shot {
 	var out []shot
 	for _, theme := range tokens.BuiltInThemes() {
 		for _, size := range shotSizes {
-			out = append(out, shot{kvitui.FormWindows, theme, size})
+			out = append(out, shot{kvitui.FormWindows, kvitui.LookKvit, theme, size})
 		}
 	}
-	return append(out, shot{kvitui.FormMac, tokens.Light, tokens.DefaultInterfaceSize})
+	return append(out, shot{kvitui.FormMac, kvitui.LookKvit, tokens.Light, tokens.DefaultInterfaceSize})
+}
+
+// lookShots are the screenshots taken of a page whose component is drawn in
+// the system looks, besides its shots: each system look, in the form of the
+// same system, in every theme at the default size.
+func lookShots() []shot {
+	var out []shot
+	for _, l := range []struct {
+		look kvitui.Look
+		form kvitui.Form
+	}{{kvitui.LookWindows, kvitui.FormWindows}, {kvitui.LookMac, kvitui.FormMac}} {
+		for _, theme := range tokens.BuiltInThemes() {
+			out = append(out, shot{l.form, l.look, theme, tokens.DefaultInterfaceSize})
+		}
+	}
+	return out
+}
+
+// pageShots are the screenshots taken of a page.
+func pageShots(page string) []shot {
+	if e, ok := entryNamed(page); ok && e.looks {
+		return append(shots(), lookShots()...)
+	}
+	return shots()
 }
 
 // shotScreenHeight is the height of the headless screen the shots are drawn
@@ -89,11 +122,12 @@ func writeShots(dir string) ([]string, error) {
 	}
 	var written []string
 	for _, page := range pageNames() {
-		for _, sh := range shots() {
+		for _, sh := range pageShots(page) {
 			// Make the window tall enough to show the whole page without
 			// scrolling, then capture it.
 			screen.Do(func() {
 				ui.SetForm(sh.form)
+				ui.SetLook(sh.look)
 				// Built again for every shot, so a specimen that opens a
 				// menu once it is shown opens it for each one.
 				g.setPage(page)
@@ -101,6 +135,9 @@ func writeShots(dir string) ([]string, error) {
 				ui.Interface.SetFontSize(sh.size)
 				// The status bar says which shot is being written.
 				g.activity = fmt.Sprintf("Writing screenshots: %s / %s / %d px / %s", sh.form, sh.theme, sh.size, page)
+				if sh.look != kvitui.LookKvit {
+					g.activity = fmt.Sprintf("Writing screenshots: %s look / %s / %d px / %s", sh.look, sh.theme, sh.size, page)
+				}
 				g.sync()
 				g.fit()
 			})
@@ -108,7 +145,7 @@ func writeShots(dir string) ([]string, error) {
 			screen.Do(g.fit)
 			screen.Sync()
 			img := screen.CaptureWindow(g.wnd.Window)
-			name := shotName(sh.form, sh.theme, sh.size, page)
+			name := shotName(sh.form, sh.look, sh.theme, sh.size, page)
 			if err := savePNG(filepath.Join(dir, name), img); err != nil {
 				return written, err
 			}

@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/kvit-s/kvit-ui/palette"
 	"github.com/kvit-s/kvit-ui/text"
 	"github.com/kvit-s/kvit-ui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -110,12 +111,29 @@ func (s *Switch) slide() {
 	unison.InvokeTaskAfter(step, 16*time.Millisecond)
 }
 
-// focusRing puts the ring around the track, or the box.
+// focusRing puts the ring around the track, or the box. Windows puts it
+// around the whole switch, its words included.
 func (s *Switch) focusRing() (*unison.Panel, float32, bool) {
 	if s.asCheck() {
 		return s.track, float32(s.ui.Interface.RadiusBar()), s.KeyboardFocus()
 	}
+	if l, ok := s.systemLook(); ok {
+		if l.look == LookWindows {
+			return s.AsPanel(), l.px(l.m.Radius), s.KeyboardFocus()
+		}
+		return s.track, l.px(l.m.TrackHeight) / 2, s.KeyboardFocus()
+	}
 	return s.track, float32(s.ui.Interface.Px(16)) / 2, s.KeyboardFocus()
+}
+
+// systemLook is the system look the switch is drawn in, or false in Kvit's
+// own look and when it is drawn as a checkbox, which keeps Kvit's own look
+// for now.
+func (s *Switch) systemLook() (systemLook, bool) {
+	if s.asCheck() {
+		return systemLook{}, false
+	}
+	return s.ui.systemLook()
 }
 
 // mark is the width of what is drawn before the words, the track or the
@@ -125,7 +143,18 @@ func (s *Switch) mark() float32 {
 	if s.asCheck() {
 		return float32(m.Px(16) + m.SpaceNear())
 	}
+	if l, ok := s.systemLook(); ok {
+		return l.px(l.m.TrackWidth) + l.px(l.m.SwitchGap)
+	}
 	return float32(m.Px(28) + m.Space())
+}
+
+// words is the style of the switch's words in the ink given.
+func (s *Switch) words(ink palette.Color) text.Style {
+	if l, ok := s.systemLook(); ok {
+		return l.words(ink)
+	}
+	return s.ui.Chrome(s.ui.Size(RoleBody), text.Regular, ink)
 }
 
 func (s *Switch) label() *text.Layout {
@@ -134,7 +163,7 @@ func (s *Switch) label() *text.Layout {
 	if !s.Enabled() {
 		ink = t.TextDisabled
 	}
-	spans := ui.accessSpans(s.AsPanel(), plainWords(s.Text), ui.Chrome(ui.Size(RoleBody), text.Regular, ink))
+	spans := ui.accessSpans(s.AsPanel(), plainWords(s.Text), s.words(ink))
 	if ui.form == FormWindows {
 		// The Windows form says the state beside the switch (CTL-6, decided
 		// Q-44), after its words.
@@ -149,7 +178,7 @@ func (s *Switch) label() *text.Layout {
 		if !s.Enabled() {
 			muted = t.TextDisabled
 		}
-		spans = append(spans, text.Span{Text: state, Style: ui.Chrome(ui.Size(RoleBody), text.Regular, muted)})
+		spans = append(spans, text.Span{Text: state, Style: s.words(muted)})
 	}
 	return ui.Fonts.Layout(spans, text.Options{})
 }
@@ -159,7 +188,12 @@ type switchLayout struct{ s *Switch }
 func (l switchLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	m := l.s.ui.Interface
 	w, h := l.s.label().Size()
-	size := geom.NewSize(float32(2*checkPadding)+l.s.mark()+w, max(float32(m.ControlHeight()), h))
+	height := float32(m.ControlHeight())
+	if look, ok := l.s.systemLook(); ok {
+		// As tall as a button in the look.
+		height = look.px(look.m.ControlHeight)
+	}
+	size := geom.NewSize(float32(2*checkPadding)+l.s.mark()+w, max(height, h))
 	return size, size, geom.NewSize(unison.DefaultMaxSize, size.Height)
 }
 
@@ -169,6 +203,9 @@ func (l switchLayout) PerformLayout(target *unison.Panel) {
 	h, w := float32(m.Px(16)), float32(m.Px(28))
 	if l.s.asCheck() {
 		w = h
+	}
+	if look, ok := l.s.systemLook(); ok {
+		h, w = look.px(look.m.TrackHeight), look.px(look.m.TrackWidth)
 	}
 	l.s.track.SetFrameRect(geom.NewRect(r.X+checkPadding, r.Y+(r.Height-h)/2, w, h))
 }
@@ -180,6 +217,10 @@ func (s *Switch) drawTrack(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	p := painterFor(gc, ui)
+	if look, ok := s.systemLook(); ok {
+		s.drawLookTrack(p, look)
+		return
+	}
 	r := s.track.ContentRect(false)
 	on := s.Checked && s.Enabled()
 	ground, edge := t.ChipBackground, t.BorderStrong
@@ -245,4 +286,66 @@ func (s *Switch) accessPress() {
 	if s.Enabled() {
 		s.fire()
 	}
+}
+
+// drawLookTrack draws the track and knob in a system look. Off, the track
+// is outlined and lightly filled, with a knob in a text colour; on, it is
+// filled with the accent and the knob is in the colour of words on it.
+// Windows grows the knob under the pointer and stretches it while pressed,
+// and the Mac's white knob has a shadow; both move it, so the state is told
+// by position as well as by colour.
+func (s *Switch) drawLookTrack(p painter, l systemLook) {
+	c, m := l.c, l.m
+	r := s.track.ContentRect(false)
+	enabled := s.Enabled()
+	on := s.Checked
+	fill, stroke, knob := c.TrackOff, c.TrackStroke, c.KnobOff
+	switch {
+	case on && !enabled:
+		fill, stroke, knob = c.TrackOnDisabled, tokens.Tint{}, c.KnobOnDisabled
+	case on && s.pressed:
+		fill, stroke, knob = c.AccentPressed, tokens.Tint{}, c.KnobOn
+	case on && s.hovered:
+		fill, stroke, knob = c.AccentHover, tokens.Tint{}, c.KnobOn
+	case on:
+		fill, stroke, knob = c.Accent, tokens.Tint{}, c.KnobOn
+	case !enabled:
+		fill, stroke, knob = c.TrackOffDisabled, c.TrackStrokeDisabled, c.KnobOffDisabled
+	case s.pressed:
+		fill = c.TrackOffPressed
+	case s.hovered:
+		fill = c.TrackOffHover
+	}
+	radius := r.Height / 2
+	if fill.Shown() {
+		p.roundTint(r, radius, fill.Color, float32(fill.Share))
+	}
+	if stroke.Shown() {
+		p.outlineTint(r, radius, float32(s.ui.Interface.Hairline()), stroke)
+	}
+	kh := l.px(m.Knob)
+	kw := kh
+	switch {
+	case !enabled:
+	case s.pressed:
+		kh, kw = l.px(m.KnobHover), l.px(m.KnobPressed)
+	case s.hovered:
+		kh, kw = l.px(m.KnobHover), l.px(m.KnobHover)
+	}
+	// The knob keeps as far from the track's end as from its top and
+	// bottom, wherever it is.
+	inset := (r.Height - kh) / 2
+	x := r.X + inset + s.knob*(r.Width-kw-2*inset)
+	k := geom.NewRect(x, r.Y+inset, kw, kh)
+	if shadow := c.KnobShadow; shadow.Shown() {
+		if !enabled {
+			// A disabled switch is drawn fainter as a whole, its shadow
+			// included.
+			shadow = shadow.At(0.5)
+		}
+		below := k
+		below.Y += float32(s.ui.Interface.Hairline())
+		p.roundTint(below, kh/2, shadow.Color, float32(shadow.Share))
+	}
+	p.roundTint(k, kh/2, knob.Color, float32(knob.Share))
 }

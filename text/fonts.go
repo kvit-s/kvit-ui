@@ -101,8 +101,19 @@ const (
 // familiesFor turns a requested family into the list fontscan tries in order.
 // "" and "sans-serif" mean the desktop's own interface face, and "monospace"
 // its fixed-pitch face, named explicitly where the generic name would not
-// find it (Windows treats "monospace" as an ordinary face name).
+// find it (Windows treats "monospace" as an ordinary face name). Several
+// families separated by commas are tried in the order given, then the
+// desktop's own face: "Segoe UI Variable Text, Segoe UI".
 func familiesFor(family string) []string {
+	if strings.Contains(family, ",") {
+		var out []string
+		for _, f := range strings.Split(family, ",") {
+			if f = strings.TrimSpace(f); f != "" {
+				out = append(out, f)
+			}
+		}
+		return append(out, SansSerif)
+	}
 	switch strings.ToLower(strings.TrimSpace(family)) {
 	case "", SansSerif:
 		switch runtime.GOOS {

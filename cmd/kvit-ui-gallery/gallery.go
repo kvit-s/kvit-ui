@@ -161,6 +161,11 @@ func (g *gallery) sync() {
 		tokens.DisplayName(ui.Theme.ResolvedTheme()),
 		fmt.Sprintf("%d px", ui.Interface.FontSize()),
 	}
+	// Kvit's own look goes unsaid, as it is what every page is in unless
+	// another is chosen.
+	if ui.Look() != kvitui.LookKvit {
+		g.status.Facts = append(g.status.Facts, ui.Look().String()+" look")
+	}
 	g.wnd.Content().MarkForLayoutRecursively()
 	g.wnd.MarkForRedraw()
 }
@@ -245,8 +250,8 @@ var themeLabels = []struct{ id, label string }{
 }
 
 // menuBar is the gallery's commands: a theme on Ctrl+1 to Ctrl+4, the
-// interface size on the zoom keys, the form, and Find, which goes to the
-// sidebar's filter.
+// interface size on the zoom keys, the form, the look, and Find, which goes
+// to the sidebar's filter.
 func (g *gallery) menuBar() *kvitui.MenuBar {
 	ui := g.ui
 	var themes []kvitui.MenuItem
@@ -266,6 +271,14 @@ func (g *gallery) menuBar() *kvitui.MenuBar {
 			Run:     func() { ui.SetForm(f) },
 		}})
 	}
+	var looks []kvitui.MenuItem
+	for _, l := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		looks = append(looks, kvitui.MenuItem{Radio: true, Command: &kvitui.Command{
+			Name:    lookLabel(l),
+			Checked: func() bool { return ui.Look() == l },
+			Run:     func() { ui.SetLook(l) },
+		}})
+	}
 	size := ui.Interface
 	return kvitui.NewMenuBar(ui).
 		Add(&kvitui.Command{Std: kvitui.StdQuit, Run: func() { unison.AttemptQuit() }},
@@ -277,5 +290,28 @@ func (g *gallery) menuBar() *kvitui.MenuBar {
 			&kvitui.Command{Std: kvitui.StdActualSize, Run: func() { size.SetFontSize(tokens.DefaultInterfaceSize) }}).
 		AddTo(kvitui.MenuView,
 			kvitui.MenuItem{Text: "&Theme", Items: themes},
-			kvitui.MenuItem{Text: "&Form", Items: forms})
+			kvitui.MenuItem{Text: "&Form", Items: forms},
+			kvitui.MenuItem{Text: "&Look", Items: looks})
+}
+
+// lookLabel is a look's name in the Look menu.
+func lookLabel(l kvitui.Look) string {
+	if l == kvitui.LookKvit {
+		return "Kvit's own look"
+	}
+	return l.String() + " look"
+}
+
+// lookNamed is the look with a name as the --look flag gives it, and false
+// for a name that is none.
+func lookNamed(name string) (kvitui.Look, bool) {
+	switch strings.ToLower(name) {
+	case "kvit":
+		return kvitui.LookKvit, true
+	case "windows":
+		return kvitui.LookWindows, true
+	case "mac", "macos":
+		return kvitui.LookMac, true
+	}
+	return kvitui.LookKvit, false
 }

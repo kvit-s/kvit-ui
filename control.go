@@ -425,6 +425,12 @@ func (u *UI) watchWindow(w *unison.Window) {
 		}
 		m := u.Interface
 		width := float32(m.FocusRingWidth())
+		look, inLook := u.systemLook()
+		if inLook {
+			// How far the ring reaches past the control, which the clip
+			// below grows by.
+			width = look.ringReach()
+		}
 		box := content.RectFromRoot(p.RectToRoot(p.ContentRect(true)))
 		ring := box.Inset(geom.NewUniformInsets(-width / 2))
 		// Clip to what the control's containers show, grown by the ring.
@@ -437,9 +443,13 @@ func (u *UI) watchWindow(w *unison.Window) {
 		}
 		gc.Save()
 		gc.ClipRect(clip, pathop.Intersect, false)
-		paint := Color(u.Theme.Tokens().FocusRing).Paint(gc, ring, paintstyle.Stroke)
-		paint.SetStrokeWidth(width)
-		gc.DrawRoundedRect(ring, geom.NewSize(radius+width/2, radius+width/2), paint)
+		if inLook {
+			look.drawRing(gc, box, radius)
+		} else {
+			paint := Color(u.Theme.Tokens().FocusRing).Paint(gc, ring, paintstyle.Stroke)
+			paint.SetStrokeWidth(width)
+			gc.DrawRoundedRect(ring, geom.NewSize(radius+width/2, radius+width/2), paint)
+		}
 		gc.Restore()
 	}
 }

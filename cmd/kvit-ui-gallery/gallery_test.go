@@ -51,7 +51,11 @@ func TestShots(t *testing.T) {
 	if expected == 0 {
 		t.Error("the icon page's warning about an unknown symbol was not seen, so warnings are not being caught")
 	}
-	if want := len(pageNames()) * len(shots()); len(written) != want {
+	want := 0
+	for _, page := range pageNames() {
+		want += len(pageShots(page))
+	}
+	if len(written) != want {
 		t.Fatalf("wrote %d screenshots, want %d", len(written), want)
 	}
 	for _, name := range written {
@@ -108,18 +112,60 @@ func TestPagesFollowTheInterfaceSize(t *testing.T) {
 	screen.Sync()
 	width := float32(windowWidth - ui.Interface.SidebarWidth())
 	for _, name := range pageNames() {
-		var builtAt12, builtAt24 float32
-		screen.Do(func() {
-			ui.Interface.SetFontSize(12)
-			g.setPage(name)
-			builtAt12 = g.pageHeight(width)
-			ui.Interface.SetFontSize(24)
-			g.setPage(name)
-			ui.Interface.SetFontSize(12)
-			builtAt24 = g.pageHeight(width)
-		})
-		if builtAt12 != builtAt24 {
-			t.Errorf("%s at 12 px is %.1f tall when built at 12 and %.1f when built at 24", name, builtAt12, builtAt24)
+		looks := []kvitui.Look{kvitui.LookKvit}
+		if e, ok := entryNamed(name); ok && e.looks {
+			looks = append(looks, kvitui.LookWindows, kvitui.LookMac)
+		}
+		for _, look := range looks {
+			var builtAt12, builtAt24 float32
+			screen.Do(func() {
+				ui.SetLook(look)
+				ui.Interface.SetFontSize(12)
+				g.setPage(name)
+				builtAt12 = g.pageHeight(width)
+				ui.Interface.SetFontSize(24)
+				g.setPage(name)
+				ui.Interface.SetFontSize(12)
+				builtAt24 = g.pageHeight(width)
+			})
+			if builtAt12 != builtAt24 {
+				t.Errorf("%s in the %s look at 12 px is %.1f tall when built at 12 and %.1f when built at 24", name, look, builtAt12, builtAt24)
+			}
+		}
+	}
+}
+
+// The pictures comparing the looks are written, one per theme, and each has
+// something drawn in it.
+func TestTheLookPicturesAreDrawn(t *testing.T) {
+	dir := t.TempDir()
+	written, err := writeLooks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(written) != len(tokens.BuiltInThemes()) {
+		t.Fatalf("wrote %d pictures, want one for each of the %d themes", len(written), len(tokens.BuiltInThemes()))
+	}
+	for _, name := range written {
+		f, err := os.Open(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := png.Decode(f)
+		f.Close()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		seen := map[uint32]bool{}
+		b := img.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y += 3 {
+			for x := b.Min.X; x < b.Max.X; x += 3 {
+				r, g, bl, _ := img.At(x, y).RGBA()
+				seen[r>>8<<16|g>>8<<8|bl>>8] = true
+			}
+		}
+		if len(seen) < 50 {
+			t.Errorf("%s has only %d colours: nothing was drawn", name, len(seen))
 		}
 	}
 }
@@ -227,6 +273,28 @@ func TestEveryControlSaysWhatItIs(t *testing.T) {
 			screen.KeyPress(unison.KeyEscape, 0)
 		}
 	}
+	// A page drawn in a system look says the same, in the form of the same
+	// system.
+	for _, l := range []struct {
+		look kvitui.Look
+		form kvitui.Form
+	}{{kvitui.LookWindows, kvitui.FormWindows}, {kvitui.LookMac, kvitui.FormMac}} {
+		for _, page := range pageNames() {
+			if e, ok := entryNamed(page); !ok || !e.looks {
+				continue
+			}
+			screen.Do(func() {
+				ui.SetForm(l.form)
+				ui.SetLook(l.look)
+				g.setPage(page)
+			})
+			screen.Sync()
+			for _, problem := range uitest.Unnamed(screen.AccessibilityTree(g.wnd.Window)) {
+				t.Errorf("%s, %s look: %s", page, l.look, problem)
+			}
+		}
+	}
+	screen.Do(func() { ui.SetLook(kvitui.LookKvit) })
 }
 
 // warnings keeps what is logged at warning level or above, through the

@@ -31,6 +31,9 @@ type entry struct {
 	group     string
 	summary   string
 	specimens []specimen
+	// looks says the component is drawn in the system looks as well as in
+	// Kvit's own, so the screenshot set shows its page in each.
+	looks bool
 }
 
 // catalog is every component that has a page; --catalog writes them in this
@@ -357,6 +360,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitButton",
+		looks:   true,
 		group:   "Controls",
 		summary: "A button with words on it, in three forms. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can be any of the three. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too.",
 		specimens: []specimen{
@@ -389,6 +393,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitField",
+		looks:   true,
 		group:   "Controls",
 		summary: "A single line of text. The outline is the control-boundary token, so its edges are visible. An error is a message and a border together, never a border alone.",
 		specimens: []specimen{
@@ -769,6 +774,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitSwitch",
+		looks:   true,
 		group:   "Flow",
 		summary: "An option that takes effect the moment it moves — where a checkbox is a value in a form that takes effect on submit. The knob moves and the track fills, so the state is not resting on hue.",
 		specimens: []specimen{

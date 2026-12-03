@@ -8,7 +8,8 @@
 #   ./build.sh --win         build the gallery for Windows onto D: and start it there
 #   ./build.sh --win-smoke   the same, but it closes itself after 6 s; prints when it
 #                            drew its first frame and how much memory Windows gave it
-#   ./build.sh --shots       write the gallery's screenshot set into build/shots
+#   ./build.sh --shots       write the gallery's screenshot set into build/shots, and
+#                            the pictures comparing the looks into build/shots/looks
 #   ./build.sh --run         start the gallery here (needs a display)
 #
 # Everything builds with cgo off. KVIT_WIN_DIR overrides where Windows builds go
@@ -25,7 +26,7 @@ for a in "$@"; do
         --win-smoke) win=1 smoke=1 ;;
         --shots) shots=1 ;;
         --run) run=1 ;;
-        -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $a" >&2; exit 2 ;;
     esac
 done
@@ -80,6 +81,7 @@ fi
 if [ $shots = 1 ]; then
     rm -rf build/shots
     build/kvit-ui-gallery --shots build/shots
+    build/kvit-ui-gallery --looks build/shots/looks
 fi
 
 if [ $run = 1 ]; then

@@ -35,6 +35,9 @@ type Options struct {
 	// form (also Linux's) unless set, on every system, so a test of the
 	// macOS form runs anywhere.
 	Form kvitui.Form
+	// Look is how the components are drawn: Kvit's own look unless set, on
+	// every system, so a test of the Windows or the Mac look runs anywhere.
+	Look kvitui.Look
 }
 
 // ScaleVariable is an environment variable naming the backing scale of the
@@ -87,6 +90,7 @@ func Open(t testing.TB, opt Options, build func(ui *kvitui.UI) unison.Paneler) *
 	}
 	ui.Theme.SetReducedMotion(!opt.Motion)
 	ui.SetForm(opt.Form)
+	ui.SetLook(opt.Look)
 	width, height := opt.Width, opt.Height
 	if width <= 0 {
 		width = 1500
@@ -133,6 +137,12 @@ func (s *Session) SetTheme(id string) {
 // SetForm makes the window follow a form, and lays it out again.
 func (s *Session) SetForm(f kvitui.Form) {
 	s.Do(func() { s.UI.SetForm(f) })
+	s.Sync()
+}
+
+// SetLook draws the window in a look, and lays it out again.
+func (s *Session) SetLook(l kvitui.Look) {
+	s.Do(func() { s.UI.SetLook(l) })
 	s.Sync()
 }
 

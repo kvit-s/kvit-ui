@@ -7,7 +7,7 @@ This folder condenses Apple's and Microsoft's published desktop guidelines (Appl
 The owner's decisions applied throughout:
 
 - The apps behave as close to each platform's defaults as possible. Where Apple and Microsoft differ, a rule has a Windows form and a macOS form, and the app uses the one for the system it runs on.
-- Behaviour, wording, keyboard, commands, windows and dialogs, messages, layout of content, feedback and consistency are taken; visual appearance is not (Kvit has its own look). The rules left out for that reason are counted below.
+- Behaviour, wording, keyboard, commands, windows and dialogs, messages, layout of content, feedback and consistency are taken; visual appearance is not (Kvit has its own look). The rules left out for that reason are counted below. On 2026-12-03 this was replaced: an app may draw in the look of the system it runs on, and `docs/system-look-plan.md` sorts the 334 visual records into the rules of those looks.
 - Menus are the system's own on macOS and Kvit-drawn on Windows and Linux.
 - Linux takes the Windows form (decided 2026-10-23, Q-40); open-questions.md lists every rule where that matters.
 

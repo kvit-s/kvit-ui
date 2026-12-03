@@ -149,13 +149,16 @@ func NewField(ui *UI) *Field {
 	f.AddChildAtIndex(f.clear, 0)
 	f.padRight = func() float32 {
 		if f.clearShown() {
-			return float32(ui.Interface.ControlHeight())
+			return f.height()
+		}
+		if s, ok := f.systemLook(); ok {
+			return s.px(s.m.FieldPaddingRight)
 		}
 		return float32(ui.Interface.SpaceNear())
 	}
 	f.place = func(box geom.Rect) {
 		f.clear.Hidden = !f.clearShown()
-		c := float32(ui.Interface.ControlHeight())
+		c := f.height()
 		f.clear.SetFrameRect(geom.NewRect(box.Right()-c, box.Y+(box.Height-c)/2, c, c))
 	}
 	return f
@@ -169,8 +172,18 @@ func (f *Field) clearShown() bool {
 }
 
 func (f *Field) initField(ui *UI, multi bool) {
-	f.padLeft = func() float32 { return float32(ui.Interface.SpaceNear()) }
-	f.padRight = f.padLeft
+	f.padLeft = func() float32 {
+		if s, ok := f.systemLook(); ok {
+			return s.px(s.m.FieldPaddingLeft)
+		}
+		return float32(ui.Interface.SpaceNear())
+	}
+	f.padRight = func() float32 {
+		if s, ok := f.systemLook(); ok {
+			return s.px(s.m.FieldPaddingRight)
+		}
+		return float32(ui.Interface.SpaceNear())
+	}
 	e := unison.NewField()
 	if multi {
 		e = unison.NewMultiLineField()
@@ -363,6 +376,9 @@ func (f *Field) style() {
 		family = ui.Interface.MonoFamily()
 	}
 	key := fieldFontKey{family, ui.Size(RoleBody)}
+	if s, ok := f.systemLook(); ok {
+		key = fieldFontKey{s.family(), ui.Interface.Px(s.m.Text)}
+	}
 	if key != f.font {
 		f.font = key
 		f.edit.Font = unisonFont(ui, key.family, key.px)
@@ -386,25 +402,29 @@ func (f *Field) draw(gc *unison.Canvas, dirty geom.Rect) {
 	p := painterFor(gc, ui)
 	box := f.edit.ContentRect(true)
 	radius := f.radius()
-	// A plain text area is a document filling a pane, with no ground and no
-	// outline unless it is in error.
-	plain := f.area != nil && f.area.Plain
-	if !plain {
-		ground := t.PopupBackground
-		if !f.edit.Enabled() {
-			ground = t.ChipBackground
+	if s, ok := f.systemLook(); ok {
+		f.drawLook(p, s, box)
+	} else {
+		// A plain text area is a document filling a pane, with no ground and
+		// no outline unless it is in error.
+		plain := f.area != nil && f.area.Plain
+		if !plain {
+			ground := t.PopupBackground
+			if !f.edit.Enabled() {
+				ground = t.ChipBackground
+			}
+			p.round(box, radius, ground)
 		}
-		p.round(box, radius, ground)
-	}
-	edge := t.BorderStrong
-	switch {
-	case f.Error != "":
-		edge = t.Danger
-	case f.edit.Focused():
-		edge = t.FocusRing
-	}
-	if !plain || f.Error != "" {
-		p.outline(box, radius, float32(m.Hairline()), edge)
+		edge := t.BorderStrong
+		switch {
+		case f.Error != "":
+			edge = t.Danger
+		case f.edit.Focused():
+			edge = t.FocusRing
+		}
+		if !plain || f.Error != "" {
+			p.outline(box, radius, float32(m.Hairline()), edge)
+		}
 	}
 	if f.area != nil && f.area.Underlay != nil {
 		e := f.edit
@@ -428,6 +448,9 @@ func (f *Field) draw(gc *unison.Canvas, dirty geom.Rect) {
 	own := func(words string, ink palette.Color) {
 		inner := f.edit.ContentRect(false)
 		st := ui.Chrome(ui.Size(RoleBody), text.Regular, ink)
+		if s, ok := f.systemLook(); ok {
+			st = s.words(ink)
+		}
 		if f.area != nil && f.area.Mono {
 			st = ui.Mono(ui.Size(RoleBody), ink)
 		}
@@ -458,9 +481,15 @@ func (f *Field) draw(gc *unison.Canvas, dirty geom.Rect) {
 }
 
 // focusRing puts the ring around the field whenever it holds the focus,
-// however the focus arrived: the caret is there, and so is what is typed.
+// however the focus arrived: the caret is there, and so is what is typed. A
+// look that marks the field holding the caret with a line along its bottom,
+// as Windows does, draws no ring around it.
 func (f *Field) focusRing() (*unison.Panel, float32, bool) {
-	return f.edit.AsPanel(), f.radius(), f.edit.Focused()
+	show := f.edit.Focused()
+	if s, ok := f.systemLook(); ok && s.m.FieldFocusEdge > 0 {
+		show = false
+	}
+	return f.edit.AsPanel(), f.radius(), show
 }
 
 // radius is the corner radius of the field's box: none for a plain text area.
@@ -468,7 +497,78 @@ func (f *Field) radius() float32 {
 	if f.area != nil && f.area.Plain {
 		return 0
 	}
+	if s, ok := f.systemLook(); ok {
+		return s.px(s.m.Radius)
+	}
 	return float32(f.ui.Interface.RadiusControl())
+}
+
+// systemLook is the system look the field is drawn in, or false in Kvit's
+// own look. A text area keeps Kvit's own look in any look for now.
+func (f *Field) systemLook() (systemLook, bool) {
+	if f.area != nil {
+		return systemLook{}, false
+	}
+	return f.ui.systemLook()
+}
+
+// height is the height of the field's box, without the message under it.
+func (f *Field) height() float32 {
+	if s, ok := f.systemLook(); ok {
+		return s.px(s.m.ControlHeight)
+	}
+	return float32(f.ui.Interface.ControlHeight())
+}
+
+// drawLook draws the field's ground and outline in a system look: the
+// control fill, and the input fill while the field holds the caret. Windows
+// outlines the field faintly and draws the line a reader finds it by along
+// its bottom, two pixels of the accent while it holds the caret; the Mac
+// outlines it all round, and the window draws the focus ring. An error turns
+// the outline the system's red, and its message stays under the field.
+func (f *Field) drawLook(p painter, s systemLook, box geom.Rect) {
+	c := s.c
+	radius := f.radius()
+	enabled, focused, failed := f.edit.Enabled(), f.edit.Focused(), f.Error != ""
+	fill := c.Fill
+	switch {
+	case !enabled:
+		fill = c.FillDisabled
+	case focused:
+		fill = c.FillInput
+	}
+	if fill.Shown() {
+		p.roundTint(box, radius, fill.Color, float32(fill.Share))
+	}
+	hairline := float32(f.ui.Interface.Hairline())
+	if s.m.FieldFocusEdge == 0 {
+		stroke := c.StrongStroke
+		switch {
+		case failed:
+			stroke = c.Critical
+		case !enabled:
+			stroke = c.StrongStrokeDisabled
+		}
+		p.outlineTint(box, radius, hairline, stroke)
+		return
+	}
+	stroke := c.Stroke
+	if failed {
+		stroke = c.Critical
+	}
+	p.outlineTint(box, radius, hairline, stroke)
+	if !enabled {
+		return
+	}
+	edge, width := c.StrongStroke, hairline
+	switch {
+	case failed:
+		edge, width = c.Critical, s.px(s.m.FieldFocusEdge)
+	case focused:
+		edge, width = c.Accent, s.px(s.m.FieldFocusEdge)
+	}
+	line := geom.NewRect(box.X, box.Bottom()-width, box.Width, width)
+	s.inShape(p.gc, box, radius, func() { p.fillTint(line, edge.Color, float32(edge.Share)) })
 }
 
 // fieldPadding centres the line of text on the field's height, a near space
@@ -481,7 +581,7 @@ func (b fieldPadding) Insets() geom.Insets {
 	if f.area != nil {
 		return geom.NewUniformInsets(float32(f.ui.Interface.SpaceNear()))
 	}
-	v := max(0, (float32(f.ui.Interface.ControlHeight())-f.edit.Font.LineHeight())/2)
+	v := max(0, (f.height()-f.edit.Font.LineHeight())/2)
 	return geom.Insets{Top: v, Bottom: v, Left: f.padLeft(), Right: f.padRight()}
 }
 
@@ -518,14 +618,14 @@ func (l fieldLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, pref
 			geom.NewSize(float32(m.Px(200)), float32(3*m.RowHeight())+msg),
 			geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)
 	}
-	h := float32(m.ControlHeight()) + l.message(w)
+	h := l.f.height() + l.message(w)
 	return geom.NewSize(float32(m.Px(60)), h), geom.NewSize(float32(m.Px(200)), h), geom.NewSize(unison.DefaultMaxSize, h)
 }
 
 func (l fieldLayout) PerformLayout(target *unison.Panel) {
 	f := l.f
 	r := target.ContentRect(false)
-	ch := float32(f.ui.Interface.ControlHeight())
+	ch := f.height()
 	if f.area != nil {
 		ch = max(0, r.Height-l.message(r.Width))
 	}

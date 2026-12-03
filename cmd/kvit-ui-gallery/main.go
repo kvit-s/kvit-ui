@@ -6,12 +6,14 @@
 //	kvit-ui-gallery --page Foundations --theme dark   one page, one theme
 //	kvit-ui-gallery --interface-size 16               at a chosen size
 //	kvit-ui-gallery --form mac                        in the macOS form on any system
+//	kvit-ui-gallery --look windows                    in Windows' look (or mac, or kvit) on any system
 //	kvit-ui-gallery --shots DIR                       write the screenshot set and exit
+//	kvit-ui-gallery --looks DIR                       write the pictures comparing the looks and exit
 //	kvit-ui-gallery --smoke 3s                        close after 3 s, printing when the first frame was drawn
 //
 // In the window, Ctrl+1 to Ctrl+4 (Cmd on a Mac) choose a theme, Ctrl+Plus,
 // Ctrl+Minus and Ctrl+0 change the interface size, and Ctrl+F goes to the
-// sidebar's filter; the View menu has the same and the form.
+// sidebar's filter; the View menu has the same, the form and the look.
 package main
 
 import (
@@ -35,7 +37,9 @@ func main() {
 	theme := flag.String("theme", "", "light, dark, sepia, highContrast or system (default: the saved choice)")
 	size := flag.Int("interface-size", 0, "the interface size in pixels, 10 to 24 (default: the saved choice)")
 	form := flag.String("form", "", "windows or mac: whose conventions to follow (default: the system's; Linux takes windows)")
+	look := flag.String("look", "", "kvit, windows or mac: how the components are drawn (default: Kvit's own look)")
 	shots := flag.String("shots", "", "write the screenshot set into this directory and exit")
+	looksDir := flag.String("looks", "", "write the pictures comparing Kvit's own look with the system looks into this directory and exit")
 	smoke := flag.Duration("smoke", 0, "close the window after this long, printing when its first frame was drawn")
 	heapProfile := flag.String("heap-profile", "", "with --smoke: write a heap profile to this file halfway through")
 	catalogFile := flag.String("catalog", "", "write the vocabulary skill's component catalogue to this file and exit, from a checkout of the library ("+catalogPath+" there)")
@@ -46,6 +50,16 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		return
+	}
+
+	if *looksDir != "" {
+		written, err := writeLooks(*looksDir)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Printf("wrote %d pictures to %s\n", len(written), *looksDir)
 		return
 	}
 
@@ -83,6 +97,14 @@ func main() {
 	default:
 		fmt.Fprintf(os.Stderr, "unknown form %q: windows or mac\n", *form)
 		os.Exit(2)
+	}
+	if *look != "" {
+		l, ok := lookNamed(*look)
+		if !ok {
+			fmt.Fprintf(os.Stderr, "unknown look %q: kvit, windows or mac\n", *look)
+			os.Exit(2)
+		}
+		ui.SetLook(l)
 	}
 	unison.Start(
 		unison.ThemeChangedCallback(ui.Appearance.Refresh),

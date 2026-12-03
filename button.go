@@ -98,6 +98,12 @@ func NewButton(ui *UI, label string) *Button {
 	b.pressKeys = buttonKeys
 	b.SetSizer(b.sizes)
 	b.DrawCallback = b.draw
+	b.ringRadius = func() float32 {
+		if s, ok := ui.systemLook(); ok {
+			return s.px(s.m.Radius)
+		}
+		return float32(ui.Interface.RadiusControl())
+	}
 	b.tip = func() string {
 		if b.Command != nil {
 			b.sync()
@@ -198,6 +204,9 @@ func (b *Button) fill(t tokens.Tokens) palette.Color {
 }
 
 func (b *Button) foreground(t tokens.Tokens) palette.Color {
+	if s, ok := b.ui.systemLook(); ok {
+		return b.lookForeground(s)
+	}
 	switch {
 	case !b.Enabled():
 		return t.TextDisabled
@@ -211,32 +220,45 @@ func (b *Button) foreground(t tokens.Tokens) palette.Color {
 
 func (b *Button) layout() *text.Layout {
 	ui := b.ui
-	st := ui.Chrome(ui.Size(RoleBody), text.Regular, b.foreground(ui.Theme.Tokens()))
+	st := ui.controlWords(b.foreground(ui.Theme.Tokens()))
 	return ui.Fonts.Layout(ui.accessSpans(b.AsPanel(), b.Words(), st), text.Options{})
 }
 
 // content is the width and height of the symbol and the words, a near space
 // apart.
 func (b *Button) content() (width, height float32, l *text.Layout) {
-	m := b.ui.Interface
 	b.sync()
 	l = b.layout()
 	width, height = l.Size()
+	icon, gap := b.iconSize()
 	if b.symbol() != "" {
-		s := float32(m.IconSizeSmall())
-		width += s + float32(m.SpaceNear())
-		height = max(height, s)
+		width += icon + gap
+		height = max(height, icon)
 	}
 	if b.trailing != "" {
-		width += float32(m.IconSizeSmall() + m.SpaceNear())
+		width += icon + gap
 	}
 	return width, height, l
+}
+
+// iconSize is the size of a symbol on the button, and the space between it
+// and the words.
+func (b *Button) iconSize() (size, gap float32) {
+	if s, ok := b.ui.systemLook(); ok {
+		return s.px(s.m.IconSize), s.px(s.m.IconGap)
+	}
+	m := b.ui.Interface
+	return float32(m.IconSizeSmall()), float32(m.SpaceNear())
 }
 
 func (b *Button) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	m := b.ui.Interface
 	w, h, _ := b.content()
-	size := geom.NewSize(w+2*float32(m.SpaceLoose()), max(float32(m.ControlHeight()), h))
+	pad := float32(m.SpaceLoose())
+	if s, ok := b.ui.systemLook(); ok {
+		pad = s.px(s.m.ButtonPadding)
+	}
+	size := geom.NewSize(w+2*pad, max(b.ui.controlHeight(), h))
 	return size, size, size
 }
 
@@ -307,6 +329,10 @@ func (b *Button) drawFusedPart(gc *unison.Canvas, r geom.Rect, pressed, hovered 
 	b.sync()
 	ui, t, m := b.ui, b.ui.Theme.Tokens(), b.ui.Interface
 	p := painterFor(gc, ui)
+	if s, ok := ui.systemLook(); ok {
+		b.drawLookPart(p, s, r, pressed, hovered)
+		return
+	}
 	radius := float32(m.RadiusControl())
 	hairline := float32(m.Hairline())
 	// Drawn past the left side by the corner radius, where the panel's clip
@@ -343,6 +369,12 @@ func (b *Button) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, t, m := b.ui, b.ui.Theme.Tokens(), b.ui.Interface
 	p := painterFor(gc, ui)
 	r := b.ContentRect(false)
+	if s, ok := ui.systemLook(); ok {
+		radius := s.px(s.m.Radius)
+		s.drawFace(p, b.shape(r, radius), radius, b.lookFace(s, b.pressed, b.hovered))
+		b.drawContent(gc, s.bezel(r))
+		return
+	}
 	radius := float32(m.RadiusControl())
 	shape := b.shape(r, radius)
 	if ground, ok := b.ground(t, b.pressed, b.hovered, b.Checked); ok {
@@ -351,23 +383,154 @@ func (b *Button) draw(gc *unison.Canvas, _ geom.Rect) {
 	if edge, ok := b.edge(t); ok {
 		p.outline(shape, radius, float32(m.Hairline()), edge)
 	}
+	b.drawContent(gc, r)
+}
+
+// drawContent draws the symbol, the words and the trailing symbol, centred
+// in r.
+func (b *Button) drawContent(gc *unison.Canvas, r geom.Rect) {
+	ui, t := b.ui, b.ui.Theme.Tokens()
+	icon, gap := b.iconSize()
 	w, _, l := b.content()
 	x := r.X + (r.Width-w)/2
 	if symbol := b.symbol(); symbol != "" {
-		s := float32(m.IconSizeSmall())
 		if g, ok := icons.Glyph(symbol); ok {
-			drawGlyph(gc, ui, g, s, b.foreground(t), geom.NewRect(x, r.Y+(r.Height-s)/2, s, s))
+			drawGlyph(gc, ui, g, icon, b.foreground(t), geom.NewRect(x, r.Y+(r.Height-icon)/2, icon, icon))
 		}
-		x += s + float32(m.SpaceNear())
+		x += icon + gap
 	}
 	lw, h := l.Size()
 	l.Draw(gc, x, r.Y+(r.Height-h)/2)
 	if b.trailing != "" {
-		s := float32(m.IconSizeSmall())
 		if g, ok := icons.Glyph(b.trailing); ok {
-			drawGlyph(gc, ui, g, s, b.foreground(t), geom.NewRect(x+lw+float32(m.SpaceNear()), r.Y+(r.Height-s)/2, s, s))
+			drawGlyph(gc, ui, g, icon, b.foreground(t), geom.NewRect(x+lw+gap, r.Y+(r.Height-icon)/2, icon, icon))
 		}
 	}
+}
+
+// onAccent reports whether the button is filled with the accent in a system
+// look: a primary button, and one that is on, as Windows draws a toggle
+// button that is on.
+func (b *Button) onAccent() bool { return b.Form == ButtonPrimary || b.Checked }
+
+// lookFill is the button's ground in a system look, or a tint that draws
+// nothing: the accent for a primary button, the system's red for a primary
+// danger one, none at rest for a flat one, and the control fill for the
+// rest, each in its pressed, hovered or disabled state.
+func (b *Button) lookFill(s systemLook, pressed, hovered bool) tokens.Tint {
+	c := s.c
+	switch {
+	case b.onAccent() && !b.Enabled():
+		return c.AccentDisabled
+	case b.onAccent() && b.Danger && pressed:
+		return tokens.Tint{Color: c.Critical.Color.Darker(1.15), Share: c.Critical.Share}
+	case b.onAccent() && b.Danger && hovered:
+		return c.Critical.At(c.AccentHover.Share / c.Accent.Share)
+	case b.onAccent() && b.Danger:
+		return c.Critical
+	case b.onAccent() && pressed:
+		return c.AccentPressed
+	case b.onAccent() && hovered:
+		return c.AccentHover
+	case b.onAccent():
+		return c.Accent
+	case b.Form == ButtonFlat && !b.Enabled():
+		return tokens.Tint{}
+	case b.Form == ButtonFlat && pressed:
+		return c.SubtlePressed
+	case b.Form == ButtonFlat && hovered:
+		return c.SubtleHover
+	case b.Form == ButtonFlat:
+		return tokens.Tint{}
+	case !b.Enabled():
+		return c.FillDisabled
+	case pressed:
+		return c.FillPressed
+	case hovered:
+		return c.FillHover
+	}
+	return c.Fill
+}
+
+// lookFace is how the button's ground and outline are drawn in a system
+// look. Windows draws an outline with a darker bottom edge (a lighter top
+// one on dark) at rest and a plain outline while pressed or disabled; a
+// filled button has an outline of its own and none while pressed or
+// disabled; a flat one has none. The Mac draws a shadow under a button that
+// can be pressed.
+func (b *Button) lookFace(s systemLook, pressed, hovered bool) face {
+	c := s.c
+	f := face{fill: b.lookFill(s, pressed, hovered)}
+	switch {
+	case b.Form == ButtonFlat && !b.Checked:
+	case !b.Enabled():
+		if !b.onAccent() {
+			f.stroke = c.Stroke
+		}
+	case b.onAccent():
+		f.shadow = c.Shadow
+		if !pressed {
+			f.stroke, f.edge = c.StrokeOnAccent, c.StrokeOnAccentEdge
+		}
+	default:
+		f.shadow = c.Shadow
+		f.stroke = c.Stroke
+		if !pressed {
+			f.edge, f.edgeTop = c.StrokeEdge, c.EdgeTop
+		}
+	}
+	return f
+}
+
+// lookForeground is the colour of the button's words and symbols in a
+// system look: the look's colour for words on the accent, and the theme's
+// text colours on any other ground, with the system's red for a danger
+// button. Windows dims the words of a button while it is pressed.
+func (b *Button) lookForeground(s systemLook) palette.Color {
+	t := s.t
+	if b.onAccent() {
+		ground := s.solid(b.lookFill(s, b.pressed, b.hovered))
+		switch {
+		case !b.Enabled():
+			return s.c.OnAccentDisabled.Over(ground)
+		case b.Danger:
+			return tokens.LabelOn(ground)
+		case b.pressed:
+			return s.c.OnAccentPressed.Over(ground)
+		}
+		return s.c.OnAccent.Over(ground)
+	}
+	switch {
+	case !b.Enabled():
+		return t.TextDisabled
+	case b.Danger:
+		return s.solid(s.c.Critical)
+	case b.pressed && s.look == LookWindows:
+		return t.TextSecondary
+	}
+	return t.TextPrimary
+}
+
+// drawLookPart draws a part fused to the button's right side in a system
+// look, whose box is r: the button's face for the part's own press and
+// hover, open on the left, and the line between the two along the part's
+// left edge.
+func (b *Button) drawLookPart(p painter, s systemLook, r geom.Rect, pressed, hovered bool) {
+	radius := s.px(s.m.Radius)
+	shape := r
+	shape.X -= radius
+	shape.Width += radius
+	s.drawFace(p, shape, radius, b.lookFace(s, pressed, hovered))
+	line := s.c.Stroke
+	switch {
+	case b.onAccent() && b.Enabled():
+		line = s.c.OnAccent.At(0.2)
+	case !line.Shown():
+		line = s.c.StrongStroke
+	}
+	hairline := float32(b.ui.Interface.Hairline())
+	bezel := s.bezel(r)
+	p.fillTint(geom.NewRect(r.X, bezel.Y+hairline, hairline, bezel.Height-2*hairline), line.Color, float32(line.Share))
 }
 
 // ProvideAccessibility describes the button by its words, what it is doing

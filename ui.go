@@ -57,6 +57,8 @@ type UI struct {
 	keyTurn bool
 	// form is the system whose conventions the windows follow; see Form.
 	form Form
+	// look is how the components are drawn; see Look.
+	look Look
 	// tipsSeen are the tips closed this run, without a settings file.
 	tipsSeen map[string]bool
 }
