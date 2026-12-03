@@ -15,7 +15,7 @@ The owner's decisions applied throughout:
 
 | File | What it holds |
 |---|---|
-| `extracted.jsonl` | Every rule found on every page read, one JSON object per line, including those left out and why. Each record names the merged rules it went into (`merged_into`). |
+| `extracted.jsonl` | Every rule found on every page read, one JSON object per line, including those left out and why. Each record names the merged rules it went into (`merged_into`). A record from Microsoft's guidance holds a short quote from its page (`quote`), used under the licence described under "Licence of the text quoted from Microsoft" below; a record from Apple's guidelines has no quote, only the rule in our own words and the link to the section it came from, because Apple's terms do not allow republishing its text. |
 | `rules.md` | The merged rules, grouped by topic, each with its Windows and macOS forms, its sources, where it should be enforced and what kvit-ui does now. |
 | `open-questions.md` | Every question the rules raised, with options, what each changes, the recommendation and the owner's decision of 2026-10-23 (a table of decisions comes first), and the questions the current Microsoft guidance settled. |
 | `library-gaps.md` | Where kvit-ui contradicts or lacks a rule, with file:line, the change or test proposed, and the order to do them in. Also what kvit-ui needs to know about the platform at run time, and how a label can get its two capitalisations. |
@@ -130,9 +130,18 @@ Where the current guidance and the Windows 7 guide disagree on behaviour, the cu
 
 The downloaded pages and their text conversions are kept outside the repository, in `~/.cache/kvit/ui-guidelines/`.
 
+### Licence of the text quoted from Microsoft
+
+The quotes in the Microsoft records of `extracted.jsonl` (`quote`) and the sentence quoted above from the Windows 7 guide are excerpts from Microsoft's documentation, © Microsoft Corporation and the contributors to its documentation repositories. Microsoft publishes that documentation under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0), as the LICENSE file of each repository states:
+
+- the Windows 7 UX guide: [MicrosoftDocs/win32](https://github.com/MicrosoftDocs/win32), folder `desktop-src/uxguide`;
+- the current design guidance and the WinUI control pages: [MicrosoftDocs/windows-dev-docs](https://github.com/MicrosoftDocs/windows-dev-docs), folders `hub/apps/design` and `hub/apps/develop/ui/controls`.
+
+Each record's `url` links the page and section its quote comes from. The quotes are shortened: each is at most 25 words, and some stop partway through a sentence. The rules in this folder (each record's `rule`, the merged rules in rules.md and everything built from them) are our rewording of the guidance, adapted for the Kvit apps; they are not Microsoft's text, and Microsoft has not reviewed or endorsed them. As section 5 of the licence says, Microsoft provides the material as it is, without warranties.
+
 ## How the rules were made
 
-1. **Extraction.** Every guideline on every page became one record: a paragraph led by a bold sentence, a guideline bullet, a guidance sentence, a table of standard items. Each record has a quote of at most 25 words, the rule in our own words, its platform, its topic, and whether it is kept. Six agents read the Apple pages and eight the Windows 7 pages, one group of pages each; a ninth read Microsoft's checklist and marked every record whose rule appears there (`in_windows_checklist`).
+1. **Extraction.** Every guideline on every page became one record: a paragraph led by a bold sentence, a guideline bullet, a guidance sentence, a table of standard items. Each record has the rule in our own words (`rule`), the address of the section it came from (`url`) and that section's heading (`section`), its platform, its topic, and whether it is kept. A record from the Windows 7 guide or the current Microsoft guidance also has a quote of at most 25 words from the page (`quote`); a record from Apple's guidelines has none, because Apple's terms do not allow republishing its text, and its `url` leads to the passage instead. Six agents read the Apple pages and eight the Windows 7 pages, one group of pages each; a ninth read Microsoft's checklist and marked every record whose rule appears there (`in_windows_checklist`).
 2. **Merging.** The Apple records were merged first into draft rules. Each Windows record was then mapped onto a draft rule, noted where Windows does it differently (the Windows form) or contradicts it, or marked new. Six agents, one per family of topics, folded the new Windows records into the rules under a cap that kept the total under 200, wrote the Windows forms and raised open questions. Last, the current Microsoft guidance was read the same way (seven agents) and each record mapped onto the merged rules as agreeing, adding, changing or removing part of a Windows form, answering an open question, or new; six agents, one per family, applied those changes, and one new rule (LAY-10, in-app navigation) came of it. Every kept record ends in at least one merged rule.
 3. **Comparison with kvit-ui.** An agent surveyed the library (every component, default string, key binding and platform switch, with file:line); each merged rule's "kvit-ui now" was written against it and checked in the code.
 4. **Enforcement, platform knowledge, examples:** library-gaps.md, open-questions.md and skill-section-draft.md.
