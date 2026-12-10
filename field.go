@@ -388,9 +388,10 @@ func (f *Field) style() {
 		f.edit.ObscurementRune = '•'
 	}
 	// The ground and the outline are drawn here, rounded; unison's own
-	// square ground is left transparent.
+	// square ground, and the wash it lays over the ground of a field its
+	// ValidateCallback rejects, are left transparent.
 	f.edit.EditableInk, f.edit.BackgroundInk, f.edit.ErrorInk = unison.Transparent, unison.Transparent, unison.Transparent
-	f.edit.OnEditableInk, f.edit.OnErrorInk = Color(t.TextPrimary), Color(t.TextPrimary)
+	f.edit.OnEditableInk = Color(t.TextPrimary)
 	f.edit.OnBackgroundInk = Color(t.TextDisabled)
 	f.edit.SelectionInk, f.edit.OnSelectionInk = Color(t.SelectionActiveTint), Color(t.TextPrimary)
 }
