@@ -91,7 +91,7 @@ func (b *Badge) tone(t tokens.Tokens) palette.Color {
 }
 
 func (b *Badge) layout() *text.Layout {
-	st := b.ui.Chrome(b.ui.Size(RoleCaption), text.Regular, tokens.LabelOn(b.tone(b.ui.Theme.Tokens())))
+	st := b.ui.Type(RoleCaption, text.Regular, tokens.LabelOn(b.tone(b.ui.Theme.Tokens())))
 	st.Tabular = true
 	return b.ui.Fonts.Layout([]text.Span{{Text: b.Text(), Style: st}}, text.Options{})
 }

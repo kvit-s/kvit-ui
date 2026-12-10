@@ -158,11 +158,16 @@ func (l *Label) style() text.Style {
 		if l.WeightedMono {
 			st.Weight = weight
 		}
-	} else {
+	} else if l.Size != nil {
 		st = l.ui.Chrome(size, weight, ink.Of(l.ui))
+	} else {
+		st = l.ui.Type(l.Role, weight, ink.Of(l.ui))
 	}
 	st.Tabular = l.Tabular
 	st.Italic = st.Italic || l.Italic
+	if st.Italic && !l.Mono {
+		st.Family = l.ui.familyFor(st.Weight, true)
+	}
 	return st
 }
 

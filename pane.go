@@ -135,7 +135,7 @@ func (p *Pane) drawPane(gc *unison.Canvas, r geom.Rect) {
 	if p.Closable {
 		right = p.close.FrameRect().X - float32(m.Space())
 	}
-	l := ui.Fonts.Layout([]text.Span{{Text: p.Title, Style: ui.Chrome(ui.Size(RoleStrong), text.Bold, t.TextPrimary)}},
+	l := ui.Fonts.Layout([]text.Span{{Text: p.Title, Style: ui.Type(RoleStrong, text.Bold, t.TextPrimary)}},
 		text.Options{MaxWidth: max(0, right-left), Elide: true})
 	_, h := l.Size()
 	l.Draw(gc, left, b.Y+(p.head()-h)/2)

@@ -224,7 +224,8 @@ type toolbarLayout struct{ t *Toolbar }
 
 func (l toolbarLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	t, m := l.t, l.t.ui.Interface
-	h := float32(m.ControlHeight())
+	// As tall as a button, which in the Windows look is taller than Kvit's.
+	h := max(float32(m.ControlHeight()), t.ui.controlHeight())
 	w := float32(0)
 	for _, it := range t.items {
 		w += t.itemWidth(it, true) + float32(m.SpaceNear())

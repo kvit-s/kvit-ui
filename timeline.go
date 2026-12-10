@@ -56,7 +56,7 @@ type entryParts struct {
 func (t *Timeline) parts(e TimelineEntry, width float32) entryParts {
 	ui, tk, m := t.ui, t.ui.Theme.Tokens(), t.ui.Interface
 	layout := func(s string, r TypeRole, ink palette.Color, tabular bool, wrap float32) *text.Layout {
-		st := ui.Chrome(ui.Size(r), text.Regular, ink)
+		st := ui.Type(r, text.Regular, ink)
 		st.Tabular = tabular
 		return ui.Fonts.Layout([]text.Span{{Text: s, Style: st}}, text.Options{MaxWidth: wrap})
 	}

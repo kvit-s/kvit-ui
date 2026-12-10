@@ -319,7 +319,7 @@ func (b *MenuBar) titleLayouts() []*text.Layout {
 		if m.std == MenuApp {
 			weight = text.Bold
 		}
-		st := ui.Chrome(ui.Size(RoleBody), weight, t.TextPrimary)
+		st := ui.Type(RoleBody, weight, t.TextPrimary)
 		spans := []text.Span{{Text: words, Style: st}}
 		// The access keys are underlined while the keyboard is in the bar or
 		// Alt is held, or always where the system asks (KEY-15); the macOS

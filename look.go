@@ -1,8 +1,11 @@
 package kvitui
 
 import (
+	"math"
 	"runtime"
+	"strconv"
 
+	"github.com/kvit-s/kvit-ui/icons"
 	"github.com/kvit-s/kvit-ui/palette"
 	"github.com/kvit-s/kvit-ui/text"
 	"github.com/kvit-s/kvit-ui/tokens"
@@ -19,9 +22,12 @@ import (
 // says what a look changes and what stays the theme's.
 //
 // Kvit's own look is the default, and an app that does not choose draws as
-// it always has. Only the button, the text field and the switch have a
-// system look so far; every other component draws in Kvit's own look in any
-// look, with the system look's focus ring.
+// it always has. In a system look all text takes the system's font and type
+// ramp, and the button, the text field and the fields built on it, the switch,
+// the check box, the radio button, the select, the segmented control and the
+// menu, split and choice buttons are drawn as the system draws them; every
+// other component keeps Kvit's own shapes and colours, with the system
+// look's focus ring.
 type Look int
 
 const (
@@ -45,8 +51,9 @@ func (l Look) String() string {
 }
 
 // SystemLook is the look of the system the app runs on: Windows' on Windows
-// and the Mac's on a Mac. Linux has no look of its own yet, and keeps Kvit's
-// until the owner decides which it draws in.
+// and the Mac's on a Mac. Linux draws in Kvit's own look, by the owner's
+// decision (docs/system-look-plan.md, L-1): Linux desktops have no one
+// system look, and have neither Windows' fonts nor the Mac's.
 func SystemLook() Look {
 	switch runtime.GOOS {
 	case "windows":
@@ -84,33 +91,121 @@ type systemLook struct {
 
 // systemLook returns the system look's values, or false in Kvit's own look.
 func (u *UI) systemLook() (systemLook, bool) {
+	m, ok := u.lookMetrics()
+	if !ok {
+		return systemLook{}, false
+	}
 	t := u.Theme.Tokens()
 	resolved := u.Theme.ResolvedTheme()
+	c := tokens.WindowsColors(resolved, t)
+	if u.look == LookMac {
+		c = tokens.MacColors(resolved, t)
+	}
+	// The accent the desktop is set to, as the system fills a control with
+	// it in this theme (the owner's decision L-4). The high-contrast theme
+	// keeps its own colours.
+	if u.Appearance != nil && resolved != tokens.HighContrast {
+		if a := u.Appearance.Accent(); a.Known {
+			fill := a.Light
+			if resolved == tokens.Dark {
+				fill = a.Dark
+			}
+			c = c.WithAccent(palette.RGB8(fill.R, fill.G, fill.B), u.look == LookWindows)
+		}
+	}
+	return systemLook{ui: u, look: u.look, m: m, c: c, t: t}, true
+}
+
+// lookMetrics returns the system look's sizes, or false in Kvit's own look.
+// It is what text asks, which is drawn often, so it reads no colours.
+func (u *UI) lookMetrics() (tokens.LookMetrics, bool) {
 	switch u.look {
 	case LookWindows:
-		return systemLook{ui: u, look: LookWindows, m: tokens.WindowsMetrics(), c: tokens.WindowsColors(resolved, t), t: t}, true
+		return tokens.WindowsMetrics(), true
 	case LookMac:
-		return systemLook{ui: u, look: LookMac, m: tokens.MacMetrics(), c: tokens.MacColors(resolved, t), t: t}, true
+		return tokens.MacMetrics(), true
 	}
-	return systemLook{}, false
+	return tokens.LookMetrics{}, false
 }
 
 // px is a size of the look's, at the current interface size.
 func (s systemLook) px(v int) float32 { return float32(s.ui.Interface.Px(v)) }
 
-// family is the font a control's words are set in: the look's, unless the
-// reader chose the chrome's family, which stays their choice in any look.
-func (s systemLook) family() string {
-	if f := s.ui.Interface.FontFamily(); f != "" {
+// ChromeFamily is the font family the interface's text is set in: the one
+// the reader chose, which stays their choice in any look; otherwise the
+// system's font in a system look, and the desktop's own interface face ("")
+// in Kvit's own look.
+func (u *UI) ChromeFamily() string {
+	if f := u.Interface.FontFamily(); f != "" {
 		return f
 	}
-	return s.m.Family
+	if m, ok := u.lookMetrics(); ok {
+		return m.Family
+	}
+	return ""
 }
 
-// words is the style of a control's words in the look: its font, at its body
-// size.
-func (s systemLook) words(ink palette.Color) text.Style {
-	return text.Style{Family: s.family(), Size: s.px(s.m.Text), Weight: text.Regular, Color: TextColor(ink)}
+// familyFor is the family the interface's text is set in at a weight,
+// upright or italic: ChromeFamily, except that in a look whose font is a
+// variable font drawn only at its default instance, regular and upright
+// (the Windows look's Segoe UI Variable), text in any other weight or in
+// italic takes the look's StaticFamily. A family the reader chose is theirs
+// at every weight.
+func (u *UI) familyFor(weight int, italic bool) string {
+	if u.Interface.FontFamily() == "" {
+		if m, ok := u.lookMetrics(); ok && m.StaticFamily != "" && (italic || (weight != 0 && weight != text.Regular)) {
+			return m.StaticFamily
+		}
+	}
+	return u.ChromeFamily()
+}
+
+// lookType is a type role's text style in a system look's ramp.
+func lookType(m tokens.LookMetrics, r TypeRole) tokens.LookType {
+	switch r {
+	case RoleCaption:
+		return m.Type.Caption
+	case RoleSmall:
+		return m.Type.Small
+	case RoleStrong:
+		return m.Type.Strong
+	case RoleTitle:
+		return m.Type.Title
+	case RoleHeadline:
+		return m.Type.Headline
+	case RoleDisplay:
+		return m.Type.Display
+	}
+	return m.Type.Body
+}
+
+// Type is the style of a run of the interface's text in a type role, in a
+// weight and a colour. In Kvit's own look it is the role's size in the
+// chrome's family, as Chrome gives it. In a system look it is the system's
+// text style for the role (docs/system-look-plan.md has the table): the
+// system's font and size, and a weight no lighter than the style's own, so
+// the strong role, which a system sets at the body's size, is still told
+// from the body by its weight. It is no heavier than the look's heaviest
+// weight either: Windows' type ramp has no bold, so bold is semibold there.
+func (u *UI) Type(r TypeRole, weight int, color palette.Color) text.Style {
+	m, ok := u.lookMetrics()
+	if !ok {
+		return u.Chrome(u.Size(r), weight, color)
+	}
+	lt := lookType(m, r)
+	return u.Chrome(u.Interface.Px(lt.Size), min(max(weight, lt.Weight), m.Type.MaxWeight), color)
+}
+
+// InterfaceSizeShown is the interface size as the reader is shown it: in
+// pixels in Kvit's own look ("12", "px"), where it is the body text's size,
+// and in a system look as a percentage of the system's own sizes ("100",
+// "%"), where the body text is the system's size at 12 and so no longer the
+// interface size (docs/system-look-plan.md, L-6).
+func (u *UI) InterfaceSizeShown(size int) (number, unit string) {
+	if u.look == LookKvit {
+		return strconv.Itoa(size), "px"
+	}
+	return strconv.Itoa(int(math.Round(float64(size) * 100 / tokens.DefaultInterfaceSize))), "%"
 }
 
 // solid is the colour a tint makes over the window's ground, for words and
@@ -118,13 +213,9 @@ func (s systemLook) words(ink palette.Color) text.Style {
 func (s systemLook) solid(t tokens.Tint) palette.Color { return t.Over(s.t.WindowBackground) }
 
 // controlWords is the style of the words on a button or a switch, and of what
-// is typed in a field: the body role in the chrome's family in Kvit's own
-// look, and the look's font and size in a system look.
+// is typed in a field: the body role, in the look's font and size.
 func (u *UI) controlWords(ink palette.Color) text.Style {
-	if s, ok := u.systemLook(); ok {
-		return s.words(ink)
-	}
-	return u.Chrome(u.Size(RoleBody), text.Regular, ink)
+	return u.Type(RoleBody, text.Regular, ink)
 }
 
 // controlHeight is the height of a button and a text field in the look.
@@ -220,4 +311,184 @@ func (p painter) outlineTint(r geom.Rect, radius, width float32, t tokens.Tint) 
 	paint.SetStrokeWidth(width)
 	inner := max(0, radius-width/2)
 	p.gc.DrawRoundedRect(r.Inset(geom.NewUniformInsets(width/2)), geom.NewSize(inner, inner), paint)
+}
+
+// boxTints are the ground, outline and mark of a check box or a radio
+// button in a state, as the system draws them: the accent and the colour of
+// words on it while ticked or chosen, the box's own colours while not.
+// WinUI outlines a ticked box in its fill, which is drawn here as no
+// outline. The mark of a box that is not on is the dot Windows shows in a
+// radio button while it is pressed.
+func (s systemLook) boxTints(st boxState) (fill, stroke, mark tokens.Tint) {
+	c := s.c
+	on := st.on || st.partial
+	switch {
+	case on && !st.enabled:
+		return c.BoxOnDisabled, c.BoxStrokeDisabled, c.MarkOnDisabled
+	case on && st.pressed:
+		return c.AccentPressed, tokens.Tint{}, c.OnAccentPressed
+	case on && st.hovered:
+		return c.AccentHover, tokens.Tint{}, c.OnAccent
+	case on:
+		return c.Accent, tokens.Tint{}, c.OnAccent
+	case !st.enabled:
+		return c.BoxOffDisabled, c.BoxStrokeDisabled, tokens.Tint{}
+	case st.pressed:
+		return c.BoxOffPressed, c.BoxStrokePressed, c.OnAccent
+	case st.hovered:
+		return c.BoxOffHover, c.BoxStroke, tokens.Tint{}
+	}
+	return c.BoxOff, c.BoxStroke, tokens.Tint{}
+}
+
+// drawBox draws the ground and outline of a check box or radio button in r,
+// with the look's shadow a hairline under it, fainter while it cannot be
+// pressed.
+func (s systemLook) drawBox(p painter, r geom.Rect, radius float32, fill, stroke tokens.Tint, enabled bool) {
+	hairline := float32(s.ui.Interface.Hairline())
+	if shadow := s.c.Shadow; shadow.Shown() {
+		if !enabled {
+			shadow = shadow.At(0.5)
+		}
+		below := r
+		below.Y += hairline
+		p.roundTint(below, radius, shadow.Color, float32(shadow.Share))
+	}
+	if fill.Shown() {
+		p.roundTint(r, radius, fill.Color, float32(fill.Share))
+	}
+	if stroke.Shown() {
+		p.outlineTint(r, radius, hairline, stroke)
+	}
+}
+
+// drawCheckBox draws the system's check box in r: ticked or dashed in the
+// colour of words on the accent while on.
+func (s systemLook) drawCheckBox(p painter, r geom.Rect, st boxState) {
+	fill, stroke, mark := s.boxTints(st)
+	s.drawBox(p, r, s.px(s.m.CheckRadius), fill, stroke, st.enabled)
+	if !(st.on || st.partial) || !mark.Shown() {
+		return
+	}
+	symbol := "check"
+	if st.partial {
+		symbol = "minus"
+	}
+	if g, ok := icons.Glyph(symbol); ok {
+		// A glyph is drawn in one colour: the mark's tint over the fill.
+		ink := mark.Over(fill.Over(s.t.WindowBackground))
+		drawGlyph(p.gc, s.ui, g, s.px(s.m.CheckGlyph), ink, r)
+	}
+}
+
+// drawRadio draws the system's radio button in r: a circle, filled with the
+// accent and holding a dot while chosen. Windows grows the dot under the
+// pointer and shrinks it while pressed, and shows a dot in a radio button
+// that is not chosen while it is pressed.
+func (s systemLook) drawRadio(p painter, r geom.Rect, st boxState) {
+	fill, stroke, mark := s.boxTints(st)
+	s.drawBox(p, r, r.Width/2, fill, stroke, st.enabled)
+	m := s.m
+	dot := 0
+	switch {
+	case st.on && st.enabled && st.pressed:
+		dot = m.DotPressed
+	case st.on && st.enabled && st.hovered:
+		dot = m.DotHover
+	case st.on:
+		dot = m.Dot
+	case st.enabled && st.pressed:
+		dot = m.PressDot
+	}
+	if dot == 0 || !mark.Shown() {
+		return
+	}
+	d := s.px(dot)
+	k := geom.NewRect(r.X+(r.Width-d)/2, r.Y+(r.Height-d)/2, d, d)
+	p.roundTint(k, d/2, mark.Color, float32(mark.Share))
+}
+
+// aroundWords is the box a focus ring goes round where it takes in a check
+// box's or radio button's words, as Windows draws it: from the box's
+// leading edge to the words' end, each side reaching the look's
+// CheckRingSide further, over the control's whole height (row).
+func (s systemLook) aroundWords(box geom.Rect, end float32, row geom.Rect) geom.Rect {
+	side := s.px(s.m.CheckRingSide)
+	return geom.NewRect(box.X-side, row.Y, end-box.X+2*side, row.Height)
+}
+
+// drawFieldButton draws a button inside a text field's end in a system look,
+// such as the clear button, in r, the part of the field it takes. Windows
+// draws the symbol over a ground that shows under the pointer and while
+// pressed, kept FieldButtonInset from the field's top and bottom, and from
+// its end where end is set. The Mac draws a round button: a circle in a
+// faint text colour with the symbol in the window's colour on it.
+func (s systemLook) drawFieldButton(p painter, r geom.Rect, symbol string, hovered, pressed, end bool) {
+	t := s.t
+	g, ok := icons.Glyph(symbol)
+	if !ok {
+		return
+	}
+	if s.m.ClearCircle > 0 {
+		d := s.px(s.m.ClearCircle)
+		circle := geom.NewRect(r.X+(r.Width-d)/2, r.Y+(r.Height-d)/2, d, d)
+		ground := t.TextFaint
+		if pressed {
+			ground = t.TextMuted
+		}
+		p.round(circle, d/2, ground)
+		drawGlyph(p.gc, s.ui, g, s.px(s.m.ClearCircleGlyph), t.WindowBackground, circle)
+		return
+	}
+	inset := s.px(s.m.FieldButtonInset)
+	ground := r.Inset(geom.Insets{Top: inset, Bottom: inset})
+	if end {
+		ground.Width -= inset
+	}
+	var fill tokens.Tint
+	switch {
+	case pressed:
+		fill = s.c.SubtlePressed
+	case hovered:
+		fill = s.c.SubtleHover
+	}
+	if fill.Shown() {
+		p.roundTint(ground, s.px(s.m.Radius), fill.Color, float32(fill.Share))
+	}
+	ink := t.TextSecondary
+	if pressed {
+		ink = t.TextMuted
+	}
+	drawGlyph(p.gc, s.ui, g, s.px(s.m.FieldGlyph), ink, ground)
+}
+
+// fieldButton draws an icon button inside a field in a system look, and as
+// it draws itself in Kvit's own look.
+func (u *UI) fieldButton(b *IconButton, end bool) {
+	own := b.DrawCallback
+	b.DrawCallback = func(gc *unison.Canvas, dirty geom.Rect) {
+		if s, ok := u.systemLook(); ok {
+			s.drawFieldButton(painterFor(gc, u), b.ContentRect(false), b.Symbol, b.hovered, b.pressed, end)
+			return
+		}
+		own(gc, dirty)
+	}
+}
+
+// controlFace is the face of a control drawn as an ordinary button is, in a
+// state: the control fill with the outline, Windows' darker edge and the
+// Mac's shadow at rest and under the pointer, and a plain outline while
+// pressed or disabled. A select, and a segmented control's chosen segment,
+// are drawn so.
+func (s systemLook) controlFace(enabled, pressed, hovered bool) face {
+	c := s.c
+	switch {
+	case !enabled:
+		return face{fill: c.FillDisabled, stroke: c.Stroke}
+	case pressed:
+		return face{fill: c.FillPressed, stroke: c.Stroke, shadow: c.Shadow}
+	case hovered:
+		return face{fill: c.FillHover, stroke: c.Stroke, edge: c.StrokeEdge, edgeTop: c.EdgeTop, shadow: c.Shadow}
+	}
+	return face{fill: c.Fill, stroke: c.Stroke, edge: c.StrokeEdge, edgeTop: c.EdgeTop, shadow: c.Shadow}
 }

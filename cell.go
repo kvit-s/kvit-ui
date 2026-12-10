@@ -220,7 +220,7 @@ func (s *cellStamps) cellText(kind CellKind, v CellValue, look cellLook, width f
 	case look.selected:
 		ink = t.TextPrimary
 	}
-	st := ui.Chrome(ui.Size(RoleBody), text.Regular, ink)
+	st := ui.Type(RoleBody, text.Regular, ink)
 	st.Tabular = kind == CellDate
 	return ui.Fonts.Layout([]text.Span{{Text: v.shown(), Style: st}}, text.Options{MaxWidth: width, Elide: width > 0})
 }

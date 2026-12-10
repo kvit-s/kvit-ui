@@ -84,7 +84,7 @@ func (i *Icon) drawUnknown(gc *unison.Canvas, b geom.Rect, s float32) {
 	m := i.ui.Interface
 	box := geom.NewRect(b.X+(b.Width-s)/2, b.Y+(b.Height-s)/2, s, s)
 	painterFor(gc, i.ui).outline(box, 0, float32(m.Hairline()), t.Danger)
-	l := i.ui.Fonts.Layout([]text.Span{{Text: "?", Style: text.Style{Family: m.FontFamily(), Size: s * 0.7, Color: TextColor(t.Danger)}}}, text.Options{})
+	l := i.ui.Fonts.Layout([]text.Span{{Text: "?", Style: text.Style{Family: i.ui.ChromeFamily(), Size: s * 0.7, Color: TextColor(t.Danger)}}}, text.Options{})
 	w, h := l.Size()
 	l.Draw(gc, box.X+(box.Width-w)/2, box.Y+(box.Height-h)/2)
 }

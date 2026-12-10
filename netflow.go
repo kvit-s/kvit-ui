@@ -130,7 +130,7 @@ func (n *NetFlow) key(width float32) ([]keyPart, float32) {
 		if p.words == "" {
 			continue
 		}
-		l := ui.Fonts.Layout([]text.Span{{Text: p.words, Style: ui.Chrome(ui.Size(RoleCaption), text.Regular, ui.Theme.Tokens().TextMuted)}}, text.Options{})
+		l := ui.Fonts.Layout([]text.Span{{Text: p.words, Style: ui.Type(RoleCaption, text.Regular, ui.Theme.Tokens().TextMuted)}}, text.Options{})
 		parts = append(parts, keyPart{words: l, ink: p.ink, line: p.line})
 	}
 	if len(parts) == 0 {
@@ -157,7 +157,7 @@ func (n *NetFlow) key(width float32) ([]keyPart, float32) {
 
 func (n *NetFlow) captionHeight() float32 {
 	ui := n.ui
-	_, h := ui.Fonts.Layout([]text.Span{{Text: "0", Style: ui.Chrome(ui.Size(RoleCaption), text.Regular, ui.Theme.Tokens().TextFaint)}}, text.Options{}).Size()
+	_, h := ui.Fonts.Layout([]text.Span{{Text: "0", Style: ui.Type(RoleCaption, text.Regular, ui.Theme.Tokens().TextFaint)}}, text.Options{}).Size()
 	return h
 }
 
@@ -259,7 +259,7 @@ func (n *NetFlow) draw(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	// The names, at whatever spacing the longest fits in.
-	st := ui.Chrome(ui.Size(RoleCaption), text.Regular, t.TextFaint)
+	st := ui.Type(RoleCaption, text.Regular, t.TextFaint)
 	longest := float32(0)
 	for _, name := range n.Periods {
 		w, _ := ui.Fonts.Layout([]text.Span{{Text: name, Style: st}}, text.Options{}).Size()

@@ -114,7 +114,7 @@ func (c *ChipButton) label(width float32) *text.Layout {
 	if c.chosen() || c.Current {
 		weight = text.Bold
 	}
-	return ui.Fonts.Layout([]text.Span{{Text: c.Text, Style: ui.Chrome(ui.Size(RoleCaption), weight, c.ink(tk))}},
+	return ui.Fonts.Layout([]text.Span{{Text: c.Text, Style: ui.Type(RoleCaption, weight, c.ink(tk))}},
 		text.Options{MaxWidth: width, Elide: width > 0})
 }
 
@@ -124,7 +124,7 @@ func (c *ChipButton) symbols() float32 {
 	var w float32
 	for _, s := range []string{c.Symbol, c.TrailingSymbol} {
 		if s != "" {
-			w += float32(m.Caption() + m.SpaceSnug())
+			w += float32(c.ui.Size(RoleCaption) + m.SpaceSnug())
 		}
 	}
 	return w
@@ -199,7 +199,7 @@ func (c *ChipButton) draw(gc *unison.Canvas, _ geom.Rect) {
 		}
 		p.outline(r, radius, float32(m.Hairline()), edge)
 	}
-	pad, gap, s := float32(m.SpaceNear()), float32(m.SpaceSnug()), float32(m.Caption())
+	pad, gap, s := float32(m.SpaceNear()), float32(m.SpaceSnug()), float32(ui.Size(RoleCaption))
 	room := r.Width - 2*pad - c.symbols()
 	l := c.label(room)
 	lw, lh := l.Size()

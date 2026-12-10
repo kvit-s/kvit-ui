@@ -71,12 +71,11 @@ func NewTypeAhead(ui *UI, label string, allowNew bool, source ...Suggestion) *Ty
 	a.initField(ui, false)
 	a.Label = label
 	a.list = newTypeAheadList(a)
-	near := func() float32 { return float32(ui.Interface.SpaceNear()) }
 	a.padRight = func() float32 {
 		if a.trailing != nil {
 			return preferred(a.trailing).Width
 		}
-		return near()
+		return a.endPadding()
 	}
 	a.place = func(box geom.Rect) {
 		if a.trailing != nil {
@@ -388,7 +387,7 @@ func (l *typeAheadList) draw(gc *unison.Canvas, _ geom.Rect) {
 		case i == l.hovered:
 			p.fill(box, t.HoverTint)
 		}
-		lay := ui.Fonts.Layout([]text.Span{{Text: s.words(), Style: ui.Chrome(ui.Size(RoleBody), text.Regular, t.TextPrimary)}},
+		lay := ui.Fonts.Layout([]text.Span{{Text: s.words(), Style: ui.Type(RoleBody, text.Regular, t.TextPrimary)}},
 			text.Options{MaxWidth: max(1, box.Width-2*near), Elide: true})
 		_, h := lay.Size()
 		lay.Draw(gc, box.X+near, box.Y+(rowH-h)/2)
@@ -405,7 +404,7 @@ func (l *typeAheadList) draw(gc *unison.Canvas, _ geom.Rect) {
 		if g, ok := icons.Glyph("plus"); ok {
 			drawGlyph(gc, ui, g, s, t.Accent, geom.NewRect(box.X+near, box.Y+(rowH-s)/2, s, s))
 		}
-		lay := ui.Fonts.Layout([]text.Span{{Text: "Create \"" + strings.TrimSpace(a.Text()) + "\"", Style: ui.Chrome(ui.Size(RoleBody), text.Regular, t.Accent)}},
+		lay := ui.Fonts.Layout([]text.Span{{Text: "Create \"" + strings.TrimSpace(a.Text()) + "\"", Style: ui.Type(RoleBody, text.Regular, t.Accent)}},
 			text.Options{MaxWidth: max(1, box.Width-3*near-s), Elide: true})
 		_, h := lay.Size()
 		lay.Draw(gc, box.X+2*near+s, box.Y+(rowH-h)/2)

@@ -117,6 +117,12 @@ func NewSelect(ui *UI, label string, options ...Option) *Select {
 		}
 		return ""
 	}
+	s.ringRadius = func() float32 {
+		if l, ok := ui.systemLook(); ok {
+			return l.px(l.m.Radius)
+		}
+		return float32(ui.Interface.RadiusControl())
+	}
 	s.SetSizer(s.sizes)
 	s.DrawCallback = s.draw
 	return s
@@ -138,6 +144,8 @@ func (s *Select) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 		return geom.NewSize(min(float32(m.Px(60)), pref), h), geom.NewSize(pref, h), geom.NewSize(unison.DefaultMaxSize, h)
 	}
 	if !s.Compact {
+		// As tall as a button, which in a system look is the system's.
+		h = s.ui.controlHeight()
 		return geom.NewSize(float32(m.Px(60)), h), geom.NewSize(float32(m.Px(180)), h), geom.NewSize(unison.DefaultMaxSize, h)
 	}
 	w, _ := s.compactContent()
@@ -227,6 +235,10 @@ func (s *Select) draw(gc *unison.Canvas, _ geom.Rect) {
 		s.drawCompact(gc)
 		return
 	}
+	if l, ok := s.ui.systemLook(); ok {
+		s.drawLook(gc, l)
+		return
+	}
 	ui, t, m := s.ui, s.ui.Theme.Tokens(), s.ui.Interface
 	p := painterFor(gc, ui)
 	r := s.ContentRect(false)
@@ -249,10 +261,54 @@ func (s *Select) draw(gc *unison.Canvas, _ geom.Rect) {
 		drawGlyph(gc, ui, g, c, t.TextMuted, geom.NewRect(r.Right()-near-c, r.Y+(r.Height-c)/2, c, c))
 	}
 	room := r.Width - near - c - float32(m.SpaceLoose()) - near
-	l := ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: ui.Chrome(ui.Size(RoleBody), text.Regular, ink)}},
+	l := ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: ui.Type(RoleBody, text.Regular, ink)}},
 		text.Options{MaxWidth: max(0, room), Elide: true})
 	_, h := l.Size()
 	l.Draw(gc, r.X+near, r.Y+(r.Height-h)/2)
+}
+
+// drawLook draws the select in a system look, as the system draws its own:
+// on Windows a combo box, drawn as a button is, with the chosen option's
+// words at its start and a down-arrow at its end; on the Mac a pop-up
+// button, whose up-and-down arrows sit in a box of the accent at its end.
+func (s *Select) drawLook(gc *unison.Canvas, l systemLook) {
+	ui, t, m := s.ui, l.t, l.m
+	p := painterFor(gc, ui)
+	r := s.ContentRect(false)
+	radius := l.px(m.Radius)
+	enabled := s.Enabled()
+	l.drawFace(p, r, radius, l.controlFace(enabled, s.pressed, s.hovered))
+	bezel := l.bezel(r)
+	ink, mark := t.TextPrimary, t.TextSecondary
+	switch {
+	case !enabled:
+		ink, mark = t.TextDisabled, t.TextDisabled
+	case s.pressed && l.look == LookWindows:
+		ink = t.TextSecondary
+	}
+	arrow := l.px(m.SelectArrow)
+	symbol := "chevron-down"
+	at := geom.NewRect(bezel.Right()-l.px(m.SelectArrowEnd)-arrow, bezel.Y+(bezel.Height-arrow)/2, arrow, arrow)
+	if m.SelectBoxInset > 0 {
+		in := l.px(m.SelectBoxInset)
+		side := bezel.Height - 2*in
+		box := geom.NewRect(bezel.Right()-in-side, bezel.Y+in, side, side)
+		fill, on := l.c.Accent, l.c.OnAccent
+		if !enabled {
+			fill, on = l.c.AccentDisabled, l.c.OnAccentDisabled
+		}
+		p.roundTint(box, max(0, radius-in), fill.Color, float32(fill.Share))
+		symbol, mark, at = "caret-up-down", on.Over(fill.Over(t.WindowBackground)), box
+	}
+	if g, ok := icons.Glyph(symbol); ok {
+		drawGlyph(gc, ui, g, arrow, mark, at)
+	}
+	x := bezel.X + l.px(m.SelectPadding)
+	room := at.X - l.px(m.SelectPadding) - x
+	words := ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: ui.controlWords(ink)}},
+		text.Options{MaxWidth: max(1, room), Elide: true})
+	_, h := words.Size()
+	words.Draw(gc, x, bezel.Y+(bezel.Height-h)/2)
 }
 
 // compactContent is the width and height of the compact form's symbol and
@@ -263,7 +319,7 @@ func (s *Select) compactContent() (width, height float32) {
 	if !s.Enabled() {
 		ink = s.ui.Theme.Tokens().TextDisabled
 	}
-	l := s.ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: s.ui.Chrome(s.ui.Size(RoleBody), text.Regular, ink)}},
+	l := s.ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: s.ui.Type(RoleBody, text.Regular, ink)}},
 		text.Options{})
 	width, height = l.Size()
 	if s.Symbol != "" {
@@ -311,7 +367,7 @@ func (s *Select) drawCompact(gc *unison.Canvas) {
 		}
 		x += c + float32(m.SpaceNear())
 	}
-	l := ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: ui.Chrome(ui.Size(RoleBody), text.Regular, ink)}},
+	l := ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: ui.Type(RoleBody, text.Regular, ink)}},
 		text.Options{})
 	_, h := l.Size()
 	l.Draw(gc, x, r.Y+(r.Height-h)/2)
@@ -327,7 +383,7 @@ func (s *Select) plainRoom() (before, gap, arrow, after float32) {
 
 // plainLayout is words as the plain form draws them.
 func (s *Select) plainLayout(words string, ink palette.Color, opt text.Options) *text.Layout {
-	return s.ui.Fonts.Layout([]text.Span{{Text: words, Style: s.ui.Chrome(s.ui.Size(RoleBody), text.Regular, ink)}}, opt)
+	return s.ui.Fonts.Layout([]text.Span{{Text: words, Style: s.ui.Type(RoleBody, text.Regular, ink)}}, opt)
 }
 
 // plainWidth is the plain form's preferred width: the widest option's words,
@@ -400,7 +456,7 @@ func (s *Select) widestWords(layout func(words string) *text.Layout) float32 {
 func (s *Select) valueLayout(words string) *text.Layout {
 	ui := s.ui
 	ink := s.fusedTo.foreground(ui.Theme.Tokens())
-	return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Chrome(ui.Size(RoleBody), text.Regular, ink)}}, text.Options{})
+	return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Type(RoleBody, text.Regular, ink)}}, text.Options{})
 }
 
 // fusedRoom is the fused form's room around its words: the padding before
@@ -409,7 +465,7 @@ func (s *Select) valueLayout(words string) *text.Layout {
 // arrow only marks the part as a list and the value is what the part says.
 func (s *Select) fusedRoom() (before, gap, arrow, after float32) {
 	m := s.ui.Interface
-	return float32(m.Space()), float32(m.SpaceSnug()), float32(fusedArrow.Of(s.ui)), float32(m.SpaceSnug())
+	return float32(m.Space()), float32(m.SpaceSnug()), s.fusedTo.fusedArrowSize(), float32(m.SpaceSnug())
 }
 
 // fusedWidth is the fused form's width: the widest option's words, so the
@@ -428,13 +484,17 @@ func (s *Select) drawFused(gc *unison.Canvas) {
 	b := s.fusedTo
 	r := s.ContentRect(false)
 	b.drawFusedPart(gc, r, s.pressed, s.hovered)
+	if l, ok := s.ui.systemLook(); ok {
+		// Above the shadow, in a look that draws one.
+		r = l.bezel(r)
+	}
 	before, gap, arrow, after := s.fusedRoom()
 	l := s.valueLayout(s.shown())
 	w, h := l.Size()
 	room := r.Width - before - gap - arrow - after
 	l.Draw(gc, r.X+before+max(0, room-w)/2, r.Y+(r.Height-h)/2)
 	if g, ok := icons.Glyph("chevron-down"); ok {
-		drawGlyph(gc, s.ui, g, arrow, b.foreground(s.ui.Theme.Tokens()), geom.NewRect(r.Right()-after-arrow, r.Y+(r.Height-arrow)/2, arrow, arrow))
+		drawGlyph(gc, s.ui, g, arrow, b.arrowInk(), geom.NewRect(r.Right()-after-arrow, r.Y+(r.Height-arrow)/2, arrow, arrow))
 	}
 }
 

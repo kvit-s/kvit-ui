@@ -810,7 +810,7 @@ func (h *tableHeader) draw(gc *unison.Canvas, _ geom.Rect) {
 				ink = tk.TextPrimary
 			}
 			x := b.X + float32(m.SpaceNear())
-			l := ui.Fonts.Layout([]text.Span{{Text: ui.CommandCase(col.Title), Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, ink)}},
+			l := ui.Fonts.Layout([]text.Span{{Text: ui.CommandCase(col.Title), Style: ui.Type(RoleSmall, text.Regular, ink)}},
 				text.Options{MaxWidth: max(1, right-float32(m.SpaceTight())-x), Elide: true})
 			_, lh := l.Size()
 			l.Draw(gc, x, b.Y+(b.Height-lh)/2)

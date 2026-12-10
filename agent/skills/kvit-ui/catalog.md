@@ -2166,6 +2166,7 @@ func chipButtonExplanation(ui *kvitui.UI) unison.Paneler {
 A number with a minus and a plus beside it, for a small range a reader adjusts by one or two. The range comes from whatever owns it rather than being repeated at the call site.
 
 ```go
+func NewInterfaceSizeStepper(ui *UI) *Stepper
 func NewStepper(ui *UI, label string, from, to int) *Stepper
 ```
 
@@ -2179,6 +2180,7 @@ func NewStepper(ui *UI, label string, from, to int) *Stepper
 | `Step` | `int` | From and To are the ends of the range; Step is how far a press moves. |
 | `OnChange` | `func(value int)` | OnChange runs after a press changes the value, with the new value. |
 | `Follow` | `func() int` | Follow, when set, gives the value from whatever owns it, read before every layout, so the stepper shows the owner's value when it changes elsewhere. |
+| `Shown` | `func(value int) (number, unit string)` | Shown, when set, gives the number and the unit shown for a value, in place of the value and Unit, read before every layout: the interface size is shown as a percentage in a system look. |
 
 *The interface-size row, pointed at the right setting*
 

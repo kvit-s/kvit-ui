@@ -73,9 +73,10 @@ type Options struct {
 	FontCacheDir string
 	// IgnoreDesktop leaves the desktop's appearance and locale out, so
 	// "system" is light, motion is on, numbers are written as under the C
-	// locale, with no digit grouping, and the form is the Windows form on
-	// every system. Screenshots and tests want the same result on every
-	// machine.
+	// locale, with no digit grouping, the form is the Windows form on
+	// every system, and a system look keeps the system's default blue
+	// rather than the desktop's accent. Screenshots and tests want the same
+	// result on every machine.
 	IgnoreDesktop bool
 }
 
@@ -113,6 +114,7 @@ func New(opt Options) (*UI, error) {
 	}
 	if opt.IgnoreDesktop {
 		u.Appearance.Set(false, false, false)
+		u.Appearance.SetAccent(platform.Accent{})
 		u.Locale = language.Und
 		u.form = FormWindows
 	} else {
@@ -245,10 +247,14 @@ func TextColor(c palette.Color) text.Color {
 	return text.Color{R: r, G: g, B: b, A: opaque}
 }
 
-// Chrome is the text style of one of the interface's type roles, at the
-// current interface size, in the chrome's family and the given colour.
+// Chrome is the style of the interface's text at a size in pixels, in the
+// chrome's family, a weight and a colour. Text in one of the type roles
+// takes Type, which gives the role's size and, in a system look, the
+// system's weights. In a look whose font is drawn only at its regular
+// weight, a heavier weight takes the look's other family (familyFor), so
+// bold is drawn bold.
 func (u *UI) Chrome(size int, weight int, color palette.Color) text.Style {
-	return text.Style{Family: u.Interface.FontFamily(), Size: float32(size), Weight: weight, Color: TextColor(color)}
+	return text.Style{Family: u.familyFor(weight, false), Size: float32(size), Weight: weight, Color: TextColor(color)}
 }
 
 // Mono is the chrome's fixed-pitch style for identifiers.

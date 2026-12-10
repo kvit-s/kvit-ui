@@ -203,7 +203,7 @@ func (h *SectionHeading) nameStyle() text.Style {
 	if h.Strong {
 		weight = text.Bold
 	}
-	return h.ui.Chrome(h.ui.Size(RoleSmall), weight, h.ui.Theme.Tokens().TextPrimary)
+	return h.ui.Type(RoleSmall, weight, h.ui.Theme.Tokens().TextPrimary)
 }
 
 // texts are the name, the written count, the kind and the count phrase, at
@@ -211,7 +211,7 @@ func (h *SectionHeading) nameStyle() text.Style {
 func (h *SectionHeading) texts() (name, countText, kind, count *text.Layout) {
 	ui := h.ui
 	span := func(s string, ink Ink, tabular bool) text.Span {
-		st := ui.Chrome(ui.Size(RoleSmall), text.Regular, ink.Of(ui))
+		st := ui.Type(RoleSmall, text.Regular, ink.Of(ui))
 		st.Tabular = tabular
 		return text.Span{Text: s, Style: st}
 	}
@@ -361,7 +361,7 @@ func (h *SectionHeading) draw(gc *unison.Canvas, _ geom.Rect) {
 		put(countText, at.countText)
 	}
 	if h.Kind != "" && at.kind.Width > 0 {
-		st := ui.Chrome(ui.Size(RoleSmall), text.Regular, t.TextMuted)
+		st := ui.Type(RoleSmall, text.Regular, t.TextMuted)
 		put(ui.Fonts.Layout([]text.Span{{Text: h.Kind, Style: st}}, text.Options{MaxWidth: at.kind.Width, Elide: true}), at.kind)
 	}
 	if h.CountPhrase() != "" {

@@ -176,7 +176,7 @@ func (c *ConfirmInPlace) draw(gc *unison.Canvas, _ geom.Rect) {
 	if c.undo.Hidden {
 		right = c.close.FrameRect().X
 	}
-	l := ui.Fonts.Layout([]text.Span{{Text: c.sentence(), Style: ui.Chrome(ui.Size(RoleBody), text.Regular, t.TextPrimary)}},
+	l := ui.Fonts.Layout([]text.Span{{Text: c.sentence(), Style: ui.Type(RoleBody, text.Regular, t.TextPrimary)}},
 		text.Options{MaxWidth: max(1, right-float32(m.Space())-x), Elide: true})
 	_, h := l.Size()
 	l.Draw(gc, x, r.Y+(full-h)/2)

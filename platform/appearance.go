@@ -1,5 +1,5 @@
 // Package platform reports what the desktop says about appearance: dark or
-// light, high contrast, and reduced motion. Each answer is false where the
+// light, high contrast, reduced motion, and the accent colour. Each answer is false where the
 // desktop gives none, which is the safe direction: a person who has turned
 // neither on sees no change, and the application's own settings stay in
 // charge. Nothing here is ever written back to the desktop.
@@ -22,6 +22,7 @@ type Appearance struct {
 	high      bool
 	reduced   bool
 	available bool
+	accent    Accent
 	listeners []func()
 }
 
@@ -29,7 +30,35 @@ type Appearance struct {
 func NewAppearance() *Appearance {
 	a := &Appearance{}
 	a.dark, a.high, a.reduced, a.available = readPlatform()
+	a.accent = readAccent()
 	return a
+}
+
+// Accent is the accent colour the desktop is set to, which a system look
+// fills its controls with.
+func (a *Appearance) Accent() Accent { a.mu.Lock(); defer a.mu.Unlock(); return a.accent }
+
+// SetAccent forces the accent colour, for tests and for drawing pictures
+// that do not depend on the machine they are drawn on: Accent{} is the
+// system's default blue.
+func (a *Appearance) SetAccent(accent Accent) {
+	a.mu.Lock()
+	changed := accent != a.accent
+	a.accent = accent
+	fns := append([]func(){}, a.listeners...)
+	a.mu.Unlock()
+	if changed {
+		notify(fns)
+	}
+}
+
+// notify calls the listeners that are still connected.
+func notify(fns []func()) {
+	for _, fn := range fns {
+		if fn != nil {
+			fn()
+		}
+	}
 }
 
 // DarkMode reports whether the desktop prefers dark.
@@ -64,22 +93,20 @@ func (a *Appearance) OnChanged(fn func()) (disconnect func()) {
 // and when a settings dialog opens.
 func (a *Appearance) Refresh() {
 	dark, high, reduced, available := readPlatform()
+	accent := readAccent()
 	a.mu.Lock()
-	changed := dark != a.dark || high != a.high || reduced != a.reduced
-	a.dark, a.high, a.reduced, a.available = dark, high, reduced, available
+	changed := dark != a.dark || high != a.high || reduced != a.reduced || accent != a.accent
+	a.dark, a.high, a.reduced, a.available, a.accent = dark, high, reduced, available, accent
 	fns := append([]func(){}, a.listeners...)
 	a.mu.Unlock()
 	if changed {
-		for _, fn := range fns {
-			if fn != nil {
-				fn()
-			}
-		}
+		notify(fns)
 	}
 }
 
-// Set forces all three answers, for tests: no machine running them has high
-// contrast turned on, and what matters is on this side of the platform.
+// Set forces the three answers about dark mode, high contrast and motion, for
+// tests: no machine running them has high contrast turned on, and what
+// matters is on this side of the platform.
 func (a *Appearance) Set(dark, highContrast, reducedMotion bool) {
 	a.mu.Lock()
 	changed := dark != a.dark || highContrast != a.high || reducedMotion != a.reduced

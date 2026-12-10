@@ -36,7 +36,7 @@ func InkCategorical(i int) Ink {
 // Caption is words in the caption role in a colour, as spans for the text
 // layer, for drawing text over a chart.
 func Caption(ui *UI, words string, ink Ink) []text.Span {
-	return []text.Span{{Text: words, Style: ui.Chrome(ui.Size(RoleCaption), text.Regular, ink.Of(ui))}}
+	return []text.Span{{Text: words, Style: ui.Type(RoleCaption, text.Regular, ink.Of(ui))}}
 }
 
 // NoOptions lays text out on one line at its natural width.
@@ -362,7 +362,7 @@ func (d *Distribution) draw(gc *unison.Canvas, _ geom.Rect) {
 	p := painterFor(gc, ui)
 	r := d.ContentRect(false)
 	if !d.Measured {
-		l := ui.Fonts.Layout([]text.Span{{Text: "—", Style: ui.Chrome(ui.Size(RoleCaption), text.Regular, t.TextFaint)}}, text.Options{})
+		l := ui.Fonts.Layout([]text.Span{{Text: "—", Style: ui.Type(RoleCaption, text.Regular, t.TextFaint)}}, text.Options{})
 		w, h := l.Size()
 		l.Draw(gc, r.X+(r.Width-w)/2, r.Y+(r.Height-h)/2)
 		return
@@ -562,9 +562,9 @@ func (l deltaLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, m
 	_, fp, _ := l.d.figure.Sizes(geom.Size{})
 	w := fp.Width
 	if l.d.arrowShown() {
-		w += float32(m.Caption() + m.SpaceSnug())
+		w += float32(l.d.ui.Size(RoleCaption) + m.SpaceSnug())
 	}
-	size := geom.NewSize(w, max(fp.Height, float32(m.Caption())))
+	size := geom.NewSize(w, max(fp.Height, float32(l.d.ui.Size(RoleCaption))))
 	return size, size, size
 }
 
@@ -574,7 +574,7 @@ func (l deltaLayout) PerformLayout(target *unison.Panel) {
 	_, fp, _ := l.d.figure.Sizes(geom.Size{})
 	x := r.X
 	if l.d.arrowShown() {
-		x += float32(m.Caption() + m.SpaceSnug())
+		x += float32(l.d.ui.Size(RoleCaption) + m.SpaceSnug())
 	}
 	l.d.figure.SetFrameRect(geom.NewRect(x, r.Y+(r.Height-fp.Height)/2, fp.Width, fp.Height))
 }
@@ -587,7 +587,7 @@ func (d *Delta) draw(gc *unison.Canvas, _ geom.Rect) {
 	if d.Change > 0 {
 		symbol = "arrow-up"
 	}
-	s := float32(d.ui.Interface.Caption())
+	s := float32(d.ui.Size(RoleCaption))
 	r := d.ContentRect(false)
 	if g, ok := icons.Glyph(symbol); ok {
 		drawGlyph(gc, d.ui, g, s, d.tone(d.ui.Theme.Tokens()), geom.NewRect(r.X, r.Y+(r.Height-s)/2, s, s))
@@ -815,7 +815,7 @@ func (t *Trend) plot() geom.Rect {
 
 func (t *Trend) caption(s string) *text.Layout {
 	ui := t.ui
-	st := ui.Chrome(ui.Size(RoleCaption), text.Regular, ui.Theme.Tokens().TextMuted)
+	st := ui.Type(RoleCaption, text.Regular, ui.Theme.Tokens().TextMuted)
 	return ui.Fonts.Layout([]text.Span{{Text: s, Style: st}}, text.Options{})
 }
 
@@ -939,7 +939,7 @@ func (t *Trend) drawSpill(gc *unison.Canvas) {
 	ui, m := t.ui, t.ui.Interface
 	r, plot := t.ContentRect(false), t.plot()
 	lines := max(2, t.Gridlines)
-	st := ui.Chrome(ui.Size(RoleCaption), text.Regular, ui.Theme.Tokens().TextFaint)
+	st := ui.Type(RoleCaption, text.Regular, ui.Theme.Tokens().TextFaint)
 	st.Tabular = true
 	for i := range lines {
 		if y := t.gridline(plot, i, lines); y >= r.Bottom() {
@@ -979,7 +979,7 @@ func (t *Trend) drawReadout(gc *unison.Canvas, plot geom.Rect, x float32, first,
 	}
 	y := plot.Y
 	for _, ln := range lines {
-		st := ui.Chrome(ui.Size(RoleCaption), text.Regular, ln.c)
+		st := ui.Type(RoleCaption, text.Regular, ln.c)
 		st.Tabular = true
 		l := ui.Fonts.Layout([]text.Span{{Text: ln.words, Style: st}}, text.Options{})
 		w, h := l.Size()

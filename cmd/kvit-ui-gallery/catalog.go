@@ -41,6 +41,7 @@ type entry struct {
 var catalog = []entry{
 	{
 		name:    "KvitLabel",
+		looks:   true,
 		group:   "Foundation",
 		summary: "A run of chrome text at one of the seven type roles. Every other component uses it, which is what keeps the chrome family, the colour and the eliding rule in one place. `Middle` cuts one line short in its middle, `MaxLines` a wrapping label after so many lines, and a label cut short shows its whole text as a tooltip unless `NoTooltip` says not. `Italic`, `Align`, `WeightedMono` and `Size` change how the text is set; `Top` and `WrapOwnWidth` how a wrapping label sits and how wide it asks to be. `Name`, `Heading` and `Ignored` say what a screen reader is told, `EmptyTakesNoRoom` makes an empty label vanish, and `SetText` changes the words and lays out again.",
 		specimens: []specimen{
@@ -403,6 +404,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitTextArea",
+		looks:   true,
 		group:   "Controls",
 		summary: "Several lines of text, typed or read. KvitField's outline and error rule in the field form, no ground at all in the plain one, which is for a document filling a pane. `Underlay` draws behind the words in the text's own coordinates, so a wash over a marked passage does not mean replacing the background. `Fit` makes the area ask for exactly the size of its text (`FitText`, or `FitTextAtLeastOffered` for unwrapped text that should fill the width offered), where it otherwise asks for three rows.",
 		specimens: []specimen{
@@ -414,6 +416,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitSearchField",
+		looks:   true,
 		group:   "Controls",
 		summary: "A field that filters something. Escape clears rather than reverting, and it announces its result count — filtering is the one interaction whose whole outcome happens somewhere else on the screen.",
 		specimens: []specimen{
@@ -422,6 +425,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitCheck",
+		looks:   true,
 		group:   "Controls",
 		summary: "A checkbox in three states. The third — partial — is what a parent row shows when some of its children are checked; drawing that as unchecked loses the information and drawing it as checked is a lie.",
 		specimens: []specimen{
@@ -430,6 +434,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitSelect",
+		looks:   true,
 		group:   "Controls",
 		summary: "A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields.",
 		specimens: []specimen{
@@ -476,6 +481,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitMenuButton",
+		looks:   true,
 		group:   "Commands",
 		summary: "A button with a down-arrow that opens a menu of three or more commands refining its own action. One or two commands are buttons of their own.",
 		specimens: []specimen{
@@ -484,6 +490,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitSplitButton",
+		looks:   true,
 		group:   "Commands",
 		summary: "Variants of one command: the main part runs the variant it shows, the arrow opens them all. On Windows and Linux the main part runs the variant last chosen; on a Mac the likeliest, unless `RememberLast` is set. `NewToggleSplitButton` is for a feature that is on or off and comes in styles: the main part turns it on and off, the menu picks the style, and choosing a style turns it on. `Form` draws both parts in a button's form; a filled split button is the action the screen is for, and a toggle split button stays outlined, since a fill cannot show whether its feature is on.",
 		specimens: []specimen{
@@ -494,6 +501,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitChoiceButton",
+		looks:   true,
 		group:   "Commands",
 		summary: "A button with a choice of value fused to its right side, drawn as one control: the button runs the action with the value the choice shows, and the choice opens the list of values, where choosing one changes the value without running anything. It is for an action repeated with a setting changed less often, such as how many items Measure takes. When each value is an action of its own, run as it is chosen, KvitSplitButton is right instead.",
 		specimens: []specimen{
@@ -784,6 +792,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitRadioGroup",
+		looks:   true,
 		group:   "Flow",
 		summary: "One choice from a handful where the choice needs explaining. Arrow keys move within the group and Tab leaves it, which a column of separate controls does not do.",
 		specimens: []specimen{
@@ -817,6 +826,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitSegmented",
+		looks:   true,
 		group:   "Flow",
 		summary: "One choice from two to five short options, all visible — the shape kvit-cash's dashboard period control needs, where a control governing seven widgets should say what they are showing without being opened.",
 		specimens: []specimen{
@@ -825,6 +835,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitTypeAhead",
+		looks:   true,
 		group:   "Flow",
 		summary: "A field offering matches as the reader types, for a list too long to read. Whether the reader may make a new value has no default: a tag picker should let the reader invent one, a category picker should not.",
 		specimens: []specimen{
@@ -849,6 +860,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitNumberField",
+		looks:   true,
 		group:   "Flow",
 		summary: "A number the reader types, right-aligned in tabular numerals. It validates and says why rather than refusing keystrokes — a field that ignores a key gives no reason, and the usual cause is a decimal separator the reader's locale writes differently.",
 		specimens: []specimen{
@@ -857,6 +869,7 @@ var catalog = []entry{
 	},
 	{
 		name:    "KvitMoneyField",
+		looks:   true,
 		group:   "Flow",
 		summary: "An amount of money, in minor units. The reader types 12.34 and the field reports 1234, an integer — money in floating point drifts by a penny somewhere nobody can find. The decimal count comes from the currency.",
 		specimens: []specimen{

@@ -77,8 +77,12 @@ func NewIconButton(ui *UI, symbol, label string) *IconButton {
 		s := float32(ui.Interface.ControlHeight())
 		if b.fusedTo != nil {
 			// The narrowest a symbol button may be (PTR-14), the arrow
-			// centred in it.
-			size := geom.NewSize(float32(ui.Interface.Px(20)), s)
+			// centred in it; in a system look, the system's own width.
+			w := float32(ui.Interface.Px(20))
+			if l, ok := ui.systemLook(); ok {
+				w = l.px(l.m.SplitPart)
+			}
+			size := geom.NewSize(w, s)
 			return size, size, size
 		}
 		if b.Size != nil {
@@ -162,9 +166,12 @@ func (b *IconButton) draw(gc *unison.Canvas, _ geom.Rect) {
 	if f := b.fusedTo; f != nil {
 		r := b.ContentRect(false)
 		f.drawFusedPart(gc, r, b.pressed, b.hovered)
-		arrow := float32(fusedArrow.Of(b.ui))
+		arrow := f.fusedArrowSize()
+		if l, ok := b.ui.systemLook(); ok {
+			r = l.bezel(r)
+		}
 		if g, ok := icons.Glyph("chevron-down"); ok {
-			drawGlyph(gc, b.ui, g, arrow, f.foreground(b.ui.Theme.Tokens()),
+			drawGlyph(gc, b.ui, g, arrow, f.arrowInk(),
 				geom.NewRect(r.X+(r.Width-arrow)/2, r.Y+(r.Height-arrow)/2, arrow, arrow))
 		}
 		return

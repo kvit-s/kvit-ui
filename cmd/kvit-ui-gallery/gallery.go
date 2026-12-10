@@ -102,10 +102,7 @@ func newGallery(ui *kvitui.UI, page string, firstFrame func()) (*gallery, error)
 		kvitui.Option{Value: kvitui.FormWindows.String(), Label: "Windows"},
 		kvitui.Option{Value: kvitui.FormMac.String(), Label: "macOS"})
 	g.form.OnChoose = func(v string) { ui.SetForm(formNamed(v)) }
-	g.size = kvitui.NewStepper(ui, "Interface size", tokens.MinInterfaceSize, tokens.MaxInterfaceSize)
-	g.size.Unit = "px"
-	g.size.Follow = ui.Interface.FontSize
-	g.size.OnChange = ui.Interface.SetFontSize
+	g.size = kvitui.NewInterfaceSizeStepper(ui)
 	room := kvitui.FullWidth(unison.NewPanel())
 	wnd.SetHeader(kvitui.NewHeader(ui, "kvit-ui", kvitui.FullWidth(kvitui.Row(ui, kvitui.SizeColumnGap, room, g.form, g.theme, g.size))))
 

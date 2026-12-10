@@ -299,14 +299,14 @@ func (s *dualSide) draw(gc *unison.Canvas, _ geom.Rect) {
 		}
 		x := box.X + near
 		if s.chosen {
-			st := ui.Chrome(ui.Size(RoleCaption), text.Regular, t.TextFaint)
+			st := ui.Type(RoleCaption, text.Regular, t.TextFaint)
 			st.Tabular = true
 			l := ui.Fonts.Layout([]text.Span{{Text: strconv.Itoa(i + 1), Style: st}}, text.Options{})
 			w, h := l.Size()
 			l.Draw(gc, x, y+(rowH-h)/2)
 			x += w + near
 		}
-		l := ui.Fonts.Layout([]text.Span{{Text: o.Label, Style: ui.Chrome(ui.Size(RoleBody), text.Regular, t.TextPrimary)}},
+		l := ui.Fonts.Layout([]text.Span{{Text: o.Label, Style: ui.Type(RoleBody, text.Regular, t.TextPrimary)}},
 			text.Options{MaxWidth: max(1, box.Right()-near-x), Elide: true})
 		_, h := l.Size()
 		l.Draw(gc, x, y+(rowH-h)/2)

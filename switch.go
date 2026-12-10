@@ -115,6 +115,12 @@ func (s *Switch) slide() {
 // around the whole switch, its words included.
 func (s *Switch) focusRing() (*unison.Panel, float32, bool) {
 	if s.asCheck() {
+		if l, ok := s.ui.systemLook(); ok {
+			if l.m.CheckRingAround {
+				return s.AsPanel(), l.px(l.m.Radius), s.KeyboardFocus()
+			}
+			return s.track, l.px(l.m.CheckRadius), s.KeyboardFocus()
+		}
 		return s.track, float32(s.ui.Interface.RadiusBar()), s.KeyboardFocus()
 	}
 	if l, ok := s.systemLook(); ok {
@@ -126,9 +132,24 @@ func (s *Switch) focusRing() (*unison.Panel, float32, bool) {
 	return s.track, float32(s.ui.Interface.Px(16)) / 2, s.KeyboardFocus()
 }
 
+// ringBox is the part of the switch the ring goes round in a look that rings
+// a control's words as well as its mark, as Windows does: the track or box
+// and the words, rather than the whole row the switch may fill.
+func (s *Switch) ringBox() (geom.Rect, bool) {
+	l, ok := s.ui.systemLook()
+	if !ok || !l.m.CheckRingAround {
+		return geom.Rect{}, false
+	}
+	mark := s.track.FrameRect()
+	end := mark.Right()
+	if w, _ := s.label().Size(); w > 0 {
+		end = s.ContentRect(false).X + float32(checkPadding) + s.mark() + w
+	}
+	return l.aroundWords(mark, end, s.ContentRect(false)), true
+}
+
 // systemLook is the system look the switch is drawn in, or false in Kvit's
-// own look and when it is drawn as a checkbox, which keeps Kvit's own look
-// for now.
+// own look and when it is drawn as a checkbox, which is drawn as a Check is.
 func (s *Switch) systemLook() (systemLook, bool) {
 	if s.asCheck() {
 		return systemLook{}, false
@@ -141,7 +162,8 @@ func (s *Switch) systemLook() (systemLook, bool) {
 func (s *Switch) mark() float32 {
 	m := s.ui.Interface
 	if s.asCheck() {
-		return float32(m.Px(16) + m.SpaceNear())
+		box, gap, _ := s.ui.checkSizes()
+		return box + gap
 	}
 	if l, ok := s.systemLook(); ok {
 		return l.px(l.m.TrackWidth) + l.px(l.m.SwitchGap)
@@ -150,12 +172,7 @@ func (s *Switch) mark() float32 {
 }
 
 // words is the style of the switch's words in the ink given.
-func (s *Switch) words(ink palette.Color) text.Style {
-	if l, ok := s.systemLook(); ok {
-		return l.words(ink)
-	}
-	return s.ui.Chrome(s.ui.Size(RoleBody), text.Regular, ink)
-}
+func (s *Switch) words(ink palette.Color) text.Style { return s.ui.controlWords(ink) }
 
 func (s *Switch) label() *text.Layout {
 	ui, t := s.ui, s.ui.Theme.Tokens()
@@ -193,6 +210,9 @@ func (l switchLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, 
 		// As tall as a button in the look.
 		height = look.px(look.m.ControlHeight)
 	}
+	if l.s.asCheck() {
+		_, _, height = l.s.ui.checkSizes()
+	}
 	size := geom.NewSize(float32(2*checkPadding)+l.s.mark()+w, max(height, h))
 	return size, size, geom.NewSize(unison.DefaultMaxSize, size.Height)
 }
@@ -202,6 +222,7 @@ func (l switchLayout) PerformLayout(target *unison.Panel) {
 	r := target.ContentRect(false)
 	h, w := float32(m.Px(16)), float32(m.Px(28))
 	if l.s.asCheck() {
+		h, _, _ = l.s.ui.checkSizes()
 		w = h
 	}
 	if look, ok := l.s.systemLook(); ok {
@@ -213,7 +234,7 @@ func (l switchLayout) PerformLayout(target *unison.Panel) {
 func (s *Switch) drawTrack(gc *unison.Canvas, _ geom.Rect) {
 	ui, t, m := s.ui, s.ui.Theme.Tokens(), s.ui.Interface
 	if s.asCheck() {
-		drawCheckBox(gc, ui, s.track.ContentRect(false), s.Checked, false, s.Enabled())
+		drawCheckBox(gc, ui, s.track.ContentRect(false), boxState{on: s.Checked, enabled: s.Enabled(), hovered: s.hovered, pressed: s.pressed})
 		return
 	}
 	p := painterFor(gc, ui)

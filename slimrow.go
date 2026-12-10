@@ -85,7 +85,7 @@ type slimLine struct {
 func (s *SlimRow) texts() (name, kind, phrase *text.Layout) {
 	ui := s.ui
 	lay := func(str string, r TypeRole, c Ink) *text.Layout {
-		return ui.Fonts.Layout([]text.Span{{Text: str, Style: ui.Chrome(ui.Size(r), text.Regular, c.Of(ui))}}, text.Options{})
+		return ui.Fonts.Layout([]text.Span{{Text: str, Style: ui.Type(r, text.Regular, c.Of(ui))}}, text.Options{})
 	}
 	return lay(s.Name, RoleBody, InkTextPrimary), lay(s.Kind, RoleSmall, InkTextFaint), lay(s.Phrase, RoleSmall, InkTextMuted)
 }
@@ -187,7 +187,7 @@ func (s *SlimRow) drawLine(gc *unison.Canvas, _ geom.Rect) {
 		if str == "" || box.Width <= 0 {
 			return
 		}
-		l := ui.Fonts.Layout([]text.Span{{Text: str, Style: ui.Chrome(ui.Size(r), text.Regular, c.Of(ui))}},
+		l := ui.Fonts.Layout([]text.Span{{Text: str, Style: ui.Type(r, text.Regular, c.Of(ui))}},
 			text.Options{MaxWidth: box.Width, Elide: true})
 		_, h := l.Size()
 		l.Draw(gc, box.X, box.Y+(box.Height-h)/2)

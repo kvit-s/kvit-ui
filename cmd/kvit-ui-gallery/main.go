@@ -9,6 +9,7 @@
 //	kvit-ui-gallery --look windows                    in Windows' look (or mac, or kvit) on any system
 //	kvit-ui-gallery --shots DIR                       write the screenshot set and exit
 //	kvit-ui-gallery --looks DIR                       write the pictures comparing the looks and exit
+//	kvit-ui-gallery --looks DIR --desktop-accent      the same, in the desktop's accent colour
 //	kvit-ui-gallery --smoke 3s                        close after 3 s, printing when the first frame was drawn
 //
 // In the window, Ctrl+1 to Ctrl+4 (Cmd on a Mac) choose a theme, Ctrl+Plus,
@@ -40,6 +41,7 @@ func main() {
 	look := flag.String("look", "", "kvit, windows or mac: how the components are drawn (default: Kvit's own look)")
 	shots := flag.String("shots", "", "write the screenshot set into this directory and exit")
 	looksDir := flag.String("looks", "", "write the pictures comparing Kvit's own look with the system looks into this directory and exit")
+	desktopAccent := flag.Bool("desktop-accent", false, "with --looks, draw the system looks in the desktop's accent colour rather than the system's default blue")
 	smoke := flag.Duration("smoke", 0, "close the window after this long, printing when its first frame was drawn")
 	heapProfile := flag.String("heap-profile", "", "with --smoke: write a heap profile to this file halfway through")
 	catalogFile := flag.String("catalog", "", "write the vocabulary skill's component catalogue to this file and exit, from a checkout of the library ("+catalogPath+" there)")
@@ -54,7 +56,7 @@ func main() {
 	}
 
 	if *looksDir != "" {
-		written, err := writeLooks(*looksDir)
+		written, err := writeLooks(*looksDir, *desktopAccent)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

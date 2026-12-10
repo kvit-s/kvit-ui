@@ -413,7 +413,7 @@ func (t *Tree) draw(gc *unison.Canvas, _ geom.Rect) {
 			ink = tk.TextPrimary
 		}
 		x := r.X + float32(m.Px(24)+depth*m.SpaceLoose())
-		l := ui.Fonts.Layout([]text.Span{{Text: row.label, Style: ui.Chrome(ui.Size(RoleBody), text.Regular, ink)}},
+		l := ui.Fonts.Layout([]text.Span{{Text: row.label, Style: ui.Type(RoleBody, text.Regular, ink)}},
 			text.Options{MaxWidth: max(1, r.Right()-float32(m.SpaceNear())-x), Elide: true})
 		_, h := l.Size()
 		l.Draw(gc, x, y+(rowH-h)/2)

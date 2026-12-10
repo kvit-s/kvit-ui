@@ -555,7 +555,7 @@ func (m *menu) words(it MenuItem, width float32) *text.Layout {
 	if it.Default && !ui.Mac() {
 		weight = text.Bold
 	}
-	st := ui.Chrome(ui.Size(RoleBody), weight, ink)
+	st := ui.Type(RoleBody, weight, ink)
 	words, _, at := AccessText(it.Text)
 	if ui.Mac() {
 		at = -1
@@ -576,7 +576,7 @@ func (m *menu) shortcut(it MenuItem) *text.Layout {
 		return nil
 	}
 	ui := m.ui
-	return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, ui.Theme.Tokens().TextFaint)}}, text.Options{})
+	return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Type(RoleSmall, text.Regular, ui.Theme.Tokens().TextFaint)}}, text.Options{})
 }
 
 // fullH is the height of every line inside the frame.
@@ -1417,10 +1417,10 @@ func (w *Window) contextPress(where geom.Point) bool {
 // pointer, lines a slim row tall, and the shortcut in the small role.
 func (u *UI) applyMenuTheme() {
 	t, m := u.Theme.Tokens(), u.Interface
-	title := unisonFont(u, m.FontFamily(), u.Size(RoleBody))
+	title := unisonFont(u, u.ChromeFamily(), u.Size(RoleBody))
 	th := &unison.DefaultMenuItemTheme
 	th.TitleFont = title
-	th.KeyFont = unisonFont(u, m.FontFamily(), u.Size(RoleSmall))
+	th.KeyFont = unisonFont(u, u.ChromeFamily(), u.Size(RoleSmall))
 	th.BackgroundColor, th.OnBackgroundColor = Color(t.PopupBackground), Color(t.TextPrimary)
 	th.SelectionColor, th.OnSelectionColor = Color(t.HoverTint), Color(t.TextPrimary)
 	v := max(0, (float32(m.RowHeightSlim())-title.LineHeight())/2)

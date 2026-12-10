@@ -96,7 +96,9 @@ func TestShots(t *testing.T) {
 
 // A page built at one interface size and shown at another is laid out as if
 // it had been built at the second: every gap, padding and size follows the
-// interface size, none keeps the value it had when the page was built.
+// interface size, none keeps the value it had when the page was built. Every
+// page is read in each look, since a system look sets all text in its own
+// type ramp.
 func TestPagesFollowTheInterfaceSize(t *testing.T) {
 	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
 	if err != nil {
@@ -112,11 +114,7 @@ func TestPagesFollowTheInterfaceSize(t *testing.T) {
 	screen.Sync()
 	width := float32(windowWidth - ui.Interface.SidebarWidth())
 	for _, name := range pageNames() {
-		looks := []kvitui.Look{kvitui.LookKvit}
-		if e, ok := entryNamed(name); ok && e.looks {
-			looks = append(looks, kvitui.LookWindows, kvitui.LookMac)
-		}
-		for _, look := range looks {
+		for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
 			var builtAt12, builtAt24 float32
 			screen.Do(func() {
 				ui.SetLook(look)
@@ -139,7 +137,7 @@ func TestPagesFollowTheInterfaceSize(t *testing.T) {
 // something drawn in it.
 func TestTheLookPicturesAreDrawn(t *testing.T) {
 	dir := t.TempDir()
-	written, err := writeLooks(dir)
+	written, err := writeLooks(dir, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +412,9 @@ func TestEveryPageFollowsTheLabelRules(t *testing.T) {
 // nothing scrolls it into view (LAY-3), as an app's tests do with
 // Session.CheckReach. The menus several pages show open beside their samples
 // are read only while their samples are in sight, and are closed before the
-// next page, so each page is read on its own.
+// next page, so each page is read on its own. Every page is read in each
+// look, a system look in the form of its own system, since a system look
+// sets all text in its own type ramp.
 func TestEveryPageFitsTheSmallestWindow(t *testing.T) {
 	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
 	if err != nil {
@@ -435,23 +435,36 @@ func TestEveryPageFitsTheSmallestWindow(t *testing.T) {
 	})
 	screen.Sync()
 	var problems []uitest.Problem
-	for _, page := range pageNames() {
-		screen.Do(func() { g.setPage(page) })
-		screen.Sync()
-		screen.Do(func() {
-			for _, p := range uitest.Reach(g.wnd) {
-				p.Where = page + ": " + p.Where
-				problems = append(problems, p)
-			}
-		})
-		for range 5 {
-			open := 0
-			screen.Do(func() { open = len(g.wnd.Popups()) })
-			if open == 0 {
-				break
-			}
-			screen.KeyPress(unison.KeyEscape, 0)
+	for _, l := range []struct {
+		look kvitui.Look
+		form kvitui.Form
+	}{{kvitui.LookKvit, ui.Form()}, {kvitui.LookWindows, kvitui.FormWindows}, {kvitui.LookMac, kvitui.FormMac}} {
+		for _, page := range pageNames() {
+			screen.Do(func() {
+				ui.SetForm(l.form)
+				ui.SetLook(l.look)
+				g.setPage(page)
+			})
 			screen.Sync()
+			screen.Do(func() {
+				where := page
+				if l.look != kvitui.LookKvit {
+					where += ", " + l.look.String() + " look"
+				}
+				for _, p := range uitest.Reach(g.wnd) {
+					p.Where = where + ": " + p.Where
+					problems = append(problems, p)
+				}
+			})
+			for range 5 {
+				open := 0
+				screen.Do(func() { open = len(g.wnd.Popups()) })
+				if open == 0 {
+					break
+				}
+				screen.KeyPress(unison.KeyEscape, 0)
+				screen.Sync()
+			}
 		}
 	}
 	uitest.Report(t, problems)

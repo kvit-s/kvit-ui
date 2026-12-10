@@ -59,7 +59,7 @@ func (f *Figure) layouts() (value, unit *text.Layout) {
 	case f.Bounded:
 		shown = "~" + f.Value
 	}
-	st := ui.Chrome(ui.Size(f.Role), text.Regular, c)
+	st := ui.Type(f.Role, text.Regular, c)
 	st.Tabular = true
 	value = ui.Fonts.Layout([]text.Span{{Text: shown, Style: st}}, text.Options{})
 	if f.Unit != "" && f.Measured {
@@ -67,7 +67,7 @@ func (f *Figure) layouts() (value, unit *text.Layout) {
 		if f.Role == RoleCaption {
 			r = RoleCaption
 		}
-		unit = ui.Fonts.Layout([]text.Span{{Text: f.Unit, Style: ui.Chrome(ui.Size(r), text.Regular, t.TextMuted)}}, text.Options{})
+		unit = ui.Fonts.Layout([]text.Span{{Text: f.Unit, Style: ui.Type(r, text.Regular, t.TextMuted)}}, text.Options{})
 	}
 	return value, unit
 }

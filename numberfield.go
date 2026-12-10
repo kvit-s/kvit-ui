@@ -144,13 +144,12 @@ func NewMoneyField(ui *UI, currency string, minorDigits int) *MoneyField {
 	f.Self = f
 	f.initField(ui, false)
 	f.initNumber()
-	near := func() float32 { return float32(ui.Interface.SpaceNear()) }
 	f.padRight = func() float32 {
 		if f.Currency == "" {
-			return near()
+			return f.endPadding()
 		}
 		w, _ := f.marker().Size()
-		return w + 2*near()
+		return w + 2*f.endPadding()
 	}
 	f.decorate = func(gc *unison.Canvas, box geom.Rect) {
 		if f.Currency == "" {
@@ -158,7 +157,7 @@ func NewMoneyField(ui *UI, currency string, minorDigits int) *MoneyField {
 		}
 		l := f.marker()
 		w, h := l.Size()
-		l.Draw(gc, box.Right()-near()-w, box.Y+(box.Height-h)/2)
+		l.Draw(gc, box.Right()-f.endPadding()-w, box.Y+(box.Height-h)/2)
 	}
 	f.spoken = func() string {
 		if f.Currency == "" {
@@ -182,5 +181,5 @@ func (f *MoneyField) MinorUnits() (int64, bool) {
 // marker is the currency code as it is drawn: small and muted.
 func (f *MoneyField) marker() *text.Layout {
 	ui := f.ui
-	return ui.Fonts.Layout([]text.Span{{Text: f.Currency, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, ui.Theme.Tokens().TextMuted)}}, text.Options{})
+	return ui.Fonts.Layout([]text.Span{{Text: f.Currency, Style: ui.Type(RoleSmall, text.Regular, ui.Theme.Tokens().TextMuted)}}, text.Options{})
 }

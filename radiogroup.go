@@ -172,15 +172,52 @@ func (g *RadioGroup) arrow(from *radioOption, key unison.KeyCode, mods mod.Modif
 	return true
 }
 
-// focusRing puts the ring around the circle.
+// focusRing puts the ring around the circle, in Kvit's own look and the
+// Mac's. Windows puts it around the circle and the words together.
 func (o *radioOption) focusRing() (*unison.Panel, float32, bool) {
-	return o.circle, float32(o.ui.Interface.Px(16)) / 2, o.KeyboardFocus()
+	if l, ok := o.ui.systemLook(); ok && l.m.CheckRingAround {
+		return o.AsPanel(), l.px(l.m.Radius), o.KeyboardFocus()
+	}
+	circle, _, _ := o.ui.radioSizes()
+	return o.circle, circle / 2, o.KeyboardFocus()
+}
+
+// ringBox is the part of the option the ring goes round where it goes round
+// the words too: as wide as the words, rather than the whole row the option
+// fills.
+func (o *radioOption) ringBox() (geom.Rect, bool) {
+	l, ok := o.ui.systemLook()
+	if !ok || !l.m.CheckRingAround {
+		return geom.Rect{}, false
+	}
+	r := o.ContentRect(false)
+	label, detail := o.layouts(max(1, r.Width-o.indent()))
+	w, _ := label.Size()
+	if detail != nil {
+		dw, _ := detail.Size()
+		w = max(w, dw)
+	}
+	return l.aroundWords(o.circle.FrameRect(), r.X+o.indent()+w, r), true
+}
+
+// radioSizes are a radio button's circle, the space between it and its
+// words, and the least height of its first line: 16, 8 and the circle's
+// own height in Kvit's own look, and in a system look the system's own
+// sizes, where a radio button's line is as tall as its other controls.
+func (u *UI) radioSizes() (circle, gap, line float32) {
+	if l, ok := u.lookMetrics(); ok {
+		px := func(v int) float32 { return float32(u.Interface.Px(v)) }
+		return px(l.CheckSize), px(l.CheckGap), px(l.ControlHeight)
+	}
+	m := u.Interface
+	circle = float32(m.Px(16))
+	return circle, float32(m.Space()), circle
 }
 
 // indent is where the words start: past the circle and a space.
 func (o *radioOption) indent() float32 {
-	m := o.ui.Interface
-	return float32(m.Px(16) + m.Space())
+	circle, gap, _ := o.ui.radioSizes()
+	return circle + gap
 }
 
 func (o *radioOption) layouts(width float32) (label, detail *text.Layout) {
@@ -189,12 +226,12 @@ func (o *radioOption) layouts(width float32) (label, detail *text.Layout) {
 	if !o.Enabled() {
 		ink = t.TextDisabled
 	}
-	label = ui.Fonts.Layout(ui.accessSpans(o.AsPanel(), plainWords(o.option.Label), ui.Chrome(ui.Size(RoleBody), text.Regular, ink)),
+	label = ui.Fonts.Layout(ui.accessSpans(o.AsPanel(), plainWords(o.option.Label), ui.controlWords(ink)),
 		text.Options{MaxWidth: width, Elide: width > 0})
 	if o.option.Detail != "" {
 		// The detail is a sentence, so it wraps where the label is cut short:
 		// cutting the end off an explanation loses the half that explains.
-		detail = ui.Fonts.Layout([]text.Span{{Text: o.option.Detail, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, t.TextMuted)}},
+		detail = ui.Fonts.Layout([]text.Span{{Text: o.option.Detail, Style: ui.Type(RoleSmall, text.Regular, t.TextMuted)}},
 			text.Options{MaxWidth: width})
 	}
 	return label, detail
@@ -207,7 +244,8 @@ func (o *radioOption) layouts(width float32) (label, detail *text.Layout) {
 // option's box cut its top off.
 func (o *radioOption) line(label *text.Layout) float32 {
 	_, lh := label.Size()
-	return max(lh, float32(o.ui.Interface.Px(16)))
+	_, _, line := o.ui.radioSizes()
+	return max(lh, line)
 }
 
 type radioLayout struct{ o *radioOption }
@@ -233,7 +271,7 @@ func (l radioLayout) PerformLayout(target *unison.Panel) {
 	o := l.o
 	r := target.ContentRect(false)
 	label, _ := o.layouts(max(1, r.Width-o.indent()))
-	s := float32(o.ui.Interface.Px(16))
+	s, _, _ := o.ui.radioSizes()
 	// Centred on the first line rather than on the option, which with a
 	// line of detail under it is two lines tall.
 	o.circle.SetFrameRect(geom.NewRect(r.X, r.Y+(o.line(label)-s)/2, s, s))
@@ -243,6 +281,12 @@ func (o *radioOption) drawCircle(gc *unison.Canvas, _ geom.Rect) {
 	t, m := o.ui.Theme.Tokens(), o.ui.Interface
 	p := painterFor(gc, o.ui)
 	r := o.circle.ContentRect(false)
+	if l, ok := o.ui.systemLook(); ok {
+		l.drawRadio(p, r, boxState{
+			on: o.option.Value == o.g.Current, enabled: o.Enabled(), hovered: o.hovered, pressed: o.pressed,
+		})
+		return
+	}
 	edge := t.BorderStrong
 	if !o.Enabled() {
 		edge = t.Border

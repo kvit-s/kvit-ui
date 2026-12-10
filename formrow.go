@@ -77,7 +77,7 @@ func (r *FormRow) words() string {
 
 func (r *FormRow) layout() *text.Layout {
 	ui := r.ui
-	st := ui.Chrome(ui.Size(RoleBody), text.Regular, ui.Theme.Tokens().TextSecondary)
+	st := ui.Type(RoleBody, text.Regular, ui.Theme.Tokens().TextSecondary)
 	return ui.Fonts.Layout(ui.accessSpans(r.label.AsPanel(), r.words(), st), text.Options{})
 }
 

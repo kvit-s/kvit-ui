@@ -1,8 +1,10 @@
 package kvitui
 
 import (
+	"math"
 	"strconv"
 
+	"github.com/kvit-s/kvit-ui/tokens"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/align"
@@ -30,9 +32,29 @@ type Stepper struct {
 	// every layout, so the stepper shows the owner's value when it changes
 	// elsewhere.
 	Follow func() int
+	// Shown, when set, gives the number and the unit shown for a value, in
+	// place of the value and Unit, read before every layout: the interface
+	// size is shown as a percentage in a system look. The number then keeps
+	// the width of the widest one it can show.
+	Shown func(value int) (number, unit string)
 
 	minus, plus *IconButton
 	figure      *Figure
+	room        *fixedSize // holds the number's width
+}
+
+// NewInterfaceSizeStepper returns the stepper an app's settings show the
+// interface size with: following the UI's interface size and setting it,
+// and shown as the UI shows it, in pixels in Kvit's own look and as a
+// percentage of the system's own sizes in a system look
+// (UI.InterfaceSizeShown).
+func NewInterfaceSizeStepper(ui *UI) *Stepper {
+	s := NewStepper(ui, "Interface size", tokens.MinInterfaceSize, tokens.MaxInterfaceSize)
+	s.Value, s.Unit = ui.Interface.FontSize(), "px"
+	s.Follow = ui.Interface.FontSize
+	s.OnChange = ui.Interface.SetFontSize
+	s.Shown = ui.InterfaceSizeShown
+	return s
 }
 
 // NewStepper returns a stepper over a range, at its lowest value.
@@ -50,6 +72,7 @@ func NewStepper(ui *UI, label string, from, to int) *Stepper {
 	// A fixed width, so what is beside it does not shuffle sideways each time
 	// the number gains or loses a digit.
 	width := Width(ui, Px(34), s.figure)
+	s.room = width.Layout().(*fixedSize)
 	for _, p := range []unison.Paneler{s.minus, width, s.plus} {
 		p.AsPanel().SetLayoutData(&unison.FlexLayoutData{VAlign: align.Middle})
 		s.AddChild(p)
@@ -62,11 +85,34 @@ func (s *Stepper) sync() {
 	if s.Follow != nil {
 		s.Value = s.Follow()
 	}
-	s.figure.Value, s.figure.Unit = strconv.Itoa(s.Value), s.Unit
+	s.figure.Value, s.figure.Unit = s.shown(s.Value)
+	s.room.w = Px(34)
+	if s.Shown != nil {
+		widest := float32(0)
+		for v := s.From; v <= s.To && v-s.From < maxShownWidths; v++ {
+			s.figure.Value, s.figure.Unit = s.Shown(v)
+			widest = max(widest, preferred(s.figure).Width)
+		}
+		s.figure.Value, s.figure.Unit = s.shown(s.Value)
+		room := int(math.Ceil(float64(widest)))
+		s.room.w = func(m *tokens.Interface) int { return max(m.Px(34), room) }
+	}
 	what := lowerFirst(s.Label)
 	s.minus.Label, s.plus.Label = "Decrease "+what, "Increase "+what
 	s.minus.SetEnabled(s.Value > s.From)
 	s.plus.SetEnabled(s.Value < s.To)
+}
+
+// maxShownWidths is how many values a stepper with Shown measures to find
+// its widest: all of a short range, such as the interface size's fifteen.
+const maxShownWidths = 64
+
+// shown is the number and unit shown for a value.
+func (s *Stepper) shown(value int) (number, unit string) {
+	if s.Shown != nil {
+		return s.Shown(value)
+	}
+	return strconv.Itoa(value), s.Unit
 }
 
 // apply moves the value within the range, and reports a change.
@@ -93,7 +139,7 @@ func (s *Stepper) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 		n.Role = role.SpinButton
 	}
 	n.Name = s.Label
-	n.Value = joinWords(strconv.Itoa(s.Value), s.Unit)
+	n.Value = joinWords(s.shown(s.Value))
 	n.HasNumber = true
 	n.Number, n.Min, n.Max, n.Step = float64(s.Value), float64(s.From), float64(s.To), float64(s.Step)
 	if s.Value < s.To {

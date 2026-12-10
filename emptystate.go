@@ -90,9 +90,9 @@ type fullParts struct {
 
 func (e *EmptyState) layouts(detailWidth float32) (title, detail *text.Layout) {
 	ui, t := e.ui, e.ui.Theme.Tokens()
-	title = ui.Fonts.Layout([]text.Span{{Text: e.Title, Style: ui.Chrome(ui.Size(RoleBody), text.Regular, t.TextSecondary)}}, text.Options{})
+	title = ui.Fonts.Layout([]text.Span{{Text: e.Title, Style: ui.Type(RoleBody, text.Regular, t.TextSecondary)}}, text.Options{})
 	if e.Detail != "" {
-		detail = ui.Fonts.Layout([]text.Span{{Text: e.Detail, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, t.TextMuted)}},
+		detail = ui.Fonts.Layout([]text.Span{{Text: e.Detail, Style: ui.Type(RoleSmall, text.Regular, t.TextMuted)}},
 			text.Options{MaxWidth: detailWidth, Align: text.AlignMiddle})
 	}
 	return title, detail
@@ -143,7 +143,7 @@ func (e *EmptyState) arrangeCompact(b geom.Rect) compactParts {
 	ui, m := e.ui, e.ui.Interface
 	gap := float32(m.SpaceNear())
 	small := func(s string) float32 {
-		w, _ := ui.Fonts.Layout([]text.Span{{Text: s, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, ui.Theme.Tokens().TextPrimary)}}, text.Options{}).Size()
+		w, _ := ui.Fonts.Layout([]text.Span{{Text: s, Style: ui.Type(RoleSmall, text.Regular, ui.Theme.Tokens().TextPrimary)}}, text.Options{}).Size()
 		return w
 	}
 	var out compactParts
@@ -209,7 +209,7 @@ func (l emptyLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, pref
 	e, m := l.e, l.e.ui.Interface
 	if e.Form == EmptyCompact {
 		at := e.arrangeCompact(geom.NewRect(0, 0, max(hint.Width, 1e6), 0))
-		_, lh := e.ui.Fonts.Layout([]text.Span{{Text: "Hg", Style: e.ui.Chrome(e.ui.Size(RoleSmall), text.Regular, e.ui.Theme.Tokens().TextPrimary)}}, text.Options{}).Size()
+		_, lh := e.ui.Fonts.Layout([]text.Span{{Text: "Hg", Style: e.ui.Type(RoleSmall, text.Regular, e.ui.Theme.Tokens().TextPrimary)}}, text.Options{}).Size()
 		h := max(float32(m.RowHeightSlim()), lh+2*float32(m.SpaceSnug()))
 		return geom.NewSize(0, h), geom.NewSize(at.width, h), geom.NewSize(unison.DefaultMaxSize, h)
 	}
@@ -262,7 +262,7 @@ func (e *EmptyState) draw(gc *unison.Canvas, _ geom.Rect) {
 			if s == "" || box.Width <= 0 {
 				return
 			}
-			l := ui.Fonts.Layout([]text.Span{{Text: s, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, ink.Of(ui))}},
+			l := ui.Fonts.Layout([]text.Span{{Text: s, Style: ui.Type(RoleSmall, text.Regular, ink.Of(ui))}},
 				text.Options{MaxWidth: box.Width + 0.5, Elide: true})
 			_, h := l.Size()
 			l.Draw(gc, box.X, box.Y+(box.Height-h)/2)

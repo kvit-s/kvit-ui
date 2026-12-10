@@ -74,9 +74,9 @@ func (t *Tab) layouts() (name, count *text.Layout) {
 	if t.Selected {
 		weight, ink = text.Bold, tk.TextPrimary
 	}
-	name = ui.Fonts.Layout([]text.Span{{Text: ui.CommandCase(t.Text), Style: ui.Chrome(ui.Size(RoleBody), weight, ink)}}, text.Options{})
+	name = ui.Fonts.Layout([]text.Span{{Text: ui.CommandCase(t.Text), Style: ui.Type(RoleBody, weight, ink)}}, text.Options{})
 	if t.Count >= 0 {
-		st := ui.Chrome(ui.Size(RoleCaption), text.Regular, tk.TextFaint)
+		st := ui.Type(RoleCaption, text.Regular, tk.TextFaint)
 		st.Tabular = true
 		count = ui.Fonts.Layout([]text.Span{{Text: ui.Number(t.Count), Style: st}}, text.Options{})
 	}

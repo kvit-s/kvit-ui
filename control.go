@@ -28,9 +28,13 @@ const (
 	RoleDisplay                  // 20: a page title
 )
 
-// Size is a role's pixel size at the current interface size.
+// Size is a role's pixel size at the current interface size: Kvit's own
+// ramp in Kvit's own look, and the system's in a system look.
 func (u *UI) Size(r TypeRole) int {
 	m := u.Interface
+	if lm, ok := u.lookMetrics(); ok {
+		return m.Px(lookType(lm, r).Size)
+	}
 	switch r {
 	case RoleCaption:
 		return m.Caption()
@@ -355,6 +359,14 @@ type ringed interface {
 	focusRing() (panel *unison.Panel, radius float32, show bool)
 }
 
+// ringBoxed is a ringed component whose ring goes round a box of its own
+// rather than all of the panel focusRing names, as a check box in the
+// Windows look rings its box and words and not the rest of the row it
+// fills. The box is in that panel's coordinates, and may reach past it.
+type ringBoxed interface {
+	ringBox() (box geom.Rect, ok bool)
+}
+
 func (c *control) focusRing() (*unison.Panel, float32, bool) {
 	r := float32(c.ui.Interface.RadiusControl())
 	if c.ringRadius != nil {
@@ -431,12 +443,22 @@ func (u *UI) watchWindow(w *unison.Window) {
 			// below grows by.
 			width = look.ringReach()
 		}
-		box := content.RectFromRoot(p.RectToRoot(p.ContentRect(true)))
+		own := p.ContentRect(true)
+		box := content.RectFromRoot(p.RectToRoot(own))
+		// How far past the panel a box of the component's own reaches, which
+		// the containers' clip grows by as well as the ring's width.
+		past := float32(0)
+		if b, ok := r.(ringBoxed); ok {
+			if part, ok := b.ringBox(); ok {
+				past = max(0, own.X-part.X, own.Y-part.Y, part.Right()-own.Right(), part.Bottom()-own.Bottom())
+				box = content.RectFromRoot(p.RectToRoot(part))
+			}
+		}
 		ring := box.Inset(geom.NewUniformInsets(-width / 2))
 		// Clip to what the control's containers show, grown by the ring.
 		clip := box.Inset(geom.NewUniformInsets(-2 * width))
 		for a := p.Parent(); a != nil; a = a.Parent() {
-			clip = clip.Intersect(content.RectFromRoot(a.RectToRoot(a.ContentRect(false))).Inset(geom.NewUniformInsets(-width)))
+			clip = clip.Intersect(content.RectFromRoot(a.RectToRoot(a.ContentRect(false))).Inset(geom.NewUniformInsets(-width - past)))
 		}
 		if clip.Empty() {
 			return
@@ -482,7 +504,7 @@ func newTooltip(ui *UI, label, explanation string) *unison.Panel {
 		}
 		body += explanation
 	}
-	l := ui.Fonts.Layout([]text.Span{{Text: body, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, t.TextPrimary)}},
+	l := ui.Fonts.Layout([]text.Span{{Text: body, Style: ui.Type(RoleSmall, text.Regular, t.TextPrimary)}},
 		text.Options{MaxWidth: float32(m.Px(280))})
 	pad := float32(m.SpaceNear())
 	w, h := l.Size()

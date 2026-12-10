@@ -94,7 +94,7 @@ func (c *Chip) ink(tk tokens.Tokens) palette.Color {
 
 func (c *Chip) label() *text.Layout {
 	ui := c.ui
-	return ui.Fonts.Layout([]text.Span{{Text: c.Text, Style: ui.Chrome(ui.Size(RoleCaption), text.Regular, c.ink(ui.Theme.Tokens()))}}, text.Options{})
+	return ui.Fonts.Layout([]text.Span{{Text: c.Text, Style: ui.Type(RoleCaption, text.Regular, c.ink(ui.Theme.Tokens()))}}, text.Options{})
 }
 
 // content is the symbol and the word, a snug space apart.
@@ -102,7 +102,7 @@ func (c *Chip) content() float32 {
 	m := c.ui.Interface
 	w, _ := c.label().Size()
 	if c.Symbol != "" {
-		w += float32(m.Caption() + m.SpaceSnug())
+		w += float32(c.ui.Size(RoleCaption) + m.SpaceSnug())
 	}
 	return w
 }
@@ -136,7 +136,7 @@ func (c *Chip) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	x := r.X + (r.Width-c.content())/2
 	if c.Symbol != "" {
-		s := float32(m.Caption())
+		s := float32(ui.Size(RoleCaption))
 		if g, ok := icons.Glyph(c.Symbol); ok {
 			drawGlyph(gc, ui, g, s, c.ink(tk), geom.NewRect(x, r.Y+(r.Height-s)/2, s, s))
 		}
@@ -209,7 +209,7 @@ func (t *Tag) label() *text.Layout {
 	if t.Tinted {
 		ink = tk.TextPrimary
 	}
-	return ui.Fonts.Layout([]text.Span{{Text: t.Text, Style: ui.Chrome(ui.Size(RoleCaption), text.Regular, ink)}}, text.Options{})
+	return ui.Fonts.Layout([]text.Span{{Text: t.Text, Style: ui.Type(RoleCaption, text.Regular, ink)}}, text.Options{})
 }
 
 type tagLayout struct{ t *Tag }
@@ -218,7 +218,7 @@ func (l tagLayout) content() float32 {
 	t, m := l.t, l.t.ui.Interface
 	w, _ := t.label().Size()
 	if t.Removable {
-		w += float32(m.SpaceSnug() + m.Caption())
+		w += float32(m.SpaceSnug() + t.ui.Size(RoleCaption))
 	}
 	return w
 }
@@ -230,9 +230,9 @@ func (l tagLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, max
 }
 
 func (l tagLayout) PerformLayout(target *unison.Panel) {
-	t, m := l.t, l.t.ui.Interface
+	t := l.t
 	r := target.ContentRect(false)
-	s := float32(m.Caption())
+	s := float32(t.ui.Size(RoleCaption))
 	right := r.X + (r.Width+l.content())/2
 	t.remove.SetFrameRect(geom.NewRect(right-s, r.Y+(r.Height-s)/2, s, s))
 }
@@ -496,7 +496,7 @@ func (s *Signal) digits() *text.Layout {
 	if !s.Hollow {
 		c = tokens.LabelOn(c)
 	}
-	st := ui.Chrome(ui.Size(RoleCaption), text.Bold, c)
+	st := ui.Type(RoleCaption, text.Bold, c)
 	st.Tabular = true
 	return ui.Fonts.Layout([]text.Span{{Text: words, Style: st}}, text.Options{})
 }
@@ -506,7 +506,8 @@ func (s *Signal) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 		return geom.Size{}, geom.Size{}, geom.Size{}
 	}
 	m := s.ui.Interface
-	h := float32(m.Caption() + m.SpaceSnug())
+	// As tall as the caption role's digits in the look, with a snug space.
+	h := float32(s.ui.Size(RoleCaption) + m.SpaceSnug())
 	// Measured with the digits whether or not they are drawn, so the mark
 	// keeps one width.
 	w, _ := s.digits().Size()

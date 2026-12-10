@@ -214,7 +214,7 @@ func (b *settingsPaneButton) name() *text.Layout {
 	if b.pane < len(b.s.Panes) {
 		words = ui.CommandCase(b.s.Panes[b.pane].Name)
 	}
-	return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Chrome(ui.Size(RoleSmall), weight, ink)}}, text.Options{})
+	return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Type(RoleSmall, weight, ink)}}, text.Options{})
 }
 
 func (b *settingsPaneButton) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {

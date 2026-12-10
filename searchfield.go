@@ -37,31 +37,69 @@ func NewSearchField(ui *UI) *SearchField {
 	s.initField(ui, false)
 	s.Placeholder = "Filter…"
 	m := ui.Interface
-	s.padLeft = func() float32 { return float32(m.ControlHeight()) }
+	s.padLeft = func() float32 {
+		if l, ok := s.systemLook(); ok {
+			if l.m.SearchSymbolEnd {
+				return l.px(l.m.FieldPaddingLeft)
+			}
+			return l.px(l.m.SearchButton)
+		}
+		return float32(m.ControlHeight())
+	}
 	s.padRight = func() float32 {
+		if l, ok := s.systemLook(); ok {
+			return searchEndRoom(l, s.Text() != "")
+		}
 		if s.Text() != "" {
 			return float32(m.ControlHeight())
 		}
 		return float32(m.SpaceNear())
 	}
 	s.decorate = func(gc *unison.Canvas, box geom.Rect) {
-		if g, ok := icons.Glyph("search"); ok {
-			sz := float32(m.IconSizeSmall())
-			drawGlyph(gc, ui, g, sz, ui.Theme.Tokens().TextFaint,
-				geom.NewRect(box.X+float32(m.SpaceNear()), box.Y+(box.Height-sz)/2, sz, sz))
+		g, ok := icons.Glyph("search")
+		if !ok {
+			return
 		}
+		if l, ok := s.systemLook(); ok {
+			// Windows puts the magnifier in a part of its own at the field's
+			// end, the Mac at its start.
+			part := geom.NewRect(box.X, box.Y, l.px(l.m.SearchButton), box.Height)
+			if l.m.SearchSymbolEnd {
+				part.X = box.Right() - l.px(l.m.SearchEnd) - part.Width
+			}
+			drawGlyph(gc, ui, g, l.px(l.m.FieldGlyph), ui.Theme.Tokens().TextSecondary, part)
+			return
+		}
+		sz := float32(m.IconSizeSmall())
+		drawGlyph(gc, ui, g, sz, ui.Theme.Tokens().TextFaint,
+			geom.NewRect(box.X+float32(m.SpaceNear()), box.Y+(box.Height-sz)/2, sz, sz))
 	}
 	// The clear button is a control's height square, the size of every
-	// other control, over the field's right end.
+	// other control, over the field's right end, and no taller than the
+	// field.
 	s.clear = NewIconButton(ui, "close", "Clear")
 	s.clear.OnClick = func() {
 		s.SetText("")
 		s.edit.RequestFocus()
 	}
 	s.AddChildAtIndex(s.clear, 0)
+	ui.fieldButton(s.clear, false)
 	s.place = func(box geom.Rect) {
 		s.clear.Hidden = s.Text() == ""
-		c := float32(m.ControlHeight())
+		if l, ok := s.systemLook(); ok {
+			// The system's clear button, before the magnifier where the
+			// magnifier is at the end.
+			w := l.px(l.m.SearchButton)
+			x := box.Right() - l.px(l.m.SearchEnd) - w
+			if l.m.SearchSymbolEnd {
+				x -= w + l.px(l.m.SearchGap)
+			}
+			s.clear.SetFrameRect(geom.NewRect(x, box.Y, w, box.Height))
+			return
+		}
+		// No taller than the field, which in the Mac look is shorter than
+		// Kvit's control height.
+		c := min(float32(m.ControlHeight()), box.Height)
 		s.clear.SetFrameRect(geom.NewRect(box.Right()-c, box.Y+(box.Height-c)/2, c, c))
 	}
 	keyDown := s.edit.KeyDownCallback
@@ -87,4 +125,24 @@ func NewSearchField(ui *UI) *SearchField {
 // "250,000 transactions", or "" when the count is not given.
 func (s *SearchField) MatchPhrase() string {
 	return s.ui.CountPhrase(s.Matches, s.MatchedNoun, s.MatchedNounPlural)
+}
+
+// searchEndRoom is the room a search field holds back at its end in a system look:
+// the magnifier's part where it is at the end, and the clear button's while
+// there is text to clear, with the space after them; otherwise the look's
+// padding.
+func searchEndRoom(l systemLook, clearing bool) float32 {
+	m := l.m
+	room := l.px(m.SearchEnd)
+	if m.SearchSymbolEnd {
+		room += l.px(m.SearchButton)
+		if clearing {
+			room += l.px(m.SearchGap) + l.px(m.SearchButton)
+		}
+		return room
+	}
+	if clearing {
+		return room + l.px(m.SearchButton)
+	}
+	return l.px(m.FieldPaddingRight)
 }

@@ -204,11 +204,11 @@ func (t *disclosureTrigger) draw(gc *unison.Canvas, _ geom.Rect) {
 	if d.expanded {
 		weight = text.Bold
 	}
-	title := ui.Fonts.Layout(ui.accessSpans(t.AsPanel(), plainWords(d.Title), ui.Chrome(ui.Size(RoleBody), weight, tk.TextPrimary)), text.Options{})
+	title := ui.Fonts.Layout(ui.accessSpans(t.AsPanel(), plainWords(d.Title), ui.Type(RoleBody, weight, tk.TextPrimary)), text.Options{})
 	tw, th := title.Size()
 	title.Draw(gc, x, b.Y+(b.Height-th)/2)
 	if d.Count >= 0 {
-		st := ui.Chrome(ui.Size(RoleCaption), text.Regular, tk.TextFaint)
+		st := ui.Type(RoleCaption, text.Regular, tk.TextFaint)
 		st.Tabular = true
 		count := ui.Fonts.Layout([]text.Span{{Text: ui.Number(d.Count), Style: st}}, text.Options{})
 		_, ch := count.Size()

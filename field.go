@@ -100,6 +100,9 @@ type Field struct {
 	// rest stops the caret blinking once the field is left alone
 	// (fieldcaret.go).
 	rest caretRest
+	// hovered says the pointer is over the field, which a system look
+	// draws, as Windows draws a text box under the pointer.
+	hovered bool
 }
 
 // fieldFontKey is the family and pixel size the field's unison font was made
@@ -147,19 +150,26 @@ func NewField(ui *UI) *Field {
 		f.edit.RequestFocus()
 	}
 	f.AddChildAtIndex(f.clear, 0)
+	// In a system look the clear button is the system's, as wide as the
+	// look says and as tall as the field.
+	ui.fieldButton(f.clear, true)
+	clearWidth := func() float32 {
+		if s, ok := f.systemLook(); ok {
+			return s.px(s.m.FieldButton)
+		}
+		return f.height()
+	}
 	f.padRight = func() float32 {
 		if f.clearShown() {
-			return f.height()
+			return clearWidth()
 		}
-		if s, ok := f.systemLook(); ok {
-			return s.px(s.m.FieldPaddingRight)
-		}
-		return float32(ui.Interface.SpaceNear())
+		return f.endPadding()
 	}
 	f.place = func(box geom.Rect) {
 		f.clear.Hidden = !f.clearShown()
 		c := f.height()
-		f.clear.SetFrameRect(geom.NewRect(box.Right()-c, box.Y+(box.Height-c)/2, c, c))
+		w := clearWidth()
+		f.clear.SetFrameRect(geom.NewRect(box.Right()-w, box.Y+(box.Height-c)/2, w, c))
 	}
 	return f
 }
@@ -178,12 +188,7 @@ func (f *Field) initField(ui *UI, multi bool) {
 		}
 		return float32(ui.Interface.SpaceNear())
 	}
-	f.padRight = func() float32 {
-		if s, ok := f.systemLook(); ok {
-			return s.px(s.m.FieldPaddingRight)
-		}
-		return float32(ui.Interface.SpaceNear())
-	}
+	f.padRight = f.endPadding
 	e := unison.NewField()
 	if multi {
 		e = unison.NewMultiLineField()
@@ -212,6 +217,14 @@ func (f *Field) initField(ui *UI, multi bool) {
 		if w := e.Window(); w != nil {
 			ui.watchWindow(w)
 		}
+	}
+	e.MouseEnterCallback = func(geom.Point, mod.Modifiers) bool {
+		f.pointed(true)
+		return false
+	}
+	e.MouseExitCallback = func() bool {
+		f.pointed(false)
+		return false
 	}
 	e.ModifiedCallback = func(_, after *unison.FieldState) {
 		f.checkLength()
@@ -332,6 +345,24 @@ func (f *Field) initField(ui *UI, multi bool) {
 	f.SetLayout(fieldLayout{f})
 }
 
+// endPadding is the space between the text and the field's end: a near
+// space in Kvit's own look, and the look's own padding in a system look.
+func (f *Field) endPadding() float32 {
+	if s, ok := f.systemLook(); ok {
+		return s.px(s.m.FieldPaddingRight)
+	}
+	return float32(f.ui.Interface.SpaceNear())
+}
+
+// pointed notes the pointer coming over the field or leaving it, and draws
+// the field again where a system look shows it.
+func (f *Field) pointed(over bool) {
+	f.hovered = over
+	if _, ok := f.systemLook(); ok {
+		f.edit.MarkForRedraw()
+	}
+}
+
 // checkLength reports text past MaxLength as the field's error, and takes
 // the report away once the text fits.
 func (f *Field) checkLength() {
@@ -371,14 +402,11 @@ func (f *Field) Focus() {
 // style keeps unison's field in the current theme and interface size.
 func (f *Field) style() {
 	ui, t := f.ui, f.ui.Theme.Tokens()
-	family := ui.Interface.FontFamily()
+	family := ui.ChromeFamily()
 	if f.area != nil && f.area.Mono {
 		family = ui.Interface.MonoFamily()
 	}
 	key := fieldFontKey{family, ui.Size(RoleBody)}
-	if s, ok := f.systemLook(); ok {
-		key = fieldFontKey{s.family(), ui.Interface.Px(s.m.Text)}
-	}
 	if key != f.font {
 		f.font = key
 		f.edit.Font = unisonFont(ui, key.family, key.px)
@@ -448,10 +476,7 @@ func (f *Field) draw(gc *unison.Canvas, dirty geom.Rect) {
 	// top and wrap.
 	own := func(words string, ink palette.Color) {
 		inner := f.edit.ContentRect(false)
-		st := ui.Chrome(ui.Size(RoleBody), text.Regular, ink)
-		if s, ok := f.systemLook(); ok {
-			st = s.words(ink)
-		}
+		st := ui.Type(RoleBody, text.Regular, ink)
 		if f.area != nil && f.area.Mono {
 			st = ui.Mono(ui.Size(RoleBody), ink)
 		}
@@ -505,9 +530,10 @@ func (f *Field) radius() float32 {
 }
 
 // systemLook is the system look the field is drawn in, or false in Kvit's
-// own look. A text area keeps Kvit's own look in any look for now.
+// own look. A plain text area, a document filling a pane, has no ground or
+// outline of its own to draw in a look.
 func (f *Field) systemLook() (systemLook, bool) {
-	if f.area != nil {
+	if f.area != nil && f.area.Plain {
 		return systemLook{}, false
 	}
 	return f.ui.systemLook()
@@ -522,7 +548,8 @@ func (f *Field) height() float32 {
 }
 
 // drawLook draws the field's ground and outline in a system look: the
-// control fill, and the input fill while the field holds the caret. Windows
+// control fill, its pointer-over fill under the pointer, and the input fill
+// while the field holds the caret. Windows
 // outlines the field faintly and draws the line a reader finds it by along
 // its bottom, two pixels of the accent while it holds the caret; the Mac
 // outlines it all round, and the window draws the focus ring. An error turns
@@ -537,6 +564,8 @@ func (f *Field) drawLook(p painter, s systemLook, box geom.Rect) {
 		fill = c.FillDisabled
 	case focused:
 		fill = c.FillInput
+	case f.hovered:
+		fill = c.FillHover
 	}
 	if fill.Shown() {
 		p.roundTint(box, radius, fill.Color, float32(fill.Share))
@@ -580,6 +609,9 @@ func (b fieldPadding) Insets() geom.Insets {
 	f := b.f
 	f.style()
 	if f.area != nil {
+		if s, ok := f.systemLook(); ok {
+			return geom.Insets{Top: s.px(s.m.FieldPaddingTop), Left: f.padLeft(), Bottom: s.px(s.m.FieldPaddingBottom), Right: f.padRight()}
+		}
 		return geom.NewUniformInsets(float32(f.ui.Interface.SpaceNear()))
 	}
 	v := max(0, (f.height()-f.edit.Font.LineHeight())/2)

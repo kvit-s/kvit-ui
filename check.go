@@ -55,9 +55,33 @@ func (c *Check) toggle() {
 	}
 }
 
-// focusRing puts the ring around the box, not the label.
+// focusRing puts the ring around the box, not the label, in Kvit's own look
+// and the Mac's. Windows puts it around the box and the words together.
 func (c *Check) focusRing() (*unison.Panel, float32, bool) {
+	if l, ok := c.ui.systemLook(); ok {
+		if l.m.CheckRingAround {
+			return c.AsPanel(), l.px(l.m.Radius), c.KeyboardFocus()
+		}
+		return c.box, l.px(l.m.CheckRadius), c.KeyboardFocus()
+	}
 	return c.box, float32(c.ui.Interface.RadiusBar()), c.KeyboardFocus()
+}
+
+// ringBox is the part of the box the ring goes round where it goes round the
+// words too.
+func (c *Check) ringBox() (geom.Rect, bool) {
+	l, ok := c.ui.systemLook()
+	if !ok || !l.m.CheckRingAround {
+		return geom.Rect{}, false
+	}
+	box := c.box.FrameRect()
+	end := box.Right()
+	if c.Text != "" {
+		w, _ := c.label().Size()
+		_, gap, _ := c.ui.checkSizes()
+		end += gap + w
+	}
+	return l.aroundWords(box, end, c.ContentRect(false)), true
 }
 
 func (c *Check) label() *text.Layout {
@@ -66,40 +90,67 @@ func (c *Check) label() *text.Layout {
 	if !c.Enabled() {
 		ink = t.TextDisabled
 	}
-	return ui.Fonts.Layout(ui.accessSpans(c.AsPanel(), plainWords(c.Text), ui.Chrome(ui.Size(RoleBody), text.Regular, ink)), text.Options{})
+	return ui.Fonts.Layout(ui.accessSpans(c.AsPanel(), plainWords(c.Text), ui.controlWords(ink)), text.Options{})
 }
 
 // checkPadding is the space on each side of a check box. It is six pixels
 // at every interface size.
 const checkPadding = 6
 
+// checkSizes are a check box's box, the space between it and its words, and
+// the least height of the line they are on: 16, 6 and the control height in
+// Kvit's own look, and the system's own sizes in a system look.
+func (u *UI) checkSizes() (box, gap, height float32) {
+	if l, ok := u.lookMetrics(); ok {
+		px := func(v int) float32 { return float32(u.Interface.Px(v)) }
+		return px(l.CheckSize), px(l.CheckGap), px(l.ControlHeight)
+	}
+	m := u.Interface
+	return float32(m.Px(16)), float32(m.SpaceNear()), float32(m.ControlHeight())
+}
+
 type checkLayout struct{ c *Check }
 
 func (l checkLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
-	m := l.c.ui.Interface
+	box, gap, height := l.c.ui.checkSizes()
 	w, h := l.c.label().Size()
-	size := geom.NewSize(float32(2*checkPadding+m.Px(16)+m.SpaceNear())+w, max(float32(m.ControlHeight()), h))
+	size := geom.NewSize(2*checkPadding+box+gap+w, max(height, h))
 	return size, size, geom.NewSize(unison.DefaultMaxSize, size.Height)
 }
 
 func (l checkLayout) PerformLayout(target *unison.Panel) {
-	s := float32(l.c.ui.Interface.Px(16))
+	s, _, _ := l.c.ui.checkSizes()
 	r := target.ContentRect(false)
 	l.c.box.SetFrameRect(geom.NewRect(r.X+checkPadding, r.Y+(r.Height-s)/2, s, s))
 }
 
 func (c *Check) drawBox(gc *unison.Canvas, _ geom.Rect) {
-	drawCheckBox(gc, c.ui, c.box.ContentRect(false), c.Checked, c.Partial, c.Enabled())
+	drawCheckBox(gc, c.ui, c.box.ContentRect(false), boxState{
+		on: c.Checked, partial: c.Partial, enabled: c.Enabled(), hovered: c.hovered, pressed: c.pressed,
+	})
+}
+
+// boxState is what a check box or a radio button shows: ticked or chosen
+// (on), partly ticked, whether it can be pressed, and whether the pointer
+// is over it or pressing it.
+type boxState struct {
+	on, partial, enabled, hovered, pressed bool
 }
 
 // drawCheckBox draws a checkbox's box in r: filled with the accent and
 // ticked while checked, a dash while partial, and its mark in the disabled
 // colour while it cannot be pressed. A Switch drawn as a checkbox draws the
-// same box.
-func drawCheckBox(gc *unison.Canvas, ui *UI, r geom.Rect, checked, partial, enabled bool) {
+// same box. In a system look it is the system's check box, which also shows
+// the pointer over it and a press.
+func drawCheckBox(gc *unison.Canvas, ui *UI, r geom.Rect, st boxState) {
+	if l, ok := ui.systemLook(); ok {
+		l.drawCheckBox(painterFor(gc, ui), r, st)
+		return
+	}
 	t, m := ui.Theme.Tokens(), ui.Interface
 	p := painterFor(gc, ui)
 	radius := float32(m.RadiusBar())
+	checked, partial, enabled := st.on, st.partial, st.enabled
 	on := checked || partial
 	if on && enabled {
 		p.round(r, radius, t.Accent)
@@ -127,11 +178,13 @@ func drawCheckBox(gc *unison.Canvas, ui *UI, r geom.Rect, checked, partial, enab
 }
 
 func (c *Check) drawLabel(gc *unison.Canvas, _ geom.Rect) {
-	m := c.ui.Interface
+	box, gap, _ := c.ui.checkSizes()
 	r := c.ContentRect(false)
 	l := c.label()
 	_, h := l.Size()
-	l.Draw(gc, r.X+float32(checkPadding+m.Px(16)+m.SpaceNear()), r.Y+(r.Height-h)/2)
+	// Summed before it is added, as whole pixels, so Kvit's own look
+	// places the words exactly where it always has.
+	l.Draw(gc, r.X+(checkPadding+box+gap), r.Y+(r.Height-h)/2)
 }
 
 // ProvideAccessibility describes the box as a check box in one of three

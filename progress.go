@@ -169,20 +169,20 @@ func (p *Progress) draw(gc *unison.Canvas, _ geom.Rect) {
 	gap := float32(m.Space())
 	right := r.Right()
 	if left := p.remainingWords(); left != "" {
-		l := ui.Fonts.Layout([]text.Span{{Text: left, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, t.TextMuted)}}, text.Options{})
+		l := ui.Fonts.Layout([]text.Span{{Text: left, Style: ui.Type(RoleSmall, text.Regular, t.TextMuted)}}, text.Options{})
 		w, _ := l.Size()
 		l.Draw(gc, right-w, r.Y)
 		right -= w + gap
 	}
 	if p.Determinate && p.ShowPercent {
-		st := ui.Chrome(ui.Size(RoleSmall), text.Regular, t.TextMuted)
+		st := ui.Type(RoleSmall, text.Regular, t.TextMuted)
 		st.Tabular = true
 		l := ui.Fonts.Layout([]text.Span{{Text: p.percent(), Style: st}}, text.Options{})
 		w, _ := l.Size()
 		l.Draw(gc, right-w, r.Y)
 		right -= w + gap
 	}
-	l := ui.Fonts.Layout([]text.Span{{Text: p.Label, Style: ui.Chrome(ui.Size(RoleSmall), text.Regular, t.TextSecondary)}},
+	l := ui.Fonts.Layout([]text.Span{{Text: p.Label, Style: ui.Type(RoleSmall, text.Regular, t.TextSecondary)}},
 		text.Options{MaxWidth: max(1, right-r.X), Elide: true})
 	l.Draw(gc, r.X, r.Y)
 

@@ -6,19 +6,24 @@ package tokens
 //
 // The Windows values are WinUI 3's own, read from Microsoft's theme resources
 // (microsoft/microsoft-ui-xaml, controls/dev/CommonStyles: Common_themeresources_any.xaml,
-// Button_themeresources.xaml, TextBox_themeresources.xaml and
-// ToggleSwitch_themeresources.xaml), written here as WinUI writes them:
+// Button_themeresources.xaml, TextBox_themeresources.xaml,
+// ToggleSwitch_themeresources.xaml, CheckBox_themeresources.xaml and
+// RadioButton_themeresources.xaml), written here as WinUI writes them:
 // "#AARRGGBB", a colour and how much of it covers what is below. Not read in
 // those files, and the values WinUI is known to use: Windows 11's default
 // accent, #005FB8 on light and #60CDFF on dark, the toggle switch's 40 × 20
 // track and its 12-pixel gap to the words, and the focus ring's strokes of 2
 // and 1 pixels.
 //
-// The Mac values are macOS 15's, as AppKit draws its push button, bezelled
-// text field and NSSwitch. Apple's guidelines give no control sizes, radii or
-// control colours (they say to read the system's colours at run time), so
-// these are not from a published source and are to be checked against a
-// screenshot taken on a Mac (docs/system-look-plan.md).
+// The type ramps are Microsoft's type ramp for Windows 11 and the "macOS
+// built-in text styles" table of Apple's typography guidelines.
+//
+// The Mac's control values are macOS 15's, as AppKit draws its push button,
+// bezelled text field, NSSwitch, check box and radio button. Apple's
+// guidelines give no control sizes, radii or control colours (they say to
+// read the system's colours at run time), so these are not from a published
+// source and are to be checked against a screenshot taken on a Mac
+// (docs/system-look-plan.md).
 
 import (
 	"fmt"
@@ -76,11 +81,16 @@ func argb(s string) Tint {
 // design value, so at the default size a Windows button is the 32 pixels
 // Windows draws it, and at twice the default size it is 64.
 type LookMetrics struct {
-	// Family is the font a control's words are set in: a list of families,
-	// separated by commas, tried in order.
+	// Family is the font all the interface's text is set in: a list of
+	// families, separated by commas, tried in order.
 	Family string
-	// Text is the size of a control's words: the system's body text.
-	Text int
+	// StaticFamily, when set, is the font text in any weight but regular, or
+	// in italic, is set in, because Family is a variable font (one file
+	// holding every weight) that kvit-ui draws only at its default instance,
+	// regular and upright: unison's canvas sets no variable font's axes.
+	StaticFamily string
+	// Type is the look's text style for each of Kvit's seven type roles.
+	Type LookRamp
 	// ControlHeight is the height of a button and of a text field.
 	ControlHeight int
 	// Radius is the corner radius of a button and of a text field.
@@ -94,6 +104,26 @@ type LookMetrics struct {
 	// FieldPaddingLeft and FieldPaddingRight are the space between a text
 	// field's edge and its text.
 	FieldPaddingLeft, FieldPaddingRight int
+	// FieldPaddingTop and FieldPaddingBottom are the space above and below
+	// the text of a text area, which holds several lines.
+	FieldPaddingTop, FieldPaddingBottom int
+	// FieldButton is the width of the clear button at a text field's end,
+	// FieldButtonInset how far the ground drawn under it keeps from the
+	// field's top, bottom and end, and FieldGlyph the size of its symbol
+	// and of a search field's magnifier. ClearCircle, when set, is the
+	// diameter of a round clear button, as the Mac draws one, in place of a
+	// ground under the symbol.
+	FieldButton, FieldButtonInset, FieldGlyph, ClearCircle int
+	// ClearCircleGlyph is the size of the symbol cut out of a round clear
+	// button.
+	ClearCircleGlyph int
+	// SearchSymbolEnd says a search field's magnifier is at its trailing
+	// end, after the clear button, as Windows draws it; otherwise it is at
+	// the start, as the Mac draws it. SearchButton is the width of the part
+	// holding the magnifier and of a search field's clear button, SearchGap
+	// the space between the two and SearchEnd the space after the last.
+	SearchSymbolEnd                    bool
+	SearchButton, SearchGap, SearchEnd int
 	// FieldFocusEdge is the thickness of the accent line along the bottom of
 	// a text field that holds the caret; 0 for a look that draws the focus
 	// ring around the field instead.
@@ -113,58 +143,181 @@ type LookMetrics struct {
 	// strokes, outside the control's edge, the outer one first. FocusInner
 	// is 0 for a ring of one stroke.
 	FocusOuter, FocusInner int
+	// CheckSize is the side of a check box's square and the diameter of a
+	// radio button's circle, and CheckRadius the square's corner radius.
+	// CheckGlyph is the size of the tick or dash in a check box, and
+	// CheckGap the space between the box or circle and its words.
+	CheckSize, CheckRadius, CheckGlyph, CheckGap int
+	// CheckRingAround says the focus ring goes round a check box's or radio
+	// button's words as well as its box, as Windows draws it, and
+	// CheckRingSide how much further than the ring's own reach it goes past
+	// the box's leading edge and the words' end.
+	CheckRingAround bool
+	CheckRingSide   int
+	// SelectPadding is the space before a select's words, SelectArrow the
+	// size of its arrow and SelectArrowEnd the space after the arrow. The
+	// Mac draws the arrow in a box of the accent, SelectBoxInset from the
+	// select's top, bottom and end; 0 for a look that draws the arrow alone.
+	SelectPadding, SelectArrow, SelectArrowEnd, SelectBoxInset int
+	// SegmentPillWidth and SegmentPillHeight are the accent mark under the
+	// words of a segmented control's chosen segment, as the Windows
+	// Community Toolkit draws it; 0 for none.
+	SegmentPillWidth, SegmentPillHeight int
+	// MenuArrow is the size of the down-arrow after a menu button's words
+	// and on the part joined to a split or choice button, MenuArrowGap the
+	// space between the words and the arrow, and SplitPart the width of a
+	// split button's arrow part.
+	MenuArrow, MenuArrowGap, SplitPart int
+	// Dot is the diameter of the dot in a chosen radio button at rest,
+	// DotHover under the pointer and DotPressed while pressed. PressDot is
+	// the dot a radio button that is not chosen shows while it is pressed, 0
+	// for none.
+	Dot, DotHover, DotPressed, PressDot int
+}
+
+// LookType is one of a system's text styles: its size in the system's own
+// pixels at the default interface size, and its weight (400 regular, 600
+// semibold, 700 bold).
+type LookType struct {
+	Size, Weight int
+}
+
+// LookRamp is a system look's text style for each of Kvit's seven type
+// roles. MaxWeight is the heaviest weight the look draws: Windows' type ramp
+// has no bold, so a run Kvit draws bold is semibold there.
+type LookRamp struct {
+	Caption, Small, Body, Strong, Title, Headline, Display LookType
+	MaxWeight                                              int
 }
 
 // WindowsMetrics are Windows 11's sizes, from WinUI 3: a 32-pixel button and
 // text box with 4-pixel corners and 14-pixel Segoe UI Variable, the toggle
-// switch's 40 × 20 track, and the two-stroke focus ring 3 pixels outside the
-// control.
+// switch's 40 × 20 track, the 20-pixel check box and radio button, and the
+// two-stroke focus ring 3 pixels outside the control.
+//
+// The type ramp is Microsoft's: Caption 12, Body 14, Body Strong 14
+// semibold, Body Large 18, Subtitle 20 semibold and Title 28 semibold. Kvit's
+// caption and small roles both take Caption, the smallest text Windows
+// draws.
 func WindowsMetrics() LookMetrics {
 	return LookMetrics{
-		Family:            "Segoe UI Variable Text, Segoe UI Variable, Segoe UI",
-		Text:              14,
-		ControlHeight:     32,
-		Radius:            4,
-		ButtonPadding:     12, // 11 of padding inside a 1-pixel border
-		IconSize:          16,
-		IconGap:           8,
-		FieldPaddingLeft:  11, // 10 of padding inside a 1-pixel border
-		FieldPaddingRight: 7,  // 6 of padding inside a 1-pixel border
-		FieldFocusEdge:    2,
-		TrackWidth:        40,
-		TrackHeight:       20,
-		Knob:              12,
-		KnobHover:         14,
-		KnobPressed:       17,
-		SwitchGap:         12,
-		FocusOuter:        2,
-		FocusInner:        1,
+		Family:       "Segoe UI Variable Text, Segoe UI Variable, Segoe UI",
+		StaticFamily: "Segoe UI", // its semibold, bold and italic are files of their own
+		Type: LookRamp{
+			Caption:   LookType{12, 400}, // Caption
+			Small:     LookType{12, 400}, // Caption
+			Body:      LookType{14, 400}, // Body
+			Strong:    LookType{14, 600}, // Body Strong
+			Title:     LookType{18, 400}, // Body Large
+			Headline:  LookType{20, 600}, // Subtitle
+			Display:   LookType{28, 600}, // Title
+			MaxWeight: 600,
+		},
+		ControlHeight:      32,
+		Radius:             4,
+		ButtonPadding:      12, // 11 of padding inside a 1-pixel border
+		IconSize:           16,
+		IconGap:            8,
+		FieldPaddingLeft:   11, // TextControlThemePadding's 10 inside a 1-pixel border
+		FieldPaddingRight:  7,  // TextControlThemePadding's 6 inside a 1-pixel border
+		FieldPaddingTop:    6,  // TextControlThemePadding's 5 inside a 1-pixel border
+		FieldPaddingBottom: 7,  // TextControlThemePadding's 6 inside a 1-pixel border
+		FieldButton:        30, // the TextBox's DeleteButton
+		FieldButtonInset:   4,  // TextBoxInnerButtonMargin
+		FieldGlyph:         12, // TextBoxIconFontSize, AutoSuggestBoxIconFontSize
+		SearchSymbolEnd:    true,
+		SearchButton:       32, // the AutoSuggestBox's DeleteButton and QueryButton
+		SearchGap:          2,  // the QueryButton's left margin
+		SearchEnd:          4,  // AutoSuggestBoxRightButtonMargin
+		FieldFocusEdge:     2,
+		TrackWidth:         40,
+		TrackHeight:        20,
+		Knob:               12,
+		KnobHover:          14,
+		KnobPressed:        17,
+		SwitchGap:          12,
+		FocusOuter:         2,
+		FocusInner:         1,
+		CheckSize:          20, // CheckBoxSize, and the RadioButton's OuterEllipse
+		CheckRadius:        4,  // ControlCornerRadius
+		CheckGlyph:         12, // CheckBoxGlyphSize
+		CheckGap:           8,  // CheckBoxPadding's left
+		CheckRingAround:    true,
+		CheckRingSide:      4,  // CheckBoxFocusVisualMargin's 7 at the sides, less the ring's own 3
+		Dot:                12, // RadioButtonCheckGlyphSize
+		DotHover:           14, // RadioButtonCheckGlyphPointerOverSize
+		DotPressed:         10, // RadioButtonCheckGlyphPressedOverSize
+		PressDot:           10, // PressedCheckGlyph, grown to 10
+		SelectPadding:      12, // ComboBoxPadding's left
+		SelectArrow:        12, // the DropDownGlyph
+		SelectArrowEnd:     14, // the DropDownGlyph's right margin
+		SegmentPillWidth:   16, // the Toolkit's PART_Pill, 4 scaled to 4 times
+		SegmentPillHeight:  3,
+		MenuArrow:          8,  // DropDownButton's and SplitButton's chevron, E96E at 8
+		MenuArrowGap:       8,  // DropDownButton's ChevronIcon margin
+		SplitPart:          35, // SplitButtonSecondaryButtonSize
 	}
 }
 
 // MacMetrics are macOS 15's sizes for regular-size controls: a 22-point push
 // button (21 of bezel and 1 of shadow) and text field with 5-point corners,
-// 13-point SF Pro, the 38 × 22 switch, and a focus ring of one 3-point
-// stroke. Unchecked against a Mac.
+// 13-point SF Pro, the 38 × 22 switch, the 14-point check box and radio
+// button, and a focus ring of one 3-point stroke. The control sizes are
+// unchecked against a Mac.
+//
+// The type ramp is Apple's macOS text styles: Caption 1 10, Subheadline 11,
+// Body 13, Headline 13 bold, Title 3 15, Title 2 17 and Title 1 22.
 func MacMetrics() LookMetrics {
 	return LookMetrics{
-		Family:            "SF Pro Text, SF Pro, Helvetica Neue",
-		Text:              13,
-		ControlHeight:     22,
-		Radius:            5,
-		ButtonPadding:     12,
-		IconSize:          14,
-		IconGap:           4,
-		FieldPaddingLeft:  6,
-		FieldPaddingRight: 6,
-		Shadow:            1,
-		TrackWidth:        38,
-		TrackHeight:       22,
-		Knob:              20,
-		KnobHover:         20,
-		KnobPressed:       24,
-		SwitchGap:         8,
-		FocusOuter:        3,
+		Family: "SF Pro Text, SF Pro, Helvetica Neue",
+		Type: LookRamp{
+			Caption:   LookType{10, 400}, // Caption 1
+			Small:     LookType{11, 400}, // Subheadline
+			Body:      LookType{13, 400}, // Body
+			Strong:    LookType{13, 700}, // Headline
+			Title:     LookType{15, 400}, // Title 3
+			Headline:  LookType{17, 400}, // Title 2
+			Display:   LookType{22, 400}, // Title 1
+			MaxWeight: 700,
+		},
+		ControlHeight:      22,
+		Radius:             5,
+		ButtonPadding:      12,
+		IconSize:           14,
+		IconGap:            4,
+		FieldPaddingLeft:   6,
+		FieldPaddingRight:  6,
+		FieldPaddingTop:    4,
+		FieldPaddingBottom: 4,
+		FieldButton:        20,
+		FieldButtonInset:   3,
+		FieldGlyph:         12,
+		ClearCircle:        14,
+		ClearCircleGlyph:   8,
+		SearchButton:       20,
+		SearchEnd:          3,
+		Shadow:             1,
+		TrackWidth:         38,
+		TrackHeight:        22,
+		Knob:               20,
+		KnobHover:          20,
+		KnobPressed:        24,
+		SwitchGap:          8,
+		FocusOuter:         3,
+		CheckSize:          14,
+		CheckRadius:        3,
+		CheckGlyph:         10,
+		CheckGap:           6,
+		Dot:                6,
+		DotHover:           6,
+		DotPressed:         6,
+		SelectPadding:      9,
+		SelectArrow:        10,
+		SelectArrowEnd:     2,
+		SelectBoxInset:     2,
+		MenuArrow:          9,
+		MenuArrowGap:       6,
+		SplitPart:          22,
 	}
 }
 
@@ -208,7 +361,17 @@ type LookColors struct {
 	// KnobOffDisabled and KnobOnDisabled on a disabled switch. KnobShadow is
 	// drawn under the knob, a pixel lower.
 	KnobOff, KnobOn, KnobOffDisabled, KnobOnDisabled, KnobShadow Tint
-	// Shadow is drawn under a button, as the Mac does.
+	// BoxOff, BoxOffHover, BoxOffPressed and BoxOffDisabled fill a check box
+	// that is not ticked and a radio button that is not chosen; BoxStroke,
+	// BoxStrokePressed and BoxStrokeDisabled outline it. Ticked or chosen,
+	// it is filled with the accent (Accent and the states after it) and
+	// marked in OnAccent; BoxOnDisabled fills a disabled one and
+	// MarkOnDisabled marks it.
+	BoxOff, BoxOffHover, BoxOffPressed, BoxOffDisabled Tint
+	BoxStroke, BoxStrokePressed, BoxStrokeDisabled     Tint
+	BoxOnDisabled, MarkOnDisabled                      Tint
+	// Shadow is drawn under a button, a check box and a radio button, as
+	// the Mac does.
 	Shadow Tint
 	// FocusOuter and FocusInner colour the focus ring's two strokes.
 	FocusOuter, FocusInner Tint
@@ -250,6 +413,15 @@ var windowsLight = LookColors{
 	KnobOn:               argb("#FFFFFF"),   // TextOnAccentFillColorPrimary
 	KnobOffDisabled:      argb("#5C000000"), // TextFillColorDisabled
 	KnobOnDisabled:       argb("#FFFFFF"),   // TextOnAccentFillColorDisabled
+	BoxOff:               argb("#06000000"), // ControlAltFillColorSecondary
+	BoxOffHover:          argb("#0F000000"), // ControlAltFillColorTertiary
+	BoxOffPressed:        argb("#18000000"), // ControlAltFillColorQuarternary
+	BoxOffDisabled:       argb("#00FFFFFF"), // ControlAltFillColorDisabled
+	BoxStroke:            argb("#72000000"), // ControlStrongStrokeColorDefault
+	BoxStrokePressed:     argb("#37000000"), // ControlStrongStrokeColorDisabled
+	BoxStrokeDisabled:    argb("#37000000"), // ControlStrongStrokeColorDisabled
+	BoxOnDisabled:        argb("#37000000"), // AccentFillColorDisabled
+	MarkOnDisabled:       argb("#FFFFFF"),   // TextOnAccentFillColorDisabled
 	FocusOuter:           argb("#E4000000"), // FocusStrokeColorOuter
 	FocusInner:           argb("#B3FFFFFF"), // FocusStrokeColorInner
 	Critical:             argb("#C42B1C"),   // SystemFillColorCritical
@@ -289,6 +461,15 @@ var windowsDark = LookColors{
 	KnobOn:               argb("#000000"),
 	KnobOffDisabled:      argb("#5DFFFFFF"),
 	KnobOnDisabled:       argb("#87FFFFFF"),
+	BoxOff:               argb("#19000000"),
+	BoxOffHover:          argb("#0BFFFFFF"),
+	BoxOffPressed:        argb("#12FFFFFF"),
+	BoxOffDisabled:       argb("#00FFFFFF"),
+	BoxStroke:            argb("#8BFFFFFF"),
+	BoxStrokePressed:     argb("#28FFFFFF"),
+	BoxStrokeDisabled:    argb("#28FFFFFF"),
+	BoxOnDisabled:        argb("#28FFFFFF"),
+	MarkOnDisabled:       argb("#87FFFFFF"),
 	FocusOuter:           argb("#FFFFFF"),
 	FocusInner:           argb("#B3000000"),
 	Critical:             argb("#FF99A4"),
@@ -327,6 +508,15 @@ var macLight = LookColors{
 	KnobOffDisabled:      argb("#FFFFFF"),
 	KnobOnDisabled:       argb("#FFFFFF"),
 	KnobShadow:           argb("#40000000"),
+	BoxOff:               argb("#FFFFFF"), // as the push button's bezel
+	BoxOffHover:          argb("#FFFFFF"),
+	BoxOffPressed:        argb("#E5E5E5"),
+	BoxOffDisabled:       argb("#80FFFFFF"),
+	BoxStroke:            argb("#33000000"), // as the text field's outline
+	BoxStrokePressed:     argb("#33000000"),
+	BoxStrokeDisabled:    argb("#1A000000"),
+	BoxOnDisabled:        argb("#59007AFF"), // as a disabled switch that is on
+	MarkOnDisabled:       argb("#FFFFFF"),
 	Shadow:               argb("#1F000000"),
 	FocusOuter:           argb("#80007AFF"),
 	Critical:             argb("#FF3B30"),
@@ -363,6 +553,15 @@ var macDark = LookColors{
 	KnobOffDisabled:      argb("#80DCDCDC"),
 	KnobOnDisabled:       argb("#80FFFFFF"),
 	KnobShadow:           argb("#4D000000"),
+	BoxOff:               argb("#40FFFFFF"),
+	BoxOffHover:          argb("#40FFFFFF"),
+	BoxOffPressed:        argb("#59FFFFFF"),
+	BoxOffDisabled:       argb("#1FFFFFFF"),
+	BoxStroke:            argb("#33FFFFFF"),
+	BoxStrokePressed:     argb("#33FFFFFF"),
+	BoxStrokeDisabled:    argb("#1AFFFFFF"),
+	BoxOnDisabled:        argb("#590A84FF"),
+	MarkOnDisabled:       argb("#80FFFFFF"),
 	Shadow:               argb("#33000000"),
 	FocusOuter:           argb("#800A84FF"),
 	Critical:             argb("#FF453A"),
@@ -430,6 +629,15 @@ func contrastLook(t Tokens, inner bool) LookColors {
 		KnobOn:               Solid(t.OnAccent),
 		KnobOffDisabled:      Solid(t.TextDisabled),
 		KnobOnDisabled:       Solid(t.TextDisabled),
+		BoxOff:               Solid(t.WindowBackground),
+		BoxOffHover:          Solid(t.HoverTint),
+		BoxOffPressed:        Solid(t.SelectionTint),
+		BoxOffDisabled:       Solid(t.WindowBackground),
+		BoxStroke:            Solid(t.BorderStrong),
+		BoxStrokePressed:     Solid(t.BorderStrong),
+		BoxStrokeDisabled:    Solid(t.Border),
+		BoxOnDisabled:        Solid(t.ChipBackground),
+		MarkOnDisabled:       Solid(t.TextDisabled),
 		FocusOuter:           Solid(t.FocusRing),
 		Critical:             Solid(t.Danger),
 	}
@@ -437,4 +645,51 @@ func contrastLook(t Tokens, inner bool) LookColors {
 		c.FocusInner = Solid(t.WindowBackground)
 	}
 	return c
+}
+
+// WithAccent is the colours with an accent of the reader's own in place of
+// the system's default one: the accent colour the desktop is set to, as the
+// system fills a control with it in this theme. Every fill drawn in the
+// default accent (at rest, under the pointer, pressed, a disabled switch or
+// box that is on, and the Mac's focus ring) takes the new colour at the
+// same strength; a pressed shade of its own, as the Mac has, keeps the
+// lightness step it had from the default. With wordsByContrast, as Windows
+// is drawn, the words and the knob on the accent are white or black,
+// whichever contrasts more with it, which is always 4.5:1 or more; without
+// it they keep the system's own colour, as the Mac keeps white (the owner's
+// decision L-3 in docs/system-look-plan.md).
+func (c LookColors) WithAccent(accent palette.Color, wordsByContrast bool) LookColors {
+	old := c.Accent.Color
+	if accent.Equal(old) {
+		return c
+	}
+	for _, t := range []*Tint{&c.Accent, &c.AccentHover, &c.AccentPressed, &c.TrackOnDisabled, &c.BoxOnDisabled, &c.FocusOuter} {
+		if t.Color.Equal(old) {
+			t.Color = accent
+		}
+	}
+	if !c.AccentPressed.Color.Equal(accent) {
+		// The pressed shade's step from the default accent, in OKLCH
+		// lightness, taken from the new accent.
+		step := palette.ToOklch(c.AccentPressed.Color).L - palette.ToOklch(old).L
+		p := palette.ToOklch(accent)
+		p.L = min(1, max(0, p.L+step))
+		c.AccentPressed.Color = palette.FromOklch(p)
+	}
+	if wordsByContrast {
+		words := wordsOn(accent)
+		for _, t := range []*Tint{&c.OnAccent, &c.OnAccentPressed, &c.KnobOn} {
+			t.Color = words
+		}
+	}
+	return c
+}
+
+// wordsOn is white or black, whichever contrasts more with a fill.
+func wordsOn(fill palette.Color) palette.Color {
+	white, black := palette.Hex("#ffffff"), palette.Hex("#000000")
+	if palette.ContrastRatio(black, fill) > palette.ContrastRatio(white, fill) {
+		return black
+	}
+	return white
 }

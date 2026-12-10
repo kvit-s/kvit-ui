@@ -369,7 +369,7 @@ func NewSidebarHeading(ui *UI, label string) *SidebarHeading {
 		if h.inTree {
 			left += float32(m.SpaceNear())
 		}
-		l := ui.Fonts.Layout([]text.Span{{Text: h.Text, Style: ui.Chrome(ui.Size(RoleCaption), text.Semibold, ui.Theme.Tokens().TextMuted)}},
+		l := ui.Fonts.Layout([]text.Span{{Text: h.Text, Style: ui.Type(RoleCaption, text.Semibold, ui.Theme.Tokens().TextMuted)}},
 			text.Options{MaxWidth: max(0, r.Right()-float32(m.Space())-left), Elide: true})
 		// The words stand on the foot of the row, nearer the places they name
 		// than the group above.
@@ -814,7 +814,7 @@ func (it *SidebarItem) draw(gc *unison.Canvas, _ geom.Rect) {
 	// drawn, so a label does not reach further on an item with no count.
 	_, bp, _ := it.badge.Sizes(geom.Size{})
 	right := r.Right() - it.badgeRight() - max(float32(m.PillHeight()), bp.Width) - float32(m.SpaceNear())
-	l := ui.Fonts.Layout([]text.Span{{Text: it.Text, Style: ui.Chrome(ui.Size(RoleBody), weight, ink)}},
+	l := ui.Fonts.Layout([]text.Span{{Text: it.Text, Style: ui.Type(RoleBody, weight, ink)}},
 		text.Options{MaxWidth: max(0, right-left), Elide: true})
 	_, h := l.Size()
 	l.Draw(gc, left, r.Y+(r.Height-h)/2)

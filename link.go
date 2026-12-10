@@ -69,7 +69,7 @@ func (l *Link) layout(width float32) *text.Layout {
 	if l.active() {
 		ink = t.Accent
 	}
-	st := l.ui.Chrome(l.ui.Size(l.Role), text.Regular, ink)
+	st := l.ui.Type(l.Role, text.Regular, ink)
 	st.Underline = l.active()
 	return l.ui.Fonts.Layout([]text.Span{{Text: l.Text, Style: st}}, text.Options{MaxWidth: width, Elide: width > 0})
 }

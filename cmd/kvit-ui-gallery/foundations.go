@@ -33,21 +33,22 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 	primary, secondary, muted := t.TextPrimary, t.TextSecondary, t.TextMuted
 
 	heading := func(title, about string) {
-		_, h := p.text(span(title, ui.Chrome(m.Title(), text.Bold, primary)), x, y, width)
+		_, h := p.text(span(title, ui.Type(kvitui.RoleTitle, text.Bold, primary)), x, y, width)
 		y += h + float32(m.SpaceTight())
 		if about != "" {
-			_, h = p.text(span(about, ui.Chrome(m.Small(), text.Regular, secondary)), x, y, width)
+			_, h = p.text(span(about, ui.Type(kvitui.RoleSmall, text.Regular, secondary)), x, y, width)
 			y += h
 		}
 		y += float32(m.Space())
 	}
 
-	_, h := p.text(span("Foundations", ui.Chrome(m.Headline(), text.Bold, primary)), x, y, width)
+	_, h := p.text(span("Foundations", ui.Type(kvitui.RoleHeadline, text.Bold, primary)), x, y, width)
 	y += h + float32(m.SpaceTight())
-	_, h = p.text(span(fmt.Sprintf("The design values every component draws with, in the %s theme at interface size %d px. "+
+	number, unit := ui.InterfaceSizeShown(m.FontSize())
+	_, h = p.text(span(fmt.Sprintf("The design values every component draws with, in the %s theme at interface size %s %s. "+
 		"Nothing on this page is written as a literal: each colour, size and gap comes from the tokens package.",
-		tokens.DisplayName(ui.Theme.ResolvedTheme()), m.FontSize()),
-		ui.Chrome(m.Small(), text.Regular, secondary)), x, y, width)
+		tokens.DisplayName(ui.Theme.ResolvedTheme()), number, unit),
+		ui.Type(kvitui.RoleSmall, text.Regular, secondary)), x, y, width)
 	y += h + gap*2
 
 	// Colours, group by group, in the order the Tokens struct lists them.
@@ -59,7 +60,7 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 	sw, sh := float32(m.Px(28)), float32(m.Px(20))
 	cell := float32(m.Px(176))
 	for _, g := range colorGroups {
-		_, h := p.text(span(g.name, ui.Chrome(m.Caption(), text.Semibold, muted)), x, y, width)
+		_, h := p.text(span(g.name, ui.Type(kvitui.RoleCaption, text.Semibold, muted)), x, y, width)
 		y += h + float32(m.SpaceSnug())
 		cx, rowH := x, float32(0)
 		for n := 0; n < g.count; field++ {
@@ -75,8 +76,8 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 			r := geom.NewRect(cx, y, sw, sh)
 			p.round(r, float32(m.RadiusChip()), c)
 			p.outline(r, float32(m.RadiusChip()), float32(m.Hairline()), t.Border)
-			_, h1 := p.text(span(typ.Field(field).Name, ui.Chrome(m.Caption(), text.Regular, primary)), cx+sw+float32(m.SpaceNear()), y, 0)
-			_, h2 := p.text(span(c.Hex(), ui.Mono(m.Caption(), muted)), cx+sw+float32(m.SpaceNear()), y+h1, 0)
+			_, h1 := p.text(span(typ.Field(field).Name, ui.Type(kvitui.RoleCaption, text.Regular, primary)), cx+sw+float32(m.SpaceNear()), y, 0)
+			_, h2 := p.text(span(c.Hex(), ui.Mono(ui.Size(kvitui.RoleCaption), muted)), cx+sw+float32(m.SpaceNear()), y+h1, 0)
 			rowH = max(rowH, sh, h1+h2)
 			cx += cell
 		}
@@ -89,7 +90,7 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 		name  string
 		steps []palette.Color
 	}{{"Categorical", t.CategoricalRamp}, {"Sequential", t.SequentialRamp}, {"Diverging", t.DivergingRamp}} {
-		_, h := p.text(span(ramp.name, ui.Chrome(m.Caption(), text.Semibold, muted)), x, y, 0)
+		_, h := p.text(span(ramp.name, ui.Type(kvitui.RoleCaption, text.Semibold, muted)), x, y, 0)
 		y += h + float32(m.SpaceSnug())
 		bw := float32(m.Px(56))
 		for i, c := range ramp.steps {
@@ -99,16 +100,17 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 	}
 
 	// The chrome's seven type roles, then the document's scale.
-	heading("Type roles", fmt.Sprintf("The chrome's seven roles in %s, derived from the interface size.", ui.Fonts.ResolveFamily(m.FontFamily())))
+	// In a system look the roles are the system's text styles, in its font.
+	heading("Type roles", fmt.Sprintf("The chrome's seven roles in %s, derived from the interface size.", ui.Fonts.ResolveFamily(ui.ChromeFamily())))
 	roles := []struct {
 		name string
-		size int
-	}{{"Display", m.Display()}, {"Headline", m.Headline()}, {"Title", m.Title()}, {"Strong", m.Strong()},
-		{"Body", m.Body()}, {"Small", m.Small()}, {"Caption", m.Caption()}}
+		role kvitui.TypeRole
+	}{{"Display", kvitui.RoleDisplay}, {"Headline", kvitui.RoleHeadline}, {"Title", kvitui.RoleTitle}, {"Strong", kvitui.RoleStrong},
+		{"Body", kvitui.RoleBody}, {"Small", kvitui.RoleSmall}, {"Caption", kvitui.RoleCaption}}
 	label := float32(m.Px(120))
 	for _, r := range roles {
-		_, h1 := p.text(span(fmt.Sprintf("%s %d px", r.name, r.size), ui.Chrome(m.Caption(), text.Regular, muted)), x, y+float32(m.SpaceTight()), 0)
-		_, h2 := p.text(span("Reconcile 1,284 transactions before Friday", ui.Chrome(r.size, text.Regular, primary)), x+label, y, width-label)
+		_, h1 := p.text(span(fmt.Sprintf("%s %d px", r.name, ui.Size(r.role)), ui.Type(kvitui.RoleCaption, text.Regular, muted)), x, y+float32(m.SpaceTight()), 0)
+		_, h2 := p.text(span("Reconcile 1,284 transactions before Friday", ui.Type(r.role, text.Regular, primary)), x+label, y, width-label)
 		y += max(h1, h2) + float32(m.SpaceSnug())
 	}
 	y += gap
@@ -125,7 +127,7 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 		if r.role == tokens.Mono {
 			st.Family = ty.MonoFamily()
 		}
-		_, h1 := p.text(span(fmt.Sprintf("%s %d px", r.name, ty.SizeForRole(r.role)), ui.Chrome(m.Caption(), text.Regular, muted)), x, y+float32(m.SpaceTight()), 0)
+		_, h1 := p.text(span(fmt.Sprintf("%s %d px", r.name, ty.SizeForRole(r.role)), ui.Type(kvitui.RoleCaption, text.Regular, muted)), x, y+float32(m.SpaceTight()), 0)
 		l := ui.Fonts.Layout(span("A note about the quarter", st), text.Options{MaxWidth: width - label, LineHeight: float32(ty.LineHeight())})
 		if p.gc != nil {
 			l.Draw(p.gc, x+label, y)
@@ -138,7 +140,7 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 	// Spacing, heights and radii as bars and shapes.
 	heading("Spacing and geometry", "The named gaps, row and control heights, and corner radii, all scaled by the one interface size.")
 	bar := func(name string, value int, horizontal bool) {
-		_, hl := p.text(span(fmt.Sprintf("%s %d", name, value), ui.Chrome(m.Caption(), text.Regular, muted)), x, y, 0)
+		_, hl := p.text(span(fmt.Sprintf("%s %d", name, value), ui.Type(kvitui.RoleCaption, text.Regular, muted)), x, y, 0)
 		if horizontal {
 			p.fill(geom.NewRect(x+label, y+float32(m.SpaceTight()), float32(value), float32(m.BarHeightWide())), t.Accent)
 			y += max(hl, float32(m.BarHeightWide())) + float32(m.SpaceSnug())
@@ -170,11 +172,11 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 		box := geom.NewRect(rx, y, float32(m.Px(56)), float32(m.Px(32)))
 		p.round(box, float32(r.v), t.ChipBackground)
 		p.outline(box, float32(r.v), float32(m.Hairline()), t.BorderStrong)
-		p.text(span(fmt.Sprintf("%s %d", r.n, r.v), ui.Chrome(m.Caption(), text.Regular, muted)), rx, y+box.Height+float32(m.SpaceTight()), 0)
+		p.text(span(fmt.Sprintf("%s %d", r.n, r.v), ui.Type(kvitui.RoleCaption, text.Regular, muted)), rx, y+box.Height+float32(m.SpaceTight()), 0)
 		rx += box.Width + float32(m.SpaceLoose())
 	}
-	p.text(span("Radii", ui.Chrome(m.Caption(), text.Regular, muted)), x, y, 0)
-	y += float32(m.Px(32)) + float32(m.Caption()) + gap*2
+	p.text(span("Radii", ui.Type(kvitui.RoleCaption, text.Regular, muted)), x, y, 0)
+	y += float32(m.Px(32)) + float32(ui.Size(kvitui.RoleCaption)) + gap*2
 
 	// Every meaning name with the glyph it draws.
 	heading("Icons", fmt.Sprintf("The %d meaning names components are written in, from the embedded Phosphor font.", len(icons.MeaningNames())))
@@ -186,7 +188,7 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 		}
 		g, _ := icons.Glyph(name)
 		_, hi := p.text(span(string(g), ui.Icon(m.IconSize(), primary)), cx, y, 0)
-		_, hn := p.text(span(name, ui.Chrome(m.Caption(), text.Regular, secondary)), cx+float32(m.IconSize()+m.SpaceNear()), y+float32(m.SpaceTight()), 0)
+		_, hn := p.text(span(name, ui.Type(kvitui.RoleCaption, text.Regular, secondary)), cx+float32(m.IconSize()+m.SpaceNear()), y+float32(m.SpaceTight()), 0)
 		rowH = max(rowH, hi, hn)
 		cx += cellW
 	}
@@ -194,7 +196,7 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 
 	// Text the text package shapes.
 	heading("Text", "Shaped with HarfBuzz: kerning, emoji sequences, other scripts and mixed styles on one line.")
-	body := m.Title()
+	body := ui.Size(kvitui.RoleTitle)
 	for _, line := range [][]text.Span{
 		span("AVATAR To Wa Ty — kerning pulls these pairs together", ui.Chrome(body, text.Regular, primary)),
 		span("👍 👍🏽 🇺🇸 🇩🇪 👨‍👩‍👧 1️⃣ ❤️", ui.Chrome(body, text.Regular, primary)),
@@ -205,7 +207,7 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 			{Text: "italic", Style: func() text.Style { s := ui.Chrome(body, text.Regular, primary); s.Italic = true; return s }()},
 			{Text: ", ", Style: ui.Chrome(body, text.Regular, primary)},
 			{Text: "code", Style: func() text.Style {
-				s := ui.Mono(m.Strong(), primary)
+				s := ui.Mono(ui.Size(kvitui.RoleStrong), primary)
 				s.Background = kvitui.TextColor(t.InlineCodeBackground)
 				return s
 			}()},

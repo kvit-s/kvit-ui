@@ -138,7 +138,7 @@ func (t *Toast) dismiss() {
 
 func (t *Toast) words() *text.Layout {
 	ui := t.ui
-	return ui.Fonts.Layout([]text.Span{{Text: t.Text, Style: ui.Chrome(ui.Size(RoleBody), text.Regular, ui.Theme.Tokens().TextPrimary)}}, text.Options{})
+	return ui.Fonts.Layout([]text.Span{{Text: t.Text, Style: ui.Type(RoleBody, text.Regular, ui.Theme.Tokens().TextPrimary)}}, text.Options{})
 }
 
 type toastLayout struct{ t *Toast }

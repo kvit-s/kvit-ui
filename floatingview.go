@@ -148,7 +148,7 @@ func (v *FloatingView) titleBox() geom.Rect {
 
 func (v *FloatingView) titleLayout(width float32) *text.Layout {
 	ui := v.ui
-	return ui.Fonts.Layout([]text.Span{{Text: v.Title, Style: ui.Chrome(ui.Size(RoleStrong), text.Bold, ui.Theme.Tokens().TextPrimary)}},
+	return ui.Fonts.Layout([]text.Span{{Text: v.Title, Style: ui.Type(RoleStrong, text.Bold, ui.Theme.Tokens().TextPrimary)}},
 		text.Options{MaxWidth: width, Elide: width > 0})
 }
 

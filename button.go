@@ -236,9 +236,32 @@ func (b *Button) content() (width, height float32, l *text.Layout) {
 		height = max(height, icon)
 	}
 	if b.trailing != "" {
-		width += icon + gap
+		arrow, arrowGap := b.trailingSize()
+		width += arrow + arrowGap
 	}
 	return width, height, l
+}
+
+// trailingSize is the size of the symbol after the words, a menu button's
+// down-arrow, and the space before it: a symbol's size and gap in Kvit's own
+// look, and the system's smaller arrow in a system look.
+func (b *Button) trailingSize() (size, gap float32) {
+	if s, ok := b.ui.systemLook(); ok {
+		return s.px(s.m.MenuArrow), s.px(s.m.MenuArrowGap)
+	}
+	return b.iconSize()
+}
+
+// arrowInk is the colour of a down-arrow on the button or on a part joined
+// to it: the words' colour, except in a system look on a ground that is not
+// the accent, where it is the secondary text colour, as Windows draws the
+// arrows of its drop-down and split buttons.
+func (b *Button) arrowInk() palette.Color {
+	t := b.ui.Theme.Tokens()
+	if _, ok := b.ui.systemLook(); ok && !b.onAccent() && b.Enabled() {
+		return t.TextSecondary
+	}
+	return b.foreground(t)
 }
 
 // iconSize is the size of a symbol on the button, and the space between it
@@ -317,6 +340,16 @@ func (b *Button) shape(r geom.Rect, radius float32) geom.Rect {
 // right side: smaller than a symbol beside words, since it only marks the
 // part as opening a list.
 var fusedArrow = Px(10)
+
+// fusedArrowSize is the size of the down-arrow on a part fused to the
+// button: fusedArrow in Kvit's own look, and the system's arrow in a system
+// look.
+func (b *Button) fusedArrowSize() float32 {
+	if s, ok := b.ui.systemLook(); ok {
+		return s.px(s.m.MenuArrow)
+	}
+	return float32(fusedArrow.Of(b.ui))
+}
 
 // drawFusedPart draws the ground and outline of a part fused to the
 // button's right side, as a ChoiceButton's choice and a SplitButton's arrow
@@ -403,7 +436,8 @@ func (b *Button) drawContent(gc *unison.Canvas, r geom.Rect) {
 	l.Draw(gc, x, r.Y+(r.Height-h)/2)
 	if b.trailing != "" {
 		if g, ok := icons.Glyph(b.trailing); ok {
-			drawGlyph(gc, ui, g, icon, b.foreground(t), geom.NewRect(x+lw+gap, r.Y+(r.Height-icon)/2, icon, icon))
+			arrow, arrowGap := b.trailingSize()
+			drawGlyph(gc, ui, g, arrow, b.arrowInk(), geom.NewRect(x+lw+arrowGap, r.Y+(r.Height-arrow)/2, arrow, arrow))
 		}
 	}
 }
