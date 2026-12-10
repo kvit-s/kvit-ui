@@ -207,11 +207,7 @@ func (s *Select) open() {
 
 // menuOpen reports whether the select's list is open now.
 func (s *Select) menuOpen() bool {
-	if s.systemMenu {
-		return true
-	}
-	w := s.ui.windowOf(s)
-	return w != nil && w.menuFrom(s)
+	return s.systemMenu || s.ui.menuOpenFrom(s)
 }
 
 // shown is the chosen option's label.
@@ -506,17 +502,30 @@ func (s *Select) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 		n.Role = role.ComboBox
 	}
 	n.Name, n.Value = s.Label, s.shown()
-	n.Expandable = true
+	n.Expandable, n.Expanded = true, s.menuOpen()
 	if s.Enabled() {
-		n.Actions = n.Actions.With(accessibility.Press)
+		n.Actions = n.Actions.With(accessibility.Press, accessibility.Expand, accessibility.Collapse)
 	}
 }
 
-// PerformAccessibilityAction opens the list for a screen reader.
+// PerformAccessibilityAction opens the list for a screen reader, or closes
+// it. Expand on a list already open leaves it as it is, since opening it
+// again would build it anew under a reader told it is open.
 func (s *Select) PerformAccessibilityAction(req accessibility.ActionRequest) bool {
-	if req.Action != accessibility.Press || !s.Enabled() {
+	if !s.Enabled() {
 		return false
 	}
-	s.open()
+	switch req.Action {
+	case accessibility.Press:
+		s.open()
+	case accessibility.Expand:
+		if !s.menuOpen() {
+			s.open()
+		}
+	case accessibility.Collapse:
+		s.ui.closeMenuFrom(s)
+	default:
+		return false
+	}
 	return true
 }

@@ -209,6 +209,12 @@ func (s *Slider) PerformAccessibilityAction(req accessibility.ActionRequest) boo
 	case accessibility.Decrement:
 		s.set(s.Value - s.step())
 	case accessibility.SetValue:
+		// A NaN would pass the clamp in set unchanged, since min and max
+		// return NaN when given one, and an infinity is no position on the
+		// range either; both are refused.
+		if math.IsNaN(req.Number) || math.IsInf(req.Number, 0) {
+			return false
+		}
 		s.set(req.Number)
 	default:
 		return false

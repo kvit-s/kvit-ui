@@ -3,6 +3,7 @@ package kvitui
 import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/role"
 )
 
@@ -51,9 +52,14 @@ func (d *Divider) rule(b geom.Rect) geom.Rect {
 	return geom.NewRect(b.X+inset, b.Y, max(0, b.Width-2*inset), b.Height)
 }
 
-// ProvideAccessibility says the rule is a separator.
+// ProvideAccessibility says the rule is a separator, and which way it runs.
 func (d *Divider) ProvideAccessibility(b *unison.AccessibilityBuilder) {
-	if n := b.Node(); n.Role == role.Auto {
+	n := b.Node()
+	if n.Role == role.Auto {
 		n.Role = role.Separator
+	}
+	n.Orientation = accessibility.OrientationHorizontal
+	if d.Vertical {
+		n.Orientation = accessibility.OrientationVertical
 	}
 }

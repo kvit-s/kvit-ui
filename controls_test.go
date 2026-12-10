@@ -259,6 +259,64 @@ func TestACheckHasThreeStates(t *testing.T) {
 	}
 }
 
+// A screen reader can tick a box with a toggle as well as a press.
+func TestACheckTakesAScreenReadersToggle(t *testing.T) {
+	var c *kvitui.Check
+	var seen []bool
+	screen, _ := session(t, func(ui *kvitui.UI) []unison.Paneler {
+		c = kvitui.NewCheck(ui, "Remember me")
+		c.OnChange = func(on bool) { seen = append(seen, on) }
+		return []unison.Paneler{c}
+	})
+	n := screen.AccessibilityNodeFor(c)
+	if n == nil || !n.Actions.Has(accessibility.Toggle) || !n.Actions.Has(accessibility.Press) {
+		t.Fatalf("the check's node offers %v", n)
+	}
+	screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: accessibility.Toggle})
+	screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: accessibility.Press})
+	if len(seen) != 2 || !seen[0] || seen[1] {
+		t.Errorf("a toggle and a press reported %v", seen)
+	}
+}
+
+// A select and a menu button tell a screen reader whether their menu is
+// open, and a reader can open and close it.
+func TestASelectAndAMenuButtonSayWhetherTheirMenuIsOpen(t *testing.T) {
+	var s *kvitui.Select
+	var b *kvitui.MenuButton
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		s = kvitui.NewSelect(ui, "Currency", kvitui.Option{Value: "GBP", Label: "GBP"}, kvitui.Option{Value: "EUR", Label: "EUR"})
+		b = kvitui.NewMenuButton(ui, "Export", kvitui.MenuItem{Text: "As CSV"}, kvitui.MenuItem{Text: "As PDF"})
+		return []unison.Paneler{kvitui.Left(kvitui.Row(ui, kvitui.SizeSpace, s, b))}
+	})
+	menus := func() int { return len(nodes(screen, w, role.Menu)) }
+	for _, p := range []unison.Paneler{s, b} {
+		act := func(a accessibility.Action) {
+			n := screen.AccessibilityNodeFor(p)
+			if !screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: a}) {
+				t.Errorf("%T refused %v", p, a)
+			}
+			screen.Sync()
+		}
+		n := screen.AccessibilityNodeFor(p)
+		if n == nil || !n.Expandable || n.Expanded || !n.Actions.Has(accessibility.Expand) || !n.Actions.Has(accessibility.Collapse) {
+			t.Fatalf("the closed %T's node: %+v", p, n)
+		}
+		act(accessibility.Expand)
+		if n := screen.AccessibilityNodeFor(p); menus() != 1 || n == nil || !n.Expanded {
+			t.Errorf("Expand on the %T left %d menus and its node %+v", p, menus(), n)
+		}
+		act(accessibility.Expand)
+		if menus() != 1 {
+			t.Errorf("a second Expand on the %T left %d menus", p, menus())
+		}
+		act(accessibility.Collapse)
+		if n := screen.AccessibilityNodeFor(p); menus() != 0 || n == nil || n.Expanded {
+			t.Errorf("Collapse on the %T left %d menus and its node %+v", p, menus(), n)
+		}
+	}
+}
+
 func TestAnUnavailableChipStaysReachableAndDoesNothing(t *testing.T) {
 	var behind, filter *kvitui.ChipButton
 	pressed := 0

@@ -40,7 +40,7 @@ func NewHelpLink(ui *UI, topic, question string) *HelpLink {
 	h.button.Form = Ordinary
 	h.button.OnClick = h.Open
 	h.SetLayout(syncing{Layout: &unison.FlexLayout{Columns: 1}, sync: func() {
-		h.link.Text = h.Question
+		h.link.Text, h.link.URL = h.Question, ui.TopicURL(h.Topic)
 		h.button.Explanation = h.Question
 		if ui.form == FormMac {
 			showOnly(h.AsPanel(), h.button)

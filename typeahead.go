@@ -7,6 +7,7 @@ import (
 	"github.com/kvit-s/kvit-ui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/mod"
 	"github.com/richardwilkes/unison/enums/pathop"
 	"github.com/richardwilkes/unison/enums/role"
@@ -106,7 +107,44 @@ func NewTypeAhead(ui *UI, label string, allowNew bool, source ...Suggestion) *Ty
 		}
 		return keyDown(key, mods, repeat)
 	}
+	a.describeList()
 	return a
+}
+
+// describeList makes the field a combo box for a screen reader, as unison's
+// own combo field is: one that says whether its list of matches is showing,
+// and that a reader can open and close. Other requests, such as setting the
+// text, go on to the field.
+func (a *TypeAhead) describeList() {
+	a.edit.Accessibility.Role = role.ComboBox
+	describe := a.edit.Accessibility.Callback
+	a.edit.Accessibility.Callback = func(n *accessibility.Node) {
+		describe(n)
+		n.Expandable, n.Expanded = true, a.hide != nil
+		if a.edit.Enabled() && !a.ReadOnly {
+			n.Actions = n.Actions.With(accessibility.Expand, accessibility.Collapse)
+		}
+	}
+	a.edit.Accessibility.ActionCallback = func(req accessibility.ActionRequest) bool {
+		if a.ReadOnly {
+			return false
+		}
+		switch req.Action {
+		case accessibility.Expand:
+			// The list shows only while the field holds the keyboard and
+			// there is something in it, so an Expand that finds neither is
+			// refused rather than answered with nothing to show.
+			a.shut = false
+			a.update()
+			return a.hide != nil
+		case accessibility.Collapse:
+			a.shut = true
+			a.update()
+			return true
+		default:
+			return false
+		}
+	}
 }
 
 // SetTrailing puts one control inside the field at its right-hand end, such

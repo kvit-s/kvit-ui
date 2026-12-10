@@ -27,6 +27,10 @@ type Link struct {
 	Explanation string
 	// OnActivate runs when the link is followed.
 	OnActivate func()
+	// URL is where the link leads, for a link to a web page or a file: a
+	// screen reader is told it, and following the link opens it in the
+	// system's browser when OnActivate is not set.
+	URL string
 
 	lead unison.Paneler // drawn in place of the symbol (SetLead)
 }
@@ -35,11 +39,7 @@ type Link struct {
 func NewLink(ui *UI, s string) *Link {
 	l := &Link{Text: s, Role: RoleBody}
 	l.Self = l
-	l.initControl(ui, func() {
-		if l.OnActivate != nil {
-			l.OnActivate()
-		}
-	}, unison.KeySpace, unison.KeyReturn, unison.KeyNumPadEnter)
+	l.initControl(ui, l.follow, unison.KeySpace, unison.KeyReturn, unison.KeyNumPadEnter)
 	// Keyboard focus shows as the accent colour and the underline, as hover
 	// does; a link draws no ring.
 	l.noRing = true
@@ -48,6 +48,16 @@ func NewLink(ui *UI, s string) *Link {
 	l.UpdateCursorCallback = func(geom.Point) *unison.Cursor { return unison.PointingCursor() }
 	l.tip = func() string { return l.Explanation }
 	return l
+}
+
+// follow runs OnActivate, or opens the URL when there is none.
+func (l *Link) follow() {
+	switch {
+	case l.OnActivate != nil:
+		l.OnActivate()
+	case l.URL != "":
+		_ = unison.OpenBrowser(l.URL)
+	}
 }
 
 func (l *Link) active() bool { return l.hovered || l.KeyboardFocus() }
@@ -115,7 +125,7 @@ func (l *Link) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	if n.Role == role.Auto {
 		n.Role = role.Link
 	}
-	n.Name = l.Text
+	n.Name, n.URL = l.Text, l.URL
 	if l.Explanation != "" {
 		n.Description = l.Explanation
 	}

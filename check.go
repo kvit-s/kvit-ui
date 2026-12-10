@@ -208,13 +208,16 @@ func (c *Check) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 		n.Checked = check.Off
 	}
 	if c.Enabled() {
-		n.Actions = n.Actions.With(accessibility.Press)
+		n.Actions = n.Actions.With(accessibility.Press, accessibility.Toggle)
 	}
 }
 
-// PerformAccessibilityAction toggles the box for a screen reader.
+// PerformAccessibilityAction toggles the box for a screen reader, which may
+// ask for it as a press or as a toggle. On Linux the toggle is an action of
+// its own name that a screen reader lists beside the press; on Windows unison
+// sends a press when no toggle is offered.
 func (c *Check) PerformAccessibilityAction(req accessibility.ActionRequest) bool {
-	if req.Action != accessibility.Press || !c.Enabled() {
+	if (req.Action != accessibility.Press && req.Action != accessibility.Toggle) || !c.Enabled() {
 		return false
 	}
 	c.fire()

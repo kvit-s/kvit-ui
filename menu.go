@@ -927,6 +927,31 @@ func (w *Window) menuFrom(owner unison.Paneler) bool {
 	})
 }
 
+// menuOpenFrom reports whether a Kvit menu hanging from owner is open now in
+// owner's window, as a select or a menu button tells a screen reader.
+func (u *UI) menuOpenFrom(owner unison.Paneler) bool {
+	w := u.windowOf(owner)
+	return w != nil && w.menuFrom(owner)
+}
+
+// closeMenuFrom closes the Kvit menus hanging from owner, as a screen
+// reader's Collapse on a select or a menu button asks.
+func (u *UI) closeMenuFrom(owner unison.Paneler) {
+	w := u.windowOf(owner)
+	if w == nil {
+		return
+	}
+	var open []*menu
+	for _, p := range w.popups {
+		if m, ok := p.Panel.(*menu); ok && p.Anchor == owner {
+			open = append(open, m)
+		}
+	}
+	for _, m := range open {
+		m.close()
+	}
+}
+
 // root is the menu a chain of submenus opened from.
 func (m *menu) root() *menu {
 	for m.parent != nil {

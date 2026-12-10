@@ -13,6 +13,7 @@ import (
 	"github.com/kvit-s/kvit-ui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/align"
 	"github.com/richardwilkes/unison/enums/role"
 	"golang.org/x/text/language"
@@ -35,8 +36,11 @@ func TestADividerIsOneHairline(t *testing.T) {
 			t.Errorf("a vertical rule is %.1f wide, want %.1f", p.Width, h)
 		}
 	})
-	if n := screen.AccessibilityNodeFor(across); n == nil || n.Role != role.Separator {
+	if n := screen.AccessibilityNodeFor(across); n == nil || n.Role != role.Separator || n.Orientation != accessibility.OrientationHorizontal {
 		t.Errorf("a rule's node: %+v", n)
+	}
+	if n := screen.AccessibilityNodeFor(down); n == nil || n.Orientation != accessibility.OrientationVertical {
+		t.Errorf("a vertical rule's node: %+v", n)
 	}
 }
 

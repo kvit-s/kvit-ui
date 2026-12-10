@@ -156,8 +156,28 @@ func TestLinkFollowsAndIsALink(t *testing.T) {
 	if follows != 3 {
 		t.Errorf("click, Return and Space followed the link %d times", follows)
 	}
-	if n := screen.AccessibilityNodeFor(link); n == nil || n.Role != role.Link || n.Name != "Privacy policy" {
+	if n := screen.AccessibilityNodeFor(link); n == nil || n.Role != role.Link || n.Name != "Privacy policy" || n.URL != "" {
 		t.Errorf("the link's node: %+v", n)
+	}
+	screen.Do(func() { link.URL = "https://example.com/privacy"; link.MarkForRedraw() })
+	screen.Sync()
+	if n := screen.AccessibilityNodeFor(link); n == nil || n.URL != "https://example.com/privacy" {
+		t.Errorf("a link to a page does not say where it leads: %+v", n)
+	}
+}
+
+// A help link tells a screen reader the address of the page it opens.
+func TestAHelpLinkSaysWhereItsPageIs(t *testing.T) {
+	var ui *kvitui.UI
+	screen, _, w := windowSession(t, func(u *kvitui.UI) []unison.Paneler {
+		ui = u
+		return []unison.Paneler{kvitui.NewHelpLink(u, "budgets#rollover", "How is the balance worked out?")}
+	})
+	var want string
+	screen.Do(func() { want = ui.TopicURL("budgets#rollover") })
+	links := nodes(screen, w, role.Link)
+	if len(links) != 1 || links[0].Name != "How is the balance worked out?" || links[0].URL != want {
+		t.Errorf("the help link's nodes are %+v, want one leading to %q", links, want)
 	}
 }
 

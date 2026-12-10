@@ -40,15 +40,30 @@ func (b *MenuButton) ProvideAccessibility(bl *unison.AccessibilityBuilder) {
 	b.Button.ProvideAccessibility(bl)
 	n := bl.Node()
 	n.Role = role.PopupButton
-	n.Expandable = true
+	n.Expandable, n.Expanded = true, b.ui.menuOpenFrom(b)
+	if b.Enabled() {
+		n.Actions = n.Actions.With(accessibility.Expand, accessibility.Collapse)
+	}
 }
 
-// PerformAccessibilityAction opens the menu for a screen reader.
+// PerformAccessibilityAction opens the menu for a screen reader, or closes
+// it. Expand on a menu already open leaves it as it is.
 func (b *MenuButton) PerformAccessibilityAction(req accessibility.ActionRequest) bool {
-	if req.Action != accessibility.Press || !b.Enabled() {
+	if !b.Enabled() {
 		return false
 	}
-	b.openMenu()
+	switch req.Action {
+	case accessibility.Press:
+		b.openMenu()
+	case accessibility.Expand:
+		if !b.ui.menuOpenFrom(b) {
+			b.openMenu()
+		}
+	case accessibility.Collapse:
+		b.ui.closeMenuFrom(b)
+	default:
+		return false
+	}
 	return true
 }
 
@@ -101,6 +116,7 @@ func NewSplitButton(ui *UI, variants ...*Command) *SplitButton {
 	s.main.fusedRight = true
 	s.arrow.fusedTo = s.main
 	OpensPopup(s.arrow)
+	s.describeArrow()
 	s.AddChild(s.main)
 	s.AddChild(s.arrow)
 	s.SetLayout(syncing{Layout: splitButtonLayout{s}, sync: s.sync})
@@ -109,6 +125,35 @@ func NewSplitButton(ui *UI, variants ...*Command) *SplitButton {
 	// are now, such as a Form the app has just set.
 	s.DrawCallback = func(*unison.Canvas, geom.Rect) { s.sync() }
 	return s
+}
+
+// describeArrow makes the arrow a popup button to a screen reader, as a
+// MenuButton is: one that says whether its menu is open, and that a reader
+// can open and close. The menu hangs from the whole pair rather than from the
+// arrow, so that is where whether it is open is read. A press goes on to the
+// arrow itself.
+func (s *SplitButton) describeArrow() {
+	a := s.arrow
+	a.Accessibility.Role = role.PopupButton
+	a.Accessibility.Callback = func(n *accessibility.Node) {
+		n.Expandable, n.Expanded = true, s.ui.menuOpenFrom(s)
+		if a.Enabled() {
+			n.Actions = n.Actions.With(accessibility.Expand, accessibility.Collapse)
+		}
+	}
+	a.Accessibility.ActionCallback = func(req accessibility.ActionRequest) bool {
+		switch req.Action {
+		case accessibility.Expand:
+			if !s.ui.menuOpenFrom(s) {
+				s.openMenu()
+			}
+		case accessibility.Collapse:
+			s.ui.closeMenuFrom(s)
+		default:
+			return false
+		}
+		return true
+	}
 }
 
 // sync copies the fields into the two parts.

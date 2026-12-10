@@ -305,6 +305,7 @@ func NewLink(ui *UI, s string) *Link
 | `Role` | `TypeRole` | Role is the text's type role; RoleBody unless set. |
 | `Explanation` | `string` | Explanation says in a sentence where following the link goes, for a destination its words alone do not describe. |
 | `OnActivate` | `func()` | OnActivate runs when the link is followed. |
+| `URL` | `string` | URL is where the link leads, for a link to a web page or a file: a screen reader is told it, and following the link opens it in the system's browser when OnActivate is not set. |
 
 Methods: `Focus`, `Hovered`, `KeyboardFocus`, `Lead`, `Pressed`, `SetLead`, `SetTooltip`, `TooltipWords`.
 

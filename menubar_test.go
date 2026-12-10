@@ -9,6 +9,7 @@ import (
 	"github.com/kvit-s/kvit-ui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/check"
 	"github.com/richardwilkes/unison/enums/mod"
 	"github.com/richardwilkes/unison/enums/role"
@@ -270,6 +271,47 @@ func TestASplitButtonRunsTheVariantTheFormSays(t *testing.T) {
 	screen.Click(screen.PanelCenter(split.Children()[0]))
 	if !slices.Equal(ran, []string{"Export as PDF", "Export as CSV"}) {
 		t.Errorf("on the macOS form the main part ran %v after PDF was chosen", ran)
+	}
+}
+
+// A split button's arrow is a popup button to a screen reader, saying
+// whether its menu is open, and a reader can open and close the menu.
+func TestASplitButtonsArrowSaysWhetherItsMenuIsOpen(t *testing.T) {
+	var split *kvitui.SplitButton
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		split = kvitui.NewSplitButton(ui, &kvitui.Command{Name: "Export as CSV"}, &kvitui.Command{Name: "Export as PDF"})
+		split.MenuLabel = "Choose format"
+		return []unison.Paneler{split}
+	})
+	arrow := split.Children()[1]
+	menus := func() int { return len(nodes(screen, w, role.Menu)) }
+	act := func(a accessibility.Action) {
+		n := screen.AccessibilityNodeFor(arrow)
+		if !screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: a}) {
+			t.Errorf("the arrow refused %v", a)
+		}
+		screen.Sync()
+	}
+	n := screen.AccessibilityNodeFor(arrow)
+	if n == nil || n.Role != role.PopupButton || n.Name != "Choose format" || !n.Expandable || n.Expanded ||
+		!n.Actions.Has(accessibility.Press) || !n.Actions.Has(accessibility.Expand) || !n.Actions.Has(accessibility.Collapse) {
+		t.Fatalf("the closed arrow's node: %+v", n)
+	}
+	act(accessibility.Expand)
+	if n := screen.AccessibilityNodeFor(arrow); menus() != 1 || n == nil || !n.Expanded {
+		t.Errorf("Expand left %d menus and the arrow's node %+v", menus(), n)
+	}
+	act(accessibility.Expand)
+	if menus() != 1 {
+		t.Errorf("a second Expand left %d menus", menus())
+	}
+	act(accessibility.Collapse)
+	if n := screen.AccessibilityNodeFor(arrow); menus() != 0 || n == nil || n.Expanded {
+		t.Errorf("Collapse left %d menus and the arrow's node %+v", menus(), n)
+	}
+	act(accessibility.Press)
+	if menus() != 1 {
+		t.Errorf("a press on the arrow left %d menus", menus())
 	}
 }
 

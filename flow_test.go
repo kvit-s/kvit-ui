@@ -1,6 +1,7 @@
 package kvitui_test
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -94,6 +95,40 @@ func TestASliderMovesByKeyAndByPointer(t *testing.T) {
 	screen.Do(func() {
 		if s.Value != 0 {
 			t.Errorf("a press at the start moved the value to %v", s.Value)
+		}
+	})
+}
+
+// A screen reader can set the slider to any number, so one that is not a
+// number or is infinite is refused: clamping a NaN to the range leaves it NaN.
+func TestASliderRefusesANumberThatIsNotOne(t *testing.T) {
+	var s *kvitui.Slider
+	var told []float64
+	screen, _, _ := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		s = kvitui.NewSlider(ui, "Opacity", 0.6)
+		s.OnChange = func(v float64) { told = append(told, v) }
+		return []unison.Paneler{kvitui.Width(ui, kvitui.Px(200), s)}
+	})
+	n := screen.AccessibilityNodeFor(s)
+	if n == nil {
+		t.Fatal("the slider has no node")
+	}
+	for _, v := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		if screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: accessibility.SetValue, Number: v}) {
+			t.Errorf("setting the value to %v was accepted", v)
+		}
+	}
+	screen.Do(func() {
+		if s.Value != 0.6 || len(told) != 0 {
+			t.Errorf("after the refused values the slider is at %v and told %v", s.Value, told)
+		}
+	})
+	if !screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: accessibility.SetValue, Number: 0.25}) {
+		t.Error("setting the value to 0.25 was refused")
+	}
+	screen.Do(func() {
+		if s.Value != 0.25 || len(told) != 1 || told[0] != 0.25 {
+			t.Errorf("setting 0.25 left the slider at %v and told %v", s.Value, told)
 		}
 	})
 }
@@ -305,6 +340,44 @@ func TestATypeAheadOffersMatchesAndTakesOne(t *testing.T) {
 	screen.KeyPress(unison.KeyReturn, 0)
 	if len(chosen) != 1 || len(w.Popups()) != 0 {
 		t.Errorf("an unknown category chose %v with %d lists", chosen, len(w.Popups()))
+	}
+}
+
+// A type-ahead is a combo box to a screen reader, saying whether its list of
+// matches is showing; a reader can close the list and open it again.
+func TestATypeAheadSaysWhetherItsListIsOpen(t *testing.T) {
+	var cat *kvitui.TypeAhead
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		cat = kvitui.NewTypeAhead(ui, "Category", false,
+			kvitui.Suggestion{Value: "Groceries"}, kvitui.Suggestion{Value: "Transport"}, kvitui.Suggestion{Value: "Travel"})
+		return []unison.Paneler{kvitui.Width(ui, kvitui.Px(240), cat)}
+	})
+	node := func() *accessibility.Node { return screen.AccessibilityNodeFor(cat.Edit()) }
+	if n := node(); n == nil || n.Role != role.ComboBox || n.Name != "Category" || !n.Expandable || n.Expanded {
+		t.Fatalf("the empty type-ahead's node: %+v", n)
+	}
+	act := func(a accessibility.Action) bool {
+		ok := screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: node().ID, Action: a})
+		screen.Sync()
+		return ok
+	}
+	// With nothing typed and no focus there is nothing to show.
+	if act(accessibility.Expand) || len(w.Popups()) != 0 {
+		t.Errorf("Expand with nothing to show was accepted, or opened %d lists", len(w.Popups()))
+	}
+	screen.Click(screen.PanelCenter(cat.Edit()))
+	screen.Type("tr")
+	if n := node(); len(w.Popups()) != 1 || n == nil || !n.Expanded {
+		t.Fatalf("typing left %d lists and the node %+v", len(w.Popups()), n)
+	}
+	if !act(accessibility.Collapse) || len(w.Popups()) != 0 || node().Expanded {
+		t.Errorf("Collapse left %d lists and the node %+v", len(w.Popups()), node())
+	}
+	if !act(accessibility.Expand) || len(w.Popups()) != 1 || !node().Expanded {
+		t.Errorf("Expand left %d lists and the node %+v", len(w.Popups()), node())
+	}
+	if cat.Text() != "tr" {
+		t.Errorf("opening and closing the list changed the text to %q", cat.Text())
 	}
 }
 
