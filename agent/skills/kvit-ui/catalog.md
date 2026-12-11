@@ -2610,7 +2610,7 @@ A main window's menus, built from its commands, with each platform's standard me
 func NewMenuBar(ui *UI) *MenuBar
 ```
 
-Methods: `AddMenu`, `AddTo`, `Add`, `Commands`, `Menus`, `OpenMenu`.
+Methods: `AddMenuFunc`, `AddMenu`, `AddToFunc`, `AddTo`, `Add`, `Commands`, `Menus`, `OpenMenu`.
 
 *A window's command surfaces: the menu bar and a toolbar*
 

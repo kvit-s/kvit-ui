@@ -144,6 +144,23 @@ type stdInfo struct {
 
 func k(key unison.KeyCode, mods Mods) Shortcut { return Shortcut{Key: key, Mods: mods} }
 
+// UndoItemID and RedoItemID name Undo and Redo to a control that carries
+// them out itself, as unison's CutItemID, CopyItemID, PasteItemID,
+// DeleteItemID and SelectAllItemID name the others. A control of the app's
+// own, such as an editor that is not a text field, installs a handler for
+// each standard edit command it does with unison's Panel.InstallCmdHandlers:
+//
+//	editor.InstallCmdHandlers(kvitui.UndoItemID, func(any) bool { return editor.CanUndo() }, func(any) { editor.Undo() })
+//
+// While it has the keyboard, the command's key and its menu line go to the
+// control rather than to the command's Run, and the line is enabled while
+// the control says it can act; with the keyboard elsewhere, the command's
+// own Run and Enabled answer. unison has no IDs for these two.
+const (
+	UndoItemID = 0x3fff0001
+	RedoItemID = 0x3fff0002
+)
+
 // stdCommands are the standard commands. The Windows keys are Microsoft's
 // (KEY-2, with the owner's decisions of 2026-10-23: Redo on Ctrl+Y and
 // Ctrl+Shift+Z, Find on Ctrl+F and Ctrl+E, Ctrl+Q never bound); the macOS
@@ -155,8 +172,10 @@ var stdCommands = [stdCount]stdInfo{
 	StdSaveAs: {name: "Save as", menu: MenuFile, asks: true, mac: []Shortcut{k(unison.KeyS, ModPrimary|ModShift)}},
 	StdClose:  {name: "Close", menu: MenuFile, win: []Shortcut{k(unison.KeyW, ModPrimary), k(unison.KeyF4, ModPrimary)}, mac: []Shortcut{k(unison.KeyW, ModPrimary)}},
 	StdPrint:  {name: "Print", symbol: "print", menu: MenuFile, asks: true, win: []Shortcut{k(unison.KeyP, ModPrimary)}, mac: []Shortcut{k(unison.KeyP, ModPrimary)}},
-	StdUndo:   {name: "Undo", symbol: "undo", menu: MenuEdit, win: []Shortcut{k(unison.KeyZ, ModPrimary)}, mac: []Shortcut{k(unison.KeyZ, ModPrimary)}},
-	StdRedo:   {name: "Redo", symbol: "redo", menu: MenuEdit, win: []Shortcut{k(unison.KeyY, ModPrimary), k(unison.KeyZ, ModPrimary|ModShift)}, mac: []Shortcut{k(unison.KeyZ, ModPrimary|ModShift)}},
+	StdUndo: {name: "Undo", symbol: "undo", menu: MenuEdit, win: []Shortcut{k(unison.KeyZ, ModPrimary)}, mac: []Shortcut{k(unison.KeyZ, ModPrimary)},
+		focused: UndoItemID},
+	StdRedo: {name: "Redo", symbol: "redo", menu: MenuEdit, win: []Shortcut{k(unison.KeyY, ModPrimary), k(unison.KeyZ, ModPrimary|ModShift)},
+		mac: []Shortcut{k(unison.KeyZ, ModPrimary|ModShift)}, focused: RedoItemID},
 	StdCut:    {name: "Cut", symbol: "cut", menu: MenuEdit, win: []Shortcut{k(unison.KeyX, ModPrimary)}, mac: []Shortcut{k(unison.KeyX, ModPrimary)}, focused: unison.CutItemID},
 	StdCopy:   {name: "Copy", symbol: "copy", menu: MenuEdit, win: []Shortcut{k(unison.KeyC, ModPrimary)}, mac: []Shortcut{k(unison.KeyC, ModPrimary)}, focused: unison.CopyItemID},
 	StdPaste:  {name: "Paste", symbol: "paste", menu: MenuEdit, win: []Shortcut{k(unison.KeyV, ModPrimary)}, mac: []Shortcut{k(unison.KeyV, ModPrimary)}, focused: unison.PasteItemID},

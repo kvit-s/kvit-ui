@@ -11,3 +11,12 @@ func SetCaretRestAfter(d time.Duration) (restore func()) {
 	caretRestAfter = d
 	return func() { caretRestAfter = saved }
 }
+
+// NativeMenuLines are the lines the system's menu bar on a Mac shows now in
+// one of its menus, as that menu asks for them each time it opens: those of
+// the bar of the window in front. A standard menu is named by its kind, with
+// title "", and one of the app's own by its title without the access key,
+// with std MenuNone.
+func NativeMenuLines(u *UI, std StdMenu, title string) []MenuItem {
+	return u.nativeLines(barKey{std: std, title: title})
+}

@@ -20,15 +20,19 @@ import (
 // Windows form and in the app menu on the macOS form, Exit last in File on
 // the Windows form and Quit last in the app menu on the macOS form. The
 // app's own commands go in a standard menu with AddTo or in a menu of their
-// own with AddMenu.
+// own with AddMenu; lines that change while the app runs, such as recent
+// folders, are made by a function each time their menu opens, given to
+// AddToFunc or AddMenuFunc.
 //
 // On the Windows form, which Linux takes, the bar is drawn by Kvit across
 // the top of the window: File, Edit, View, the app's menus, Tools, Help,
 // each with an access key. A press on a title opens its menu; Alt on its own
 // or F10 puts the keyboard in the bar, and Alt with a title's letter opens
 // that menu. On the macOS form on a Mac it is the system's menu bar: the app
-// menu, File, Edit, Format, View, the app's menus, Window and Help. On the
-// macOS form elsewhere, as in a test or the gallery, Kvit draws the macOS
+// menu, File, Edit, Format, View, the app's menus, Window and Help. The app
+// has one system menu bar for all its windows, which shows the menus of the
+// bar of the window in front, each menu asking that bar for its lines as it
+// opens. On the macOS form elsewhere, as in a test or the gallery, Kvit draws the macOS
 // menus in the window, so the form can be seen on any system.
 //
 // Window.SetMenuBar puts the bar in a window and makes the window answer
@@ -37,8 +41,8 @@ type MenuBar struct {
 	unison.Panel
 	ui    *UI
 	std   []*Command
-	extra map[StdMenu][]MenuItem
-	own   []BarMenu
+	extra map[StdMenu][]lineGroup
+	own   []ownMenu
 
 	window   *Window
 	lit      int   // the title lit while the keyboard is in the bar, -1 for none
@@ -58,11 +62,50 @@ type BarMenu struct {
 	Items []MenuItem
 	// std is the standard menu it is, MenuNone for one of the app's.
 	std StdMenu
+	// own is which of the app's own menus it is, when std is MenuNone.
+	own int
+}
+
+// barKey names a menu the same way on every window's bar: a standard menu by
+// its kind, one of the app's own by its title without the access key. The
+// system's menu bar on a Mac finds a menu on the bar in front by it.
+type barKey struct {
+	std   StdMenu
+	title string
+}
+
+func (m BarMenu) key() barKey {
+	if m.std != MenuNone {
+		return barKey{std: m.std}
+	}
+	title, _, _ := AccessText(m.Title)
+	return barKey{title: title}
+}
+
+// lineGroup is lines given to a menu bar: fixed ones, or a function that
+// makes them each time their menu opens.
+type lineGroup struct {
+	items []MenuItem
+	make  func() []MenuItem
+}
+
+// lines are the group's lines now, calling its function for them.
+func (g lineGroup) lines() []MenuItem {
+	if g.make != nil {
+		return g.make()
+	}
+	return g.items
+}
+
+// ownMenu is one of the app's own menus: its title and its lines.
+type ownMenu struct {
+	title string
+	lines lineGroup
 }
 
 // NewMenuBar returns an empty menu bar.
 func NewMenuBar(ui *UI) *MenuBar {
-	b := &MenuBar{ui: ui, extra: map[StdMenu][]MenuItem{}, lit: -1, openAt: -1}
+	b := &MenuBar{ui: ui, extra: map[StdMenu][]lineGroup{}, lit: -1, openAt: -1}
 	b.Self = b
 	OpensPopup(b)
 	b.SetSizer(b.sizes)
@@ -117,21 +160,57 @@ func (b *MenuBar) Add(cmds ...*Command) *MenuBar {
 // panes come first, CMD-6), in File before Exit, in Tools before Settings,
 // and after the standard lines elsewhere.
 func (b *MenuBar) AddTo(menu StdMenu, items ...MenuItem) *MenuBar {
-	b.extra[menu] = append(b.extra[menu], items...)
+	b.extra[menu] = append(b.extra[menu], lineGroup{items: items})
 	b.MarkForLayoutAndRedraw()
+	return b
+}
+
+// AddToFunc puts lines in one of the standard menus, where AddTo puts them,
+// that lines makes each time the menu opens: for lines that come and go
+// while the app runs, such as recent folders or the open folder's
+// templates, and for a submenu whose lines change. The menu is in the bar
+// whatever lines returns, so its title stays put.
+//
+// lines belongs to the bar's window, and makes the lines for that window.
+// On the macOS form on a Mac, where the app has one system menu bar for all
+// its windows, each menu asks the bar of the window in front, so two
+// windows show their own lines. lines may be called more often than the menu
+// opens, so it should only read: it is also called by Commands, Menus and
+// SetMenuBar, and on a Mac the system may fill a menu to look for a key.
+//
+// The commands on the lines it returns when SetMenuBar puts the bar in a
+// window are the ones whose keys the window answers; a command with a key
+// is best made once and returned on every call.
+func (b *MenuBar) AddToFunc(menu StdMenu, lines func() []MenuItem) *MenuBar {
+	if lines != nil {
+		b.extra[menu] = append(b.extra[menu], lineGroup{make: lines})
+		b.MarkForLayoutAndRedraw()
+	}
 	return b
 }
 
 // AddMenu adds a menu of the app's own, after View and before Tools (or
 // Window): title in sentence case, with its access key, "&Transaction".
 func (b *MenuBar) AddMenu(title string, items ...MenuItem) *MenuBar {
-	b.own = append(b.own, BarMenu{Title: title, Items: items})
+	b.own = append(b.own, ownMenu{title: title, lines: lineGroup{items: items}})
 	b.MarkForLayoutAndRedraw()
 	return b
 }
 
+// AddMenuFunc adds a menu of the app's own, where AddMenu puts it, whose
+// lines are made by lines each time it opens; AddToFunc says when lines is
+// called and for which window.
+func (b *MenuBar) AddMenuFunc(title string, lines func() []MenuItem) *MenuBar {
+	if lines != nil {
+		b.own = append(b.own, ownMenu{title: title, lines: lineGroup{make: lines}})
+		b.MarkForLayoutAndRedraw()
+	}
+	return b
+}
+
 // Commands are every command on the bar, standard and the app's own, each
-// once, in menu order.
+// once, in menu order. The functions given to AddToFunc and AddMenuFunc are
+// called for the lines they make now.
 func (b *MenuBar) Commands() []*Command {
 	var out []*Command
 	var walk func(items []MenuItem)
@@ -186,9 +265,21 @@ var stdTitles = map[StdMenu]string{
 	MenuWindow: "&Window", MenuHelp: "&Help",
 }
 
-// Menus are the bar's menus as the app's form arranges them, the empty ones
-// left out.
+// Menus are the bar's menus as the app's form arranges them, with their
+// lines as they are now, the functions given to AddToFunc and AddMenuFunc
+// called for them. A standard menu with no lines is left out, unless a
+// function may give it some.
 func (b *MenuBar) Menus() []BarMenu {
+	out := b.layout()
+	for i := range out {
+		out[i].Items = b.linesOf(out[i])
+	}
+	return out
+}
+
+// layout is the bar's menus, their titles without their lines, so drawing
+// the bar calls none of the app's functions.
+func (b *MenuBar) layout() []BarMenu {
 	f := b.ui.form
 	order := []StdMenu{MenuFile, MenuEdit, MenuFormat, MenuView, MenuNone, MenuTools, MenuHelp}
 	if f == FormMac {
@@ -197,14 +288,15 @@ func (b *MenuBar) Menus() []BarMenu {
 	var out []BarMenu
 	for _, sm := range order {
 		if sm == MenuNone {
-			out = append(out, b.own...)
+			for i, o := range b.own {
+				out = append(out, BarMenu{Title: o.title, own: i})
+			}
 			continue
 		}
 		if sm == MenuWindow && f != FormMac {
 			continue
 		}
-		items := b.stdLines(sm)
-		if len(items) == 0 {
+		if !b.stdShown(sm) {
 			continue
 		}
 		title := stdTitles[sm]
@@ -214,14 +306,54 @@ func (b *MenuBar) Menus() []BarMenu {
 				title = "App"
 			}
 		}
-		out = append(out, BarMenu{Title: title, Items: items, std: sm})
+		out = append(out, BarMenu{Title: title, std: sm})
+	}
+	return out
+}
+
+// linesOf are a menu's lines now, the functions given for it called.
+func (b *MenuBar) linesOf(m BarMenu) []MenuItem {
+	if m.std != MenuNone {
+		return b.stdLines(m.std, true)
+	}
+	if m.own >= 0 && m.own < len(b.own) {
+		return b.own[m.own].lines.lines()
+	}
+	return nil
+}
+
+// stdShown reports whether the bar shows a standard menu: one with lines,
+// one given a function, and on the macOS form the app menu and Window,
+// which are always there (CMD-7).
+func (b *MenuBar) stdShown(sm StdMenu) bool {
+	if b.ui.form == FormMac && (sm == MenuApp || sm == MenuWindow) {
+		return true
+	}
+	if slices.ContainsFunc(b.extra[sm], func(g lineGroup) bool { return g.make != nil }) {
+		return true
+	}
+	return len(b.stdLines(sm, false)) > 0
+}
+
+// extraLines are the app's own lines in a standard menu, with those its
+// functions make now when call is set, and without them otherwise.
+func (b *MenuBar) extraLines(sm StdMenu, call bool) []MenuItem {
+	var out []MenuItem
+	for _, g := range b.extra[sm] {
+		if g.make != nil && !call {
+			continue
+		}
+		out = append(out, g.lines()...)
 	}
 	return out
 }
 
 // stdLines are one standard menu's lines: the standard commands the app
-// has in their order, with the app's own lines in their place.
-func (b *MenuBar) stdLines(sm StdMenu) []MenuItem {
+// has in their order, with the app's own lines in their place, those its
+// functions make among them when call is set. The macOS form's preview of
+// the lines the system owns is left out of the system's own menu bar, which
+// has the real ones.
+func (b *MenuBar) stdLines(sm StdMenu, call bool) []MenuItem {
 	f := b.ui.form
 	has := func(s StdCommand) *Command {
 		for _, c := range b.std {
@@ -251,18 +383,22 @@ func (b *MenuBar) stdLines(sm StdMenu) []MenuItem {
 			last = append(last, MenuItem{Command: c})
 		}
 	}
-	extra := b.extra[sm]
+	extra := b.extraLines(sm, call)
 	sep := []MenuItem{{Separator: true}}
 	var items []MenuItem
 	switch {
 	case sm == MenuWindow:
 		// The Window menu is always there on the macOS form (CMD-7).
-		items = slices.Concat(b.macWindowLines(), sep, std, sep, extra)
+		var system []MenuItem
+		if !b.isNative() {
+			system = b.macWindowLines()
+		}
+		items = slices.Concat(system, sep, std, sep, extra)
 	case sm == MenuView:
 		items = slices.Concat(extra, sep, std, sep, last)
 	case sm == MenuApp:
 		// About, Settings…, the app's own, then the system's, then Quit.
-		var settings, quit []MenuItem
+		var settings, quit, system []MenuItem
 		for _, it := range last {
 			switch it.Command.Std {
 			case StdSettings:
@@ -271,7 +407,10 @@ func (b *MenuBar) stdLines(sm StdMenu) []MenuItem {
 				quit = append(quit, it)
 			}
 		}
-		items = slices.Concat(std, sep, settings, sep, extra, sep, b.macSystemLines(), sep, quit)
+		if !b.isNative() {
+			system = b.macSystemLines()
+		}
+		items = slices.Concat(std, sep, settings, sep, extra, sep, system, sep, quit)
 	default:
 		// Exit and Settings come last, after the app's own lines.
 		items = slices.Concat(std, sep, extra, sep, last)
@@ -313,7 +452,7 @@ func (b *MenuBar) isNative() bool { return runtime.GOOS == "darwin" && b.ui.form
 func (b *MenuBar) titleLayouts() []*text.Layout {
 	ui, t := b.ui, b.ui.Theme.Tokens()
 	var out []*text.Layout
-	for _, m := range b.Menus() {
+	for _, m := range b.layout() {
 		words, _, at := AccessText(m.Title)
 		weight := text.Regular
 		if m.std == MenuApp {
@@ -399,7 +538,7 @@ func (b *MenuBar) OpenMenu(i int) { b.openMenu(i, false) }
 // openMenu opens the menu under a title, with its first line lit when
 // first is set, as opening it from the keyboard does.
 func (b *MenuBar) openMenu(i int, first bool) {
-	menus := b.Menus()
+	menus := b.layout()
 	if i < 0 || i >= len(menus) {
 		return
 	}
@@ -418,12 +557,14 @@ func (b *MenuBar) openMenu(i int, first bool) {
 		b.previous = w.CurrentFocus()
 	}
 	focus := b.previous
-	items := b.ui.menuLines(menus[i].Items, false, focus)
+	// The lines are made now, as the menu opens, so lines that a function
+	// gives are as they are at this moment.
+	items := b.ui.menuLines(b.linesOf(menus[i]), false, focus)
 	title, _, _ := AccessText(menus[i].Title)
 	mn := newMenu(b.ui, title, items)
 	mn.previous = b.previous
 	mn.onSide = func(dir int) {
-		n := len(b.Menus())
+		n := len(b.layout())
 		b.openMenu((i+dir+n)%n, true)
 	}
 	mn.onClose = func() {
@@ -462,7 +603,7 @@ func (b *MenuBar) closeMenu(keep bool) {
 // enter puts the keyboard in the bar, its first title lit, as Alt or F10
 // does.
 func (b *MenuBar) enter() {
-	if len(b.Menus()) == 0 || b.isNative() {
+	if len(b.layout()) == 0 || b.isNative() {
 		return
 	}
 	w := b.ui.windowOf(b)
@@ -494,7 +635,7 @@ func (b *MenuBar) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool {
 	if !b.active {
 		return false
 	}
-	n := len(b.Menus())
+	n := len(b.layout())
 	switch key {
 	case unison.KeyLeft:
 		b.lit = (b.lit - 1 + n) % n
@@ -525,7 +666,7 @@ func (b *MenuBar) accessIndex(key unison.KeyCode) int {
 	if !ok || b.ui.Mac() {
 		return -1
 	}
-	for i, m := range b.Menus() {
+	for i, m := range b.layout() {
 		if _, k, _ := AccessText(m.Title); k == typed {
 			return i
 		}
@@ -603,7 +744,7 @@ func (b *MenuBar) ProvideAccessibility(bl *unison.AccessibilityBuilder) {
 		return
 	}
 	boxes := b.titleBoxes()
-	for i, m := range b.Menus() {
+	for i, m := range b.layout() {
 		box := boxes[i]
 		id := bl.AddVirtualChild(i, func(v *accessibility.Node) {
 			v.Role = role.MenuItem
@@ -622,7 +763,7 @@ func (b *MenuBar) ProvideAccessibility(bl *unison.AccessibilityBuilder) {
 // PerformAccessibilityAction opens or closes a menu for a screen reader.
 func (b *MenuBar) PerformAccessibilityAction(req accessibility.ActionRequest) bool {
 	i, ok := req.Key.(int)
-	if !ok || i < 0 || i >= len(b.Menus()) {
+	if !ok || i < 0 || i >= len(b.layout()) {
 		return false
 	}
 	switch req.Action {
@@ -636,67 +777,164 @@ func (b *MenuBar) PerformAccessibilityAction(req accessibility.ActionRequest) bo
 	return true
 }
 
-// installNative puts the bar's menus in the system's menu bar for a window,
-// which is what the macOS form is on a Mac. unison's app menu calls the
-// settings command "Preferences…", so its line is renamed Settings….
+// installNative makes the system's menu bar on a Mac show the bar's
+// menus, which is what the macOS form is there. unison makes one menu bar for
+// the whole app, from the first window that asks for it, so the bar is made
+// once and then follows the window in front: its menus after the app menu
+// are those of the front window's bar (syncNativeBar), put in again when a
+// window whose bar has other menus comes to the front, and each menu asks
+// the front window's bar for its lines every time it opens (nativeLines).
+// About and Settings… run the front window's commands. unison's app menu
+// calls the settings command "Preferences…", so its line is renamed
+// Settings…. Compiled, but not yet run on a Mac.
 func (b *MenuBar) installNative(w *Window) {
+	u := b.ui
 	f := unison.DefaultMenuFactory()
-	about, settings := b.stdCommand(StdAbout), b.stdCommand(StdSettings)
-	handler := func(c *Command) func(unison.MenuItem) {
-		if c == nil {
-			return nil
-		}
-		return func(unison.MenuItem) { b.ui.runCommand(c) }
-	}
-	f.BarForWindow(w.Window, func(bar unison.Menu) {
-		app := unison.NewAppMenu(f, handler(about), handler(settings), nil)
-		if mi := app.Item(unison.PreferencesItemID); mi != nil {
-			mi.SetTitle(b.ui.CommandCase("Settings…"))
-		}
-		at := 3
-		for _, it := range b.ui.menuLines(b.extra[MenuApp], false, nil) {
-			if it.Separator {
-				app.InsertSeparator(at, false)
-			} else {
-				app.InsertItem(at, nativeItem(f, FormMac, it))
-			}
-			at++
-		}
-		bar.InsertMenu(-1, app)
-		for _, m := range b.Menus() {
-			lines := func() []MenuItem {
-				var focus *unison.Panel
-				if aw := unison.ActiveWindow(); aw != nil {
-					focus = aw.CurrentFocus()
-				}
-				return b.ui.menuLines(m.Items, false, focus)
-			}
-			switch m.std {
-			case MenuApp:
-				continue
-			case MenuWindow:
-				win := unison.NewWindowMenu(f, nil)
-				fillNative(win, FormMac, lines())
-				bar.InsertMenu(-1, win)
-				continue
-			}
-			title, _, _ := AccessText(m.Title)
-			bar.InsertMenu(-1, nativeMenuOf(f, FormMac, b.ui.CommandCase(title), lines))
-		}
-		if bar.Menu(unison.WindowMenuID) == nil {
-			// The Window menu is always there on a Mac (CMD-7), before Help.
-			at := -1
-			if n := bar.Count(); n > 0 && b.stdHas(MenuHelp) {
-				at = n - 1
-			}
-			bar.InsertMenu(at, unison.NewWindowMenu(f, nil))
-		}
+	u.nativeBar = f.BarForWindow(w.Window, func(bar unison.Menu) {
+		bar.InsertMenu(-1, u.nativeAppMenu(f, b))
 	})
+	if w.Window.ClientData()[nativeBarWatchKey] == nil {
+		w.Window.ClientData()[nativeBarWatchKey] = true
+		gained := w.Window.GainedFocusCallback
+		w.Window.GainedFocusCallback = func() {
+			if gained != nil {
+				gained()
+			}
+			u.syncNativeBar()
+		}
+	}
+	u.syncNativeBar()
 }
 
-// stdHas reports whether the bar shows a standard menu.
-func (b *MenuBar) stdHas(sm StdMenu) bool {
-	return slices.ContainsFunc(b.Menus(), func(m BarMenu) bool { return m.std == sm })
+// nativeBarWatchKey marks a window whose coming to the front puts its bar's
+// menus in the system's menu bar.
+const nativeBarWatchKey = "kvitui.nativeBar"
+
+// nativeAppMenu is the app menu of the system's menu bar: unison's, with
+// About and Settings… running the front window's commands, and the app's
+// own lines (AddTo and AddToFunc with MenuApp) after Settings…, made again
+// from the front window's bar each time it opens. b is the bar that makes
+// the system's menu bar, which decides whether About and Settings… are
+// there at all.
+func (u *UI) nativeAppMenu(f unison.MenuFactory, b *MenuBar) unison.Menu {
+	run := func(s StdCommand) func(unison.MenuItem) {
+		if b.stdCommand(s) == nil {
+			return nil
+		}
+		return func(unison.MenuItem) {
+			if front := u.frontMenuBar(); front != nil {
+				if c := front.stdCommand(s); c != nil {
+					u.runCommand(c)
+				}
+			}
+		}
+	}
+	// The app's own lines go after About, its separator and Settings….
+	const at = 3
+	shown := 0
+	app := unison.NewAppMenu(f, run(StdAbout), run(StdSettings), func(m unison.Menu) {
+		for ; shown > 0; shown-- {
+			m.RemoveItem(at)
+		}
+		shown = insertNative(m, at, FormMac, u.nativeLines(barKey{std: MenuApp}))
+	})
+	if mi := app.Item(unison.PreferencesItemID); mi != nil {
+		mi.SetTitle(u.CommandCase("Settings…"))
+	}
+	return app
+}
+
+// syncNativeBar puts the menus of the front window's bar in the system's
+// menu bar after the app menu, when they are not the ones it shows already.
+func (u *UI) syncNativeBar() {
+	bar, front := u.nativeBar, u.frontMenuBar()
+	if bar == nil || front == nil {
+		return
+	}
+	menus := front.layout()
+	var keys []barKey
+	for _, m := range menus {
+		if m.std != MenuApp {
+			keys = append(keys, m.key())
+		}
+	}
+	if u.nativeShown != nil && slices.Equal(keys, u.nativeShown) {
+		return
+	}
+	for i := bar.Count() - 1; i >= 1; i-- {
+		bar.RemoveItem(i)
+	}
+	f := bar.Factory()
+	for _, m := range menus {
+		key := m.key()
+		lines := func() []MenuItem { return u.nativeLines(key) }
+		switch m.std {
+		case MenuApp:
+			continue
+		case MenuWindow:
+			// unison's Window menu, with Minimize and Zoom, and the window's
+			// own lines after them, made again each time it opens.
+			shown := 0
+			win := unison.NewWindowMenu(f, func(wm unison.Menu) {
+				for ; shown > 0; shown-- {
+					wm.RemoveItem(2)
+				}
+				if items := lines(); len(items) > 0 {
+					shown = insertNative(wm, 2, FormMac, slices.Concat([]MenuItem{{Separator: true}}, items))
+				}
+			})
+			bar.InsertMenu(-1, win)
+			continue
+		}
+		title, _, _ := AccessText(m.Title)
+		bar.InsertMenu(-1, nativeMenuOf(f, FormMac, u.CommandCase(title), lines))
+	}
+	u.nativeShown = keys
+}
+
+// frontMenuBar is the menu bar of the window in front: the active window's,
+// or, while a window without one is in front, such as a dialog, that of the
+// window most recently in front that has one. unison lists the windows most
+// recently active first.
+func (u *UI) frontMenuBar() *MenuBar {
+	list := unison.Windows()
+	if aw := unison.ActiveWindow(); aw != nil {
+		list = append([]*unison.Window{aw}, list...)
+	}
+	for _, uw := range list {
+		if w := u.windows[uw]; w != nil && w.menuBar != nil {
+			return w.menuBar
+		}
+	}
+	return nil
+}
+
+// nativeLines are the lines a menu of the system's menu bar shows now: those
+// of the menu of the same name on the front window's bar, its functions
+// called for them, with Copy and the like enabled by what has the keyboard
+// in the active window.
+func (u *UI) nativeLines(key barKey) []MenuItem {
+	b := u.frontMenuBar()
+	if b == nil {
+		return nil
+	}
+	var items []MenuItem
+	if key.std == MenuApp {
+		// The rest of the app menu is unison's and the system's.
+		items = b.extraLines(MenuApp, true)
+	} else {
+		for _, m := range b.layout() {
+			if m.key() == key {
+				items = b.linesOf(m)
+				break
+			}
+		}
+	}
+	var focus *unison.Panel
+	if aw := unison.ActiveWindow(); aw != nil {
+		focus = aw.CurrentFocus()
+	}
+	return u.menuLines(items, false, focus)
 }
 
 // stdCommand is the bar's standard command of a kind, or nil.

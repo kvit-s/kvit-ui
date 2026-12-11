@@ -61,6 +61,10 @@ type UI struct {
 	look Look
 	// tipsSeen are the tips closed this run, without a settings file.
 	tipsSeen map[string]bool
+	// nativeBar is the system's menu bar on a Mac, made once for the app,
+	// and nativeShown the menus it shows after the app menu (syncNativeBar).
+	nativeBar   unison.Menu
+	nativeShown []barKey
 }
 
 // Options configure New.

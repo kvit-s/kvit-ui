@@ -228,15 +228,13 @@ func (w *Window) commandKeys(key unison.KeyCode, mods mod.Modifiers) bool {
 }
 
 // runFocused carries out a standard command in the focused control, when
-// the control can: cut, copy and paste in a text field, select all in a
-// list, undo and redo in a text field.
+// the control can: undo and redo in a text field, its own typing first;
+// cut, copy and paste in a text field; select all in a list; and any of
+// them in a control, or a panel around it, that installed a handler for the
+// command's ID (CutItemID, UndoItemID and the others).
 func runFocused(c *Command, focus *unison.Panel, src any) bool {
 	if focus == nil {
 		return false
-	}
-	if id := stdInfoOf(c.Std).focused; id != 0 && focus.CanPerformCmd(src, id) {
-		focus.PerformCmd(src, id)
-		return true
 	}
 	if (c.Std == StdUndo || c.Std == StdRedo) && isTextField(focus) {
 		if m := unison.UndoManagerFor(focus); m != nil {
@@ -250,6 +248,10 @@ func runFocused(c *Command, focus *unison.Panel, src any) bool {
 			}
 		}
 	}
+	if id := stdInfoOf(c.Std).focused; id != 0 && focus.CanPerformCmd(src, id) {
+		focus.PerformCmd(src, id)
+		return true
+	}
 	return false
 }
 
@@ -259,15 +261,13 @@ func focusedCan(c *Command, focus *unison.Panel, src any) bool {
 	if focus == nil {
 		return false
 	}
-	if id := stdInfoOf(c.Std).focused; id != 0 && focus.CanPerformCmd(src, id) {
-		return true
-	}
 	if (c.Std == StdUndo || c.Std == StdRedo) && isTextField(focus) {
-		if m := unison.UndoManagerFor(focus); m != nil {
-			return (c.Std == StdUndo && m.CanUndo()) || (c.Std == StdRedo && m.CanRedo())
+		if m := unison.UndoManagerFor(focus); m != nil && ((c.Std == StdUndo && m.CanUndo()) || (c.Std == StdRedo && m.CanRedo())) {
+			return true
 		}
 	}
-	return false
+	id := stdInfoOf(c.Std).focused
+	return id != 0 && focus.CanPerformCmd(src, id)
 }
 
 // popupOpen reports whether a popup that takes the keyboard is shown.

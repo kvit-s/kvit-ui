@@ -3,6 +3,7 @@ package kvitui_test
 import (
 	"image"
 	"slices"
+	"strings"
 	"testing"
 
 	kvitui "github.com/kvit-s/kvit-ui"
@@ -676,5 +677,241 @@ func TestAShortValueIsCentredInTheChoice(t *testing.T) {
 	before, after := float32(inkLeft)-left, right-float32(inkRight+1)
 	if d := before - after; d > 2 || d < -2 {
 		t.Errorf("All has %.1f pixels of room before it and %.1f after it", before, after)
+	}
+}
+
+// lineWords are a menu's lines as text, a separator as "-" and a submenu's
+// lines in brackets after its words.
+func lineWords(items []kvitui.MenuItem) string {
+	var out []string
+	for _, it := range items {
+		switch {
+		case it.Separator:
+			out = append(out, "-")
+		case len(it.Items) > 0:
+			out = append(out, it.Text+" ["+lineWords(it.Items)+"]")
+		default:
+			out = append(out, it.Text)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// menuIndex is where a menu's title is on the bar, read without opening it.
+func menuIndex(t *testing.T, b *kvitui.MenuBar, title string) int {
+	t.Helper()
+	i := slices.Index(titles(b), title)
+	if i < 0 {
+		t.Fatalf("the bar has no %s menu: %v", title, titles(b))
+	}
+	return i
+}
+
+// A menu whose lines a function makes, in a standard menu or one of the
+// app's own, shows the function's answer as it is each time the menu opens,
+// on the macOS form's bar as Kvit draws it away from a Mac, submenus
+// included; and laying out and drawing the bar calls none of the functions.
+func TestAMenuMadeByAFunctionShowsItsLinesAsItOpens(t *testing.T) {
+	recent, templates := []string{"Notes"}, []string{"Daily"}
+	calls := 0
+	words := func(names []string) []kvitui.MenuItem {
+		var lines []kvitui.MenuItem
+		for _, n := range names {
+			lines = append(lines, kvitui.MenuItem{Text: kvitui.PlainMenuText(n), Verbatim: true, OnSelect: func() {}})
+		}
+		return lines
+	}
+	screen, ui, w := windowSession(t, func(*kvitui.UI) []unison.Paneler { return nil })
+	var bar *kvitui.MenuBar
+	var file, own int
+	screen.Do(func() {
+		ui.SetForm(kvitui.FormMac)
+		bar = kvitui.NewMenuBar(ui).
+			Add(&kvitui.Command{Std: kvitui.StdQuit, Run: func() {}}).
+			AddToFunc(kvitui.MenuFile, func() []kvitui.MenuItem {
+				calls++
+				return []kvitui.MenuItem{{Text: "Open recent", Items: words(recent)}, {Separator: true},
+					{Text: "Import", Asks: true, OnSelect: func() {}}}
+			}).
+			AddMenuFunc("&Templates", func() []kvitui.MenuItem {
+				calls++
+				return words(templates)
+			})
+		w.SetMenuBar(bar)
+		file, own = menuIndex(t, bar, "File"), menuIndex(t, bar, "Templates")
+	})
+	screen.Sync()
+	before := calls
+	screen.Do(func() { bar.MarkForLayoutAndRedraw() })
+	screen.Sync()
+	if calls != before {
+		t.Errorf("laying out and drawing the bar called the functions %d times", calls-before)
+	}
+	opened := func(i int) string {
+		t.Helper()
+		screen.Do(func() { bar.OpenMenu(i) })
+		screen.Sync()
+		var got string
+		screen.Do(func() {
+			if shown := w.ShownMenus(); len(shown) > 0 {
+				got = lineWords(shown[len(shown)-1].Items)
+			}
+		})
+		screen.KeyPress(unison.KeyEscape, 0)
+		return got
+	}
+	if got, want := opened(file), "Open Recent [Notes], -, Import…"; got != want {
+		t.Errorf("File shows %q, want %q", got, want)
+	}
+	if got, want := opened(own), "Daily"; got != want {
+		t.Errorf("Templates shows %q, want %q", got, want)
+	}
+	recent, templates = []string{"Work", "Notes"}, []string{"Daily", "Meeting & notes"}
+	if got, want := opened(file), "Open Recent [Work, Notes], -, Import…"; got != want {
+		t.Errorf("File opened again shows %q, want %q", got, want)
+	}
+	if got, want := opened(own), "Daily, Meeting && notes"; got != want {
+		t.Errorf("Templates opened again shows %q, want %q", got, want)
+	}
+}
+
+// On a Mac the app has one system menu bar for all its windows; each of its
+// menus asks the bar of the window in front for its lines as it opens, so
+// two windows with different folders show their own, and a window without
+// a bar in front, such as a dialog, leaves those of the window last in front.
+func TestTheSystemMenuBarShowsTheLinesOfTheWindowInFront(t *testing.T) {
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ui.SetForm(kvitui.FormMac)
+	barFor := func(folder string) *kvitui.MenuBar {
+		return kvitui.NewMenuBar(ui).
+			AddToFunc(kvitui.MenuFile, func() []kvitui.MenuItem {
+				return []kvitui.MenuItem{{Text: "Open recent", Items: []kvitui.MenuItem{{Text: folder, Verbatim: true, OnSelect: func() {}}}}}
+			}).
+			AddMenuFunc("&Templates", func() []kvitui.MenuItem {
+				return []kvitui.MenuItem{{Text: folder + " template", Verbatim: true, OnSelect: func() {}}}
+			})
+	}
+	var notes, work *kvitui.Window
+	var dialog *unison.Window
+	screen, err := unison.StartHeadless(unison.HeadlessConfig{Width: 1600, Height: 1000},
+		unison.StartupFinishedCallback(func() {
+			for _, at := range []struct {
+				w      **kvitui.Window
+				folder string
+			}{{&notes, "Notes"}, {&work, "Work"}} {
+				w, err := kvitui.NewWindow(ui, at.folder)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				w.SetBody(kvitui.NewLabel(ui, at.folder))
+				w.SetMenuBar(barFor(at.folder))
+				w.ToFront()
+				*at.w = w
+			}
+			if dialog, err = unison.NewWindow("Find"); err != nil {
+				t.Error(err)
+			}
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(screen.Stop)
+	screen.Sync()
+	inFront := func(w *unison.Window) (file, templates string) {
+		screen.Do(func() { w.ToFront() })
+		screen.Sync()
+		screen.Do(func() {
+			file = lineWords(kvitui.NativeMenuLines(ui, kvitui.MenuFile, ""))
+			templates = lineWords(kvitui.NativeMenuLines(ui, kvitui.MenuNone, "Templates"))
+		})
+		return file, templates
+	}
+	for _, step := range []struct {
+		front           *unison.Window
+		name            string
+		file, templates string
+	}{
+		{notes.Window, "the Notes window", "Open Recent [Notes]", "Notes template"},
+		{work.Window, "the Work window", "Open Recent [Work]", "Work template"},
+		{dialog, "a dialog over the Work window", "Open Recent [Work]", "Work template"},
+		{notes.Window, "the Notes window again", "Open Recent [Notes]", "Notes template"},
+	} {
+		file, templates := inFront(step.front)
+		if file != step.file || templates != step.templates {
+			t.Errorf("with %s in front, File shows %q and Templates %q; want %q and %q",
+				step.name, file, templates, step.file, step.templates)
+		}
+	}
+}
+
+// A control of the app's own, such as an editor that is not a text field,
+// carries out the standard edit commands itself by installing handlers for
+// their IDs: their keys and menu lines go to it while it has the keyboard,
+// and a line is enabled while it says it can act. With the keyboard
+// elsewhere, the commands' own Run answers.
+func TestAControlOfTheAppsOwnTakesTheStandardEditCommands(t *testing.T) {
+	var did []string
+	canUndo := true
+	var editor *unison.Panel
+	var field *kvitui.Field
+	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		editor = box(200, 80)
+		editor.SetFocusable(true)
+		editor.InstallCmdHandlers(unison.CopyItemID, func(any) bool { return true }, func(any) { did = append(did, "editor copy") })
+		editor.InstallCmdHandlers(kvitui.UndoItemID, func(any) bool { return canUndo }, func(any) { did = append(did, "editor undo") })
+		field = kvitui.NewField(ui)
+		field.Label = "Title"
+		return []unison.Paneler{kvitui.Left(editor), kvitui.Left(field)}
+	})
+	var bar *kvitui.MenuBar
+	var edit int
+	screen.Do(func() {
+		bar = kvitui.NewMenuBar(ui).Add(
+			&kvitui.Command{Std: kvitui.StdUndo},
+			&kvitui.Command{Std: kvitui.StdCopy, Run: func() { did = append(did, "app copy") }})
+		w.SetMenuBar(bar)
+		edit = menuIndex(t, bar, "Edit")
+		editor.RequestFocus()
+	})
+	screen.Sync()
+	screen.KeyPress(unison.KeyC, mod.Control)
+	screen.KeyPress(unison.KeyZ, mod.Control)
+	if want := []string{"editor copy", "editor undo"}; !slices.Equal(did, want) {
+		t.Errorf("Ctrl+C and Ctrl+Z in the editor did %v, want %v", did, want)
+	}
+	undoLine := func() (enabled bool) {
+		screen.Do(func() { bar.OpenMenu(edit) })
+		screen.Sync()
+		screen.Do(func() {
+			shown := w.ShownMenus()
+			if len(shown) == 0 {
+				t.Fatal("Edit did not open")
+			}
+			for _, it := range shown[len(shown)-1].Items {
+				if it.Command != nil && it.Command.Std == kvitui.StdUndo {
+					enabled = !it.Disabled
+				}
+			}
+		})
+		screen.KeyPress(unison.KeyEscape, 0)
+		return enabled
+	}
+	if !undoLine() {
+		t.Error("Undo is disabled in the Edit menu while the editor can undo")
+	}
+	canUndo = false
+	if undoLine() {
+		t.Error("Undo is enabled in the Edit menu while the editor cannot undo")
+	}
+	// An empty text field has nothing to copy, so the app's own Copy runs.
+	did = nil
+	screen.Click(screen.PanelCenter(field.Edit()))
+	screen.KeyPress(unison.KeyC, mod.Control)
+	if want := []string{"app copy"}; !slices.Equal(did, want) {
+		t.Errorf("Ctrl+C with the keyboard in an empty text field did %v, want %v", did, want)
 	}
 }

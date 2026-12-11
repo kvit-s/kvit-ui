@@ -364,20 +364,33 @@ func nativeMenuOf(f unison.MenuFactory, form Form, title string, lines func() []
 }
 
 // fillNative adds lines to one of unison's menus.
-func fillNative(m unison.Menu, form Form, items []MenuItem) {
+func fillNative(m unison.Menu, form Form, items []MenuItem) { insertNative(m, -1, form, items) }
+
+// insertNative puts lines in one of unison's menus from index at on, or at
+// its end for -1, and returns how many entries it put there: a separator
+// that would follow another, or open the menu, is left out.
+func insertNative(m unison.Menu, at int, form Form, items []MenuItem) int {
 	f := m.Factory()
+	before := m.Count()
+	next := func() int {
+		if at < 0 {
+			return -1
+		}
+		return at + m.Count() - before
+	}
 	for _, it := range items {
 		if it.Separator {
-			m.InsertSeparator(-1, true)
+			m.InsertSeparator(next(), true)
 			continue
 		}
 		if len(it.Items) > 0 {
 			words, _, _ := AccessText(it.Text)
-			m.InsertMenu(-1, nativeMenu(f, form, words, it.Items))
+			m.InsertMenu(next(), nativeMenu(f, form, words, it.Items))
 			continue
 		}
-		m.InsertItem(-1, nativeItem(f, form, it))
+		m.InsertItem(next(), nativeItem(f, form, it))
 	}
+	return m.Count() - before
 }
 
 // nativeItem is one line as unison's menu item.

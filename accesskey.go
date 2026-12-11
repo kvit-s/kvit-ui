@@ -59,7 +59,7 @@ func (w *Window) AccessKeys() []AccessKey {
 	scope, modal := w.accessScope()
 	used := map[rune]bool{}
 	if !modal && w.menuBar != nil && !w.menuBar.isNative() {
-		for _, m := range w.menuBar.Menus() {
+		for _, m := range w.menuBar.layout() {
 			if _, k, _ := AccessText(m.Title); k != 0 {
 				used[k] = true
 			}

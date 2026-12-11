@@ -323,7 +323,17 @@ reached only from a context menu or a hover button cannot be found.
 `Std` (StdSave, StdUndo, StdFind…) and `MenuBar.Add` puts it in its menu at
 its place for the form: Undo, Redo, Cut, Copy, Paste, Select all and Find in
 Edit; New, Open, Save, Close and Print in File; the app's own lines go in a
-standard menu with `AddTo` or in a menu of their own with `AddMenu`. On
+standard menu with `AddTo` or in a menu of their own with `AddMenu`. Lines
+that change while the app runs, such as recent folders or a submenu of
+templates, are made by a function each time the menu opens: `AddToFunc` and
+`AddMenuFunc`. Give each window its own bar, whose functions make that
+window's lines; on a Mac the one system menu bar shows the lines of the
+window in front. A control of the app's own that does Undo, Redo, Cut,
+Copy, Paste, Delete or Select all itself, such as an editor, installs a
+handler for the command's ID (`kvitui.UndoItemID`, `kvitui.RedoItemID`,
+`unison.CutItemID`, `unison.CopyItemID` and the others) with
+`InstallCmdHandlers`, and gets the key and the menu line while it has the
+keyboard. On
 Windows and Linux, Settings is the last item of the sidebar
 (`Sidebar.AddFooter(NewSidebarCommand(ui, settings))`) or of Tools, and About
 is `NewAboutSection` at the bottom of the Settings page; on macOS both are in
