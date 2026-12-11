@@ -73,15 +73,22 @@ func NewFonts(cacheDir string) (*Fonts, error) {
 }
 
 // AddFont makes a font held in memory available under a family name, such as
-// the embedded icon font.
+// the embedded icon font. The same font added again under the same name, as
+// when a second interface is given these fonts, changes nothing.
 func (f *Fonts) AddFont(data []byte, family string) error {
+	id := "memory:" + family
+	f.mu.Lock()
+	held, ok := f.data[id]
+	f.mu.Unlock()
+	if ok && bytes.Equal(held, data) {
+		return nil
+	}
 	// A new font can change what an earlier layout would draw with.
 	f.cacheMu.Lock()
 	f.cache = nil
 	f.cacheMu.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	id := "memory:" + family
 	face, err := strippedFace(data, 0)
 	if err != nil {
 		return err

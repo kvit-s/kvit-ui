@@ -2,6 +2,7 @@ package kvitui_test
 
 import (
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 	"weak"
@@ -38,6 +39,113 @@ func TestTheThemeReachesUnison(t *testing.T) {
 		if (mode == thememode.Dark) != wantDark {
 			t.Errorf("%s: unison is in mode %v", id, mode)
 		}
+	}
+}
+
+// An interface made for drawing pages off the screen, in the light theme
+// while the windows' interface is dark, leaves what the windows share alone
+// when it is made and when it changes: unison's colours, its menu themes and
+// its dark mode stay the windows', and no window is laid out again. Its own
+// listeners are still told, it draws with the windows' fonts, and its tokens
+// are the light theme's.
+func TestADetachedInterfaceLeavesTheWindowsAlone(t *testing.T) {
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen, err := unison.StartHeadless(unison.HeadlessConfig{Width: 400, Height: 300})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(screen.Stop)
+	var content *unison.Panel
+	var button *kvitui.Button
+	screen.Do(func() {
+		ui.Theme.SetThemeID(tokens.Dark)
+		w, err := unison.NewWindow("Pages")
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		content = w.Content()
+		content.SetLayout(&unison.FlexLayout{Columns: 1})
+		button = kvitui.NewButton(ui, "Print")
+		content.AddChild(button)
+		w.Pack()
+		w.ToFront()
+	})
+	screen.Sync()
+
+	type shared struct {
+		surface, banding, focus, tooltip, danger, warning unison.ThemeColor
+		item                                              unison.MenuItemTheme
+		menu                                              unison.MenuTheme
+		mode                                              thememode.Enum
+	}
+	read := func() shared {
+		return shared{
+			surface: *unison.ThemeSurface, banding: *unison.ThemeBanding, focus: *unison.ThemeFocus,
+			tooltip: *unison.ThemeTooltip, danger: *unison.ThemeError, warning: *unison.ThemeWarning,
+			item: unison.DefaultMenuItemTheme, menu: unison.DefaultMenuTheme, mode: unison.CurrentThemeMode(),
+		}
+	}
+	var before, after shared
+	var laidOut bool
+	var pages *kvitui.UI
+	told := 0
+	screen.Do(func() {
+		before = read()
+		pages, err = kvitui.New(kvitui.Options{IgnoreDesktop: true, Detached: true, Fonts: ui.Fonts})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		pages.OnChanged(func() { told++ })
+		pages.SetLook(kvitui.LookWindows)
+		pages.SetForm(kvitui.FormMac)
+		pages.Interface.SetFontSize(16)
+		pages.Typography.SetBaseSize(18)
+		pages.Typography.SetLineHeight(1.6)
+		pages.Theme.SetThemeID(tokens.Sepia)
+		pages.Theme.SetThemeID(tokens.Light)
+		after = read()
+		laidOut = content.NeedsLayout || button.NeedsLayout
+	})
+	if pages == nil {
+		t.FailNow()
+	}
+	if after != before {
+		t.Errorf("making and changing a detached interface changed unison's shared colours, menu themes or mode:\nbefore %+v\nafter  %+v", before, after)
+	}
+	if after.mode != thememode.Dark || after.surface.Light != kvitui.Color(tokens.TokensFor(tokens.Dark).WindowBackground) {
+		t.Errorf("unison is no longer in the windows' dark theme: mode %v", after.mode)
+	}
+	if laidOut {
+		t.Error("a change to a detached interface marked the window for layout")
+	}
+	if told != 7 {
+		t.Errorf("the detached interface's listeners were told %d times for 7 changes", told)
+	}
+	if !pages.Detached() || ui.Detached() {
+		t.Error("Detached does not report how each interface was made")
+	}
+	if pages.Fonts != ui.Fonts {
+		t.Error("the detached interface read the PC's fonts again rather than taking the windows'")
+	}
+	if pages.Theme.ResolvedTheme() != tokens.Light || !reflect.DeepEqual(pages.Theme.Tokens(), tokens.TokensFor(tokens.Light)) {
+		t.Error("the detached interface's tokens are not the light theme's")
+	}
+	if ui.Theme.ResolvedTheme() != tokens.Dark {
+		t.Error("the windows' interface is no longer in the dark theme")
+	}
+	// The windows' own interface still reaches unison when it changes.
+	var surface unison.Color
+	screen.Do(func() {
+		ui.Theme.SetThemeID(tokens.Light)
+		surface = unison.ThemeSurface.GetColor()
+	})
+	if surface != kvitui.Color(tokens.TokensFor(tokens.Light).WindowBackground) {
+		t.Error("the windows' interface no longer reaches unison after a detached one was made")
 	}
 }
 

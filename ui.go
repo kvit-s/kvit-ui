@@ -65,6 +65,8 @@ type UI struct {
 	// and nativeShown the menus it shows after the app menu (syncNativeBar).
 	nativeBar   unison.Menu
 	nativeShown []barKey
+	// detached is set for an interface made with Options.Detached.
+	detached bool
 }
 
 // Options configure New.
@@ -82,6 +84,19 @@ type Options struct {
 	// rather than the desktop's accent. Screenshots and tests want the same
 	// result on every machine.
 	IgnoreDesktop bool
+	// Detached makes an interface for drawing off the screen, such as the
+	// pages of a printout or a PDF, which keep a theme and type of their own
+	// whatever the windows have. It leaves alone what the windows share: it
+	// never writes unison's theme colours, its menu themes or its light or
+	// dark mode, and a change to it tells its own OnChanged listeners and
+	// lays out and draws no window again. unison's own widgets keep the
+	// windows' colours, so such an interface is for Kvit's components and
+	// the text package, and is never shown in a window.
+	Detached bool
+	// Fonts are another interface's fonts to draw with, usually the
+	// windows' (UI.Fonts), so that New does not read the PC's fonts a
+	// second time; FontCacheDir is then unused. nil reads them.
+	Fonts *text.Fonts
 }
 
 // DefaultSettingsPath is where an application keeps kvit-ui's settings:
@@ -97,12 +112,17 @@ func DefaultSettingsPath(app string) string {
 
 // New sets up the design values and fonts. It can be called before
 // unison.Start; the theme is applied to unison's colours straight away and
-// again whenever it changes.
+// again whenever it changes, unless Options.Detached is set.
 func New(opt Options) (*UI, error) {
-	fonts, err := text.NewFonts(opt.FontCacheDir)
-	if err != nil {
-		return nil, err
+	fonts := opt.Fonts
+	if fonts == nil {
+		var err error
+		if fonts, err = text.NewFonts(opt.FontCacheDir); err != nil {
+			return nil, err
+		}
 	}
+	// Fonts given by another interface have the icon font already, and
+	// adding it again changes nothing.
 	if err := fonts.AddFont(icons.Font, icons.FontFamily); err != nil {
 		return nil, fmt.Errorf("kvitui: loading the icon font: %w", err)
 	}
@@ -113,6 +133,7 @@ func New(opt Options) (*UI, error) {
 		Fonts:      fonts,
 		Appearance: platform.NewAppearance(),
 		form:       SystemForm(),
+		detached:   opt.Detached,
 		// Read from the system below unless the desktop is ignored.
 		FullKeyboardAccess: true,
 	}
@@ -141,12 +162,19 @@ func New(opt Options) (*UI, error) {
 	u.Theme.OnChanged(u.changed)
 	u.Interface.OnChanged(u.changed)
 	u.Typography.OnChanged(u.changed)
-	u.applyColors()
+	if !u.detached {
+		u.applyColors()
+	}
 	return u, nil
 }
 
+// Detached reports whether the interface was made with Options.Detached, for
+// drawing off the screen without touching what the windows share.
+func (u *UI) Detached() bool { return u.detached }
+
 // OnChanged calls fn after the theme, the interface size or the typography
-// changed and unison has been told; a component that caches anything derived
+// changed and unison has been told (a detached interface tells only its own
+// listeners); a component that caches anything derived
 // from them drops it here. fn is kept for as long as the UI, and with it
 // whatever it holds, so a component made and thrown away many times over the
 // UI's life uses OnChangedWhile.
@@ -198,13 +226,21 @@ func liveHooks(hooks []changeHook) []changeHook {
 	return kept
 }
 
+// changed tells unison and the windows that the theme, the interface size,
+// the typography, the look or the form changed, and then the OnChanged
+// listeners. A detached interface tells only its listeners.
 func (u *UI) changed() {
-	u.applyColors()
+	if !u.detached {
+		u.applyColors()
+	}
 	u.onChange = liveHooks(u.onChange)
 	for _, h := range u.onChange {
 		if h.alive == nil || h.alive() {
 			h.fn()
 		}
+	}
+	if u.detached {
+		return
 	}
 	// Relayout and redraw every window: sizes as well as colours may have moved.
 	for _, w := range unison.Windows() {
