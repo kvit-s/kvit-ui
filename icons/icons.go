@@ -4,6 +4,11 @@
 // ("caret-right"), so a component does not change if the drawing moves to a
 // different glyph. A Phosphor name also works, as the escape hatch for a
 // symbol that has no meaning name yet.
+//
+// Where Phosphor has no glyph for a symbol an app needs, Kvit draws its own
+// on Phosphor's grid in Phosphor's stroke, and tools/icon-font adds it to the
+// font from U+F800 ("inbox", an open tray with an arrow coming down into it,
+// after Heroicons' inbox-arrow-down). It is drawn as every other symbol is.
 package icons
 
 import (
@@ -12,8 +17,9 @@ import (
 	"sort"
 )
 
-// Font is the Phosphor icon font (regular weight), MIT-licensed; see
-// Phosphor-LICENSE.txt beside it.
+// Font is the Phosphor icon font (regular weight), MIT-licensed, with Kvit's
+// own symbols added at its end; see Phosphor-LICENSE.txt beside it, and
+// Heroicons-LICENSE.txt for the inbox's shape.
 //
 //go:embed Phosphor.ttf
 var Font []byte

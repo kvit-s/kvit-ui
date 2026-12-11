@@ -1535,6 +1535,11 @@ var glyphs = map[string]rune{
 	"yarn":                           0xed9a,
 	"yin-yang":                       0xe92a,
 	"youtube-logo":                   0xe4fc,
+
+	// Kvit's own symbols, drawn on Phosphor's grid where Phosphor has no
+	// glyph for what an app needs, and added to Phosphor.ttf by
+	// tools/icon-font.
+	"inbox-arrow-down": 0xf800,
 }
 
 // meanings maps what a symbol means to the Phosphor glyph that draws it.
@@ -1550,6 +1555,7 @@ var meanings = [][2]string{
 	{"pencil", "pencil-simple"},
 	{"check", "check"},
 	{"archive", "archive"},
+	{"inbox", "inbox-arrow-down"},
 	{"rotate-ccw", "arrow-counter-clockwise"},
 	{"chevron-left", "caret-left"},
 	{"chevron-up", "caret-up"},

@@ -158,6 +158,8 @@ Go version replaced the Qt one.
 ## Licence
 
 Mozilla Public License 2.0 (`LICENSE`). The Phosphor icon font in `icons/`
-is under the MIT licence (`icons/Phosphor-LICENSE.txt`), and the copy of
-go-text's `fontscan` package in `text/internal/fontscan/` under go-text's
-Unlicense or BSD-3-Clause.
+is under the MIT licence (`icons/Phosphor-LICENSE.txt`), with Kvit's own
+symbols added to it by `tools/icon-font`; the inbox among them takes its
+shape from Heroicons' `inbox-arrow-down`, also under the MIT licence
+(`icons/Heroicons-LICENSE.txt`). The copy of go-text's `fontscan` package
+in `text/internal/fontscan/` is under go-text's Unlicense or BSD-3-Clause.
