@@ -8,7 +8,7 @@ Microsoft's current guidance (Fluent and WinUI, read on 2026-10-23 from the copy
 
 ## The decisions
 
-The owner decided every open question on 2026-10-23: Q-40, Q-3, Q-7, Q-5, Q-11 and Q-41 by option 1, Q-39 by keeping the Windows 7 forms, and the rest as recommended. rules.md, library-gaps.md, checklist.md and skill-section-draft.md follow these decisions. Each question below keeps its options for the record, with the decision under its heading.
+The owner decided every open question on 2026-10-23: Q-40, Q-3, Q-7, Q-5, Q-11 and Q-41 by option 1, Q-39 by keeping the Windows 7 forms, and the rest as recommended. rules.md, checklist.md and the kvit-ui skill follow these decisions. Each question below keeps its options for the record, with the decision under its heading.
 
 | Question | Decision |
 |---|---|
@@ -152,7 +152,7 @@ The copy of the current guidance supplied on 2026-10-23 holds the design pages a
 
 Options: treat the Windows 7 forms as final for these; or supply those six pages and rerun the merge for the KEY rules.
 
-Recommendation: supply them before the keyboard work (library-gaps.md step 6) starts; nothing earlier depends on them.
+Recommendation: supply them before the keyboard work starts; nothing earlier depends on them.
 
 ## Wording
 

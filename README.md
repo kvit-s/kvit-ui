@@ -1,39 +1,121 @@
 # kvit-ui
 
-kvit-ui: the component library and design values the Kvit desktop apps draw
-with, built on the unison toolkit.
+kvit-ui is a Go library for desktop applications: 94 interface components,
+from labels and buttons to tables, charts, menus and split views, drawn in
+four colour themes (light, dark, sepia and high contrast) and at an
+interface size from 10 to 24 px that every size and spacing follows. It is
+built on the [unison](https://github.com/richardwilkes/unison) toolkit and
+lays out its own text, with kerning, emoji sequences and right-to-left
+scripts. Four things set it apart:
 
-It builds with cgo off and cross-compiles to Windows, macOS and Linux.
-Building needs Go 1.27; with an older Go installed, the `toolchain` line in
-`go.mod` makes Go fetch 1.27 by itself.
+- **It builds with cgo off.** Nothing needs a C compiler, so
+  `GOOS=windows go build` and `GOOS=darwin go build` work from any system.
+- **One codebase follows each system's ways.** The same program follows
+  Microsoft's conventions on Windows and Linux and Apple's on a Mac: the
+  order of a dialog's buttons, title case on the Mac, Ctrl or Cmd and the
+  standard shortcuts, where Settings and Quit go, underlined access keys on
+  Windows, and the Mac's own menu bar. A command is written once and shows
+  up on the menu bar, a toolbar, a button and its keys alike.
+- **Screen readers can read it.** Every control gives a screen reader a
+  role and a name, and unison hands them to UI Automation on Windows,
+  NSAccessibility (VoiceOver) on the Mac and AT-SPI2 (Orca) on Linux.
+- **`uitest` checks an app's screens in the app's own tests.** It opens a
+  screen without a display, reads it as a screen reader would, and fails
+  the test where the app's wording, buttons or keys break one of the 199
+  rules in `docs/ui-guidelines/rules.md`, which merge Apple's and
+  Microsoft's interface guidelines. Some of what it reports:
+
+  ```
+  WRD-3 (Windows form): button "Delete the file": an article or possessive in a command's words
+  CTL-8 (macOS form): button "Archive": disabled without an explanation saying why
+  KEY-5: Windows Ctrl+Shift+J: one key for erase and export
+  KEY-2: command "Copy": a standard command made by hand; give it its Std so it has the standard name and keys
+  ```
+
+kvit-ui was written for the Kvit desktop apps (Kvit Notes, Kvit Works, Kvit
+Cash and Kvit Hub), which are built on it.
+
+## The gallery
 
 ```sh
-./build.sh --test        # build, check formatting, vet, run the headless tests
-./build.sh --win         # start the gallery on the Windows desktop (from WSL)
-./build.sh --help        # every option
+go run github.com/kvit-s/kvit-ui/cmd/kvit-ui-gallery@latest
 ```
 
-**What it holds:** four themes (light, dark, sepia and high contrast), an
-interface size from 10 to 24 px that every size and spacing follows, and
-document typography; settings shared across the apps; the Phosphor icons,
-named by what they mean; a text package that shapes text (kerning, emoji
-sequences, other scripts); the desktop's tray icon, notifications and file
-dialog; the pages an app serves to the owner's iPhone over Tailscale
-(`phone`, `docs/phone-pages.md`); and the components, from labels and buttons to tables, charts, menus,
-trees and split views. Kvit Notes, Kvit Works, Kvit Cash, Kvit Hub and the
-kvit-term terminal are built on it.
+This opens a window with every component in its states, each beside the
+code that draws it. The View menu switches the theme, the interface size,
+whose conventions to follow and how the controls are drawn.
 
-Each app follows the conventions of the system it runs on, where Apple's and
-Microsoft's guidelines differ: Windows' on Windows and Linux, the Mac's on a
-Mac. Commands are made once and shown on the menu bar, toolbars, buttons and
-keys alike; dialogs, labels, shortcuts and access keys take each system's
-form. `docs/ui-guidelines/` holds the rules, and `uitest` checks a screen
-and an app against them.
+It needs Go 1.27; an older `go` downloads 1.27 by itself unless
+`GOTOOLCHAIN` says otherwise. On Linux it needs X11 or XWayland and
+`libGL.so.1`, as unison does; Windows and macOS need nothing installed.
 
-The gallery (`cmd/kvit-ui-gallery`) shows every component with its states in
-each theme and interface size, in either system's form, and
-`agent/skills/kvit-ui/catalog.md` describes each one with a working code
-sample.
+## A first program
+
+```sh
+mkdir hello && cd hello
+go mod init hello
+go get github.com/kvit-s/kvit-ui@latest
+```
+
+Save this as `main.go`:
+
+```go
+package main
+
+import (
+	kvitui "github.com/kvit-s/kvit-ui"
+	"github.com/richardwilkes/unison"
+)
+
+func main() {
+	ui, err := kvitui.New(kvitui.Options{})
+	if err != nil {
+		panic(err)
+	}
+	unison.Start(unison.StartupFinishedCallback(func() {
+		w, _ := kvitui.NewWindow(ui, "Hello")
+		greeting := kvitui.NewLabel(ui, "No greeting yet.")
+		hello := kvitui.NewButton(ui, "Show greeting")
+		hello.Form = kvitui.ButtonPrimary
+		hello.OnClick = func() { greeting.SetText("Hello from kvit-ui.") }
+		w.SetBody(kvitui.NewRegion(ui, kvitui.Column(ui, kvitui.SizeSpace, greeting, kvitui.Left(hello))))
+		w.ToFront()
+	}))
+}
+```
+
+```sh
+go mod tidy
+go run .
+```
+
+Run `go get` before `go mod tidy`, so that unison starts at the version
+kvit-ui is built against rather than the newest one, which kvit-ui may not
+compile with yet. Every component is listed, with a working sample, in
+`agent/skills/kvit-ui/catalog.md`.
+
+## What is missing
+
+- **It has never run on a Mac.** The macOS builds compile, and tests draw
+  the Mac's conventions on Linux, but no kvit-ui program has been started
+  on a Mac. The parts that call macOS itself (the menu bar, the tray icon
+  and notifications, the file dialog, the unsaved-changes dot in the close
+  button, the desktop's accent colour) have only been compiled.
+- **Each system's look is only begun.** Components draw in kvit-ui's own
+  look unless the app calls `ui.SetLook(kvitui.SystemLook())`. Then all
+  text is in the system's font and type sizes, but only the button, the
+  text fields, the switch, the check box, the radio button, the select,
+  the segmented control and the menu, split and choice buttons are drawn
+  as Windows 11 or macOS draw theirs; the other components keep kvit-ui's
+  own look. The Mac look's sizes and colours have not been compared with
+  a Mac's (`docs/system-look-plan.md`).
+- **There is no tagged version.** `@latest` is the newest commit on `main`.
+  To stay on one, require it by commit:
+  `go get github.com/kvit-s/kvit-ui@<commit>`.
+- **The interface still changes.** Names, fields and behaviour change from
+  one commit to the next without notice. kvit-ui also requires one exact
+  version of unison (in `go.mod`), itself a 0.x series, so an app should
+  not move unison past the version kvit-ui names.
 
 ## Why it is a library of its own
 
@@ -73,4 +155,9 @@ apps were meant to look like one product and did not. On 2026-09-26 it was
 rewritten in Go on unison, rebuilding the Qt library's components, and the
 Go version replaced the Qt one.
 
-**Licence:** MPL-2.0.
+## Licence
+
+Mozilla Public License 2.0 (`LICENSE`). The Phosphor icon font in `icons/`
+is under the MIT licence (`icons/Phosphor-LICENSE.txt`), and the copy of
+go-text's `fontscan` package in `text/internal/fontscan/` under go-text's
+Unlicense or BSD-3-Clause.

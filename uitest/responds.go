@@ -29,7 +29,7 @@ func Responses(before, after *accessibility.Tree) []accessibility.Event {
 // CheckResponds does act, which should be what a reader does (press a
 // button, choose a menu line, press a key), lets the window settle, and fails
 // the test when nothing a reader can see or hear changed: every action shows
-// its result where the reader is looking (agents-ux-mining/rubric.md, R16).
+// its result where the reader is looking.
 // Copy that changes nothing on screen, a Send that leaves the message where it
 // was, and a Run again that keeps offering itself fail it. What is compared is
 // what a screen reader is told about the window, as Responses reads it,

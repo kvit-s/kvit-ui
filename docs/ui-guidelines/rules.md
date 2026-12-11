@@ -7,11 +7,11 @@ How to read a rule:
 - **Windows** and **macOS** give the two forms where the platforms differ. The app uses the form for the system it runs on; Linux uses the Windows form (the owner's decision, open-questions.md Q-40). Where no forms are given, the rule is the same everywhere.
 - **Sources** lists the extracted records (ids in extracted.jsonl, `apple-<page>-<n>` or `win7-<page>-<n>`), grouped by page, each number the record's counter on that page (the record's url in extracted.jsonl links its section). A `*` marks a record on Microsoft's own checklist (top-violations).
 - **Enforce** says where the rule should be held: a component, a test reading the Go source, a test reading one running screen's controls with their roles and names, a test reading every screen of an app together, or a reviewer.
-- **kvit-ui now** says whether the library enforces the rule today, partly does, contradicts it, or does not cover it, with the files that do it (line numbers in rules not yet changed are as of commit 0a36b77).
+- **kvit-ui now** says whether the library enforces the rule today, partly does, contradicts it, or does not cover it, with the files that do it (line numbers in rules not yet changed are as of commit 0a36b77). A rule is enforced when every component and test its Enforce list asks for is built, partly covered when some are, and not covered when none are; the review items are the reviewer's and do not count. A rule whose Enforce list has only review items is marked by what the library itself does for it.
 
 Ids are stable. WRD-5 was folded into WRD-6 and WIN-21 into WIN-11; their numbers are not reused. Where the Windows 7 guide and the current guidance disagree on behaviour, the Windows form follows the current guidance.
 
-199 rules. kvit-ui enforces 73, partly covers 97, contradicts none and does not cover 29. 94 have a Windows and a macOS form.
+199 rules. kvit-ui enforces 85, partly covers 82, contradicts 1 and does not cover 31, counted from the "kvit-ui now" lines below. 94 have a Windows and a macOS form.
 
 ## Contents
 
@@ -98,11 +98,11 @@ Capitalise each kind of text in the platform's style, and give every label of on
   - Windows 7: [win-dialog-box](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-dialog-box) 84, 186\*, 192, 199, 202\*; [mess-warn](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-warn) 30\*, 35, 38; [ctrl-check-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-check-boxes) 30; [progress-bars](https://learn.microsoft.com/en-us/windows/win32/uxguide/progress-bars) 46\*; [ctrl-list-views](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-list-views) 42\*, 47\*, 50\*; [ctrl-tabs](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-tabs) 29\*; [mess-error](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-error) 67\*, 73\*, 85; [mess-confirm](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-confirm) 45\*, 51\*, 55; [ctrl-text-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-text-boxes) 39\*, 49\*; [win-wizards](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-wizards) 72\*, 78\*; [win-property-win](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-property-win) 79\*, 84\*, 89; [top-violations](https://learn.microsoft.com/en-us/windows/win32/uxguide/top-violations) 16\*, 17\*, 19\*, 18\*; [cmd-toolbars](https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-toolbars) 58, 73\*; [ctrl-command-buttons](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-command-buttons) 39\*; [ctrl-links](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-links) 33; [text-ui](https://learn.microsoft.com/en-us/windows/win32/uxguide/text-ui) 32\*, 53, 33\*, 35\*, 58; [ctrl-drop](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-drop) 30\*, 42, 37; [ctrl-radio-buttons](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-radio-buttons) 28; [cmd-menus](https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus) 81\*; [ctrl-command-links](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-command-links) 33; [ctrl-balloons](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-balloons) 25; [ctrl-search-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-search-boxes) 19; [ctrl-tooltips-and-infotips](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-tooltips-and-infotips) 32; [ctrl-group-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-group-boxes) 10\*; [ctrl-list-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-list-boxes) 49\*, 54\*; [ctrl-progressive-disclosure-controls](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-progressive-disclosure-controls) 28\*; [ctrl-tree-views](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-tree-views) 41\*, 44\*; [mess-notif](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-notif) 43; [ctrl-sliders](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-sliders) 25, 30
   - Fluent: [signature-experiences-typography](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/typography) 4; [style-writing-style](https://learn.microsoft.com/en-us/windows/apps/design/style/writing-style) 19
 - **Enforce:**
-  - Component: Labels pass through one function that gives the platform form (library-gaps.md, Platform knowledge). Button, IconButton, MenuItem, Tab, Segmented, table column titles, Dialog buttons and window titles call it: sentence case on the Windows form, title case where the macOS form asks for it, skipping the words on its exception list.
+  - Component: Labels pass through one function that gives the platform form (`UI.CommandCase`). Button, IconButton, MenuItem, Tab, Segmented, table column titles, Dialog buttons and window titles call it: sentence case on the Windows form, title case where the macOS form asks for it, skipping the words on its exception list.
   - Test, one screen: On a headless run with each platform form, compare every name with the converted form.
   - Test, all screens of an app: Every label of one kind (menu item, button, tab, column heading, tooltip) across all screens of an app follows the form's style.
   - Test, Go source: Fail a label built from user data (a label string assembled with a variable) passed to a component that converts case.
-- **kvit-ui now:** partly. `TitleCase` converts a sentence-case label on the macOS form, with `TitleCaseKept` for exceptions (`wording.go`); Button, MenuItem, menu titles, Tab, Segmented, table column headings and Dialog's buttons go through it, and `uitest.Labels` compares every such label with its converted form in each form (`uitest/labels.go`). Nothing flags a label built from the reader's data.
+- **kvit-ui now:** partly. `TitleCase` converts a sentence-case label on the macOS form, with `TitleCaseKept` for exceptions (`wording.go`); Button, MenuItem, menu titles, Tab, Segmented, table column headings, Dialog's buttons and the settings window's title go through `UI.CommandCase`, and `uitest.Labels` compares buttons, menu titles and lines, tabs and segments with their converted form in each form (`uitest/labels.go`). The check does not read table column headings, other window titles are not converted (`window.go`), and nothing flags a label built from the reader's data.
 
 ### WRD-7
 
@@ -156,7 +156,7 @@ Delete removes without touching the clipboard and matches the Delete key; Cut co
   - Apple: [the-menu-bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar) 34, 35; [edit-menus](https://developer.apple.com/design/human-interface-guidelines/edit-menus) 10
 - **Enforce:**
   - Review: The label says what really happens to the item.
-- **kvit-ui now:** does not cover it. Not covered.
+- **kvit-ui now:** partly. The standard Delete command is named Delete, on the Delete key on the Windows form and Backspace on the macOS form, and a focused text field answers it with its own delete, which leaves the clipboard alone, while Cut is a command of its own (`StdDelete`, `StdCut` in `command.go`). There is no standard Move to Trash command for the macOS form, and whether a label says what really happens to the item is the reviewer's.
 
 ### WRD-11
 
@@ -390,7 +390,7 @@ Labels, buttons, menu items, tabs, titles, list items, prompts and main instruct
   - Test, Go source: Flag " & ", " / " and "#" inside label literals ("&" before a letter is the access-key mark, "&&" a literal ampersand).
   - Review: Emphasis and quotation.
   - Test, Go source: Flag `Italic: true` in a text.Style outside the gallery (`text/layout.go:35`).
-- **kvit-ui now:** partly. `uitest.Labels` fails a command, check box or switch ending in a full stop and a command with two spaces (`uitest/labels.go`); tabs, column titles and quoted object names are not read for it.
+- **kvit-ui now:** partly. `uitest.Labels` fails a command, check box or switch ending in a full stop and a command with two spaces, and a tab or segment ending in any punctuation, reported under WRD-20 (`uitest/labels.go`); column titles, field labels and object names in single quotation marks are not read for it, nothing in the source checks for &, / or # in labels or for italics, and `Label.Italic` offers italics that the gallery's Label page shows (`label.go`).
 
 ### WRD-28
 
@@ -742,7 +742,7 @@ A tray icon (Windows, Linux) or Dock menu (macOS) serves an app that works in th
 - **Enforce:**
   - Component: platform.TrayItem gains Default and Checked; the tray menu's order is review.
   - Review: Tray and Dock menu contents; minimise-to-tray offered only as an opt-in.
-- **kvit-ui now:** partly. A tray menu line takes `Checked` and `Default`, the default drawn in bold on Windows (`platform/tray.go`, `platform/tray_windows.go`); OnClick exists except on macOS; the menu's contents are the reviewer's.
+- **kvit-ui now:** enforces it. A tray menu line takes `Checked`, a tick that keeps its words, and `Default`, drawn in bold on Windows (`platform/tray.go`, `platform/tray_windows.go`, `TestTheMenuTicksAndMarksTheDefault`); `Tray.OnClick` runs on a click of the icon except on macOS, where a click opens the menu; the menu's contents and order, and minimising to the tray, are the reviewer's.
 
 ### CMD-25
 
@@ -755,7 +755,7 @@ Offer printing as deep as the kind of app needs: Print… in the File menu only 
   - Windows 7: [exper-printing](https://learn.microsoft.com/en-us/windows/win32/uxguide/exper-printing) 1, 6, 7, 8, 9, 10, 33, 34, 38, 39, 41, 28, 29, 2, 3, 4, 5, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 31, 32, 35, 36, 43; [cmd-toolbars](https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-toolbars) 51
 - **Enforce:**
   - Review: Print offered where people expect it.
-- **kvit-ui now:** does not cover it. No printing in kvit-ui; deferred until an app needs it (decided, Q-36).
+- **kvit-ui now:** partly. `StdPrint` is a standard command, "Print…" with Ctrl+P on the Windows form and Cmd-P on the macOS form, placed in the File menu on both (`command.go`, `menubar.go`); there is no print dialog, preview or page setup, left out until an app needs it (decided, Q-36).
 
 ## Keyboard
 
@@ -970,7 +970,7 @@ On Windows and Linux every interactive control has an access key: Alt and a lett
 - **Enforce:**
   - Component: The `&` marker of MenuItem (`AccessText`, `menu.go:57-74`) is shared by Button, Check, Switch, RadioGroup options, Disclosure, ChipButton and a visible field or list label; the window routes Alt+letter to the control (controls already ignore keys with Alt, `control.go:153-156`); Dialog's Cancel and close button take none; platform reads the always-underline setting on Windows.
   - Test, one screen: On Windows and Linux, in each window: every eligible control has an access key, access keys are unique among enabled controls, and Link, Tab, IconButton, Cancel and Close have none.
-- **kvit-ui now:** partly. Every Button, Check, Switch, radio option, Disclosure and FormRow label has an access key on the Windows form, chosen with "&" or given the first free letter, unique in the window, underlined while Alt is held, and Alt with it operates the control; menu lines get one each; OK, Cancel, Close, links, tabs and symbol buttons take none (`accesskey.go`, `menu.go`); `uitest.Labels` fails two controls sharing a chosen key (`uitest/labels.go`). Where Windows' "Underline access keys" setting is on, `UI.UnderlineAccessKeys` underlines them at all times, on controls and the menu bar's titles (`platform/keyboard_windows.go`, `accesskey.go`, `menubar.go`).
+- **kvit-ui now:** partly. Every Button, Check, Switch, radio option, Disclosure and FormRow label has an access key on the Windows form, chosen with "&" or given the first free letter, unique in the window, underlined while Alt is held, and Alt with it operates the control; menu lines get one each; OK, Cancel, Close, links, tabs and symbol buttons take none (`accesskey.go`, `menu.go`); `uitest.Labels` fails a control left without a letter and two controls sharing a chosen key (`uitest/labels.go`). Where Windows' "Underline access keys" setting is on, `UI.UnderlineAccessKeys` underlines them at all times, on controls and the menu bar's titles (`platform/keyboard_windows.go`, `accesskey.go`, `menubar.go`). A ChipButton has no access key.
 
 ## Pointer
 
@@ -987,7 +987,7 @@ Clicks mean what they mean everywhere: a primary click selects or activates when
 - **Enforce:**
   - Component: SetContextMenu (exists); `platform.TrayItem` gains Default, drawn bold; tooltip delay read from the system on Windows.
   - Review: Custom click meanings.
-- **kvit-ui now:** partly. Controls act on release over their box (`control.go:122-151`) and Table rows on release over the same row (`tablebody.go:334-351`); right-click, the Menu key and Shift+F10 open the context menu (`window.go:103-109`, `menu.go:714-756`); tray lines have no default (`platform/tray.go:49-60`); the tooltip delay is a fixed 500 ms (`control.go:213`).
+- **kvit-ui now:** partly. Controls act on release over their box (`control.go`) and Table rows on release over the same row (`tablebody.go`); right-click, the Menu key and Shift+F10 open the menu `SetContextMenu` gives a panel (`window.go`, `menu.go`); a tray menu line takes `Default`, drawn bold on Windows (`platform/tray.go`, `platform/tray_windows.go`); the tooltip delay is a fixed 500 ms rather than the system's (`control.go`, `tooltip.go`, `parttip.go`).
 
 ### PTR-2
 
@@ -1205,7 +1205,7 @@ Mark a confirming button as destructive only when the destruction is a side effe
   - Apple: [alerts](https://developer.apple.com/design/human-interface-guidelines/alerts) 26, 38, 39
 - **Enforce:**
   - Review: Danger used for chosen deletions.
-- **kvit-ui now:** partly. Dialog.Destructive exists (`feedback.go:390-392`); when to use it is not said.
+- **kvit-ui now:** partly. `Dialog.Destructive` draws the confirming button in the danger colour and takes away the default (`dialog.go`); when to use it is not said.
 
 ### WIN-5
 
@@ -1283,7 +1283,7 @@ A popover closes on a click outside it, on Escape and when its window is resized
 - **Enforce:**
   - Component: Popover (exists) closes on a resize of its window and keeps the closing press from what is under it.
   - Review: Popovers used as tooltips or context menus.
-- **kvit-ui now:** partly. Popover closes on Escape and an outside press (`popover.go:114`), but the press still reaches what is under it (`layer.go:31-34`), and a resize does not close it.
+- **kvit-ui now:** partly. Popover closes on Escape and on a press outside it, and that press goes no further, except on a control marked `OpensPopup`, whose own popup opens in the same press (`popover.go`, `layer.go`); a resize of the window does not close it, since the popover follows its anchor instead.
 
 ### WIN-11
 
@@ -1298,7 +1298,7 @@ Every main window can be resized, moved and minimised in the system's frame, whi
 - **Enforce:**
   - Component: Window (exists, system frame, minimum Px(880)×Px(600)); full screen (WIN-15).
   - Test, one screen: Screenshots at the minimum and design sizes (exists for pages).
-- **kvit-ui now:** partly. System frame, with nothing of the app's in it; minimum size Px(880)×Px(600) (`window.go:88-92`), as decided; no full screen (survey §9).
+- **kvit-ui now:** partly. System frame, with nothing of the app's in it; minimum size Px(880)×Px(600) (`window.go`, `tokens/interface.go`), as decided; `Session.CheckReach` and the gallery's `TestEveryPageFitsTheSmallestWindow` lay a screen out at that minimum and fail what is cut off (`uitest/reach.go`); full screen is `Window.SetFullScreen`, which covers the screen with the frame still drawn, since unison has no full-screen mode (`windowstate.go`, WIN-15).
 
 ### WIN-12
 
@@ -1313,7 +1313,7 @@ A window's title names its content and tells it apart from the app's other windo
 - **Enforce:**
   - Test, all screens of an app: No two open windows have the same title.
   - Review.
-- **kvit-ui now:** partly. `Window.SetDocument` titles the window "document - app" on the Windows form and with the document alone on the macOS form (`windowstate.go`); two windows with one title are not flagged.
+- **kvit-ui now:** does not cover it. `Window.SetDocument` titles the window "document - app" on the Windows form and with the document alone on the macOS form (`windowstate.go`), but the one check the rule asks for is not built: `uitest.Collect` reads no window's title, so two windows with one title are not flagged.
 
 ### WIN-13
 
@@ -1415,7 +1415,7 @@ Mark a document with unsaved changes through Window.Edited, and clear the mark w
   - Apple: [file-management](https://developer.apple.com/design/human-interface-guidelines/file-management) 24, 25, 26
 - **Enforce:**
   - Component: Window.Edited: the title's asterisk on Windows and Linux, the close button's dot on macOS.
-- **kvit-ui now:** partly. `Window.SetEdited` puts an asterisk before the document in the title on the Windows form, and on the macOS form asks AppKit for the dot in the close button, finding the window by its title since unison keeps the system's window to itself (`windowstate.go`, `platform/document_darwin.go`); the dot is compiled for macOS but has not been run on a Mac.
+- **kvit-ui now:** enforces it. `Window.SetEdited` puts an asterisk before the document in the title on the Windows form ("*May budget - Kvit Cash"), and on the macOS form asks AppKit for the dot in the close button, finding the window by its title since unison keeps the system's window to itself (`windowstate.go`, `platform/document_darwin.go`); the dot is built but has not been run on a Mac.
 
 ### WIN-22
 
@@ -1427,7 +1427,7 @@ A guided flow can always be skipped, cancelled or left, and started again; Back 
 - **Enforce:**
   - Component: A Flow component, when one exists, keeps each page's input and its own history for Back.
   - Review.
-- **kvit-ui now:** partly. Spotlight dismisses on Escape and outside press (`spotlight.go:33`, `spotlight.go:81`); there is no flow component.
+- **kvit-ui now:** does not cover it. kvit-ui has no flow component to keep each page's input and its own history for Back; `Spotlight`, the piece a guided tour is built from, can always be left by Escape or a press on its shade (`spotlight.go`).
 
 ### WIN-23
 
@@ -1453,7 +1453,7 @@ Use a guided flow only for one task whose steps must come in order and that a di
 - **Enforce:**
   - Component: A Flow component, when one exists, renames the commit page's button to the task and offers no welcome page.
   - Review: Whether a flow is needed; page count, branches, summary and follow-up pages.
-- **kvit-ui now:** does not cover it. No flow component in kvit-ui; Dialog is a single page (`feedback.go:368-575`).
+- **kvit-ui now:** does not cover it. No flow component in kvit-ui; Dialog is a single page, whose `Done` turns Cancel into Close (Done on the macOS form) once its work is done (`dialog.go`).
 
 ### WIN-25
 
@@ -1466,7 +1466,7 @@ A window or dialog opens wholly on screen, inside the area the taskbar or Dock l
 - **Enforce:**
   - Component: Window opens at the design size only when it fits the screen's work area, otherwise shrunk, and cascaded; a restored frame (WIN-14) is clamped to the monitors; Window.RequestAttention flashes the taskbar button instead of taking focus.
   - Test, all screens of an app: On a 1024×768 screen every window opens wholly visible.
-- **kvit-ui now:** partly. Dialog opens centred in its window and stays inside it when moved (`dialogmove.go:41-62`), in the window's popup layer above its content (`layer.go:58-68`); NewWindow sets Px(1440)×Px(960) with no fitting to the screen (`window.go:117`).
+- **kvit-ui now:** partly. A dialog opens centred in its window, in the popup layer above its content, and is kept inside the window when moved (`dialogmove.go`, `layer.go`); `Window.FitToScreen` moves and shrinks a window onto its screen's usable area, and `RememberFrame` fits a restored frame with it (`windowstate.go`). `NewWindow` still opens at Px(1440)×Px(960) without fitting (`window.go`), new windows are not cascaded, there is no `RequestAttention`, and no test opens every window on a 1024×768 screen.
 
 ## Messages
 
@@ -1486,7 +1486,7 @@ Show a message only when the reader will act on it or must know it now; otherwis
   - Test, Go source: Fail a Go source that plays a system sound or beep alongside a Dialog, Notice or Toast.
   - Component: Notice gains Shown, which announces it to a screen reader as Toast's does.
   - Review: A notice toggled by a flickering condition; a notice confirming a no-change action; a notice laid over content.
-- **kvit-ui now:** partly. Notice, Toast and Dialog are separated by meaning (`feedback.go:218-223`, catalog KvitNotice); Notice has one Action (`feedback.go:231-235`), a close control only when Dismissible (`feedback.go:236-237`, `feedback.go:275`) and its own room in the layout (`feedback.go:281-337`); it is not announced when shown, only named (`feedback.go:356-367`), unlike Toast (`feedback.go:117-120`); nothing stops rapid toggling. No library message plays a sound; nothing asks for attention when a dialog opens in an inactive window (no FlashWindow or equivalent anywhere in kvit-ui).
+- **kvit-ui now:** does not cover it. Notice, Toast and Dialog are kept apart by meaning, and a Notice has at most one action, a close control only when `Dismissible`, and its own room in the layout (`feedback.go`), but none of the three items is built: a Notice is named, not announced, when it appears, where a Toast is announced by `Shown`; nothing asks for attention when a dialog opens in an inactive window (no `RequestAttention`); and no source check flags a sound played with a message. No library message plays a sound, and nothing stops a notice being shown and withdrawn in rapid turns.
 
 ### MSG-2
 
@@ -1534,7 +1534,7 @@ Explanatory text adds what the title does not: for a problem, the likely cause, 
   - Fluent: [ui-controls-dialogs-and-flyouts-dialogs](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/dialogs) 9; [style-writing-style](https://learn.microsoft.com/en-us/windows/apps/design/style/writing-style) 3, 22
 - **Enforce:**
   - Review: Text that repeats the title; a fix that is a guess; "contact technical support"; a full path in a title; details that reword the text.
-- **kvit-ui now:** does not cover it. Not checked; Dialog and Notice have a free Detail (`feedback.go:385-386`, `feedback.go:227-228`) and no details disclosure.
+- **kvit-ui now:** does not cover it. Dialog and Notice take a free Detail (`dialog.go`, `feedback.go`) with no details disclosure of their own; the only check on the text is WRD-26's, `uitest.Labels` failing a dialog whose detail begins with its title's words (`uitest/labels.go`).
 
 ### MSG-6
 
@@ -1547,7 +1547,7 @@ Report an input problem next to its cause, saying how to put it right: a charact
 - **Enforce:**
   - Component: Field.Error (exists); NumberField checks the range on leaving the field, not on every keystroke; Field gains a Caps Lock note for masked fields and a note at its length limit.
   - Review: The text says how to fix it; one field blamed for a problem of two; a dialog listing problems found on submit.
-- **kvit-ui now:** partly. Field shows Error under the field (`field.go:227-228`, `field.go:386-395`); NumberField runs its whole check, range included, on every change (`numberfield.go:46`, `numberfield.go:101-120`), so "Must be at least 100" shows while 150 is still being typed; "Not a number" (`numberfield.go:109`) says what is wrong, not how to fix it; no Caps Lock or length-limit note.
+- **kvit-ui now:** partly. Field shows Error in words under the field as well as a red outline, and reports text past `MaxLength` as its error as it is typed rather than cutting it (`field.go`); NumberField still runs its whole check, range included, on every change (`numberfield.go`), so "Must be at least 100" shows while 150 is still being typed, and "Not a number" says what is wrong, not how to fix it; there is no Caps Lock note for a masked field.
 
 ### MSG-7
 
@@ -1676,7 +1676,7 @@ Choose a message's type by what the reader must do: an error for a problem that 
   - Component: Dialog gains a Tone (none by default) that draws the symbol beside the title; Field's message gains the small error symbol; Toast and Notice keep Tone and drop the info symbol where the tone is neutral.
   - Test, one screen: Fail a Dialog with the warning tone whose buttons do not include a Destructive confirm or a Cancel, and a Field in error without its symbol.
   - Review: Type chosen by severity instead of by what happened.
-- **kvit-ui now:** partly. Toast and Notice pick a symbol by Tone (`feedback.go:46-57`), and show the info symbol even for neutral and info tones; Dialog has no symbol or tone (`feedback.go:380-400`); Field's message is a caption in danger ink with no symbol (`field.go:227-228`); the Windows notification balloon always carries the information symbol (`platform/tray_windows.go:439`).
+- **kvit-ui now:** partly. Toast and Notice keep their Tone and pick a symbol by it, but draw the information symbol for the neutral tone as for info (`feedback.go`); Dialog has no tone or symbol (`dialog.go`); Field's message is a caption in the danger colour with no symbol (`field.go`); no test checks a warning dialog's buttons or a field in error. The Windows balloon shows the error symbol for a failure, the warning symbol for a problem, and the information symbol for every other kind (`platform/tray_windows.go`).
 
 ### MSG-17
 
@@ -1689,7 +1689,7 @@ A tray icon (notification area on Windows and Linux, menu bar extra on macOS) is
 - **Enforce:**
   - Component: Tray gains SetOverlay (warning, error, disabled, offline) and its docs state when to Show and Hide.
   - Review: A tray icon kept around in case a notification comes; a second icon; status only on the icon of an app whose window is open.
-- **kvit-ui now:** partly. Tray has Show and Hide (`platform/tray.go:176-192`), one per app by its doc (`platform/tray.go:70-71`), a tooltip (`platform/tray.go:208-216`) and SetIcon (`platform/tray.go:200`); no overlay; Notify posts nothing unless the icon shows (`platform/tray.go:276`).
+- **kvit-ui now:** does not cover it. Tray has Show and Hide, a tooltip, `SetIcon`, and one icon per app by its doc, and `Post` sends nothing unless the icon shows (`platform/tray.go`); there is no `SetOverlay`, and the docs of Show and Hide do not say to show the icon only while it has something to show.
 
 ## Controls
 
@@ -1742,7 +1742,7 @@ A choice starts on its safest value, or where safety is not at stake on the one 
   - Component: Select: an explicit None option and a blank shown value when several selected objects differ; RadioGroup: no option chosen only when the caller says the choice must be explicit.
   - Test, one screen: Fail a Select or RadioGroup option whose words are empty.
   - Review: Which value is safest and which is likeliest; option order.
-- **kvit-ui now:** partly. Select shows its value, starts on the first option (`select.go:36-38`), shows a Placeholder when nothing is chosen (`select.go:21-28`) and opens with the current option ticked (`select.go:93-99`); there is no typed (combo) form and no mixed value.
+- **kvit-ui now:** partly. Select shows its value, starts on the first option, shows its `Placeholder` when nothing is chosen and opens with the current option ticked (`select.go`); it has no typed (combo) form, no None option and no mixed value of its own. RadioGroup starts with no option chosen unless the caller sets `Current` (`radiogroup.go`), the reverse of the rule's default. `Session.CheckNamed` fails a radio option with no words, and a Select's only while its list is open (`uitest/uitest.go`).
 
 ### CTL-5
 
@@ -1786,7 +1786,7 @@ Prefer a control that accepts only valid values (select, list, slider, stepper) 
 - **Enforce:**
   - Component: Field: a length limit with a remaining count, paste fitting, a masked mode with reveal, select-all on focus and spell checking set per field; NumberField and MoneyField (exist). A clear button on a focused single-line Field holding text, on the Windows form.
   - Review: A constrained control wherever the valid values can be listed; spell checking off for names, numbers and codes.
-- **kvit-ui now:** partly. Field has `Masked` for a secret, `MaxLength` with text past it reported as the field's error rather than cut, and a clear button while it holds the keyboard and text on the Windows form (`field.go`); NumberField checks as the reader types. There is no remaining count, paste fitting, select-all on focus or spell checking.
+- **kvit-ui now:** partly. Field has `Masked` for a secret, `MaxLength` with text past it, typed or pasted, reported as the field's error rather than cut, and a clear button while it holds the keyboard and text on the Windows form (`field.go`); unison's field inside drops line breaks from a paste and selects its whole text when Tab brings the keyboard to it, which `Edit().NoSelectAllOnFocus` turns off per field; NumberField checks as the reader types (`numberfield.go`). There is no remaining count, no reveal for a masked field and no spell checking.
 
 ### CTL-8
 
@@ -1845,7 +1845,7 @@ Use a list or table for text items, a preview list where pictures choose better 
 - **Enforce:**
   - Component: Table: reader-owned columns (exist); Tree.
   - Review: List, tree or browser; column order and default sort.
-- **kvit-ui now:** partly. Table, Tree, Row and Card exist; Table columns are the reader's to sort, resize, move and hide (`table.go:62`, `table.go:595-605`); there is no column browser, preview list or tree search.
+- **kvit-ui now:** enforces it. Table's columns are the reader's to sort, resize, move and hide, from the header and each column's menu (`table.go`), and Tree shows a hierarchy, asking its model only for the nodes it shows (`tree.go`); there is no column browser, preview list or tree search, and choosing between list, tree and browser is the reviewer's.
 
 ### CTL-12
 
@@ -1857,7 +1857,7 @@ Text cut short ends in an ellipsis, never a bare clip, and where there is room f
   - Fluent: [signature-experiences-typography](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/typography) 5, 12, 13
 - **Enforce:**
   - Component: Cell for path and name kinds; Slug elides in the middle (`marks.go:279-303`).
-- **kvit-ui now:** partly. Slug elides in the middle; table cells elide at the end.
+- **kvit-ui now:** partly. Slug cuts an identifier short in the middle, in a table's Slug cells as elsewhere (`marks.go`, `cell.go`), and a Label with `Middle` does the same (`label.go`); there is no Cell kind for a path or a name, and Text cells are cut at the end.
 
 ### CTL-13
 
@@ -1913,7 +1913,7 @@ Show the common options and hide advanced ones behind a labelled disclosure besi
 - **Enforce:**
   - Component: Disclosure (exists): its Title is the caller's, so the Windows words are written per platform by the app.
   - Review.
-- **kvit-ui now:** partly. Disclosure has a titled trigger that opens and closes the same section and grows open, pushing what follows down (`disclosure.go:16-20`, `disclosure.go:23-47`); a shared Group makes an accordion that closes the others, which is the caller's choice, not the reader's (`disclosure.go:21-22`, `disclosure.go:28-29`); its header shows a count, not a summary of the values; it supplies no More/Fewer wording per platform.
+- **kvit-ui now:** enforces it. Disclosure has a titled trigger that opens and closes the same section, and the section grows open, pushing what follows down (`disclosure.go`); a shared Group makes an accordion that closes the others, which is the caller's choice; its Title is the caller's, so More options and Fewer options on the Windows form, and a summary of the values inside, are the app's to write, through `OnToggle` where the words change.
 
 ### CTL-17
 
@@ -1925,7 +1925,7 @@ Show the sidebar by default, let it be hidden and shown by a command and shortcu
 - **Enforce:**
   - Component: Window: a Show/Hide Sidebar command and shortcut over SidebarVisible; sidebar groups.
   - Review.
-- **kvit-ui now:** partly. The sidebar collapses to a rail below WidthLaptop (`window.go:163-167`, `tokens/interface.go:196`), every item has a symbol for it (`sidebar.go:77-82`), the rail names an item in its tooltip (`sidebar.go:131-138`) and opens over the body on hover or keyboard focus (`window.go:34-36`, `window.go:170-173`); Window.SidebarVisible hides it as the reader's choice (`window.go:31-33`), but no built-in command or shortcut toggles it, and SidebarItem has no groups (`sidebar.go:83-114`).
+- **kvit-ui now:** partly. The sidebar collapses to a rail below `WidthLaptop` and opens over the body on hover or keyboard focus (`window.go`, `tokens/interface.go`); every item has a symbol or a lead, and the rail names it in its tooltip; `SidebarHeading` heads a group of places, and an item holds places inside it (`SidebarItem.Add`), its mark only opening and closing it while a press on the item goes to its page (`sidebar.go`); `Window.SidebarVisible` hides the sidebar as the reader's choice, but no built-in command or shortcut toggles it.
 
 ### CTL-18
 
@@ -1937,7 +1937,7 @@ Content text people may want to reuse (messages, addresses, identifiers) can be 
   - Fluent: [ui-controls-text-box](https://learn.microsoft.com/en-us/windows/apps/design/controls/text-box) 9; [ui-controls-text-controls](https://learn.microsoft.com/en-us/windows/apps/design/controls/text-controls) 2
 - **Enforce:**
   - Component: Label gains `Selectable` for content text.
-- **kvit-ui now:** partly. A Label with `Selectable` is selected whole by a press and copied by Copy, Ctrl+C or its context menu (`label.go`); part of its text cannot be selected.
+- **kvit-ui now:** enforces it. A Label with `Selectable` is selected whole by a press and copied by Copy, Ctrl+C or its context menu, and its doc keeps it off a control's label (`label.go`); part of its text cannot be selected.
 
 ### CTL-19
 
@@ -1989,7 +1989,7 @@ A control looks like a control and is never mistaken for the content it acts on;
 - **Enforce:**
   - Component: Link: an underline at rest.
   - Review.
-- **kvit-ui now:** partly. BorderStrong outlines controls at 3:1 (SKILL.md, Lines); a Link turns the accent colour and underlines only on hover or focus (`link.go:12-15`).
+- **kvit-ui now:** contradicts it. BorderStrong outlines controls at 3:1 (SKILL.md, Lines), but a Link at rest is told apart by its colour alone, and is underlined, in the accent colour, only while the pointer is on it or it holds the keyboard focus (`link.go`); the skill gives the hover underline as a link's second channel, and an app cannot change it.
 
 ### CTL-23
 
@@ -2001,7 +2001,7 @@ A gauge or level gives its value and its limits in words; a level that is not pr
   - Fluent: [ui-controls-rating](https://learn.microsoft.com/en-us/windows/apps/design/controls/rating) 1, 2, 3
 - **Enforce:**
   - Component: Gauge (exists).
-- **kvit-ui now:** partly. Gauge exists (catalog KvitGauge).
+- **kvit-ui now:** enforces it. Gauge draws a value against an allowance, with being over shown by an end cap as well as colour, and tells a screen reader the value, the allowance and how far over it is (`data.go`); it draws no words of its own beside the bar, and there is no rating control.
 
 ### CTL-24
 
@@ -2025,7 +2025,7 @@ When a question's answers need more words than a button holds, each answer is a 
   - Component: RadioGroup with a Detail line per option (`radiogroup.go:14-20`) and a Dialog form whose commit button is worded by the action, with Cancel kept.
   - Test, one screen: Fail a dialog's radio choice of fewer than two or more than five answers, or one whose commit button is OK, Yes or Next.
   - Review: Answers too long for buttons are radio buttons with a specific commit button; no command links.
-- **kvit-ui now:** partly. RadioGroup gives each option a line under it, read with its name (`radiogroup.go:14-20`, `radiogroup.go:150-153`, `radiogroup.go:242-243`); Dialog has one confirm and one cancel button (`feedback.go:387-389`, `feedback.go:424`) and no form that holds a radio group.
+- **kvit-ui now:** partly. RadioGroup gives each option a line under it, read with its name (`radiogroup.go`), and `NewDialog` holds it as content above a button worded by `ConfirmText`, with Cancel kept (`dialog.go`); `uitest.Labels` fails a radio group of fewer than two or more than five options, in a dialog as anywhere, and an asking dialog's OK in either form and Yes on the macOS form (`uitest/labels.go`); Next, and Yes paired with No on the Windows form, are not flagged.
 
 ### CTL-26
 
@@ -2038,7 +2038,7 @@ A button starts an action at once, in one to three words; a link only goes somew
   - Component: Button and Link (exist); Link.Explanation is the tooltip saying where the link leads, for a website its domain.
   - Test, one screen: Fail a Button whose words are five or more words or end with a full stop; fail a Link with no name or no Explanation.
   - Review: Button or link: a link that runs an action.
-- **kvit-ui now:** partly. Button and Link are separate controls with roles Button and Link (`button.go:202-219`, `link.go:12-15`); Link's doc still calls it a destination or action (`link.go:12`); Link.Explanation is its tooltip and description (`link.go:24-27`, `link.go:49`), but nothing requires one; nothing limits a Button's words, which never elide (`button.go:119-123`); Link has no visited state.
+- **kvit-ui now:** partly. Button and Link are separate controls with roles Button and Link (`button.go`, `link.go`), though Link's doc still calls it a destination or action; Link.Explanation is its tooltip and description. `uitest.Labels` fails a button outside a dialog of more than three words or ending in a full stop, and any button over 26 characters (`uitest/labels.go`), and `Session.CheckNamed` a link with no name (`uitest/uitest.go`); nothing fails a Link without an Explanation, and Link has no visited state.
 
 ## Feedback
 
@@ -2066,7 +2066,7 @@ Show progress for the computer's work, never for steps the reader takes in the w
 - **Enforce:**
   - Component: Progress gains Paused and Problem states drawn with a symbol and words, and an indeterminate ring form; a busy-pointer helper sets the platform's wait cursor on Windows and Linux, refusing while a Progress shows.
   - Review: A bar that jumps to the end and waits; a bar for the reader's own steps; an indicator on each list item.
-- **kvit-ui now:** partly. Progress has determinate and indeterminate bar forms with a label (`progress.go:14-31`); no ring form; no busy pointer anywhere (no wait cursor is set in kvit-ui); Button.Busy changes its words to "Working…" (`button.go:51-56`); no paused or problem state.
+- **kvit-ui now:** partly. Progress has determinate and indeterminate bar forms with a label, and Pause, which reads Resume while `Paused` (`progress.go`), but the bar itself draws nothing different while paused and has no problem state; there is no ring form and no busy pointer (no wait cursor is set anywhere in kvit-ui); `Button.Busy` replaces a button's words with its `BusyText`, naming the work (`button.go`).
 
 ### FDB-3
 
@@ -2200,7 +2200,7 @@ Lay out by the space the window has, never by which system or screen it is, desi
 - **Enforce:**
   - Component: WidthFloor and HeightFloor are Px(880) and Px(600) (`tokens/interface.go:195`, `tokens/interface.go:203`), set as the window's minimum (`window.go:88-92`).
   - Test, all screens of an app: Open every screen at WidthFloor by HeightFloor and fail any control out of reach or cut off.
-- **kvit-ui now:** partly. Breakpoints are Measures (`tokens/interface.go:195-197`) and the window's minimum is Px(880) by Px(600) (`tokens/interface.go:195`, `tokens/interface.go:203`, set at `window.go:88-92`), as decided; nothing shows a list and its details one at a time on a narrow window. `uitest.Reach` reads one screen for a control, scroll view, dialog or menu cut off where nothing scrolls it into view, and `Session.CheckReach` reads it at WidthFloor by HeightFloor (`uitest/reach.go`); an app's tests call it on each screen. A dialog keeps a view margin clear of the window's top and bottom: content that does not fit scrolls in a Region, with the title and the buttons in place (`dialogmove.go`, `dialog.go`).
+- **kvit-ui now:** enforces it. The width classes are Measures and the window's minimum is `WidthFloor` by `HeightFloor`, Px(880) by Px(600), as decided (`tokens/interface.go`, `window.go`); `uitest.Reach` reads a screen for a control, scroll view, dialog or menu cut off where nothing scrolls it into view, `Session.CheckReach` reads it at the floor for an app's tests, and the gallery's `TestEveryPageFitsTheSmallestWindow` reads every page there (`uitest/reach.go`); a dialog stays a view margin clear of the window's top and bottom, its content scrolling (`dialogmove.go`). Nothing shows a list and its details one at a time on a narrow window.
 
 ### LAY-4
 
@@ -2226,7 +2226,7 @@ Buttons that act on one view sit inside or under it; the buttons that finish a t
   - Fluent: [ui-controls-buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons) 22, 23; [ui-controls-selection-modes](https://learn.microsoft.com/en-us/windows/apps/design/controls/selection-modes) 8
 - **Enforce:**
   - Review.
-- **kvit-ui now:** partly. Dialog puts its buttons at the bottom right (`feedback.go:541-552`); nothing checks app screens.
+- **kvit-ui now:** partly. Dialog puts its buttons in a row at the bottom trailing corner in both forms (`dialog.go`), and a Toolbar holds only commands (`toolbar.go`); nothing checks where an app's screens put their buttons, switches or checkboxes.
 
 ### LAY-6
 
@@ -2255,7 +2255,7 @@ Content needed now and then goes in a popover beside its control, sized to its c
   - Fluent: [ui-controls-infobar](https://learn.microsoft.com/en-us/windows/apps/design/controls/infobar) 9; [ui-controls-dialogs-and-flyouts-index](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/) 7, 8
 - **Enforce:**
   - Component: Popover (exists); Dialog opens beside an anchor it is given.
-- **kvit-ui now:** partly. Popover is anchored to a control (catalog KvitPopover); Dialog opens in the middle of the window unless MoveTo places it (`feedback.go:462-469`, `dialogmove.go:16-21`).
+- **kvit-ui now:** partly. Popover opens anchored to a control (`popover.go`); Dialog opens in the middle of the window unless `MoveTo` places it, and takes no anchor to open beside (`dialog.go`, `dialogmove.go`).
 
 ### LAY-8
 
@@ -2377,7 +2377,7 @@ Treat accessibility as a requirement from the start: run the automated checks on
 - **Enforce:**
   - Test, one screen: uitest's screen-reader view (exists).
   - Review: Core tasks tried with a screen reader and keyboard only before release.
-- **kvit-ui now:** partly. uitest gives a screen reader's view (CLAUDE.md) and its checks run in `./build.sh --test`; no testing with people is arranged.
+- **kvit-ui now:** enforces it. `uitest.Open` gives a test a Kvit window and `Session.Tree` what a screen reader is told about it, and `Session.CheckNamed` fails every control without a role or a name (`uitest/uitest.go`); the checks run in `./build.sh --test`, and `tools/check-all.sh` runs that in every Kvit Go repository; trying the core tasks with a screen reader, the keyboard alone and the people who rely on them is the reviewer's.
 
 ### A11Y-8
 
@@ -2442,7 +2442,7 @@ Feel native on each platform. Keep content and controls in the same places acros
   - Windows 7: [ctrl-command-links](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-command-links) 5; [ctrl-drop](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-drop) 7; [ctrl-radio-buttons](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-radio-buttons) 6, 8; [ctrl-check-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-check-boxes) 9; [ctrl-spin-controls](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-spin-controls) 7, 10; [win-dialog-box](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-dialog-box) 158; [win-property-win](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-property-win) 17, 16; [vis-layout](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-layout) 15; [ctrl-tooltips-and-infotips](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-tooltips-and-infotips) 30; [ctrl-search-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-search-boxes) 1
   - Fluent: [ui-controls-command-bar](https://learn.microsoft.com/en-us/windows/apps/design/controls/command-bar) 8; [basics-navigation-basics](https://learn.microsoft.com/en-us/windows/apps/design/basics/navigation-basics) 1; [ui-controls-forms](https://learn.microsoft.com/en-us/windows/apps/design/controls/forms) 6; [design-principles](https://learn.microsoft.com/en-us/windows/apps/design/design-principles) 4
 - **Enforce:**
-  - Component: Platform forms (library-gaps.md, Platform knowledge); Field gets one Required flag, drawn as an asterisk after the label on every system and given to screen readers as required, so an app cannot mix two markings.
+  - Component: Platform forms (`Form` in form.go); Field gets one Required flag, drawn as an asterisk after the label on every system and given to screen readers as required, so an app cannot mix two markings.
   - Test, all screens of an app: Across all screens of an app, collect (field label, position in its form, control kind): fail one label at two positions or as two kinds of control.
   - Review: Similar windows share one layout; choices on one page use matching control kinds.
 - **kvit-ui now:** partly. Field's `Required` is drawn as an asterisk after its FormRow label on every system and told to a screen reader (`field.go`, `formrow.go`); one label at two positions across an app is not flagged.
@@ -2459,7 +2459,7 @@ Follow the desktop's settings (appearance, contrast, motion, scrolling, hover an
 - **Enforce:**
   - Component: Theme follows the desktop (exists). control's tooltip timing (`control.go:213`, `control.go:228-232`) and partTip's (`parttip.go:28-49`) read new platform.HoverTime and platform.MessageDuration on Windows, keeping today's values where the system has no such setting.
   - Test, Go source: No fixed time.Duration literal in tooltip timing outside the platform package.
-- **kvit-ui now:** partly. Theme follows the desktop's dark mode, contrast and motion (`platform/appearance_*`); the wheel follows the system's lines per notch (`wheel.go:41`, `platform/wheel_windows.go`). Tooltip timing is fixed: 500 ms delay (`control.go:213`) and at least 3 s plus 60 ms a character (`control.go:228-232`), so on Windows it contradicts the Windows form.
+- **kvit-ui now:** partly. Theme follows the desktop's dark mode, contrast and motion (`platform/appearance_*`); the wheel follows the system's lines per notch (`wheel.go`, `platform/wheel_windows.go`). Tooltip timing is fixed, shown after 500 ms and kept for 3 s or 60 ms a character, whichever is longer, in a control's own tooltip, `AddTooltip` and partTip alike (`control.go`, `tooltip.go`, `parttip.go`); `platform` reads no hover time or message duration, so on Windows it contradicts the Windows form, and no test looks for a fixed time in tooltip timing.
 
 ### CON-6
 
@@ -2474,7 +2474,7 @@ A colour has one meaning across the app, one colour marks what can be acted on, 
   - Test, Go source: palette tests: categorical step i keeps its hue family in all four colour tables.
   - Test, Go source: tokens tests: Accent and Link keep one hue family in all four colour tables.
   - Component: A category colour picker offers only the chart ramp's named steps (palette categorical steps); no free colour choice elsewhere.
-- **kvit-ui now:** partly. Inks are named by meaning (SKILL.md, What each colour means). Controls are marked with Accent and links with Link (`link.go:66-70`, `check.go:98`, `switch.go:134`), one hue family in each table (`tokens/tables_gen.go:35,44,96,105,157,166,218,227`); no test checks that. A series keeps its categorical step in every theme (`tokens/theme.go:183-188`), and the four tables keep the same hue order with different lightness (`tokens/tables_gen.go:65,126,187,248`); no test checks the hue order. Readers cannot yet colour their own categories: there is no picker limited to the chart ramp's named steps (decided, Q-35).
+- **kvit-ui now:** partly. Inks are named by meaning (SKILL.md, What each colour means). Controls are marked with Accent and links with Link (`link.go`, `check.go`, `switch.go`), one hue family in each table (`tokens/tables_gen.go`); no test checks that. A series keeps its categorical step in every theme (`Tokens.Categorical` in `tokens/theme.go`, `InkCategorical` in `data.go`), and `TestRampsShareTheirHuesAcrossThemes` holds each step within 30 degrees of hue across the four tables (`palette/palette_test.go`). Readers cannot yet colour their own categories: there is no picker limited to the chart ramp's named steps (decided, Q-35).
 
 ### CON-7
 
@@ -2529,7 +2529,7 @@ A tooltip is short, static, supplemental text beside what it explains, shown onl
   - Component: UI.ShowTooltip's doc says it is for the gallery and tests only and apps must not call it.
   - Test, Go source: No call to UI.ShowTooltip outside the gallery and tests.
   - Review: No errors, status or essential facts in tooltips.
-- **kvit-ui now:** partly. Hint exists (`popover.go:160-213`); a tooltip is passive words only, never focused (`layer.go:27-30`, `control.go:389-420`), and wraps at Px(280), never cut (`control.go:403`), but its length is unlimited. UI.ShowTooltip lets an app show one unasked and its doc does not forbid apps calling it (`popover.go:11-16`); only the gallery calls it (`cmd/kvit-ui-gallery/specimens_feedback.go:14`). Placement takes the trailing side, level with the top, first (`layer.go:218-241`), which in a row of icon buttons covers the next button: it contradicts the row case. partTip's hover card serves as the infotip (`parttip.go:51-67`).
+- **kvit-ui now:** partly. Hint exists (`popover.go`); a tooltip is passive words only, never focused (`Popup.Passive` in `layer.go`, `newTooltip` in `control.go`), and wraps at Px(280), never cut, but nothing warns of a long Explanation or label, and `uitest.Labels` fails a symbol button's tooltip over 60 characters on the macOS form only. `UI.ShowTooltip` lets an app show one unasked and its doc does not forbid apps calling it (`popover.go`); outside tests only `AddTooltip`, on hover or focus (`tooltip.go`), and the gallery call it (`cmd/kvit-ui-gallery/specimens_feedback.go`). `PlaceBeside` takes the trailing side, level with the top, first (`layer.go`), which in a row of icon buttons covers the next button: it contradicts the row case. partTip's hover card serves as the infotip (`parttip.go`).
 
 ### HLP-3
 
@@ -2568,7 +2568,7 @@ First run asks only what is required and has no safe default; everything else st
   - Windows 7: [exper-first-exper](https://learn.microsoft.com/en-us/windows/win32/uxguide/exper-first-exper) 13, 2, 4, 9, 11, 12, 5, 15, 14, 16, 7, 25; [inter-accessibility](https://learn.microsoft.com/en-us/windows/win32/uxguide/inter-accessibility) 36
 - **Enforce:**
   - Review: First-run screens hold only required choices; setup of secondary features waits for their first use.
-- **kvit-ui now:** does not cover it. Not covered: kvit-ui has no first-run or setup component (survey §11; Spotlight is only a highlight, catalog KvitSpotlight).
+- **kvit-ui now:** does not cover it. Not covered: kvit-ui has no first-run or setup component; Spotlight only lights one part of the window for an app's own tour (`spotlight.go`, catalog KvitSpotlight).
 
 ### HLP-6
 
@@ -2610,7 +2610,7 @@ Help topics are HTML pages shipped with the app (HLP-6). They cover the top task
   - Component: A keyboard-shortcuts topic generated from the app's Commands (CON-1), so it lists every shortcut the menus have.
   - Test, all screens of an app: The shortcuts topic lists every key binding found across the app's menus.
   - Review: Topic choice, structure, wording and terms.
-- **kvit-ui now:** does not cover it. No help system, topics or shortcut list (survey §11).
+- **kvit-ui now:** does not cover it. Help topics are HTML pages the app ships under `UI.HelpRoot`, opened by `HelpLink` (`helplink.go`), but nothing writes a topic listing the app's shortcuts from its commands, and no check compares such a topic with the menus' keys.
 
 ## Other
 
@@ -2635,7 +2635,7 @@ Numbers, dates, times and money follow the reader's locale, with the long date f
 - **Enforce:**
   - Component: ui.Number, CountPhrase (exist); a UI.Date(t, Long|Short) from platform.Locale, used by the Date cell.
   - Test, Go source: No time.Format with a literal layout outside the date helper.
-- **kvit-ui now:** partly. Locale grouping (`numbers.go`); TypeAhead counts with `CountPhrase` (`typeahead.go`); a Date cell is always drawn as ISO 2006-01-02 whatever the locale (`cell.go`).
+- **kvit-ui now:** partly. Locale grouping and decimal separator (`numbers.go`); counts with `CountPhrase` (`typeahead.go`, `field.go`, `progress.go`); there is no `UI.Date`, a Date cell is always drawn as ISO 2006-01-02 whatever the locale (`cell.go`), the Phone settings write a phone's pairing date as "2 Jan" (`phonesettings.go`), and no source check flags `time.Format` with a literal layout.
 
 ### OTH-3
 

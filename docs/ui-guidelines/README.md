@@ -2,7 +2,7 @@
 
 AI agents build most of the screens in kvit-cash, kvit-notes and kvit-works, and the results are often clunky: sentences on buttons, letters typed where symbols belong, one command under several names, generic labels such as OK, permanent paragraphs of explanation, missing shortcuts (survey of 2026-10-22). The kvit-ui skill teaches colour, sizes and screen-reader names, and says nothing about wording, symbols, menus or shortcuts.
 
-This folder condenses Apple's and Microsoft's published desktop guidelines (Apple's Human Interface Guidelines, Microsoft's Windows 7 UX guide, and Microsoft's current Fluent and WinUI guidance) into rules for the Kvit apps, each traced to its source, and compares each rule with what kvit-ui does today. The rules are turned into behaviour in kvit-ui's components, automated tests (`uitest`), a section of the kvit-ui skill and a reviewer's checklist; guidelines-plan.md says what is built and what is left.
+This folder condenses Apple's and Microsoft's published desktop guidelines (Apple's Human Interface Guidelines, Microsoft's Windows 7 UX guide, and Microsoft's current Fluent and WinUI guidance) into rules for the Kvit apps, each traced to its source, and compares each rule with what kvit-ui does today. The rules are turned into behaviour in kvit-ui's components, automated tests (`uitest`), a section of the kvit-ui skill and a reviewer's checklist.
 
 The owner's decisions applied throughout:
 
@@ -18,13 +18,9 @@ The owner's decisions applied throughout:
 | `extracted.jsonl` | Every rule found on every page read, one JSON object per line, including those left out and why. Each record names the merged rules it went into (`merged_into`). A record from Microsoft's guidance holds a short quote from its page (`quote`), used under the licence described under "Licence of the text quoted from Microsoft" below; a record from Apple's guidelines has no quote, only the rule in our own words and the link to the section it came from, because Apple's terms do not allow republishing its text. |
 | `rules.md` | The merged rules, grouped by topic, each with its Windows and macOS forms, its sources, where it should be enforced and what kvit-ui does now. |
 | `open-questions.md` | Every question the rules raised, with options, what each changes, the recommendation and the owner's decision of 2026-10-23 (a table of decisions comes first), and the questions the current Microsoft guidance settled. |
-| `library-gaps.md` | Where kvit-ui contradicts or lacks a rule, with file:line, the change or test proposed, and the order to do them in. Also what kvit-ui needs to know about the platform at run time, and how a label can get its two capitalisations. |
 | `checklist.md` | 47 judgment items for a reviewer agent looking at a screenshot and the screen reader's list of controls. |
-| `skill-section-draft.md` | The draft of the section now in `agent/skills/kvit-ui/SKILL.md` ("Words, symbols, commands and shortcuts"): 28 rules on wording, symbols, commands, menus and shortcuts, with before-and-after pairs from the apps and the library. |
-| `guidelines-plan.md` | The next steps: what gets built in kvit-ui and in which order, the tests, and the review of the apps. |
-| `app-review-brief.md` | The brief for reviewing each app (step 8): what has to happen first, giving the app's agents the kvit-ui skills, adding the checks to the app's tests, moving its commands, the survey's findings still to fix, and when an app is done. |
 
-The extracted records are the evidence; the merged rules are what later work builds on; the open questions say what is not settled; library-gaps, the checklist and the skill draft are the three ways the rules reach code, review and agents.
+The extracted records are the evidence; the merged rules are what later work builds on; the open questions say what was decided. The rules reach code through kvit-ui's components and `uitest`, review through the checklist, and agents through the section "Words, symbols, commands and shortcuts" of `agent/skills/kvit-ui/SKILL.md`.
 
 ## Sources
 
@@ -144,7 +140,7 @@ Each record's `url` links the page and section its quote comes from. The quotes 
 1. **Extraction.** Every guideline on every page became one record: a paragraph led by a bold sentence, a guideline bullet, a guidance sentence, a table of standard items. Each record has the rule in our own words (`rule`), the address of the section it came from (`url`) and that section's heading (`section`), its platform, its topic, and whether it is kept. A record from the Windows 7 guide or the current Microsoft guidance also has a quote of at most 25 words from the page (`quote`); a record from Apple's guidelines has none, because Apple's terms do not allow republishing its text, and its `url` leads to the passage instead. Six agents read the Apple pages and eight the Windows 7 pages, one group of pages each; a ninth read Microsoft's checklist and marked every record whose rule appears there (`in_windows_checklist`).
 2. **Merging.** The Apple records were merged first into draft rules. Each Windows record was then mapped onto a draft rule, noted where Windows does it differently (the Windows form) or contradicts it, or marked new. Six agents, one per family of topics, folded the new Windows records into the rules under a cap that kept the total under 200, wrote the Windows forms and raised open questions. Last, the current Microsoft guidance was read the same way (seven agents) and each record mapped onto the merged rules as agreeing, adding, changing or removing part of a Windows form, answering an open question, or new; six agents, one per family, applied those changes, and one new rule (LAY-10, in-app navigation) came of it. Every kept record ends in at least one merged rule.
 3. **Comparison with kvit-ui.** An agent surveyed the library (every component, default string, key binding and platform switch, with file:line); each merged rule's "kvit-ui now" was written against it and checked in the code.
-4. **Enforcement, platform knowledge, examples:** library-gaps.md, open-questions.md and skill-section-draft.md.
+4. **Enforcement.** Each rule says where it should be held and what kvit-ui does now (rules.md), and the owner decided the questions the rules raised (open-questions.md).
 
 The application repositories (kvit-cash, kvit-notes, kvit-works) were not available in this environment, so the app examples are the ones the survey of 2026-10-22 named, with its file:line; the rest come from kvit-ui's own strings and gallery.
 
@@ -161,6 +157,6 @@ The application repositories (kvit-cash, kvit-notes, kvit-works) were not availa
 | On Microsoft's Windows 7 checklist | | 458 (131 of them the checklist page's own items) | | |
 
 - Merged rules: 199 (WRD 28, CMD 25, KEY 15, PTR 15, WIN 24, MSG 17, CTL 26, FDB 10, LAY 10, A11Y 8, CON 8, HLP 8, OTH 5). 94 have a separate Windows and macOS form.
-- kvit-ui today: enforces 77, partly covers 93, contradicts none, does not cover 29 (as of 2026-10-24, after steps 1 to 7 and 9 of guidelines-plan.md; rules.md has the detail).
+- kvit-ui today: enforces 85, partly covers 82, contradicts 1 (CTL-22, a link underlined only on hover), does not cover 31, counted from the "kvit-ui now" line of each rule in rules.md.
 - Where each rule should be enforced (a rule can have several): a component 143, a test reading one screen's controls 66, a test reading the Go source 24, a test reading every screen of an app 18, a reviewer 123.
 - Questions: 52 in all. 11 were settled by the current Microsoft guidance; the owner decided the other 41 on 2026-10-23.
