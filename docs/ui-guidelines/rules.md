@@ -85,7 +85,7 @@ A command that needs more input before it acts (a dialog that asks, a chooser, a
   - Test, Go source: Fail a label literal ending in three full stops or in "…" once `Asks` exists.
   - Test, one screen: Fail a MenuItem with a submenu whose name ends in "…".
   - Review: The command really asks for more.
-- **kvit-ui now:** enforces it. `Asks` on Command, Button, IconButton and MenuItem adds "…", and Command's `OpensWindow` adds it on the macOS form only (`command.go`, `button.go`, `iconbutton.go`, `menu.go`); `uitest.CheckRules` flags three full stops and an ellipsis typed into a command's words (`uitest/wording.go`), and `uitest.Labels` a submenu line ending in "…".
+- **kvit-ui now:** enforces it. `Asks` on Command, Button, IconButton and MenuItem adds "…", and Command's `OpensWindow` adds it on the macOS form only (`command.go`, `button.go`, `iconbutton.go`, `menu.go`); `uitest.CheckRules` flags three full stops and an ellipsis typed anywhere in a command's words, also when the words are made by a call or written in a list of menu lines (`uitest/wording.go`), and `uitest.Labels` a submenu line ending in "…".
 
 ### WRD-6
 
@@ -349,7 +349,7 @@ Write shortcuts in the platform's form.
 - **Enforce:**
   - Component: Menu shortcut text comes from unison's `KeyBinding.String()` (`menu.go:257`); kvit-ui wraps it in one function that, on the Windows form, renames Return to Enter and PageUp to Page Up and puts the logo key first.
   - Test, one screen: Every menu shortcut text on the Windows form matches `^(Win\+)?(Ctrl\+)?(Alt\+)?(Shift\+)?\S+$` with Windows key names.
-- **kvit-ui now:** enforces it. `UI.ShortcutText` writes a shortcut in the form's way: "Ctrl+Shift+S" with Windows' key names (Enter, Del, PgUp, Plus) on the Windows form, "⇧⌘S" with the Mac's symbols on the macOS form (`shortcut.go`); menus and tooltips use it.
+- **kvit-ui now:** enforces it. `UI.ShortcutText` writes a shortcut in the form's way: "Ctrl+Shift+S" with Windows' key names (Enter, Del, PgUp, Plus) on the Windows form, "⇧⌘S" with the Mac's symbols on the macOS form (`shortcut.go`); menus and tooltips use it; `uitest.CheckRules` flags a shortcut typed into a command's words, such as "Back (Alt+Left)" as an icon button's label, where a `Command`'s shortcut is written in the form's way (`uitest/wording.go`).
 
 ### WRD-25
 

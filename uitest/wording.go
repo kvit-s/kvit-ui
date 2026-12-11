@@ -13,26 +13,39 @@ var (
 	oops      = regexp.MustCompile(`(?i)\boops\b`)
 	tap       = regexp.MustCompile(`(?i)\btap(ped|ping|s)?\b`)
 	clickHere = regexp.MustCompile(`(?i)\bclick here\b`)
+	// typedShortcut is a key written into a command's words: "Ctrl+Alt+N",
+	// "Cmd+S", a Mac key symbol, or a function key or one of the keys named
+	// here alone in parentheses, "(F11)", "(Enter)". Arrows, Home and End
+	// are left out, since "(Left)" or "(Home)" can be words.
+	typedShortcut = regexp.MustCompile(`(?i:\b(ctrl|alt|shift|cmd|option|win)\+\S)|[⌃⌥⇧⌘]|\((F([1-9]|1[0-9]|2[0-4])|Enter|Return|Esc|Escape|Tab|Space|Delete|Del|Backspace|PgUp|PgDn)\)`)
 	// labelCalls are the constructors whose argument at the index given is
 	// a command's words.
 	labelCalls = map[string]int{"NewButton": 1, "NewMenuButton": 1, "NewIconButton": 2}
 	// labelFields are the fields of the composites named that hold a
 	// command's words.
 	labelFields = map[string]map[string]bool{
-		"MenuItem": {"Text": true},
+		"MenuItem": {"Text": true, "TurnOn": true, "TurnOff": true},
 		"Command":  {"Name": true, "TurnOn": true, "TurnOff": true},
 	}
 )
 
 // WordingViolations lists where a file's source writes what the interface
 // rules forbid: "Oops" (WRD-15), "tap" (WRD-17) or "click here" (WRD-18) in a
-// string; three full stops for an ellipsis, or an ellipsis typed into a
-// command's words, where Asks adds it in the form's way (WRD-4); a key
-// binding written with mod.Control or mod.Command, which is right on one
-// system only, where kvitui.Keys with ModPrimary is right on both (KEY-3);
-// and a button's words starting with a sign typed for a symbol (CMD-22).
+// string; three full stops for an ellipsis, or an ellipsis typed anywhere
+// in a command's words, where Asks adds it in the form's way (WRD-4); a
+// shortcut typed into a command's words, which is written in one form only,
+// where the line's or command's shortcut is written in the form's way
+// (WRD-24); a key binding written with mod.Control or mod.Command, which is
+// right on one system only, where kvitui.Keys with ModPrimary is right on
+// both (KEY-3); and a button's words starting with a sign typed for a symbol
+// (CMD-22). A command's words are read in the strings they are made from:
+// joined with +, or passed to a call, as in
+// editor.KeyNames("Quick capture… (Ctrl+Alt+N)"). A menu line, command or
+// key binding written inside a list, as in []kvitui.MenuItem{{Text:
+// "Open…"}}, is read as if its type were written on it.
 func WordingViolations(fset *token.FileSet, f *ast.File) []string {
 	var out []string
+	types := readImpliedTypes(f)
 	flag := func(at ast.Node, what string) {
 		out = append(out, fmt.Sprintf("%s: %s", fset.Position(at.Pos()), what))
 	}
@@ -45,15 +58,20 @@ func WordingViolations(fset *token.FileSet, f *ast.File) []string {
 		return s, err == nil
 	}
 	label := func(e ast.Expr) {
-		s, ok := words(e)
-		if !ok {
-			return
-		}
-		if strings.HasSuffix(s, "…") {
-			flag(e, "an ellipsis typed into a command's words; set Asks and kvit-ui adds it in the form's way")
-		}
-		if strings.HasPrefix(s, "+ ") || strings.HasPrefix(s, "- ") {
+		if s, ok := words(e); ok && (strings.HasPrefix(s, "+ ") || strings.HasPrefix(s, "- ")) {
 			flag(e, "a sign typed before a command's words; give the button its symbol instead")
+		}
+		for _, part := range wordParts(e) {
+			s, ok := words(part)
+			if !ok {
+				continue
+			}
+			if strings.Contains(s, "…") {
+				flag(part, "an ellipsis typed into a command's words; set Asks and kvit-ui adds it in the form's way")
+			}
+			if typedShortcut.MatchString(s) {
+				flag(part, "a shortcut typed into a command's words; give it as a menu line's or command's shortcut, which kvit-ui writes in the form's way (WRD-24)")
+			}
 		}
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -86,7 +104,7 @@ func WordingViolations(fset *token.FileSet, f *ast.File) []string {
 				label(v.Args[i])
 			}
 		case *ast.CompositeLit:
-			own, _ := literalTypeNames(v.Type)
+			own := literalTypeName(types.of(v))
 			if own == "KeyBinding" {
 				for _, el := range v.Elts {
 					if kv, ok := el.(*ast.KeyValueExpr); ok {
@@ -112,4 +130,29 @@ func WordingViolations(fset *token.FileSet, f *ast.File) []string {
 		return true
 	})
 	return out
+}
+
+// wordParts are the string literals a command's words are made from: the
+// words themselves, the strings joined with +, and the arguments of a call
+// that makes the words.
+func wordParts(e ast.Expr) []*ast.BasicLit {
+	switch v := e.(type) {
+	case *ast.BasicLit:
+		if v.Kind == token.STRING {
+			return []*ast.BasicLit{v}
+		}
+	case *ast.ParenExpr:
+		return wordParts(v.X)
+	case *ast.BinaryExpr:
+		if v.Op == token.ADD {
+			return append(wordParts(v.X), wordParts(v.Y)...)
+		}
+	case *ast.CallExpr:
+		var parts []*ast.BasicLit
+		for _, a := range v.Args {
+			parts = append(parts, wordParts(a)...)
+		}
+		return parts
+	}
+	return nil
 }

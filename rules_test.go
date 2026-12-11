@@ -32,7 +32,8 @@ func TestNoUnnamedGeometryValues(t *testing.T) {
 }
 
 // The geometry check catches each kind of number planted here, and passes
-// zero, a measure, arithmetic on a measure and a column's design pixels.
+// zero, a measure, arithmetic on a measure and a column's design pixels,
+// also when the column is written in a list of lists.
 func TestTheGeometryCheckCatchesNumbers(t *testing.T) {
 	src := `package x
 func f() {
@@ -45,14 +46,16 @@ func f() {
 	_ = []kvitui.TableColumn{{Title: "Date", Width: 96}}
 	_ = TableColumn{Width: 40}
 	_ = map[int]*TableColumn{1: {Width: 30}}
+	_ = [][]kvitui.TableColumn{{{Title: "Date", Width: 96}}}
+	_ = [][]geom.Insets{{{Top: 3}}}
 }`
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "x.go", src, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := uitest.GeometryViolations(fset, f); len(got) != 5 {
-		t.Errorf("found %d of the 5 planted numbers:\n%s", len(got), strings.Join(got, "\n"))
+	if got := uitest.GeometryViolations(fset, f); len(got) != 6 {
+		t.Errorf("found %d of the 6 planted numbers:\n%s", len(got), strings.Join(got, "\n"))
 	}
 }
 
@@ -102,5 +105,97 @@ func f() {
 	}
 	if got := uitest.WordingViolations(fset, f); len(got) != 9 {
 		t.Errorf("found %d of the 9 planted wordings:\n%s", len(got), strings.Join(got, "\n"))
+	}
+}
+
+// The wording check reads a command's whole words: an ellipsis in the middle
+// of them, a shortcut typed into them, and words made by a call or joined
+// with +. It passes a line that sets Asks and its key, an arrow's name in
+// parentheses, words that are not a command's, and words it cannot read.
+func TestTheWordingCheckReadsWholeWords(t *testing.T) {
+	src := `package x
+func f() {
+	_ = []kvitui.MenuItem{{Text: editor.KeyNames("&Quick capture note… (Ctrl+Alt+N)")}}
+	_ = kvitui.MenuItem{Text: "Open " + name + "…"}
+	_ = &kvitui.Command{Name: fmt.Sprintf("Export %s…", kind)}
+	_ = kvitui.NewButton(ui, "Full screen (F11)")
+	_ = kvitui.MenuItem{TurnOn: "Show sidebar ⌘B"}
+	_ = kvitui.NewIconButton(ui, "caret-down", "Next match (Enter)")
+	_ = kvitui.MenuItem{Text: "Align (Left)"}
+	_ = kvitui.MenuItem{Text: "Quick capture note", Asks: true, Shortcut: capture}
+	_ = kvitui.MenuItem{Text: kvitui.PlainMenuText(name), Verbatim: true}
+	_ = "Press Ctrl+S to save"
+	_ = kvitui.MenuItem{Text: ui.CommandCase(words)}
+}`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := uitest.WordingViolations(fset, f)
+	want := []string{
+		`x.go:3:47: an ellipsis typed into a command's words`,
+		`x.go:3:47: a shortcut typed into a command's words`,
+		`x.go:4:45: an ellipsis typed into a command's words`,
+		`x.go:5:40: an ellipsis typed into a command's words`,
+		`x.go:6:27: a shortcut typed into a command's words`,
+		`x.go:7:30: a shortcut typed into a command's words`,
+		`x.go:8:45: a shortcut typed into a command's words`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("found %d of the %d planted wordings:\n%s", len(got), len(want), strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(got[i], w) {
+			t.Errorf("finding %d is %q, want it to start %q", i, got[i], w)
+		}
+	}
+}
+
+// The wording check reads menu lines, commands and key bindings written
+// inside a list, where Go takes their type from the list: a typed "…" on a
+// line in []MenuItem{…}, in a line's Items, in a list of lists and in a map,
+// on a command in []*Command{{…}}, and a key binding in []KeyBinding{{…}}.
+// It still passes lines and commands that set Asks, and words in a list of
+// some other type.
+func TestTheWordingCheckReadsListElements(t *testing.T) {
+	src := `package x
+func f() {
+	_ = []kvitui.MenuItem{
+		{Text: "&Open File…", OnSelect: open},
+		{Text: "Save as", Asks: true},
+		{Text: "View", Items: []kvitui.MenuItem{
+			{Text: "Zoom…"},
+			{Text: "Show sidebar", TurnOn: "Show sidebar…"},
+		}},
+	}
+	_ = [][]kvitui.MenuItem{{{Text: "Rename…"}}, {{Text: "Delete", Asks: true}}}
+	_ = map[string]kvitui.MenuItem{"export": {Text: "Export…"}}
+	_ = []*kvitui.Command{{Name: "Import…"}, {Name: "Labels", Asks: true}}
+	_ = []unison.KeyBinding{{KeyCode: unison.KeyN, Modifiers: mod.Command}}
+	_ = []kvitui.Choice{{Text: "Later…"}}
+}`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := uitest.WordingViolations(fset, f)
+	want := []string{
+		`x.go:4:10: an ellipsis typed into a command's words`,
+		`x.go:7:11: an ellipsis typed into a command's words`,
+		`x.go:8:35: an ellipsis typed into a command's words`,
+		`x.go:11:34: an ellipsis typed into a command's words`,
+		`x.go:12:50: an ellipsis typed into a command's words`,
+		`x.go:13:31: an ellipsis typed into a command's words`,
+		`x.go:14:60: a key binding written with mod.Command`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("found %d of the %d planted wordings:\n%s", len(got), len(want), strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(got[i], w) {
+			t.Errorf("finding %d is %q, want it to start %q", i, got[i], w)
+		}
 	}
 }

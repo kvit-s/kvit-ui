@@ -107,51 +107,93 @@ func GeometryViolations(fset *token.FileSet, f *ast.File) []string {
 // holds them.
 func designPixelLiterals(f *ast.File) map[*ast.CompositeLit]bool {
 	found := map[*ast.CompositeLit]bool{}
+	types := readImpliedTypes(f)
 	ast.Inspect(f, func(n ast.Node) bool {
-		lit, ok := n.(*ast.CompositeLit)
-		if !ok {
-			return true
-		}
-		own, elem := literalTypeNames(lit.Type)
-		if designPixelTypes[own] {
+		if lit, ok := n.(*ast.CompositeLit); ok && designPixelTypes[literalTypeName(types.of(lit))] {
 			found[lit] = true
-		}
-		if designPixelTypes[elem] {
-			for _, el := range lit.Elts {
-				if kv, ok := el.(*ast.KeyValueExpr); ok {
-					el = kv.Value
-				}
-				if u, ok := el.(*ast.UnaryExpr); ok {
-					el = u.X
-				}
-				if c, ok := el.(*ast.CompositeLit); ok && c.Type == nil {
-					found[c] = true
-				}
-			}
 		}
 		return true
 	})
 	return found
 }
 
-// literalTypeNames is the name of a literal's type without its package, and,
-// for a slice, an array or a map, the name of the type it holds.
-func literalTypeNames(e ast.Expr) (own, elem string) {
+// literalTypeName is the name of a struct literal's type without its
+// package, or "" for a slice, an array or a map.
+func literalTypeName(e ast.Expr) string {
 	switch v := e.(type) {
 	case *ast.Ident:
-		return v.Name, ""
+		return v.Name
 	case *ast.SelectorExpr:
-		return v.Sel.Name, ""
+		return v.Sel.Name
 	case *ast.StarExpr:
-		return literalTypeNames(v.X)
-	case *ast.ArrayType:
-		elem, _ = literalTypeNames(v.Elt)
-		return "", elem
-	case *ast.MapType:
-		elem, _ = literalTypeNames(v.Value)
-		return "", elem
+		return literalTypeName(v.X)
 	}
-	return "", ""
+	return ""
+}
+
+// impliedTypes holds, for each composite literal written in a slice, array
+// or map literal without its type, the type Go gives it.
+type impliedTypes map[*ast.CompositeLit]ast.Expr
+
+// of is a composite literal's type: as written, or the type Go gives it.
+func (im impliedTypes) of(lit *ast.CompositeLit) ast.Expr {
+	if lit.Type != nil {
+		return lit.Type
+	}
+	return im[lit]
+}
+
+// readImpliedTypes gives each composite literal written in a slice, array or
+// map literal without its type the type Go gives it: the list's element type,
+// or a map's key or value type. It follows lists inside lists, and takes a
+// pointer element's {…}, which Go reads as &T{…}, as a T.
+func readImpliedTypes(f *ast.File) impliedTypes {
+	implied := impliedTypes{}
+	// ast.Inspect visits a list before its elements, so an element's type is
+	// known by the time a list inside it is read.
+	ast.Inspect(f, func(n ast.Node) bool {
+		lit, ok := n.(*ast.CompositeLit)
+		if !ok {
+			return true
+		}
+		t := implied.of(lit)
+		for {
+			p, ok := t.(*ast.ParenExpr)
+			if !ok {
+				break
+			}
+			t = p.X
+		}
+		var key, elem ast.Expr
+		switch v := t.(type) {
+		case *ast.ArrayType:
+			elem = v.Elt
+		case *ast.MapType:
+			key, elem = v.Key, v.Value
+		default:
+			return true
+		}
+		give := func(e, t ast.Expr) {
+			c, ok := e.(*ast.CompositeLit)
+			if !ok || c.Type != nil || t == nil {
+				return
+			}
+			if star, ok := t.(*ast.StarExpr); ok {
+				t = star.X
+			}
+			implied[c] = t
+		}
+		for _, el := range lit.Elts {
+			if kv, ok := el.(*ast.KeyValueExpr); ok {
+				give(kv.Key, key)
+				give(kv.Value, elem)
+				continue
+			}
+			give(el, elem)
+		}
+		return true
+	})
+	return implied
 }
 
 // numberNotZero reports a bare numeric literal other than zero, signed or
