@@ -199,3 +199,142 @@ func f() {
 		}
 	}
 }
+
+// The wording check reads a command's words and an explanation assigned
+// after the control is made, where the source says what the value holds: a
+// struct field declared in another file of the package, a variable made by
+// a constructor, a parameter, an element of a list and a range variable. A
+// key in a Field's Label, which is no command's, is reported as typed into
+// words a person reads. It passes a name that holds a Button in one closure
+// and a Field in another, a value made by a function it cannot read, a key
+// written with ShortcutText and an ellipsis in an explanation.
+func TestTheWordingCheckReadsWordsSetLater(t *testing.T) {
+	decl := `package x
+type window struct {
+	addButton *kvitui.IconButton
+	query     *kvitui.Field
+	menus     map[unison.KeyCode]*kvitui.Button
+	items     []kvitui.MenuItem
+}`
+	src := `package x
+func (w *window) refreshList(ui *kvitui.UI, key unison.KeyCode) {
+	w.addButton.Symbol, w.addButton.Label = "plus", editor.KeyNames("New note (Ctrl+N)")
+	w.query.Label = "Find (Ctrl+F)"
+	w.menus[key].Text = "Open…"
+	w.items[0].Text = "Save (Ctrl+S)"
+	b := kvitui.NewButton(ui, "File")
+	b.Explanation = "Alt+" + string(rune(key))
+	del := kvitui.NewButton(ui, "Delete card")
+	del.Explanation = KeyNames("Remove this card (Ctrl+Z undoes it)")
+	del.Explanation = "Remove this card (" + ui.ShortcutText(undo) + " undoes it)"
+	del.Explanation = "Asks where to put the copy…"
+	for _, it := range w.items {
+		it.TurnOn = "Show sidebar (Ctrl+B)"
+	}
+	c := &kvitui.Command{Name: "Link"}
+	c.Name = "Link (Ctrl+K)"
+	m := menuFor(key)
+	m.Text = "Open…"
+	_ = kvitui.Link{Text: "Help", Explanation: "Opens the help (F1)"}
+	func() { s := kvitui.NewButton(ui, "Save"); s.Text = "Save as…" }()
+}
+func find(f *kvitui.Field) { f.Label = "Find (Ctrl+F)" }
+func close(ui *kvitui.UI) {
+	x := kvitui.NewIconButton(ui, "x", "Close")
+	x.Label = "Close (Esc)"
+}
+func both(ui *kvitui.UI) {
+	func() { b := kvitui.NewButton(ui, "Save"); b.Text = "Save" }()
+	func() { b := kvitui.NewField(ui); b.Text = "Ctrl+S" }()
+}`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := parser.ParseFile(fset, "decl.go", decl, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := uitest.WordingViolations(fset, f, other)
+	want := []string{
+		`x.go:3:66: a shortcut typed into a command's words`,
+		`x.go:4:18: a shortcut typed into words a person reads`,
+		`x.go:5:22: an ellipsis typed into a command's words`,
+		`x.go:6:20: a shortcut typed into a command's words`,
+		`x.go:8:18: a shortcut typed into an explanation`,
+		`x.go:10:29: a shortcut typed into an explanation`,
+		`x.go:14:15: a shortcut typed into a command's words`,
+		`x.go:17:11: a shortcut typed into a command's words`,
+		`x.go:20:45: a shortcut typed into an explanation`,
+		`x.go:21:55: an ellipsis typed into a command's words`,
+		`x.go:23:40: a shortcut typed into words a person reads`,
+		`x.go:26:12: a shortcut typed into a command's words`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("found %d of the %d planted wordings:\n%s", len(got), len(want), strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(got[i], w) {
+			t.Errorf("finding %d is %q, want it to start %q", i, got[i], w)
+		}
+	}
+	// Without the file that declares the struct, its fields are not known.
+	if got := uitest.WordingViolations(fset, f); len(got) != len(want)-5 {
+		t.Errorf("without the declarations found %d, want %d:\n%s", len(got), len(want)-5, strings.Join(got, "\n"))
+	}
+}
+
+// The wording check reads the other words a person reads for a typed key:
+// a constructor's words, a literal's fields and a field assigned later, on
+// a label, a check box, a field, a dialog, an empty state and a section
+// heading. There it reports a key and passes an ellipsis, which is not a
+// command's. A name holding a Button in one closure and a Check in another
+// is read the same way, since its words are a command's only on the Button.
+// It passes a field's Shortcut, where the keys that reach it are written for
+// the Windows form, a tag and a slug, which hold the reader's data, and a
+// key written with ShortcutText.
+func TestTheWordingCheckReadsShownWords(t *testing.T) {
+	src := `package x
+func f(ui *kvitui.UI) {
+	_ = kvitui.NewLabel(ui, "Press Ctrl+Enter to send")
+	_ = kvitui.NewCheck(ui, "Show grid (Ctrl+G)")
+	_ = kvitui.NewMessage(ui, "Saved", "Undo with Ctrl+Z")
+	_ = kvitui.Dialog{Title: "Delete card?", ConfirmText: "Delete (Del)"}
+	_ = kvitui.NewEmptyState(ui, "No notes yet…")
+	search := kvitui.NewSearchField(ui)
+	search.Placeholder = "Search (Ctrl+E)"
+	search.Shortcut = "Ctrl+E"
+	e := kvitui.NewEmptyState(ui, "No notes")
+	e.Detail = "Press " + ui.ShortcutText(newNote) + " to make one"
+	h := kvitui.NewSectionHeading(ui, "Pinned")
+	h.Action = "Unpin all (Ctrl+U)"
+	_ = kvitui.NewTag(ui, "ctrl+s")
+	_ = kvitui.NewSlug(ui, "Ctrl+S")
+	func() { b := kvitui.NewButton(ui, "Save"); _ = b }()
+	func() { b := kvitui.NewCheck(ui, "Wrap"); b.Text = "Wrap (Alt+Z)"; b.Text = "Wrap…" }()
+}`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := uitest.WordingViolations(fset, f)
+	want := []string{
+		`x.go:3:26: a shortcut typed into words a person reads`,
+		`x.go:4:26: a shortcut typed into words a person reads`,
+		`x.go:5:37: a shortcut typed into words a person reads`,
+		`x.go:6:56: a shortcut typed into words a person reads`,
+		`x.go:9:23: a shortcut typed into words a person reads`,
+		`x.go:14:13: a shortcut typed into words a person reads`,
+		`x.go:18:54: a shortcut typed into words a person reads`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("found %d of the %d planted wordings:\n%s", len(got), len(want), strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(got[i], w) {
+			t.Errorf("finding %d is %q, want it to start %q", i, got[i], w)
+		}
+	}
+}

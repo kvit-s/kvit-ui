@@ -285,7 +285,7 @@ func (c *Command) name(u *UI) string {
 		}
 	}
 	if c.asks(u.form) {
-		n += "…"
+		n = asking(n)
 	}
 	return n
 }
@@ -295,6 +295,11 @@ func (c *Command) asks(f Form) bool {
 	info := stdInfoOf(c.Std)
 	return c.Asks || info.asks || (f == FormMac && (c.OpensWindow || info.macAsks))
 }
+
+// asking is a command's words with the ellipsis that says it asks for more
+// before it acts (WRD-4): the one place kvit-ui writes it, for Asks and
+// OpensWindow, so an app never types it.
+func asking(words string) string { return words + "…" }
 
 // Label is the command's name as it is shown in the app's form: its words
 // for its state, its ellipsis, and the form's case for a command.

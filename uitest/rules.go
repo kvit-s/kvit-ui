@@ -17,7 +17,8 @@ import (
 // is right in the theme it was picked in and wrong in the other three, and a
 // numeric size stands still when the reader changes the interface size. It
 // also fails the wording the interface rules forbid in the source
-// (WordingViolations).
+// (WordingViolations), reading the files of each folder together as one
+// package.
 // exempt names top-level directories under dir whose job is to hold or apply
 // design values; tests, files whose names end in _gen.go, hidden directories
 // and build output are not read. It
@@ -36,15 +37,29 @@ func CheckRules(t testing.TB, dir string, exempt ...string) int {
 		return 0
 	}
 	fset := token.NewFileSet()
+	// The files of one folder are one package, read together so a field
+	// assigned in one file is known by its declaration in another.
+	var parsed []*ast.File
+	pkg := map[string][]*ast.File{}
 	for _, path := range files {
 		f, err := parser.ParseFile(fset, path, nil, 0)
 		if err != nil {
 			t.Fatal(err)
+			return 0
+		}
+		parsed = append(parsed, f)
+		pkg[filepath.Dir(path)] = append(pkg[filepath.Dir(path)], f)
+	}
+	read := map[string]*holders{}
+	for i, f := range parsed {
+		dir := filepath.Dir(files[i])
+		if read[dir] == nil {
+			read[dir] = packageHolders(pkg[dir])
 		}
 		for _, v := range Violations(fset, f) {
 			t.Error(v)
 		}
-		for _, v := range WordingViolations(fset, f) {
+		for _, v := range wordingViolations(fset, f, read[dir]) {
 			t.Error(v)
 		}
 	}

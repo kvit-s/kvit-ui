@@ -106,7 +106,7 @@ func NewIconButton(ui *UI, symbol, label string) *IconButton {
 		}
 		label := b.Label
 		if b.Asks {
-			label += "…"
+			label = asking(label)
 		}
 		return joinLines(label, b.Explanation)
 	}

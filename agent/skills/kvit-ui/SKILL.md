@@ -377,6 +377,18 @@ show none, by themselves. (KEY-14, CMD-11)
 
 - 23 menu items, none showing a shortcut → every item with a key shows it
 
+Never type a key into words: "Ctrl+Z" reads wrong on the macOS form, where
+it is "⌘Z". A command's key goes in its `Shortcut`. An Explanation that
+names another command's key writes it with `ui.ShortcutText`, taking a
+standard command's key from `kvitui.StdKeys(kvitui.StdUndo, ui.Form())`.
+`uitest.CheckRules` flags a key typed into a command's words, an
+explanation, or any other words a component shows, such as a field's label
+or a dialog's detail; a field's `Shortcut`, shown on the Windows form only,
+is the one place to type one. (WRD-24)
+
+- Explanation "Remove this card (Ctrl+Z undoes it)" → "Remove this card ("
+  + ui.ShortcutText(undo) + " undoes it)"
+
 **21. Few new shortcuts, and never the system's.** Give a new shortcut only
 to a frequent command, on a letter that recalls its name, written once for
 both systems: `kvitui.Keys(unison.KeyK, kvitui.ModPrimary|kvitui.ModShift)`,
@@ -393,7 +405,8 @@ the control. To choose the letter, put "&" before it ("&Import") in a
 Button, Check, Switch, radio option, FormRow label or MenuItem; macOS draws
 the words without it. OK, Cancel, Close, links, tabs and symbol buttons take
 none. Text that comes from the reader's data goes through `PlainMenuText`.
-(KEY-15)
+Never write an access key in a tooltip or Explanation ("Alt+F"): the
+underline shows it, and the macOS form has none. (KEY-15)
 
 ### Controls
 

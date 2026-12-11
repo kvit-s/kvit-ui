@@ -152,7 +152,7 @@ func (b *Button) label() string {
 	}
 	t := b.Text
 	if b.Asks {
-		t += "…"
+		t = asking(t)
 	}
 	return b.ui.CommandCase(t)
 }

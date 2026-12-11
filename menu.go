@@ -239,7 +239,7 @@ func (u *UI) menuLine(it MenuItem, context bool, focus *unison.Panel) MenuItem {
 		if it.Text == "" {
 			it.Text = c.name(u)
 		} else if it.Asks || c.asks(u.form) {
-			it.Text += "…"
+			it.Text = asking(it.Text)
 		}
 		if it.Symbol == "" && !it.Radio {
 			it.Symbol = c.SymbolName()
@@ -268,7 +268,7 @@ func (u *UI) menuLine(it MenuItem, context bool, focus *unison.Panel) MenuItem {
 			it.Checked = false
 		}
 		if it.Asks && len(it.Items) == 0 {
-			it.Text += "…"
+			it.Text = asking(it.Text)
 		}
 	}
 	if !it.Verbatim {
