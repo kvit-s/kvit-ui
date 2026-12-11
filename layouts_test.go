@@ -375,6 +375,62 @@ func TestTheSmallerLayouts(t *testing.T) {
 	})
 }
 
+// A row counts its children each time it lays them out: children added to a
+// row made empty, or to a row made with some, stand side by side on one
+// line, and a child taken out leaves no column or gap behind.
+func TestARowFilledLaterKeepsItsChildrenOnOneLine(t *testing.T) {
+	screen, ui := layoutSession(t)
+	screen.Do(func() {
+		gap := float32(ui.Interface.Space())
+		// onOneLine checks that each child starts a gap to the right of the
+		// one before and that all of them are centred on the same line.
+		onOneLine := func(what string, row *unison.Panel) {
+			t.Helper()
+			kids := row.Children()
+			for i := 1; i < len(kids); i++ {
+				before, r := kids[i-1].FrameRect(), kids[i].FrameRect()
+				if r.X != before.Right()+gap {
+					t.Errorf("%s: child %d starts at x %v, want a gap after the one before, at %v", what, i+1, r.X, before.Right()+gap)
+				}
+				if r.CenterY() != before.CenterY() {
+					t.Errorf("%s: child %d is centred at y %v, the one before at %v", what, i+1, r.CenterY(), before.CenterY())
+				}
+			}
+		}
+		for _, c := range []struct {
+			what  string
+			given int
+		}{{"a row made empty", 0}, {"a row made with one child", 1}} {
+			kids := []*unison.Panel{box(40, 20), box(60, 30), box(50, 10)}
+			given := make([]unison.Paneler, c.given)
+			for i := range given {
+				given[i] = kids[i]
+			}
+			row := kvitui.Row(ui, kvitui.SizeSpace, given...)
+			for _, k := range kids[c.given:] {
+				row.AddChild(k)
+			}
+			wantSizes(t, c.what+" and filled later", row, geom.Size{},
+				geom.NewSize(2*gap, 0), geom.NewSize(150+2*gap, 30), geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize))
+			laid(row, 300, 30)
+			wantFrame(t, "the first child of "+c.what, kids[0], 0, 5, 40, 20)
+			wantFrame(t, "the second child of "+c.what, kids[1], 40+gap, 0, 60, 30)
+			wantFrame(t, "the third child of "+c.what, kids[2], 100+2*gap, 10, 50, 10)
+			onOneLine(c.what, row)
+		}
+
+		// A child taken out of a row leaves no empty column and no gap.
+		first, middle, last := box(40, 20), box(60, 30), box(50, 10)
+		row := kvitui.Row(ui, kvitui.SizeSpace, first, middle, last)
+		row.RemoveChild(middle)
+		wantSizes(t, "a row with its middle child taken out", row, geom.Size{},
+			geom.NewSize(gap, 0), geom.NewSize(90+gap, 20), geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize))
+		laid(row, 300, 20)
+		wantFrame(t, "the last child of a row with its middle child taken out", last, 40+gap, 5, 50, 10)
+		onOneLine("a row with its middle child taken out", row)
+	})
+}
+
 func TestAFlowWrapsItsChildren(t *testing.T) {
 	screen, ui := layoutSession(t)
 	screen.Do(func() {

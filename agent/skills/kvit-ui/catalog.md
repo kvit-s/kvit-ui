@@ -375,7 +375,7 @@ func stackReadingColumn(ui *kvitui.UI) unison.Paneler {
 
 ### KvitLine
 
-Panels side by side, a gap apart, centred on the line (`Line`, or `NewLineLayout`). A hidden child takes no room and no gap. `Grow` and `GrowShare` give a child the width the others leave, `FixedWidth` holds one to a width, and any other keeps its own. The options reproduce what lines in the applications do: `GrowLast`, `ClipFixed`, `FillsHint`, `InsetsUncounted`, `Top`, `AlignTop` and `NoShrink`. `NewRowLayout` is the layout `Row` makes, for a panel filled after it is made, and `ShownIn` and `InsetsOf` are for a layout of your own.
+Panels side by side, a gap apart, centred on the line (`Line`, or `NewLineLayout`). A hidden child takes no room and no gap. `Grow` and `GrowShare` give a child the width the others leave, `FixedWidth` holds one to a width, and any other keeps its own. The options reproduce what lines in the applications do: `GrowLast`, `ClipFixed`, `FillsHint`, `InsetsUncounted`, `Top`, `AlignTop` and `NoShrink`. `Row` counts its children each time it lays them out, so a row made empty and filled later keeps them on one line; `NewRowLayout` is its layout, for a panel `Row` does not make, and `ShownIn` and `InsetsOf` are for a layout of your own.
 
 *One part grows, one is held to a width, one keeps its own*
 

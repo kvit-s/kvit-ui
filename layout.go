@@ -40,10 +40,14 @@ func (s *spaced) PerformLayout(target *unison.Panel) {
 	s.FlexLayout.PerformLayout(target)
 }
 
-// Row lays panels out side by side, a gap apart, centred on one line.
+// Row lays panels out side by side, a gap apart, centred on one line. The
+// row counts its children each time it lays them out, so a child added to it
+// later, as when a row is made empty and filled afterwards, takes its own
+// column at the end of the line like the ones it was made with, and a child
+// with no layout data is centred on the line as they are.
 func Row(ui *UI, gap Measure, children ...unison.Paneler) *unison.Panel {
 	p := unison.NewPanel()
-	p.SetLayout(&spaced{FlexLayout: unison.FlexLayout{Columns: max(1, len(children)), VAlign: align.Middle}, ui: ui, gap: gap, horizontal: true})
+	p.SetLayout(NewRowLayout(ui, gap))
 	for _, c := range children {
 		if c.AsPanel().LayoutData() == nil {
 			c.AsPanel().SetLayoutData(&unison.FlexLayoutData{VAlign: align.Middle})
@@ -53,12 +57,13 @@ func Row(ui *UI, gap Measure, children ...unison.Paneler) *unison.Panel {
 	return p
 }
 
-// NewRowLayout returns the layout Row gives its panel, for a panel filled
-// after it is made: side by side, a gap apart, centred on one line, with one
-// column for every child, hidden ones included, counted again before every
-// size question and layout. A child with no layout data is given the middle
-// alignment Row gives it. A hidden child keeps its room and its gap, as in
-// any flex layout; a Line leaves it out.
+// NewRowLayout returns the layout Row gives its panel, for a panel Row does
+// not make, such as a type that embeds unison.Panel: side by side, a gap
+// apart, centred on one line, with one column for every child, hidden ones
+// included, counted again before every size question and layout. A child
+// with no layout data is given the middle alignment Row gives it. A hidden
+// child keeps its room and its gap, as in any flex layout; a Line leaves it
+// out.
 func NewRowLayout(ui *UI, gap Measure) unison.Layout {
 	return &rowLayout{spaced{FlexLayout: unison.FlexLayout{Columns: 1, VAlign: align.Middle}, ui: ui, gap: gap, horizontal: true}}
 }
