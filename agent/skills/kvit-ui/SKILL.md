@@ -163,12 +163,19 @@ who has read the conventions, whatever the key claims.
 ## Words, symbols, commands and shortcuts
 
 Interface text is not prose. The writing rules for documents and reports ask
-for whole sentences, spelled-out meaning and no compressed labels; they do
-not apply to a button, a menu item, a tab or a tooltip. Interface text has
-its own conventions, shared by Apple and Microsoft: a command starts with its
-verb, takes one to three words, drops articles, and is named the same
-everywhere it appears. A sentence on a button is a defect, however clear the
-sentence is.
+for whole sentences and no compressed labels; those two do not apply to a
+button, a menu item, a tab or a tooltip. Interface text has its own
+conventions, shared by Apple and Microsoft: a command starts with its verb,
+takes one to three words, drops articles, and is named the same everywhere
+it appears. A sentence on a button is a defect, however clear the sentence
+is.
+
+The rules below are about the form of the words. Choosing the words
+themselves is in `wording.md` beside this file: no names from the code, no
+invented phrases, no text that narrates what the program does, the specific
+word for a status, short figures, and errors that name the cause. It holds
+the owner's corrections as pairs of what an agent wrote and what the app was
+changed to. Read it before writing any words for a screen.
 
 The rules below hold on every system unless they say Windows or macOS; Linux
 takes the Windows form. Each names its rules in
@@ -507,10 +514,24 @@ the application, or `./build.sh --shots` here for the components. Look at the
 high-contrast pass in particular: it is where a distinction resting on hue
 alone becomes obvious.
 
+## Improving an app's screens
+
+`ux-process.md` beside this file is how to find out what is wrong with an
+app's existing screens and check that a fix is right. It has the app's user
+description (`UX.md`), the steps of a round of work, the 31 failures the
+owner has flagged in the Kvit apps, and the lessons earlier rounds taught.
+Use it whenever the owner asks for a screen or an app to be improved, or
+when reviewing a screen. A round ends with a log of what it learned, and the
+lessons that apply to every app come back to kvit-ui.
+
 ## Where things live
 
 - `agent/skills/kvit-ui/catalog.md`: every component, written by
   `kvit-ui-gallery --catalog`.
+- `agent/skills/kvit-ui/ux-process.md`: how a round of interface work on an
+  app is done, and the failures the owner has flagged.
+- `agent/skills/kvit-ui/wording.md`: how to choose the words on a screen,
+  with the owner's corrections as pairs.
 - The repository root: the components, one file each, and `UI`.
 - `tokens/`: `Theme`, `Interface` and `Typography`; `palette/`: the colour
   arithmetic the chart ramps are checked with.
