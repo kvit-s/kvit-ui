@@ -7,12 +7,14 @@ import (
 	"image/draw"
 	"image/png"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	kvitui "github.com/kvit-s/kvit-ui"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -42,15 +44,21 @@ type Word struct {
 	// description only a screen reader is told, "placeholder", or "value".
 	Part string
 	// Shown says how a person meets the words: ShownDrawn, ShownCutShort
-	// (drawn with an ellipsis in place of the rest), ShownOnHover,
+	// (drawn with an ellipsis in place of part of them), ShownOnHover,
+	// ShownHoverRepeats (a tooltip's line saying again what is drawn),
+	// ShownOtherWords (told to a screen reader and drawn differently),
 	// ShownReader (a screen reader is told them and nothing draws them),
 	// ShownNotToldTo (drawn, and a screen reader is not told them), or
 	// ShownTitleBar (a window's title).
 	Shown string
 	// SetAt is where in the source the words are written, as file:line from
-	// the module's root (kvit-ui's own as kvit-ui/file:line), with
-	// "(formatted)" when they come from a format string; "" when no literal
-	// holds them.
+	// the module's root (another module's, such as kvit-ui's, as
+	// kvit-ui/file:line), with "(formatted)" when they come from a format
+	// string or a string built with +; "" when no literal holds them, and for
+	// a word of digits only or under three characters. Where several
+	// literals hold them, those in the packages of the components the word
+	// sits in come first, nearest first, then those of the window's other
+	// components.
 	SetAt string
 	// Kind is what a screen reader calls the thing the text belongs to:
 	// Button, Heading, Label, Menu Item, Cell and so on.
@@ -83,12 +91,13 @@ type Word struct {
 // screen reader reads it, each with its context, and then the text the
 // window draws that a screen reader is not told, which is a fault of its
 // own. Text a person typed into a field is left out, since it is theirs
-// rather than the app's. Each word says whether it is drawn, shown on hover
-// or only told to a screen reader, from drawing the window again with the
-// text package telling each line it draws. A word a group repeats from what
-// is inside it is listed once, where it is drawn, as is a control's name
-// taken from the label beside it, whose kind, state and action then join the
-// label's.
+// rather than the app's, and so is a node a screen reader skips, whose
+// drawn words the app keeps from it by choice. Each word says whether it is
+// drawn, shown on hover or only told to a screen reader, from drawing the
+// window again with the text package telling each line it draws. A word a
+// group repeats from what is inside it is listed once, where it is drawn,
+// as is a control's name taken from the label beside it or inside it, whose
+// kind, state and action then join the label's.
 func (s *Session) Words() []Word {
 	s.t.Helper()
 	tree := s.Tree()
@@ -96,11 +105,12 @@ func (s *Session) Words() []Word {
 		s.t.Fatal("uitest: the window has no screen-reader tree to read its words from")
 		return nil
 	}
-	does, component, symbol, hover := s.panelFacts()
+	facts := s.panelFacts()
 	var out []Word
-	var nodeOf []accessibility.NodeID // the node of each word
+	var nodeOf []accessibility.NodeID          // the node of each word
+	nameWord := map[accessibility.NodeID]int{} // the word of each node's name
+	var kept []*accessibility.Node             // the nodes a screen reader skips
 	var within []*accessibility.Node
-	var parents []accessibility.NodeID // the parent of each word's node
 	under := ""
 	var walk func(id accessibility.NodeID)
 	walk = func(id accessibility.NodeID) {
@@ -113,112 +123,250 @@ func (s *Session) Words() []Word {
 			if text == "" {
 				return
 			}
-			// A control named by the label beside it, as a setting's check
-			// box is, repeats the label's words: they are one word on the
-			// screen, so the control's kind, state and action join the
-			// label's.
-			if j := slices.IndexFunc(out, func(w Word) bool {
-				return part == "" && w.Part == "" && w.Text == text && parents[w.N-1] == n.Parent
-			}); j >= 0 {
-				w := &out[j]
-				w.Kind += ", " + n.Role.String()
-				for _, st := range stateOf(n) {
-					if !slices.Contains(w.State, st) {
-						w.State = append(w.State, st)
+			if part == "" {
+				// A control named by the label beside it, as a setting's
+				// check box is, or by the label inside it, as an option's
+				// button is, repeats the label's words: they are one word on
+				// the screen, so the control's kind, state and action join
+				// the label's.
+				if j, inside, ok := sameControl(tree, out, nodeOf, nameWord, within, n, text); ok {
+					w := &out[j]
+					if !inside && w.Kind != n.Role.String() {
+						w.Kind += ", " + n.Role.String()
 					}
+					for _, st := range stateOf(n) {
+						if !slices.Contains(w.State, st) {
+							w.State = append(w.State, st)
+						}
+					}
+					if w.Does == "" {
+						w.Does = facts.does[id]
+					}
+					if w.Symbol == "" {
+						w.Symbol = facts.symbol[id]
+					}
+					w.Bounds = w.Bounds.Union(n.Bounds)
+					nameWord[id] = j
+					return
 				}
-				if w.Does == "" {
-					w.Does = does[id]
-				}
-				if w.Symbol == "" {
-					w.Symbol = symbol[id]
-				}
-				w.Bounds = w.Bounds.Union(n.Bounds)
-				return
+				nameWord[id] = len(out)
 			}
-			parents = append(parents, n.Parent)
 			nodeOf = append(nodeOf, id)
 			out = append(out, Word{
 				N:         len(out) + 1,
 				Text:      text,
 				Part:      part,
 				Kind:      n.Role.String(),
-				Component: component[id],
-				Symbol:    symbol[id],
-				Within:    places(tree, component, within, text),
+				Component: facts.component[id],
+				Symbol:    facts.symbol[id],
+				Within:    places(tree, facts.component, within, text),
 				Under:     under,
 				State:     stateOf(n),
-				Does:      does[id],
+				Does:      facts.does[id],
 				Bounds:    n.Bounds,
 			})
 		}
-		if !labelledByItsOwnName(tree, n) && !groupNamedByContent(tree, n) {
-			add(n.Name, "")
+		if n.Ignored {
+			if strings.TrimSpace(n.Name+n.Value) != "" {
+				kept = append(kept, n)
+			}
+		} else {
+			if !labelledByItsOwnName(tree, n) && !groupNamedByContent(tree, n) {
+				add(n.Name, "")
+			}
+			if n.Description != n.Name {
+				add(n.Description, "description")
+			}
+			add(n.Placeholder, "placeholder")
+			if n.Value != n.Name && !typedIn(n) {
+				add(n.Value, "value")
+			}
+			if n.Role == role.Heading && strings.TrimSpace(n.Name) != "" {
+				under = strings.TrimSpace(n.Name)
+			}
 		}
-		if n.Description != n.Name {
-			add(n.Description, "description")
-		}
-		add(n.Placeholder, "placeholder")
-		if n.Value != n.Name && !typedIn(n) {
-			add(n.Value, "value")
-		}
-		if n.Role == role.Heading && strings.TrimSpace(n.Name) != "" {
-			under = strings.TrimSpace(n.Name)
-		}
+		// A heading inside a part of the window with a name of its own, a
+		// scrolling region, a dialog, a menu or the status bar is not the
+		// heading of what follows that part.
+		before := under
 		within = append(within, n)
 		for _, c := range n.Children {
 			walk(c)
 		}
 		within = within[:len(within)-1]
+		if endsHeadings(n, facts.component[id]) {
+			under = before
+		}
 	}
 	walk(tree.Root)
-	lines := s.drawnLines()
-	out, inTip := withHovers(out, nodeOf, hover)
+	lines := s.drawnLines(tree)
+	for _, n := range kept {
+		keptFrom(n, lines)
+	}
+	out, nodeOf, inTip := withHovers(tree, out, nodeOf, facts.hover)
 	for i := range out {
 		showing(&out[i], inTip[i], lines)
 	}
-	out = append(out, untold(tree, component, lines)...)
+	// What is not drawn as it is told may be drawn in other words, once
+	// every word drawn as told has taken its lines.
+	for i := range out {
+		if w := &out[i]; w.Shown == ShownReader && w.Part == "" && matchOtherWords(tree, *w, nodeOf[i], lines) {
+			w.Shown = ShownOtherWords
+		}
+	}
+	out, nodeOf = withRepeats(tree, out, nodeOf, facts.hover)
+	for _, w := range untold(tree, facts.component, lines) {
+		out = append(out, w)
+		_, chain := smallestHolding(tree, w.Bounds)
+		var id accessibility.NodeID
+		if len(chain) > 0 {
+			id = chain[len(chain)-1].ID
+		}
+		nodeOf = append(nodeOf, id)
+	}
 	ix := indexFor(moduleRoot())
+	ix.readPackages(facts.otherDirs)
 	for i := range out {
 		out[i].N = i + 1
-		out[i].SetAt = ix.setAt(out[i].Text)
+		out[i].SetAt = ix.setAt(out[i].Text, facts.near(tree, nodeOf[i]))
 	}
 	return out
 }
 
+// sameControl is the word a node's name joins, when the node and that
+// word's node are one control and its label: one of the two is a label, and
+// it sits beside the other, with the same parent, or inside it, which inside
+// says.
+func sameControl(tree *accessibility.Tree, out []Word, nodeOf []accessibility.NodeID, nameWord map[accessibility.NodeID]int,
+	within []*accessibility.Node, n *accessibility.Node, text string) (j int, inside, ok bool) {
+	for j := len(out) - 1; j >= 0; j-- {
+		w := out[j]
+		if w.Part != "" || w.Text != text {
+			continue
+		}
+		o := tree.Nodes[nodeOf[j]]
+		if o != nil && o.Parent == n.Parent && (o.Role == role.Label) != (n.Role == role.Label) {
+			return j, false, true
+		}
+	}
+	if n.Role != role.Label {
+		return 0, false, false
+	}
+	for i := len(within) - 1; i >= 0; i-- {
+		j, ok := nameWord[within[i].ID]
+		if !ok {
+			continue
+		}
+		return j, true, out[j].Text == text
+	}
+	return 0, false, false
+}
+
+// endsHeadings reports whether a node is a part of the window that a heading
+// inside it does not reach out of: one with a name of its own or a role
+// that sets it apart, kvit-ui's scrolling Region, or its StatusBar.
+func endsHeadings(n *accessibility.Node, component string) bool {
+	if len(n.Children) == 0 || n.Role == role.Heading {
+		return false
+	}
+	switch n.Role {
+	case role.Window, role.Dialog, role.Menu, role.MenuBar, role.Toolbar, role.TabPanel, role.List, role.Table, role.Tree:
+		return true
+	}
+	return strings.TrimSpace(n.Name) != "" || component == "Region" || component == "StatusBar"
+}
+
 // withHovers marks each description its control's tooltip shows as the
-// word's hover, and adds the lines of a tooltip that no word of its control
-// holds as hover words of their own, after that control's last word. inTip
-// says, for each word, whether its control's tooltip holds it.
-func withHovers(words []Word, nodeOf []accessibility.NodeID, hover map[accessibility.NodeID]string) (out []Word, inTip []bool) {
+// word's hover, the line of the tooltip that holds it becoming its text, and
+// adds the lines of a tooltip that no word of its control, or of a thing
+// inside it, says as hover words of their own, after that control's last
+// word. inTip says, for each
+// word, whether its control's tooltip holds it.
+func withHovers(tree *accessibility.Tree, words []Word, nodeOf []accessibility.NodeID,
+	hover map[accessibility.NodeID]string) (out []Word, outNodes []accessibility.NodeID, inTip []bool) {
 	for i, w := range words {
-		tip := plain(hover[nodeOf[i]])
+		id := nodeOf[i]
+		tip := plain(hover[id])
 		held := tip != "" && strings.Contains(tip, plain(w.Text))
 		if w.Part == "description" && held {
 			w.Part, w.Shown = "hover", ShownOnHover
+			for line := range strings.SplitSeq(hover[id], "\n") {
+				if strings.Contains(plain(line), plain(w.Text)) {
+					w.Text = strings.TrimSpace(line)
+					break
+				}
+			}
 		}
-		out = append(out, w)
-		inTip = append(inTip, held)
-		if tip == "" || i+1 < len(words) && nodeOf[i+1] == nodeOf[i] {
+		out, outNodes, inTip = append(out, w), append(outNodes, id), append(inTip, held)
+		if tip == "" || i+1 < len(words) && nodeOf[i+1] == id {
 			continue
 		}
-		for line := range strings.SplitSeq(hover[nodeOf[i]], "\n") {
+		for line := range strings.SplitSeq(hover[id], "\n") {
 			p := plain(line)
-			if p == "" || slices.ContainsFunc(words, func(o Word) bool { return plain(o.Text) == p }) {
+			said := false
+			for k, o := range words {
+				if plain(o.Text) == p && holds(tree, id, nodeOf[k]) {
+					said = true
+					break
+				}
+			}
+			if p == "" || said ||
+				slices.ContainsFunc(out, func(o Word) bool { return o.Part == "hover" && plain(o.Text) == p }) {
 				continue
 			}
 			extra := w
 			extra.Text, extra.Part, extra.Shown = strings.TrimSpace(line), "hover", ShownOnHover
-			out = append(out, extra)
-			inTip = append(inTip, true)
+			out, outNodes, inTip = append(out, extra), append(outNodes, id), append(inTip, true)
 		}
 	}
-	return out, inTip
+	return out, outNodes, inTip
+}
+
+// withRepeats adds, after a control's last word, each line of its tooltip
+// that says again what the control or a thing inside it draws whole, which
+// a reviewer needs to see: a tooltip that repeats a label adds nothing.
+func withRepeats(tree *accessibility.Tree, words []Word, nodeOf []accessibility.NodeID,
+	hover map[accessibility.NodeID]string) (out []Word, outNodes []accessibility.NodeID) {
+	for i, w := range words {
+		id := nodeOf[i]
+		out, outNodes = append(out, w), append(outNodes, id)
+		if hover[id] == "" || i+1 < len(words) && nodeOf[i+1] == id {
+			continue
+		}
+		for line := range strings.SplitSeq(hover[id], "\n") {
+			p := plain(line)
+			for j, o := range words {
+				if o.Shown == ShownDrawn && o.Part == "" && plain(o.Text) == p && holds(tree, id, nodeOf[j]) {
+					extra := w
+					extra.Text, extra.Part, extra.Shown = strings.TrimSpace(line), "hover", ShownHoverRepeats
+					out, outNodes = append(out, extra), append(outNodes, id)
+					break
+				}
+			}
+		}
+	}
+	return out, outNodes
+}
+
+// holds reports whether a node is another or has it inside.
+func holds(tree *accessibility.Tree, outer, inner accessibility.NodeID) bool {
+	for id := inner; id != 0; {
+		if id == outer {
+			return true
+		}
+		n := tree.Nodes[id]
+		if n == nil {
+			return false
+		}
+		id = n.Parent
+	}
+	return false
 }
 
 // showing says how a person meets a word that is not a hover: drawn, cut
 // short, on hover (a symbol button's name, which its tooltip shows, inTip)
-// or only told to a screen reader.
+// or only told to a screen reader. A description is drawn where it is drawn
+// whole, as a heading's written count is.
 func showing(w *Word, inTip bool, lines []*drawnLine) {
 	if w.Shown != "" {
 		return
@@ -228,7 +376,9 @@ func showing(w *Word, inTip bool, lines []*drawnLine) {
 		return
 	}
 	if w.Part == "description" {
-		w.Shown = ShownReader
+		if w.Shown = matchDrawn(*w, lines); w.Shown == "" {
+			w.Shown = ShownReader
+		}
 		return
 	}
 	switch w.Shown = matchDrawn(*w, lines); {
@@ -360,62 +510,173 @@ func stateOf(n *accessibility.Node) []string {
 	return out
 }
 
+// panelFacts is what the window's panels say that a screen reader is not
+// told, by node.
+type panelFacts struct {
+	// does is what pressing the node's panel does; component the type of a
+	// panel that is a component, such as Notice or SettingRow; symbol the
+	// name of the symbol it draws; and hover the words of its tooltip.
+	does, component, symbol, hover map[accessibility.NodeID]string
+	// folders are the source folders of the components the node's panel
+	// sits in, nearest first, then that of its handler, as sourcePlace
+	// names them.
+	folders map[accessibility.NodeID][]string
+	// onScreen are the source folders of every component the window shows.
+	onScreen map[string]bool
+	// otherDirs are the folders of the packages of components from another
+	// module than the app's and kvit-ui, such as another Kvit module's
+	// editor, whose literals are read for "Set at".
+	otherDirs []string
+	// lib is the folder of kvit-ui's components, which a word's places rank
+	// after the app's own: an app's words are its own, and seldom kvit-ui's.
+	lib string
+}
+
+// near is what a word of a node ranks its places in the source by: the
+// folders of the node's panel, or of the nearest node above it that has a
+// panel.
+func (f panelFacts) near(tree *accessibility.Tree, id accessibility.NodeID) placeNear {
+	for id != 0 {
+		if folders, ok := f.folders[id]; ok {
+			if f.lib != "" && !slices.Contains(folders, f.lib) {
+				folders = append(slices.Clone(folders), f.lib)
+			}
+			return placeNear{folders: folders, onScreen: f.onScreen}
+		}
+		n := tree.Nodes[id]
+		if n == nil {
+			break
+		}
+		id = n.Parent
+	}
+	if f.lib != "" {
+		return placeNear{folders: []string{f.lib}, onScreen: f.onScreen}
+	}
+	return placeNear{onScreen: f.onScreen}
+}
+
 // panelFacts reads what the window's panels say that a screen reader is not
 // told: for each node whose panel does something when pressed, what it
 // does; for each node whose panel is a component, the component's type,
-// such as Notice or SettingRow; and for each node whose panel draws a
-// symbol, the symbol's name; and for each node whose panel shows a tooltip
-// of kvit-ui's, its words.
-func (s *Session) panelFacts() (does, component, symbol, hover map[accessibility.NodeID]string) {
+// such as Notice or SettingRow; for each node whose panel draws a symbol,
+// the symbol's name; for each node whose panel shows a tooltip of kvit-ui's,
+// its words; and where in the source the components it sits in are.
+func (s *Session) panelFacts() panelFacts {
 	type fact struct {
 		panel                          *unison.Panel
 		does, component, symbol, hover string
+		folders                        []string
 	}
 	var found []fact
+	onScreen := map[string]bool{}
+	var otherDirs []string
 	root := moduleRoot()
+	lib := kvituiDir()
+	libFolder := ""
+	if lib != "" {
+		libFolder = path.Dir(sourcePlace(filepath.Join(lib, "kvitui.go")))
+	}
 	s.Do(func() {
-		var walk func(p *unison.Panel)
-		walk = func(p *unison.Panel) {
+		var walk func(p *unison.Panel, folders []string)
+		walk = func(p *unison.Panel, folders []string) {
 			if p.Hidden {
 				return
 			}
-			f := fact{panel: p, does: whatItDoes(s.UI, p.Self, root), component: componentOf(p.Self), symbol: symbolOf(p.Self)}
-			if t, ok := p.Self.(interface{ TooltipWords() string }); ok {
-				f.hover = t.TooltipWords()
+			if folder, dir := sourceFolder(p.Self); folder != "" {
+				onScreen[folder] = true
+				if dir != "" && dir != lib && (root == "" || !strings.HasPrefix(dir, root)) && !slices.Contains(otherDirs, dir) {
+					otherDirs = append(otherDirs, dir)
+				}
+				if folder != libFolder && (len(folders) == 0 || folders[0] != folder) {
+					folders = append([]string{folder}, slices.DeleteFunc(slices.Clone(folders), func(f string) bool { return f == folder })...)
+				}
 			}
-			if f.does != "" || f.component != "" || f.symbol != "" || f.hover != "" {
-				found = append(found, f)
+			f := fact{panel: p, does: whatItDoes(s.UI, p.Self), component: componentOf(p.Self), symbol: symbolOf(p.Self),
+				hover: kvitui.TooltipWordsOf(p), folders: folders}
+			if fn := handlerOf(p.Self); fn.IsValid() {
+				if file, _ := handlerFile(fn); file != "" {
+					if hf := path.Dir(sourcePlace(file)); hf != libFolder && !slices.Contains(f.folders, hf) {
+						f.folders = append(slices.Clone(f.folders), hf)
+					}
+				}
 			}
+			found = append(found, f)
 			for _, c := range p.Children() {
-				walk(c)
+				walk(c, folders)
 			}
 		}
-		walk(s.Window.Content())
+		walk(s.Window.Content(), nil)
 	})
-	does = map[accessibility.NodeID]string{}
-	component = map[accessibility.NodeID]string{}
-	symbol = map[accessibility.NodeID]string{}
-	hover = map[accessibility.NodeID]string{}
+	facts := panelFacts{
+		does: map[accessibility.NodeID]string{}, component: map[accessibility.NodeID]string{},
+		symbol: map[accessibility.NodeID]string{}, hover: map[accessibility.NodeID]string{},
+		folders: map[accessibility.NodeID][]string{}, onScreen: onScreen, otherDirs: otherDirs, lib: libFolder,
+	}
 	for _, f := range found {
 		n := s.Node(f.panel)
 		if n == nil {
 			continue
 		}
+		if _, ok := facts.folders[n.ID]; !ok || len(f.folders) > 0 {
+			facts.folders[n.ID] = f.folders
+		}
 		if f.does != "" {
-			does[n.ID] = f.does
+			facts.does[n.ID] = f.does
 		}
 		if f.component != "" {
-			component[n.ID] = f.component
+			facts.component[n.ID] = f.component
 		}
 		if f.symbol != "" {
-			symbol[n.ID] = f.symbol
+			facts.symbol[n.ID] = f.symbol
 		}
 		if f.hover != "" {
-			hover[n.ID] = f.hover
+			facts.hover[n.ID] = f.hover
 		}
 	}
-	return does, component, symbol, hover
+	return facts
 }
+
+// sourceFolder is the folder, as sourcePlace names it, of the package that
+// declares a panel's type, and the folder on this machine, "" for one of
+// unison's and for a type it cannot find, read from where its own methods
+// are.
+func sourceFolder(self any) (folder, dir string) {
+	t := reflect.TypeOf(self)
+	if t == nil || t.Kind() != reflect.Pointer || t.Elem().Kind() != reflect.Struct {
+		return "", ""
+	}
+	pkg := t.Elem().PkgPath()
+	if pkg == "" || strings.HasPrefix(pkg, "github.com/richardwilkes/") {
+		return "", ""
+	}
+	sourceFoldersMu.Lock()
+	defer sourceFoldersMu.Unlock()
+	if d, ok := sourceFolders[pkg]; ok {
+		return d[0], d[1]
+	}
+	for i := range t.NumMethod() {
+		f := runtime.FuncForPC(t.Method(i).Func.Pointer())
+		if f == nil || !strings.HasPrefix(f.Name(), pkg+".") {
+			continue
+		}
+		file, _ := f.FileLine(f.Entry())
+		if file == "" || strings.HasPrefix(file, "<") {
+			continue
+		}
+		dir = filepath.Dir(file)
+		folder = path.Dir(sourcePlace(file))
+		break
+	}
+	sourceFolders[pkg] = [2]string{folder, dir}
+	return folder, dir
+}
+
+// The folder of each package sourceFolder has found, and the folder on this
+// machine.
+var (
+	sourceFolders   = map[string][2]string{}
+	sourceFoldersMu sync.Mutex
+)
 
 // symbolOf is the name of the symbol a component draws, from its Symbol
 // field, or its command's, "" for none.
@@ -453,7 +714,7 @@ func componentOf(self any) string {
 // whatItDoes says what pressing a panel does: the command it runs, or where
 // its handler is in the source, read from the fields the components name
 // them by. It is "" for a panel with neither.
-func whatItDoes(ui *kvitui.UI, self any, root string) string {
+func whatItDoes(ui *kvitui.UI, self any) string {
 	v := reflect.ValueOf(self)
 	if v.Kind() != reflect.Pointer || v.IsNil() || v.Elem().Kind() != reflect.Struct {
 		return ""
@@ -463,24 +724,56 @@ func whatItDoes(ui *kvitui.UI, self any, root string) string {
 		if c, ok := f.Interface().(*kvitui.Command); ok && c != nil {
 			d := "runs the command " + strconv.Quote(c.Label(ui))
 			if c.Run != nil {
-				d += ", " + handlerPlace(reflect.ValueOf(c.Run), root)
+				d += ", " + handlerPlace(reflect.ValueOf(c.Run))
 			}
 			return d
 		}
 	}
-	for _, name := range []string{"OnClick", "OnActivate", "OnPress"} {
-		if f := v.FieldByName(name); f.IsValid() && f.Kind() == reflect.Func && !f.IsNil() {
-			return "runs " + handlerPlace(f, root)
-		}
+	if fn := handlerOf(self); fn.IsValid() {
+		return "runs " + handlerPlace(fn)
 	}
 	return ""
 }
 
-// handlerPlace is where a function is in the source, from the module's root
-// where it is in the module, and its name.
-func handlerPlace(fn reflect.Value, root string) string {
-	pc := fn.Pointer()
-	f := runtime.FuncForPC(pc)
+// handlerOf is the function pressing a panel runs: its command's, or the
+// one in the field the components name it by; not valid for none.
+func handlerOf(self any) reflect.Value {
+	v := reflect.ValueOf(self)
+	if v.Kind() != reflect.Pointer || v.IsNil() || v.Elem().Kind() != reflect.Struct {
+		return reflect.Value{}
+	}
+	v = v.Elem()
+	if f := v.FieldByName("Command"); f.IsValid() && f.CanInterface() {
+		if c, ok := f.Interface().(*kvitui.Command); ok && c != nil && c.Run != nil {
+			return reflect.ValueOf(c.Run)
+		}
+	}
+	for _, name := range []string{"OnClick", "OnActivate", "OnPress"} {
+		if f := v.FieldByName(name); f.IsValid() && f.Kind() == reflect.Func && !f.IsNil() {
+			return f
+		}
+	}
+	return reflect.Value{}
+}
+
+// handlerFile is the file and line a function is at, "" when it cannot be
+// found.
+func handlerFile(fn reflect.Value) (string, int) {
+	f := runtime.FuncForPC(fn.Pointer())
+	if f == nil {
+		return "", 0
+	}
+	file, line := f.FileLine(fn.Pointer())
+	if strings.HasPrefix(file, "<") {
+		return "", 0
+	}
+	return file, line
+}
+
+// handlerPlace is where a function is in the source, as sourcePlace names
+// its file, and its name.
+func handlerPlace(fn reflect.Value) string {
+	f := runtime.FuncForPC(fn.Pointer())
 	if f == nil {
 		return "a handler"
 	}
@@ -492,16 +785,11 @@ func handlerPlace(fn reflect.Value, root string) string {
 		name = name[i+1:]
 	}
 	name = strings.TrimSuffix(name, "-fm")
-	file, line := f.FileLine(pc)
-	if file == "" || strings.HasPrefix(file, "<") {
+	file, line := handlerFile(fn)
+	if file == "" {
 		return name
 	}
-	if root != "" {
-		if rel, err := filepath.Rel(root, file); err == nil && !strings.HasPrefix(rel, "..") {
-			file = rel
-		}
-	}
-	place := fmt.Sprintf("%s:%d (%s)", filepath.ToSlash(file), line, name)
+	place := fmt.Sprintf("%s:%d (%s)", sourcePlace(file), line, name)
 	if own {
 		return "kvit-ui's own handler, " + place + "; read it for what it does, which may be to call a function the app gave the component"
 	}
@@ -518,17 +806,32 @@ func moduleRoot() string {
 	if err != nil {
 		return ""
 	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		up := filepath.Dir(dir)
-		if up == dir {
-			return ""
-		}
-		dir = up
+	moduleRootsMu.Lock()
+	defer moduleRootsMu.Unlock()
+	if root, ok := moduleRoots[dir]; ok {
+		return root
 	}
+	root := ""
+	for d := dir; ; {
+		if _, err := os.Stat(filepath.Join(d, "go.mod")); err == nil {
+			root = d
+			break
+		}
+		up := filepath.Dir(d)
+		if up == d {
+			break
+		}
+		d = up
+	}
+	moduleRoots[dir] = root
+	return root
 }
+
+// The module root of each folder a test has run in.
+var (
+	moduleRoots   = map[string]string{}
+	moduleRootsMu sync.Mutex
+)
 
 // WriteWords writes the window's words for a reviewer: dir/name.png is the
 // window's picture with each thing that has words outlined and numbered, and
@@ -581,7 +884,8 @@ func WordsTable(name string, words []Word) string {
 // WordsTableSince is WordsTable for a screen reached after the screen
 // before, whose words were before: the words that are new or changed come
 // first with all they need to be judged, the words as they were follow in
-// short, and the words that have gone are listed last.
+// short, with where a word now sits when only that changed, and the words
+// that have gone are listed last.
 func WordsTableSince(name string, words []Word, beforeName string, before []Word) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Words on %s\n\n", name)
@@ -589,32 +893,48 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 	fmt.Fprintf(&b, "draws without telling a screen reader. Each number is outlined in `%s.png`. Judge each word ", name)
 	fmt.Fprintf(&b, "on its screen, with how it is shown, its kind, where it sits, its state and what it does, ")
 	fmt.Fprintf(&b, "against the kvit-ui skill's `wording.md`.\n\n")
-	had := map[string]int{}
-	for _, w := range before {
-		had[wordKey(w)]++
-	}
-	var changed, same []Word
-	for _, w := range words {
-		if k := wordKey(w); had[k] > 0 {
-			had[k]--
-			same = append(same, w)
-		} else {
-			changed = append(changed, w)
-		}
-	}
 	if before == nil {
 		writeWordRows(&b, words)
 		return b.String()
 	}
-	var gone []Word
-	left := map[string]int{}
-	for _, w := range words {
-		left[wordKey(w)]++
+	// A word is the same as one before when everything but where it sits is;
+	// one in the same place is taken first, so a word that moved is matched
+	// only with what is left.
+	had := map[string][]int{}
+	for i, w := range before {
+		had[wordKey(w)] = append(had[wordKey(w)], i)
 	}
-	for _, w := range before {
-		if k := wordKey(w); left[k] > 0 {
-			left[k]--
-		} else {
+	match := make([]int, len(words))
+	taken := make([]bool, len(before))
+	for i := range match {
+		match[i] = -1
+	}
+	for pass := range 2 {
+		for i, w := range words {
+			if match[i] >= 0 {
+				continue
+			}
+			for _, j := range had[wordKey(w)] {
+				if !taken[j] && (pass == 1 || whereOf(before[j]) == whereOf(w)) {
+					match[i], taken[j] = j, true
+					break
+				}
+			}
+		}
+	}
+	var changed, same []Word
+	var movedFrom []string
+	for i, w := range words {
+		if match[i] < 0 {
+			changed = append(changed, w)
+			continue
+		}
+		same = append(same, w)
+		movedFrom = append(movedFrom, moved(whereOf(before[match[i]]), whereOf(w)))
+	}
+	var gone []Word
+	for j, w := range before {
+		if !taken[j] {
 			gone = append(gone, w)
 		}
 	}
@@ -622,9 +942,9 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 		len(words), len(changed), beforeName, len(same), len(gone))
 	fmt.Fprintf(&b, "## New or changed since %s\n\n", beforeName)
 	writeWordRows(&b, changed)
-	fmt.Fprintf(&b, "\n## As on %s\n\n| # | Text | Shown |\n|---|---|---|\n", beforeName)
-	for _, w := range same {
-		fmt.Fprintf(&b, "| %d | %s | %s |\n", w.N, cell(w.Text), shownCell(w))
+	fmt.Fprintf(&b, "\n## As on %s\n\n| # | Text | Shown | Moved |\n|---|---|---|---|\n", beforeName)
+	for i, w := range same {
+		fmt.Fprintf(&b, "| %d | %s | %s | %s |\n", w.N, cell(w.Text), shownCell(w), cell(movedFrom[i]))
 	}
 	if len(gone) > 0 {
 		fmt.Fprintf(&b, "\n## Gone since %s\n\n", beforeName)
@@ -636,23 +956,59 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 }
 
 // wordKey is what makes a word the same on two screens: its words, how it is
-// shown, what it is, where it sits and its state.
+// shown, what it is, its state and what it does. Where it sits is left out,
+// since a change of one name around it would otherwise change every word
+// under that name.
 func wordKey(w Word) string {
-	return strings.Join([]string{w.Text, w.Part, w.Shown, w.Kind, strings.Join(w.Within, "›"), w.Under,
+	return strings.Join([]string{w.Text, w.Part, w.Shown, w.Kind, w.Component, w.Symbol,
 		strings.Join(w.State, ","), w.Does}, "\x00")
+}
+
+// whereOf is where a word sits, as the table's Where column says it.
+func whereOf(w Word) string {
+	where := strings.Join(w.Within, " › ")
+	if w.Under != "" && w.Under != w.Text {
+		if where != "" {
+			where += " › "
+		}
+		where += "under " + strconv.Quote(w.Under)
+	}
+	return where
+}
+
+// moved says what changed in where a word sits, "" for nothing: the part of
+// the old place that differs and the part of the new one, the parts both
+// share at either end left out.
+func moved(was, now string) string {
+	if was == now {
+		return ""
+	}
+	a, b := strings.Split(was, " › "), strings.Split(now, " › ")
+	if was == "" {
+		a = nil
+	}
+	if now == "" {
+		b = nil
+	}
+	for len(a) > 0 && len(b) > 0 && a[0] == b[0] {
+		a, b = a[1:], b[1:]
+	}
+	for len(a) > 0 && len(b) > 0 && a[len(a)-1] == b[len(b)-1] {
+		a, b = a[:len(a)-1], b[:len(b)-1]
+	}
+	part := func(p []string) string {
+		if len(p) == 0 {
+			return "nothing"
+		}
+		return strings.Join(p, " › ")
+	}
+	return "was " + part(a) + ", now " + part(b)
 }
 
 // writeWordRows writes words as the rows of the full table.
 func writeWordRows(b *strings.Builder, words []Word) {
 	b.WriteString("| # | Text | Shown | Kind | Where | State | Does | Set at |\n|---|---|---|---|---|---|---|---|\n")
 	for _, w := range words {
-		where := strings.Join(w.Within, " › ")
-		if w.Under != "" && w.Under != w.Text {
-			if where != "" {
-				where += " › "
-			}
-			where += "under " + strconv.Quote(w.Under)
-		}
 		kind := w.Kind
 		if w.Component != "" && w.Component != strings.ReplaceAll(w.Kind, " ", "") {
 			kind += " (" + w.Component + ")"
@@ -661,7 +1017,7 @@ func writeWordRows(b *strings.Builder, words []Word) {
 			kind += ", symbol " + strconv.Quote(w.Symbol)
 		}
 		fmt.Fprintf(b, "| %d | %s | %s | %s | %s | %s | %s | %s |\n", w.N, cell(w.Text), shownCell(w), cell(kind),
-			cell(where), strings.Join(w.State, ", "), cell(w.Does), cell(w.SetAt))
+			cell(whereOf(w)), strings.Join(w.State, ", "), cell(w.Does), cell(w.SetAt))
 	}
 }
 

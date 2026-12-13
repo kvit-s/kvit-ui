@@ -107,8 +107,10 @@ func (s *StatusBar) sync() {
 		s.facts = nil
 		for i, f := range s.Facts {
 			if i > 0 {
+				// The dot only separates what a screen reader reads as
+				// separate labels anyway.
 				dot := NewLabel(s.ui, "·")
-				dot.Role, dot.Ink = RoleCaption, InkTextFaint
+				dot.Role, dot.Ink, dot.Ignored = RoleCaption, InkTextFaint, true
 				s.facts = append(s.facts, dot)
 			}
 			l := NewLabel(s.ui, f)

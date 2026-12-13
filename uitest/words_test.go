@@ -13,6 +13,7 @@ import (
 	"github.com/kvit-s/kvit-ui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/enums/role"
 )
 
 // The words of a screen are listed each with what a reviewer needs to judge
@@ -148,4 +149,106 @@ func TestAttachReadsTheWordsOfAnAppsOwnWindow(t *testing.T) {
 		}
 	}
 	t.Fatalf("the attached session did not read the symbol button: %+v", attached.Words())
+}
+
+// group is a panel a screen reader reads as a group with a name, holding
+// children laid out in a column.
+func group(ui *kvitui.UI, r role.Enum, name string, children ...unison.Paneler) *unison.Panel {
+	g := kvitui.Column(ui, kvitui.SizeSpace, children...)
+	g.Accessibility.Role, g.Accessibility.Name = r, name
+	return g
+}
+
+// The table leaves out what a screen reader skips, reads every tooltip,
+// shows a tooltip that only repeats a label, says a word is drawn only where
+// whole lines make it up, and finds a word drawn in other words; drawn text
+// a screen reader is told another way is not listed as untold.
+func TestWordsMarkHowEachStringIsShown(t *testing.T) {
+	var heading *unison.Panel
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		pull := kvitui.NewButton(ui, "Pull")
+		pull.OnClick = func() {}
+		kvitui.AddTooltip(ui, pull, func() string { return "Pull" })
+		count := kvitui.NewLabel(ui, "3")
+		kvitui.AddTooltip(ui, count, func() string { return "Three files changed" })
+		key := kvitui.NewLabel(ui, "7")
+		key.Ignored = true
+		sentence := kvitui.NewLabel(ui, "A digit picks an option while the message box is empty.")
+		message := group(ui, role.Group, "Message", sentence)
+		summary := group(ui, role.ListItem, "Edited 2 files, 4 lines added, 0 removed",
+			kvitui.NewLabel(ui, "Edited 2 files"), kvitui.NewLabel(ui, "+4 −0"))
+		agents := kvitui.NewSectionHeading(ui, "Agents")
+		agents.CountText = "2"
+		twins := group(ui, role.Group, "Blocks", kvitui.NewLabel(ui, "Paragraph block"), kvitui.NewLabel(ui, "Paragraph block"))
+		inner := kvitui.NewLabel(ui, "Inner heading")
+		inner.Heading = true
+		heading = group(ui, role.Group, "Inner", inner)
+		after := kvitui.NewButton(ui, "After")
+		after.OnClick = func() {}
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewSectionHeading(ui, "Statements"), heading, kvitui.Left(after),
+			kvitui.Left(pull), kvitui.Left(count), kvitui.Left(key), message, summary, agents, twins)
+	})
+	words := s.Words()
+	shown := func(text string) []string {
+		var out []string
+		for _, w := range words {
+			if w.Text == text {
+				out = append(out, w.Shown)
+			}
+		}
+		return out
+	}
+	for _, c := range []struct {
+		text string
+		want []string
+	}{
+		{"Pull", []string{uitest.ShownDrawn, uitest.ShownHoverRepeats}},
+		{"Three files changed", []string{uitest.ShownOnHover}},
+		{"7", nil},
+		{"Message", []string{uitest.ShownReader}},
+		{"Edited 2 files, 4 lines added, 0 removed", []string{uitest.ShownOtherWords}},
+		{"+4 −0", []string{uitest.ShownDrawn}},
+		{"2", []string{uitest.ShownDrawn}},
+		{"Paragraph block", []string{uitest.ShownDrawn, uitest.ShownDrawn}},
+	} {
+		if got := shown(c.text); !slices.Equal(got, c.want) {
+			t.Errorf("%q is listed as %q, want %q", c.text, got, c.want)
+		}
+	}
+	for _, w := range words {
+		if w.Text == "After" && w.Under != "Statements" {
+			t.Errorf("After, which follows the named group holding Inner heading, is under %q", w.Under)
+		}
+		if w.Shown == uitest.ShownNotToldTo {
+			t.Errorf("%q is listed as drawn and not told to a screen reader", w.Text)
+		}
+	}
+}
+
+// A word that only moves, as when the group around it is renamed, is listed
+// once in short with where it moved, rather than in full and again as gone.
+func TestWordsTableListsAWordThatMovedInShort(t *testing.T) {
+	var running *unison.Panel
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		stop := kvitui.NewButton(ui, "Stop")
+		stop.OnClick = func() {}
+		running = group(ui, role.Group, "The agent's turn, running", kvitui.Left(stop))
+		return running
+	})
+	dir := t.TempDir()
+	s.WriteWords(dir, "running")
+	s.Do(func() { running.Accessibility.Name = "Agent, turn 2" })
+	s.Sync()
+	s.WriteWords(dir, "renamed")
+	table, err := os.ReadFile(filepath.Join(dir, "renamed.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, rest, _ := strings.Cut(string(table), "## As on running")
+	if strings.Contains(changed, "| Stop |") || strings.Contains(string(table), `"Stop" (Button)`) {
+		t.Errorf("the button that only moved is listed in full or as gone:\n%s", table)
+	}
+	if !strings.Contains(rest, `| Stop | drawn | was Group "The agent's turn, running", now Group "Agent, turn 2" |`) {
+		t.Errorf("the button that moved is not listed in short with where it moved:\n%s", table)
+	}
 }

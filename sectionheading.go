@@ -1,6 +1,7 @@
 package kvitui
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/kvit-s/kvit-ui/icons"
@@ -374,9 +375,9 @@ func (h *SectionHeading) draw(gc *unison.Canvas, _ geom.Rect) {
 // action cannot be one: a heading that opens and closes is a button with its
 // expanded state, the usual form of a disclosure, and a fixed heading with an
 // action is a group named by the heading. Only a fixed heading with no action
-// is a heading. A written count is spoken in the description, because Windows
-// gives a button or a heading no value pattern, so a node's Value would never be
-// read there.
+// is a heading. The count, written out or a number, is spoken in the
+// description, because Windows gives a button or a heading no value pattern, so
+// a node's Value would never be read there.
 func (h *SectionHeading) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n := b.Node()
 	if n.Role == role.Auto {
@@ -398,7 +399,7 @@ func (h *SectionHeading) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 		}
 		n.Actions = n.Actions.With(accessibility.Press)
 	}
-	if words := h.writtenCount(); words != "" {
+	if words := cmp.Or(h.writtenCount(), h.CountPhrase()); words != "" {
 		if n.Description != "" {
 			n.Description += ", "
 		}

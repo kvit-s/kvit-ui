@@ -181,9 +181,28 @@ func TestACommandLooksTheSameEverywhere(t *testing.T) {
 	if tip != "Export statement… (Ctrl+Shift+E)" {
 		t.Errorf("the Windows form's tooltip is %q", tip)
 	}
+	// The button's own tooltip adds the shortcut to its words, and on the
+	// macOS form, which writes no shortcut there, it would only say them
+	// again, so it has none; nor does a button whose command has no key.
+	if got := button.TooltipWords(); got != "Export statement… (Ctrl+Shift+E)" {
+		t.Errorf("the button's tooltip on the Windows form says %q", got)
+	}
 	screen.Do(func() { ui.SetForm(kvitui.FormMac) })
 	if got := name(button); got != "Export Statement…" {
 		t.Errorf("on the macOS form the button says %q", got)
+	}
+	if got := button.TooltipWords(); got != "" {
+		t.Errorf("on the macOS form the button's tooltip repeats its words: %q", got)
+	}
+	var plain, icon2 string
+	screen.Do(func() {
+		ui.SetForm(kvitui.FormWindows)
+		pull := &kvitui.Command{Name: "Pull", Symbol: "arrow-square-down", Run: func() {}}
+		plain = kvitui.NewCommandButton(ui, pull).TooltipWords()
+		icon2 = kvitui.NewCommandIconButton(ui, pull).TooltipWords()
+	})
+	if plain != "" || icon2 != "Pull" {
+		t.Errorf("for a command with no key, the button's tooltip is %q and the symbol button's %q", plain, icon2)
 	}
 	screen.Do(func() {
 		ui.SetForm(kvitui.FormWindows)

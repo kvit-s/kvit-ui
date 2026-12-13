@@ -70,6 +70,7 @@ type tipSuppressor interface{ suppressOwnTip() }
 func AddTooltip(ui *UI, owner unison.Paneler, words func() string) *Tooltip {
 	p := owner.AsPanel()
 	t := &Tooltip{ui: ui, owner: p, words: words}
+	p.ClientData()[addedTipKey] = t
 	if s, ok := p.Self.(tipSuppressor); ok {
 		s.suppressOwnTip()
 	}
@@ -125,6 +126,30 @@ func AddTooltip(ui *UI, owner unison.Paneler, words func() string) *Tooltip {
 		t.update(false)
 	}
 	return t
+}
+
+// addedTipKey is where AddTooltip keeps the Tooltip in its panel's client
+// data, for TooltipWordsOf.
+const addedTipKey = "kvitui.addedTip"
+
+// TooltipWordsOf are the words a panel's tooltip shows now, "" for none: a
+// tooltip added with AddTooltip, a Kvit control's own, or the whole text of
+// a label cut short. It is for a test that lists what a person reads on
+// hover, as uitest's word table does.
+func TooltipWordsOf(p unison.Paneler) string {
+	panel := p.AsPanel()
+	if t, ok := panel.ClientData()[addedTipKey].(*Tooltip); ok {
+		return t.Words()
+	}
+	switch c := panel.Self.(type) {
+	case *Label:
+		if !c.NoTooltip && c.Elided() {
+			return c.Text
+		}
+	case interface{ TooltipWords() string }:
+		return c.TooltipWords()
+	}
+	return ""
 }
 
 // keyboard reports whether the focus the panel just gained came from the

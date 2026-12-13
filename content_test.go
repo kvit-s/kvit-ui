@@ -233,7 +233,7 @@ func TestASectionHeadingOpensAndItsActionStaysItsOwn(t *testing.T) {
 		}
 	})
 	n := screen.AccessibilityNodeFor(h)
-	if n == nil || n.Role != role.Button || !n.Expandable || !n.Expanded || n.Description != "Expanded" {
+	if n == nil || n.Role != role.Button || !n.Expandable || !n.Expanded || n.Description != "Expanded, 4 projects" {
 		t.Fatalf("the heading's node: %+v", n)
 	}
 	// Space on the heading closes the group (on the Windows form Return
@@ -399,7 +399,8 @@ func TestCountPartsTakeThePlaceOfTheSameWords(t *testing.T) {
 
 // A screen reader hears the parts joined, as it hears CountText, after what it
 // hears of the state and with the name left as the group's own. Parts with no
-// words are no count at all, so a Count beside them still counts.
+// words are no count at all, so a Count beside them still counts, and is
+// heard as it is drawn.
 func TestAScreenReaderHearsACountPartsWordsJoined(t *testing.T) {
 	var fixed, withAction, opens, written, both, emptied, plain, plainOpens *kvitui.SectionHeading
 	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
@@ -440,9 +441,9 @@ func TestAScreenReaderHearsACountPartsWordsJoined(t *testing.T) {
 		{opens, role.Button, "Opens", "Expanded, " + diffCountWords},
 		{written, role.Button, "Written", "Expanded, " + diffCountWords},
 		{both, role.Heading, "Both", diffCountWords},
-		{emptied, role.Heading, "Emptied", ""},
+		{emptied, role.Heading, "Emptied", "2 files"},
 		{plain, role.Heading, "Plain", ""},
-		{plainOpens, role.Button, "Plain and opens", "Expanded"},
+		{plainOpens, role.Button, "Plain and opens", "Expanded, 2 files"},
 	} {
 		n := s.Node(c.h)
 		if n == nil || n.Role != c.role || n.Name != c.name || n.Description != c.heard {

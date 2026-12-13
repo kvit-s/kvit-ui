@@ -238,19 +238,31 @@ In a round of interface work (`ux-process.md`):
 1. For each screen a task passes through, call `Session.WriteWords(dir,
    name)` in the task's replay. It writes `name.png`, the screen's picture
    with each thing that has words outlined and numbered, and `name.md`, a
-   table of every string by those numbers with how it is shown (drawn, cut
-   short, on hover, or only told to a screen reader), its kind, where it
-   sits, its state, what it does and where the source sets it
-   (`Session.Words` gives the same list to a test). Text the window draws
-   without telling a screen reader is listed after the rest, since it is a
-   fault of its own. From the second screen of a task on, the table puts
-   first the strings that are new or changed since the screen before, and
-   lists the ones that have gone.
+   table of every string by those numbers with how it is shown, its kind,
+   where it sits, its state, what it does and where the source sets it
+   (`Session.Words` gives the same list to a test). How a string is shown
+   is one of: drawn; cut short (drawn with an ellipsis); on hover; on
+   hover, repeating what is drawn (a tooltip that adds nothing); drawn in
+   other words (a screen reader hears "4 lines added, 0 removed" where
+   "+4 −0" is drawn); only told to a screen reader; or the title bar. Text
+   the window draws without telling a screen reader in any form is listed
+   after the rest, since it is a fault of its own. A node a screen reader
+   skips is left out, and a control and the label inside it are one row.
+   From the second screen of a task on, the table puts first the strings
+   that are new or changed since the screen before, lists in short the
+   ones as they were, with where a string moved when only its place
+   changed, and lists the ones that have gone.
    What a control does is its command, or the place in the source of its
    handler. Where that handler is kvit-ui's own, the component calls the
    function the app gave it, and the reviewer reads the app's code for it.
-   A string the source builds in pieces is found only when one format
-   string holds most of it.
+   Where the source sets a string is found from a literal holding it
+   whole, a format string, or a string built with `+` that holds most of
+   it, the places in the packages of the components around the string
+   first. A string of digits or under three characters gets no place, and
+   one that only matches a literal by chance, such as a word of the test
+   data, can still get a wrong one; an app names the files that never hold
+   a screen's words, such as a screenshot tool's script, in
+   `uitest.SourceWithoutWords`.
 2. An agent that did not write the strings goes through the list screen by
    screen, with the pictures, against this file. For each string it marks
    keep, change (with the proposed words and the principle) or remove. It

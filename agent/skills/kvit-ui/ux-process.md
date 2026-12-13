@@ -502,14 +502,17 @@ Still open after round 1:
   agent working in Kvit Works cannot open; they need a place every agent can
   read. They helped even unseen: their descriptions kept the reviewer from
   two false findings.
-- **The word table** (`Session.WriteWords`) now says how each string is
-  shown (drawn, cut short, on hover, or only told to a screen reader), lists
-  drawn text a screen reader is not told, names each control's component
-  and symbol, says where the source sets each string, and puts first what
-  changed since the screen before. It does not yet name the kind of text as
+- **The word table** (`Session.WriteWords`) says how each string is shown
+  (`wording.md` lists the ways), lists drawn text a screen reader is not
+  told, names each control's component and symbol, says where the source
+  sets each string, and puts first what changed since the screen before.
+  Kvit Works' check of it on round 1's seven screens is
+  `ux/word-table-check-2026-12-13.md` in Kvit Works. It does not yet name the kind of text as
   `wording.md` does (status line, error, empty state, figure), it lists the
-  words of a menu or popover only while the replay has it open, and in a
-  dense table its number tags still cover some text.
+  words of a menu or popover only while the replay has it open, a hover
+  card an app draws itself is read only when the panel says its words with
+  a `TooltipWords` method, and in a dense table its number tags still
+  cover some text.
 - **Checks proposed:** raw Markdown markers, API errors or JSON in visible
   text; an internal name from `UX.md` in a label or hover; two controls with
   the same symbol and different commands; a pane's title mark disagreeing

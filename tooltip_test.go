@@ -275,3 +275,38 @@ func TestAControlsTooltipCanBeSet(t *testing.T) {
 		t.Errorf("a button with an added tooltip shows %v", got)
 	}
 }
+
+// TooltipWordsOf reads what a panel shows on hover whichever way it was
+// given: a tooltip added to any panel, a control's own, and the whole text
+// of a label cut short.
+func TestTooltipWordsOfReadsEveryKindOfTooltip(t *testing.T) {
+	var added, plain *unison.Panel
+	var button *kvitui.IconButton
+	var cut, whole *kvitui.Label
+	screen, _, _ := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		added, plain = box(120, 30), box(120, 30)
+		kvitui.AddTooltip(ui, added, func() string { return "Three files changed" })
+		button = kvitui.NewIconButton(ui, "x", "Close statements")
+		button.OnClick = func() {}
+		cut = kvitui.NewLabel(ui, "A sentence much too long for the narrow room it is given here")
+		whole = kvitui.NewLabel(ui, "Short")
+		return []unison.Paneler{kvitui.Left(added), kvitui.Left(plain), kvitui.Left(button),
+			kvitui.Width(ui, kvitui.Px(80), cut), kvitui.Left(whole)}
+	})
+	screen.Do(func() {
+		for _, c := range []struct {
+			panel unison.Paneler
+			want  string
+		}{
+			{added, "Three files changed"},
+			{plain, ""},
+			{button, "Close statements"},
+			{cut, cut.Text},
+			{whole, ""},
+		} {
+			if got := kvitui.TooltipWordsOf(c.panel); got != c.want {
+				t.Errorf("the tooltip of %T reads %q, want %q", c.panel, got, c.want)
+			}
+		}
+	})
+}

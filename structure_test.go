@@ -1,6 +1,7 @@
 package kvitui_test
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -662,6 +663,19 @@ func TestAStatusBarKeepsWhatDoesNotFitBehindACount(t *testing.T) {
 	}
 	if n := screen.AccessibilityNodeFor(overflow); n == nil || n.Name != "1 more" || n.Description != "Running" {
 		t.Errorf("the overflow link's node: %+v", n)
+	}
+	// The dot between plain facts only separates them, and a screen reader,
+	// which reads each fact as a label of its own, does not hear it.
+	var heard []string
+	screen.Do(func() {
+		for _, c := range plain.Children() {
+			if n := screen.AccessibilityNodeFor(c); n != nil && !n.Ignored && n.Name != "" {
+				heard = append(heard, n.Name)
+			}
+		}
+	})
+	if !slices.Equal(heard, plain.Facts) {
+		t.Errorf("a screen reader hears the plain bar as %q, want its facts %q", heard, plain.Facts)
 	}
 	// A fact on the bar is a link that reports which fact it is.
 	var conflict *kvitui.Link

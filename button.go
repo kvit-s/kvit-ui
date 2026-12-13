@@ -107,7 +107,17 @@ func NewButton(ui *UI, label string) *Button {
 	b.tip = func() string {
 		if b.Command != nil {
 			b.sync()
-			return b.Command.tooltip(ui, plainWords(b.label()))
+			// A tooltip that only says again what the button draws, as a
+			// command's label does with no shortcut and no explanation,
+			// adds nothing, so there is none.
+			drawn := plainWords(b.label())
+			if b.Busy && b.BusyText != "" {
+				drawn = b.BusyText
+			}
+			if say := b.Command.tooltip(ui, plainWords(b.label())); say != drawn {
+				return say
+			}
+			return ""
 		}
 		return b.Explanation
 	}
