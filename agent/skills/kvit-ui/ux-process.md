@@ -506,13 +506,17 @@ Still open after round 1:
   (`wording.md` lists the ways), lists drawn text a screen reader is not
   told, names each control's component and symbol, says where the source
   sets each string, and puts first what changed since the screen before.
-  Kvit Works' check of it on round 1's seven screens is
-  `ux/word-table-check-2026-12-13.md` in Kvit Works. It does not yet name the kind of text as
+  Kvit Works' checks of it on round 1's seven screens are
+  `ux/word-table-check-2026-12-13.md` and
+  `ux/word-table-recheck-2026-12-13.md` in Kvit Works. It does not yet name the kind of text as
   `wording.md` does (status line, error, empty state, figure), it lists the
   words of a menu or popover only while the replay has it open, a hover
   card an app draws itself is read only when the panel says its words with
-  a `TooltipWords` method, and in a dense table its number tags still
-  cover some text.
+  a `TooltipWords` method, and a word of the test data that an app's
+  literal spells the same way gets a wrong "Set at" place unless the replay
+  names it with `Session.TestData`. The
+  number tags keep off the words where there is room within 48 pixels;
+  where there is none, a tag still covers the fewest letters it can.
 - **Checks proposed:** raw Markdown markers, API errors or JSON in visible
   text; an internal name from `UX.md` in a label or hover; two controls with
   the same symbol and different commands; a pane's title mark disagreeing

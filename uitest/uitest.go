@@ -73,6 +73,8 @@ type Session struct {
 	// compared with.
 	lastWords     []Word
 	lastWordsName string
+	// testData are the words of the test's own data (TestData), plain.
+	testData map[string]bool
 }
 
 // Open starts a headless screen with a Kvit window showing what build

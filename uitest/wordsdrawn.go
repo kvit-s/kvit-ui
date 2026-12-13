@@ -25,7 +25,11 @@ const (
 	// in other words, as "+4 −0" for "4 lines added, 0 removed".
 	ShownOtherWords = "drawn in other words"
 	ShownReader     = "screen reader only"
-	ShownNotToldTo  = "drawn, not told to a screen reader"
+	// ShownPartlyDrawn is told to a screen reader, with some of its parts
+	// between commas drawn and some not, as a section heading's
+	// description "Expanded, 4" is, whose count is drawn.
+	ShownPartlyDrawn = "partly drawn"
+	ShownNotToldTo   = "drawn, not told to a screen reader"
 	// ShownTitleBar is a window's title, which the system draws in the
 	// window's title bar, outside what a test's picture holds.
 	ShownTitleBar = "title bar"

@@ -13,6 +13,7 @@ import (
 	"github.com/kvit-s/kvit-ui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/role"
 )
 
@@ -250,5 +251,186 @@ func TestWordsTableListsAWordThatMovedInShort(t *testing.T) {
 	}
 	if !strings.Contains(rest, `| Stop | drawn | was Group "The agent's turn, running", now Group "Agent, turn 2" |`) {
 		t.Errorf("the button that moved is not listed in short with where it moved:\n%s", table)
+	}
+}
+
+// wordsOf are the words with a text, in order.
+func wordsOf(words []uitest.Word, text string) []uitest.Word {
+	var out []uitest.Word
+	for _, w := range words {
+		if w.Text == text {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// A tooltip is listed under every control that shows it, even when another
+// shows the same words, and under a thing a screen reader is told nothing
+// about, such as a state's dot beside a row.
+func TestWordsListAHoverUnderEachControlThatShowsIt(t *testing.T) {
+	const question = "Which branch should the fix go on?"
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		badge := kvitui.NewLabel(ui, "1 waits for you")
+		kvitui.AddTooltip(ui, badge, func() string { return question })
+		row := kvitui.NewLabel(ui, "Question keys waits for you")
+		kvitui.AddTooltip(ui, row, func() string { return question })
+		dot := kvitui.NewLabel(ui, "•")
+		dot.Ignored = true
+		kvitui.AddTooltip(ui, dot, func() string { return question })
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(badge), kvitui.Left(row), kvitui.Left(dot))
+	})
+	got := wordsOf(s.Words(), question)
+	if len(got) != 3 {
+		t.Fatalf("the question shown on hover by three things is listed %d times: %+v", len(got), got)
+	}
+	for _, w := range got {
+		if w.Shown != uitest.ShownOnHover {
+			t.Errorf("the question is listed as %q", w.Shown)
+		}
+	}
+}
+
+// One thing is one row: a symbol button's name and the tooltip that starts
+// with it, an editor and its one paragraph saying the same words; and a
+// disabled button's tooltip, its label over the reason, is not listed as
+// repeating the label.
+func TestWordsJoinWhatSaysTheSameThing(t *testing.T) {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		settings := kvitui.NewIconButton(ui, "settings", "Settings")
+		settings.Command = &kvitui.Command{Name: "Settings", Symbol: "settings",
+			Shortcut: kvitui.Keys(unison.KeyComma, kvitui.ModPrimary), Run: func() {}}
+		commit := kvitui.NewCommandButton(ui, &kvitui.Command{Name: "Commit", Asks: true, Explanation: "Nothing to commit",
+			Enabled: func() bool { return false }, Run: func() {}})
+		paragraph := unison.NewPanel()
+		paragraph.Accessibility.Role = role.TextArea
+		paragraph.Accessibility.Callback = func(n *accessibility.Node) { n.Placeholder = "Reply…" }
+		paragraph.SetSizer(func(geom.Size) (geom.Size, geom.Size, geom.Size) {
+			sz := geom.NewSize(120, 20)
+			return sz, sz, sz
+		})
+		editor := group(ui, role.Group, "Reply…", paragraph)
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(settings), kvitui.Left(commit), editor)
+	})
+	words := s.Words()
+	if got := wordsOf(words, "Settings"); len(got) != 0 {
+		t.Errorf("the symbol button's name is a row of its own beside its tooltip: %+v", got)
+	}
+	if got := wordsOf(words, "Settings (Ctrl+,)"); len(got) != 1 || got[0].Shown != uitest.ShownOnHover || got[0].Part != "" {
+		t.Errorf("the symbol button and its tooltip are not one row: %+v", got)
+	}
+	for _, w := range wordsOf(words, "Commit…") {
+		if w.Shown == uitest.ShownHoverRepeats {
+			t.Errorf("the disabled button's label over its reason is listed as repeating the label")
+		}
+	}
+	if got := wordsOf(words, "Nothing to commit"); len(got) != 1 || got[0].Shown != uitest.ShownOnHover {
+		t.Errorf("the disabled button's reason is listed as %+v", got)
+	}
+	if got := wordsOf(words, "Reply…"); len(got) != 1 || got[0].Kind != "Text Area" {
+		t.Errorf("the editor and its one paragraph are not one row: %+v", got)
+	}
+}
+
+// A section heading's description whose count is drawn is partly drawn,
+// and its action's button says what the app gave the heading to run.
+func TestWordsMarkAHeadingsCountAndFollowItsAction(t *testing.T) {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		h := kvitui.NewSectionHeading(ui, "Agents")
+		h.Collapsible = true
+		h.CountText = "2"
+		h.Action, h.ActionSymbol = "New agent", "plus"
+		h.OnAction = func() {}
+		return kvitui.Column(ui, kvitui.SizeSpace, h)
+	})
+	words := s.Words()
+	if got := wordsOf(words, "Expanded, 2"); len(got) != 1 || got[0].Shown != uitest.ShownPartlyDrawn {
+		t.Errorf("the heading's description with its drawn count is %+v", got)
+	}
+	got := wordsOf(words, "New agent")
+	if len(got) == 0 {
+		t.Fatalf("no word New agent among %+v", words)
+	}
+	if d := got[0].Does; !strings.Contains(d, "uitest/words_test.go:") || !strings.Contains(d, "the action given to kvit-ui's SectionHeading") {
+		t.Errorf("the heading's action does %q, not the function the test gave it", d)
+	}
+}
+
+// From one screen to the next, a word whose state, way of being shown or
+// text changed on the same thing is one changed row saying what it was, not
+// a new word and a gone one; a gone word that shares its text and kind with
+// another is told apart by where it was.
+func TestWordsTableSaysWhatChangedInAWord(t *testing.T) {
+	var pull *kvitui.Button
+	var branch *kvitui.Label
+	var options *unison.Panel
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		pull = kvitui.NewButton(ui, "Pull")
+		pull.OnClick = func() {}
+		branch = kvitui.NewLabel(ui, "main")
+		card := kvitui.NewButton(ui, "Review")
+		card.OnClick = func() {}
+		option := kvitui.NewButton(ui, "Review")
+		option.OnClick = func() {}
+		options = group(ui, role.Group, "Options", kvitui.Left(option))
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(pull), kvitui.Left(branch),
+			group(ui, role.Group, "Track", kvitui.Left(card)), options)
+	})
+	dir := t.TempDir()
+	s.WriteWords(dir, "before")
+	s.Do(func() {
+		pull.SetEnabled(false)
+		branch.Text = "Question keys"
+		options.RemoveFromParent()
+	})
+	s.Sync()
+	s.WriteWords(dir, "after")
+	table, err := os.ReadFile(filepath.Join(dir, "after.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, rest, _ := strings.Cut(string(table), "## As on before")
+	_, gone, _ := strings.Cut(rest, "## Gone since before")
+	for _, want := range []string{"| now disabled |", `| was "main" |`} {
+		if !strings.Contains(changed, want) {
+			t.Errorf("the changed words do not say %q:\n%s", want, table)
+		}
+	}
+	if strings.Contains(gone, `"Pull"`) || strings.Contains(gone, `"main"`) {
+		t.Errorf("a word that only changed is listed as gone:\n%s", gone)
+	}
+	if !strings.Contains(gone, `- "Review" (Button), in Group "Options"`) {
+		t.Errorf("the gone Review, whose text and kind the card's Review shares, does not say where it was:\n%s", gone)
+	}
+}
+
+// A word the test names as its own data gets no place, though the source
+// spells it the same way, while a word holding it among the source's own
+// words keeps its place: here a test's item named "Expanded", beside the
+// description "Expanded, 2" a section heading builds.
+func TestWordsGiveTheTestsDataNoPlace(t *testing.T) {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		h := kvitui.NewSectionHeading(ui, "Agents")
+		h.Collapsible, h.CountText = true, "2"
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewLabel(ui, "Expanded"), h)
+	})
+	placed := func(text string) string {
+		for _, w := range s.Words() {
+			if w.Text == text {
+				return w.SetAt
+			}
+		}
+		t.Fatalf("%q is not listed", text)
+		return ""
+	}
+	if placed("Expanded") == "" {
+		t.Fatal("the item is not placed at the source's literal before it is named as the test's data")
+	}
+	s.TestData("Expanded")
+	if got := placed("Expanded"); got != "" {
+		t.Errorf("the test's data is set at %q", got)
+	}
+	if got := placed("Expanded, 2"); !strings.HasPrefix(got, "sectionheading.go:") {
+		t.Errorf("the heading's description is set at %q", got)
 	}
 }

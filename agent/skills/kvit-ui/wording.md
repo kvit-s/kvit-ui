@@ -244,25 +244,47 @@ In a round of interface work (`ux-process.md`):
    is one of: drawn; cut short (drawn with an ellipsis); on hover; on
    hover, repeating what is drawn (a tooltip that adds nothing); drawn in
    other words (a screen reader hears "4 lines added, 0 removed" where
-   "+4 −0" is drawn); only told to a screen reader; or the title bar. Text
-   the window draws without telling a screen reader in any form is listed
-   after the rest, since it is a fault of its own. A node a screen reader
-   skips is left out, and a control and the label inside it are one row.
+   "+4 −0" is drawn); partly drawn (a heading's "Expanded, 1", whose count
+   is drawn and whose "Expanded" is only heard); only told to a screen
+   reader; or the title bar. Text the window draws without telling a
+   screen reader in any form is listed after the rest, since it is a fault
+   of its own. A node a screen reader skips is left out, and a control and
+   the label inside it are one row, as are a symbol button's name and the
+   tooltip that starts with it ("Settings (Ctrl+,)"), and an editor and
+   its one paragraph. Each control's own hover is listed under it, even
+   when another control shows the same words. A disabled button's tooltip,
+   its label above the reason, is not marked as repeating what is drawn.
    From the second screen of a task on, the table puts first the strings
-   that are new or changed since the screen before, lists in short the
-   ones as they were, with where a string moved when only its place
-   changed, and lists the ones that have gone.
+   that are new or changed since the screen before, with a column saying
+   what changed ("new", `was "Commit"`, "was selected"), lists in short
+   the ones as they were, with where a string moved when only its place
+   changed, and lists the ones that have gone, with where each was when
+   another string on either screen has the same words and kind.
    What a control does is its command, or the place in the source of its
-   handler. Where that handler is kvit-ui's own, the component calls the
-   function the app gave it, and the reviewer reads the app's code for it.
+   handler. Where that handler is kvit-ui's own and the app gave the
+   component an action, as a `SectionHeading`'s or an `EmptyState`'s, the
+   table names the app's function instead.
    Where the source sets a string is found from a literal holding it
-   whole, a format string, or a string built with `+` that holds most of
-   it, the places in the packages of the components around the string
-   first. A string of digits or under three characters gets no place, and
-   one that only matches a literal by chance, such as a word of the test
-   data, can still get a wrong one; an app names the files that never hold
-   a screen's words, such as a screenshot tool's script, in
-   `uitest.SourceWithoutWords`.
+   whole, a format string, or a string built from literals and values,
+   with `+` and `+=` over several statements, `strconv.Itoa` for a count.
+   A format string's fixed text must be a third of the string unless each
+   value it leaves is shown elsewhere on the screen, is a word of the same
+   folder or is under three characters. The places are ranked: the file of
+   the string's own component; then the files where the other words of its
+   node, of the node above it and of the nodes inside it are set, as a
+   heading's action is set beside its title; then the files that declare
+   the app's components around it and hold their handlers, nearest first;
+   then the folders the app names in `uitest.SourceBuildingWords`, such as
+   a view model's, that build words without being a component's; then the
+   rest of the components' folders, kvit-ui's, and the rest. Within one
+   file, the line nearest the other words of its node comes first. A place
+   outside all of those is marked "(a guess)". A string of digits gets no
+   place, nor does one under three characters unless an access-key label
+   holds it (`"&Go"`). The replay names the words of its own data, such as
+   an agent's question, its options and a branch's name, with
+   `Session.TestData`, so they get no place from a literal that spells them
+   the same way; an app names the files that never hold a screen's words,
+   such as a screenshot tool's script, in `uitest.SourceWithoutWords`.
 2. An agent that did not write the strings goes through the list screen by
    screen, with the pictures, against this file. For each string it marks
    keep, change (with the proposed words and the principle) or remove. It
