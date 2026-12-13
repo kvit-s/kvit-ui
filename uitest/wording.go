@@ -48,7 +48,7 @@ var (
 		"Link":           {"Explanation"},
 		"Chip":           {"Explanation"},
 		"StatusFact":     {"Explanation"},
-		"SectionHeading": {"ActionExplanation"},
+		"SectionHeading": {"ActionExplanation", "ActionUnavailableReason"},
 		"Notice":         {"ActionHint"},
 	}
 	// fieldWords are a field's words: its label, its placeholder and its

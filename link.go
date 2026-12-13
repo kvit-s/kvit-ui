@@ -2,6 +2,7 @@ package kvitui
 
 import (
 	"github.com/kvit-s/kvit-ui/icons"
+	"github.com/kvit-s/kvit-ui/palette"
 	"github.com/kvit-s/kvit-ui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
@@ -12,7 +13,10 @@ import (
 // Link is an inline destination or action, announced to screen readers as a
 // link, never as a button. Hover and keyboard focus both turn it the accent
 // colour and underline it; it grows no chevron, ground or border of its own.
-// Space, Return and Enter follow it, as in a browser.
+// Space, Return and Enter follow it, as in a browser. A link made disabled
+// with SetEnabled(false) is drawn in the disabled ink, takes no hover and
+// keeps the arrow pointer; its Explanation then says why it cannot be
+// followed.
 type Link struct {
 	control
 	// Text is what the link says.
@@ -45,7 +49,12 @@ func NewLink(ui *UI, s string) *Link {
 	l.noRing = true
 	l.SetSizer(l.sizes)
 	l.DrawCallback = l.draw
-	l.UpdateCursorCallback = func(geom.Point) *unison.Cursor { return unison.PointingCursor() }
+	l.UpdateCursorCallback = func(geom.Point) *unison.Cursor {
+		if !l.Enabled() {
+			return unison.ArrowCursor()
+		}
+		return unison.PointingCursor()
+	}
 	l.tip = func() string { return l.Explanation }
 	return l
 }
@@ -60,7 +69,20 @@ func (l *Link) follow() {
 	}
 }
 
-func (l *Link) active() bool { return l.hovered || l.KeyboardFocus() }
+func (l *Link) active() bool { return l.Enabled() && (l.hovered || l.KeyboardFocus()) }
+
+// ink is the colour of the words and the symbol: the link colour, the accent
+// while hovered or focused, and the disabled ink when it cannot be followed.
+func (l *Link) ink() palette.Color {
+	t := l.ui.Theme.Tokens()
+	switch {
+	case !l.Enabled():
+		return t.TextDisabled
+	case l.active():
+		return t.Accent
+	}
+	return t.Link
+}
 
 func (l *Link) symbolWidth() float32 {
 	m := l.ui.Interface
@@ -74,12 +96,7 @@ func (l *Link) symbolWidth() float32 {
 }
 
 func (l *Link) layout(width float32) *text.Layout {
-	t := l.ui.Theme.Tokens()
-	ink := t.Link
-	if l.active() {
-		ink = t.Accent
-	}
-	st := l.ui.Type(l.Role, text.Regular, ink)
+	st := l.ui.Type(l.Role, text.Regular, l.ink())
 	st.Underline = l.active()
 	return l.ui.Fonts.Layout([]text.Span{{Text: l.Text, Style: st}}, text.Options{MaxWidth: width, Elide: width > 0})
 }
@@ -97,19 +114,14 @@ func (l *Link) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 }
 
 func (l *Link) draw(gc *unison.Canvas, _ geom.Rect) {
-	t := l.ui.Theme.Tokens()
 	b := l.ContentRect(false)
 	x := float32(0)
 	if l.lead != nil {
 		x = l.symbolWidth()
 	} else if l.Symbol != "" {
-		ink := t.Link
-		if l.active() {
-			ink = t.Accent
-		}
 		if g, ok := icons.Glyph(l.Symbol); ok {
 			s := float32(l.ui.Interface.IconSizeSmall())
-			drawGlyph(gc, l.ui, g, s, ink, geom.NewRect(0, (b.Height-s)/2, s, s))
+			drawGlyph(gc, l.ui, g, s, l.ink(), geom.NewRect(0, (b.Height-s)/2, s, s))
 		}
 		x = l.symbolWidth()
 	}

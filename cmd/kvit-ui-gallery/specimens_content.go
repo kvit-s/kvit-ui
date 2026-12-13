@@ -184,6 +184,24 @@ func sectionHeadingExplanation(ui *kvitui.UI) unison.Paneler {
 	return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, agents, changes))
 }
 
+func sectionHeadingUnavailable(ui *kvitui.UI) unison.Paneler {
+	// An action that cannot be taken now stays where it is, drawn disabled,
+	// and ActionUnavailableReason says why. Hover the symbol for its words
+	// with the reason under them; hover the words for the reason alone, since
+	// a tooltip does not repeat what is already on screen. A screen reader
+	// hears the reason as the action's description. A press or a key on the
+	// action does nothing, and the heading still opens and closes.
+	terminal := kvitui.NewSectionHeading(ui, "Terminal")
+	terminal.Collapsible = true
+	terminal.Action, terminal.ActionSymbol = "Open terminal", "terminal"
+	terminal.ActionUnavailableReason = "A Push of Notes into main is running"
+	changes := kvitui.NewSectionHeading(ui, "Changes")
+	changes.CountText, changes.Collapsible = "0 · +0 −0", true
+	changes.Action = "Review all"
+	changes.ActionUnavailableReason = "Nothing has changed since main"
+	return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, terminal, changes))
+}
+
 func cardForms(ui *kvitui.UI) unison.Paneler {
 	interactive := kvitui.NewCard(ui, kvitui.NewLabel(ui, "Interactive"))
 	interactive.Interactive = true

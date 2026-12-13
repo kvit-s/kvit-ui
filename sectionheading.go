@@ -28,6 +28,9 @@ import (
 // that collapses joins the tab order and opens and closes on Return, Enter,
 // Space and a screen reader's press, answering a key only while it holds the
 // keyboard itself.
+//
+// An action that cannot be taken now stays where it is, drawn disabled, with
+// ActionUnavailableReason saying why; the heading still opens and closes.
 type SectionHeading struct {
 	control
 	// Text names the group.
@@ -59,6 +62,15 @@ type SectionHeading struct {
 	ActionSymbol string
 	// ActionExplanation says in a sentence what running the action does.
 	ActionExplanation string
+	// ActionUnavailableReason says why the action cannot be taken now; ""
+	// means it can. While it is set, the action is drawn disabled, and a
+	// press, a key or a screen reader's press on it does nothing. The reason
+	// takes the place of ActionExplanation: it is the line under the
+	// symbol's words in its tooltip, the whole tooltip of an action shown as
+	// words (a tooltip does not repeat words already on screen), and the
+	// description a screen reader hears. The heading itself still opens and
+	// closes.
+	ActionUnavailableReason string
 	// Strong draws the name bold and the rule above in the strong border
 	// colour.
 	Strong bool
@@ -74,6 +86,9 @@ type SectionHeading struct {
 	link   *Link
 	button *IconButton
 	lead   unison.Paneler // drawn after the chevron, before the name (SetLead)
+	// heldByAction is set while a press that began on an action that cannot
+	// be taken is held, so its drag and release do nothing to the heading.
+	heldByAction bool
 }
 
 // CountPart is one stretch of a SectionHeading's written count.
@@ -97,15 +112,33 @@ func NewSectionHeading(ui *UI, label string) *SectionHeading {
 		}
 		return keyDown(key, mods, repeat)
 	}
-	down := h.MouseDownCallback
+	// unison hands a press on a disabled panel to its parent, so a press on
+	// an action that cannot be taken arrives here. It is taken and does
+	// nothing, rather than opening or closing the group or passing on to
+	// what holds the heading.
+	down, drag, up := h.MouseDownCallback, h.MouseDragCallback, h.MouseUpCallback
 	h.MouseDownCallback = func(where geom.Point, button, clicks int, mods mod.Modifiers) bool {
+		if h.onUnavailableAction(where) {
+			h.heldByAction = true
+			return true
+		}
 		return h.Collapsible && down(where, button, clicks, mods)
+	}
+	h.MouseDragCallback = func(where geom.Point, button int, mods mod.Modifiers) bool {
+		return h.heldByAction || drag(where, button, mods)
+	}
+	h.MouseUpCallback = func(where geom.Point, button int, mods mod.Modifiers) bool {
+		if h.heldByAction {
+			h.heldByAction = false
+			return true
+		}
+		return up(where, button, mods)
 	}
 	// The ring is drawn inside the bar: a heading sits flush against the rows
 	// above and below, which would paint over a ring outside it.
 	h.noRing = true
 	act := func() {
-		if h.OnAction != nil {
+		if h.ActionUnavailableReason == "" && h.OnAction != nil {
 			h.OnAction()
 		}
 	}
@@ -118,7 +151,13 @@ func NewSectionHeading(ui *UI, label string) *SectionHeading {
 	h.AddChild(h.link)
 	h.AddChild(h.button)
 	h.SetLayout(syncing{Layout: headingLayout{h}, sync: h.sync})
-	h.DrawCallback = h.draw
+	h.DrawCallback = func(gc *unison.Canvas, dirty geom.Rect) {
+		// The action's state is read again here, before the action draws, so
+		// a reason set or cleared shows at the next redraw, without waiting
+		// for a layout.
+		h.syncAction()
+		h.draw(gc, dirty)
+	}
 	h.DrawOverCallback = func(gc *unison.Canvas, _ geom.Rect) {
 		if !h.KeyboardFocus() {
 			return
@@ -165,11 +204,38 @@ func (h *SectionHeading) sync() {
 	symbolic := h.Action != "" && h.ActionSymbol != ""
 	h.link.Hidden = h.Action == "" || symbolic
 	h.button.Hidden = !symbolic
-	h.link.Text, h.link.Explanation = h.Action, h.ActionExplanation
-	h.button.Label, h.button.Explanation = h.Action, h.ActionExplanation
+	h.link.Text, h.button.Label = h.Action, h.Action
 	if symbolic {
 		h.button.Symbol = h.ActionSymbol
 	}
+	h.syncAction()
+}
+
+// syncAction gives the action its explanation, or the reason it cannot be
+// taken, and enables or disables it to match.
+func (h *SectionHeading) syncAction() {
+	available := h.ActionUnavailableReason == ""
+	explanation := h.ActionExplanation
+	if !available {
+		explanation = h.ActionUnavailableReason
+	}
+	h.link.Explanation, h.button.Explanation = explanation, explanation
+	h.link.SetEnabled(available)
+	h.button.SetEnabled(available)
+}
+
+// onUnavailableAction reports whether a point in the heading is on its
+// action while the action cannot be taken.
+func (h *SectionHeading) onUnavailableAction(where geom.Point) bool {
+	if h.ActionUnavailableReason == "" {
+		return false
+	}
+	for _, p := range []*unison.Panel{h.link.AsPanel(), h.button.AsPanel()} {
+		if !p.Hidden && where.In(p.FrameRect()) {
+			return true
+		}
+	}
+	return false
 }
 
 // CountPhrase is the count at the right end: "1 account", "1,200 accounts",

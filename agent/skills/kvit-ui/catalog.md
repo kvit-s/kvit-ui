@@ -1060,7 +1060,7 @@ func historyBack(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSectionHeading
 
-A group heading: a filled bar with a disclosure chevron, the name, what the group holds, the count with the word for what was counted, and the one action that applies to every row under it. A count that is not a number goes in `CountText` and is drawn beside the name as written, or in `CountParts` where its parts have inks of their own, such as `AddedText` and `RemovedText` for the lines of a diff; `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip, with `ActionExplanation` saying in a sentence what running it does. A collapsible heading joins the tab order and opens on Return, Enter or Space; the hoisted action is a control of its own, so running it never also collapses the group. `SetLead` draws a picture of the group's own after the chevron and before the name: a press on it presses the heading, and a screen reader hears the name alone.
+A group heading: a filled bar with a disclosure chevron, the name, what the group holds, the count with the word for what was counted, and the one action that applies to every row under it. A count that is not a number goes in `CountText` and is drawn beside the name as written, or in `CountParts` where its parts have inks of their own, such as `AddedText` and `RemovedText` for the lines of a diff; `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip, with `ActionExplanation` saying in a sentence what running it does. An action that cannot be taken now stays in place, drawn disabled, with `ActionUnavailableReason` saying why on its tooltip and to a screen reader; a press on it does nothing, and the heading still opens and closes. A collapsible heading joins the tab order and opens on Return, Enter or Space; the hoisted action is a control of its own, so running it never also collapses the group. `SetLead` draws a picture of the group's own after the chevron and before the name: a press on it presses the heading, and a screen reader hears the name alone.
 
 ```go
 func NewSectionHeading(ui *UI, label string) *SectionHeading
@@ -1078,6 +1078,7 @@ func NewSectionHeading(ui *UI, label string) *SectionHeading
 | `Action` | `string` | Action is the hoisted action's words; "" for none. |
 | `ActionSymbol` | `string` | ActionSymbol draws the action as a symbol, keeping its words as the button's name and tooltip, for an action a symbol can carry. |
 | `ActionExplanation` | `string` | ActionExplanation says in a sentence what running the action does. |
+| `ActionUnavailableReason` | `string` | ActionUnavailableReason says why the action cannot be taken now; "" means it can. |
 | `Strong` | `bool` | Strong draws the name bold and the rule above in the strong border colour. |
 | `Collapsible` | `bool` | Collapsible lets the heading open and close its group. |
 | `Expanded` | `bool` | Expanded is whether the group is open. |
@@ -1211,6 +1212,28 @@ func sectionHeadingExplanation(ui *kvitui.UI) unison.Paneler {
     changes.Action = "Review all"
     changes.ActionExplanation = "Opens every changed file as one diff."
     return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, agents, changes))
+}
+```
+
+*An action that cannot be taken now, and why*
+
+```go
+func sectionHeadingUnavailable(ui *kvitui.UI) unison.Paneler {
+    // An action that cannot be taken now stays where it is, drawn disabled,
+    // and ActionUnavailableReason says why. Hover the symbol for its words
+    // with the reason under them; hover the words for the reason alone, since
+    // a tooltip does not repeat what is already on screen. A screen reader
+    // hears the reason as the action's description. A press or a key on the
+    // action does nothing, and the heading still opens and closes.
+    terminal := kvitui.NewSectionHeading(ui, "Terminal")
+    terminal.Collapsible = true
+    terminal.Action, terminal.ActionSymbol = "Open terminal", "terminal"
+    terminal.ActionUnavailableReason = "A Push of Notes into main is running"
+    changes := kvitui.NewSectionHeading(ui, "Changes")
+    changes.CountText, changes.Collapsible = "0 · +0 −0", true
+    changes.Action = "Review all"
+    changes.ActionUnavailableReason = "Nothing has changed since main"
+    return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, terminal, changes))
 }
 ```
 
