@@ -518,7 +518,7 @@ alone becomes obvious.
 
 `ux-process.md` beside this file is how to find out what is wrong with an
 app's existing screens and check that a fix is right. It has the app's user
-description (`UX.md`), the steps of a round of work, the 31 failures the
+description (`UX.md`), the steps of a round of work, the failures the
 owner has flagged in the Kvit apps, and the lessons earlier rounds taught.
 Use it whenever the owner asks for a screen or an app to be improved, or
 when reviewing a screen. A round ends with a log of what it learned, and the

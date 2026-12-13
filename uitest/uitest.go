@@ -68,6 +68,11 @@ type Session struct {
 	UI *kvitui.UI
 	// Window is the Kvit window whose body is what the test built.
 	Window *kvitui.Window
+	// lastWords and lastWordsName are the words WriteWords wrote last and
+	// the name it wrote them under, which the next screen's list is
+	// compared with.
+	lastWords     []Word
+	lastWordsName string
 }
 
 // Open starts a headless screen with a Kvit window showing what build
@@ -120,6 +125,19 @@ func Open(t testing.TB, opt Options, build func(ui *kvitui.UI) unison.Paneler) *
 	s.Screen.EnableAccessibility()
 	s.Screen.Sync()
 	return s
+}
+
+// Attach is a Session over a window an app made itself on a headless
+// screen, as an app's replay of a task does, so that the Session's checks
+// and Words read it. It neither opens nor stops anything: the app's test
+// owns the screen and the window.
+func Attach(t testing.TB, screen *unison.HeadlessScreen, ui *kvitui.UI, w *kvitui.Window) *Session {
+	t.Helper()
+	if screen == nil || ui == nil || w == nil {
+		t.Fatal("uitest: Attach needs the headless screen, the UI and the window")
+	}
+	screen.EnableAccessibility()
+	return &Session{t: t, Screen: screen, UI: ui, Window: w}
 }
 
 // Do runs f on the interface's thread and waits for it.

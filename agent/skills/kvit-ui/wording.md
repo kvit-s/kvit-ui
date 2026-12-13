@@ -6,7 +6,9 @@ agents choose these words badly in a consistent way. They describe what the
 program does, use the code's own names, invent phrases nobody says, and
 explain what needs no explanation. The owner has had to correct this more
 than anything else: 51 of the 223 critiques the owner made of the Kvit apps'
-screens between September and November 2026 were about words.
+screens between September and November 2026 were about words. In the first
+round of interface work (Kvit Works, December 2026), a reviewer marked 36 of
+a task's 137 strings to change or remove.
 
 `SKILL.md`'s section "Words, symbols, commands and shortcuts" gives the rules
 for the form of interface text, taken from Apple's and Microsoft's
@@ -28,6 +30,10 @@ three words and every one of them is read:
 - no cute or inflated phrasing;
 - consequences stated at their actual size.
 
+Words only a screen reader hears, such as the name of a symbol button or of
+a mark, are words too, and the same principles apply to them: in that first
+round, 13 of them were wrong ("Needs you" on marks where nothing waited).
+
 ## Principles
 
 **1. The user's words, never the code's.** A word from the code (surface,
@@ -46,7 +52,9 @@ for two actions.
 what to do, what happened, or what something is. It does not describe what
 the program does, in the third person, as a narrator would ("Counts each
 day's activity"). It also does not reassure ("Nothing is deleted"), explain
-how the system works inside, or say what will not happen.
+how the system works inside, say what will not happen, or tell how to work
+a control ("Shift+Enter starts a new line"). A status line does not repeat
+what the thing under it already shows.
 
 **4. The program's own work is worded as activity.** Steps the program
 carries out, shown as progress, read as what it is doing ("Saving",
@@ -72,9 +80,13 @@ things should land", "Good to do today") are replaced by the plain short
 word ("ETA", "To do").
 
 **8. Short figures.** Numbers are short, in the largest sensible unit
-("10 h", "4.18M tokens · 6.0 min", "18 h / 6 wk"), never raw ("646 min",
-"4176550 tokens"). Their explanation goes in a tooltip. A button has no
-count, date or name; those go beside it.
+("4.18M tokens"), never raw ("646 min", "4176550 tokens"). Every time and
+figure on an app's screens takes one form, which the app's `UX.md` sets:
+Kvit Works writes "6s · 2h · 3d · 1 Mar", with no space before the unit,
+while the Kvit Hub pairs below write "10 h" and "18 h / 6 wk". A time
+something happened is shown as its age ("3m"), with the clock time in a
+tooltip. Their explanation goes in a tooltip. A button has no count, date
+or name; those go beside it.
 
 **9. Errors name the cause and the way out.** An error names the cause that
 applies to this user, in the user's terms, and offers a button that fixes
@@ -88,7 +100,9 @@ reports a failure the app has not confirmed.
 "Written" is what an agent put on screen; "changed to" is the wording the
 app took after the owner's critique. Most of these changes the owner
 accepted outright; in a few the owner asked for more change to the same
-thing. Names of the owner's machines are written as `{pc}`.
+thing. Names of the owner's machines are written as `{pc}`, and of the
+owner's projects as `{project}`. Rows marked "(reader)" are words only a
+screen reader hears.
 
 ### Code words and generated phrases
 
@@ -110,6 +124,10 @@ thing. Names of the owner's machines are written as `{pc}`.
 | "Used Search: /home/…/views/ui" | "Searched for …" | one verb pattern for every step, and no raw path |
 | An agent named by the raw start of its first message, "[dictated: …" | a short summarised name | a raw marker on screen, and a name the user has to read |
 | "Untitled 3" | a short title from the item's content | a numbered placeholder tells items apart by nothing |
+| "Home and this track already include current main" | "Up to date with main" | "Home" is the code's name for main |
+| "Open urgent item in {project}", "1 need attention" (reader) | "Open what waits in {project}", "1 needs you" | "urgent item" and "attention" are invented words |
+| "Working" in one place and "Running" in another, for one state (reader) | "Running" | one word for one state |
+| "Conversation transcript" as the name of each message (reader) | "Message" | one name used for many things |
 
 ### Buttons and menu lines
 
@@ -120,6 +138,7 @@ thing. Names of the owner's machines are written as `{pc}`.
 | "Measure all 60", "Measure 2026-06-05" | "Measure all", with the count beside the step's name | no counts or dates on a button |
 | "Close these 42" | "Close", under "42 of 44 old decisions can be closed without you" | the bar says what was found; the button says what it does |
 | "Show more" that cannot be undone | "Show more", then "Show fewer" | what opens can be closed again |
+| A square "End turn" on a question card that closed the agent | a ✕ "Dismiss question" | drawn like the message box's Stop, it acted like the title bar's close |
 
 ### Text that describes the program
 
@@ -133,6 +152,11 @@ thing. Names of the owner's machines are written as `{pc}`.
 | Push steps "Save outstanding work", "Merge main into track", "Draft push subject" | "Saving", "Merging", "Drafting" | the program's work as activity, not as commands to the user |
 | A banner: "Some decisions may be missing from this list until it answers…" | removed; a notice shows only when the service is not answering | a notice the user can neither act on nor needs |
 | "Downloading the Nemotron model: 115 of 728 MB. You can keep using this dialog." | a progress bar | progress is a bar, and the reassurance goes |
+| Tooltip "Runs a one-off command in this track." | removed | narrates the program |
+| Tooltip "A shell in this track's folder." | removed | explains the obvious |
+| Tooltip "What it wrote so far stays." on Stop | removed | reassurance |
+| Tooltip "Shift+Enter starts a new line." on Send | removed | tells how to work the control |
+| Tooltip "Nothing to push; archives the track" on Archive | "Nothing to push" | the second half repeats the button |
 
 ### Status lines
 
@@ -142,6 +166,9 @@ thing. Names of the owner's machines are written as `{pc}`.
 | Closing question "An agent is still running" | "Catch up is still running" | the same |
 | "decided" on an answered decision | "accepted", "rejected" or "edited" | the specific outcome |
 | "Waiting for you" counting 4 where the sidebar said 2 | sub-headings "Decisions 2", "Follow-ups 3" | the same count everywhere |
+| "Waiting for your answer" above the question card | removed | the card under it says the same |
+| "working" or "Failed" at a pane's top left | removed | the marks already say it |
+| "Needs you" on marks where nothing waited (reader) | no name | said something waits when nothing did |
 
 ### Messages and errors
 
@@ -153,6 +180,7 @@ thing. Names of the owner's machines are written as `{pc}`.
 | "Main is in use: 1 conversation" | the conversation's name, with a Stop or End turn button | name what blocks, and offer what clears it |
 | "a start has words, a picture or a page" | "Nothing to start: write a message, or add a picture or a page." | written for a person: what is missing and what to do |
 | "18 are outdated, 24 are routine" | "42 of 44 old decisions can be closed without you" | says what the check found, in the user's terms |
+| "API Error: 529 {"type":"error","error":{"type":"overloaded_error",…}}", shown twice | "Anthropic's servers are overloaded.", once, with Retry | the cause in the user's terms, once, with the way on |
 
 ### Names and figures
 
@@ -166,6 +194,8 @@ thing. Names of the owner's machines are written as `{pc}`.
 | "Most worked: … of yours", "Good to do today", "more that can wait" | a reason line such as "7.7 h a week over the last 56 days"; headings "To do", "Show 24 more" | short ordinary words instead of phrases that explain the obvious |
 | "Your work today" | "Next up" | the heading said something the list did not hold |
 | Empty "Overdue" and "Due soon" sections with zero counts | hidden | an empty section says nothing |
+| "05:33" under a message | "3m", with "Sent 05:33" in a tooltip | an age, in the form every time on screen takes |
+| "\`Commit the change\` running" on a step line | "Commit the change · running" | raw Markdown in plain text |
 
 ### Faults with no accepted wording yet
 
@@ -208,13 +238,19 @@ In a round of interface work (`ux-process.md`):
 1. For each screen a task passes through, call `Session.WriteWords(dir,
    name)` in the task's replay. It writes `name.png`, the screen's picture
    with each thing that has words outlined and numbered, and `name.md`, a
-   table of every string by those numbers with its kind, where it sits, its
-   state and what it does (`Session.Words` gives the same list to a test).
+   table of every string by those numbers with how it is shown (drawn, cut
+   short, on hover, or only told to a screen reader), its kind, where it
+   sits, its state, what it does and where the source sets it
+   (`Session.Words` gives the same list to a test). Text the window draws
+   without telling a screen reader is listed after the rest, since it is a
+   fault of its own. From the second screen of a task on, the table puts
+   first the strings that are new or changed since the screen before, and
+   lists the ones that have gone.
    What a control does is its command, or the place in the source of its
    handler. Where that handler is kvit-ui's own, the component calls the
    function the app gave it, and the reviewer reads the app's code for it.
-   Text a screen reader is not told about is missing from the list, which
-   is a fault in itself; the reviewer finds it on the picture.
+   A string the source builds in pieces is found only when one format
+   string holds most of it.
 2. An agent that did not write the strings goes through the list screen by
    screen, with the pictures, against this file. For each string it marks
    keep, change (with the proposed words and the principle) or remove. It
@@ -222,6 +258,10 @@ In a round of interface work (`ux-process.md`):
 3. The owner sees only the strings marked change or remove, each on its
    screen's picture, as a short choice between the current and the proposed
    words.
+
+What the table does not yet give is listed under "Lessons from rounds" in
+`ux-process.md`; until then the reviewer reads it from the picture and the
+source.
 
 ## Adding pairs
 

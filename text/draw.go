@@ -1,6 +1,9 @@
 package text
 
 import (
+	"strings"
+	"sync/atomic"
+
 	gfont "github.com/go-text/typesetting/font"
 	cfont "github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/canvas/textblob"
@@ -40,11 +43,61 @@ func (f *Fonts) font(face *gfont.Face, size float32) *cfont.Font {
 	return cf
 }
 
+// DrawnLine is one line of text a Layout drew: its words, and where they are
+// in the canvas's device coordinates, cut to the part its clip lets show.
+type DrawnLine struct {
+	Words string
+	Where geom.Rect
+}
+
+// lineRecorder, when set, is told of every line of text a Layout draws.
+var lineRecorder atomic.Pointer[func(DrawnLine)]
+
+// RecordLines has every line of text a Layout draws from now on told to f,
+// until RecordLines(nil). A test uses it to learn which words a window draws
+// and where; drawing does not depend on it. A line wholly clipped away is
+// not told.
+func RecordLines(f func(DrawnLine)) {
+	if f == nil {
+		lineRecorder.Store(nil)
+		return
+	}
+	lineRecorder.Store(&f)
+}
+
+// recordLine tells the line recorder, when there is one, of a line drawn
+// with its top-left corner at (x, y).
+func (l *Layout) recordLine(gc *unison.Canvas, ln *line, x, y float32) {
+	rec := lineRecorder.Load()
+	if rec == nil || len(ln.runs) == 0 {
+		return
+	}
+	words := strings.TrimSpace(string(l.runes[ln.start:ln.end]))
+	if words == "" {
+		return
+	}
+	left, right := ln.runs[0].x, ln.runs[0].x+ln.runs[0].width
+	for _, r := range ln.runs[1:] {
+		left, right = min(left, r.x), max(right, r.x+r.width)
+	}
+	local := geom.NewRect(x+left, y+ln.top, right-left, ln.height).Intersect(gc.ClipBounds())
+	if local.Empty() {
+		return
+	}
+	m := gc.Matrix()
+	a := m.TransformPoint(local.Point)
+	b := m.TransformPoint(geom.NewPoint(local.X+local.Width, local.Y+local.Height))
+	(*rec)(DrawnLine{Words: words, Where: geom.NewRect(min(a.X, b.X), min(a.Y, b.Y), max(a.X, b.X)-min(a.X, b.X),
+		max(a.Y, b.Y)-min(a.Y, b.Y))})
+}
+
 // Draw draws the layout with its top-left corner at (x, y).
 func (l *Layout) Draw(gc *unison.Canvas, x, y float32) {
 	l.fonts.mu.Lock()
 	defer l.fonts.mu.Unlock()
-	for _, ln := range l.lines {
+	for i := range l.lines {
+		ln := &l.lines[i]
+		l.recordLine(gc, ln, x, y)
 		for _, r := range ln.runs {
 			if bg := l.styles[r.style].Background; bg.A > 0 {
 				rect := geom.NewRect(x+r.x, y+ln.top, r.width, ln.height)

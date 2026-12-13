@@ -46,7 +46,7 @@ The owner's own critiques point the same way. Between September and November
 2026 the owner criticised a screen 223 times in agent sessions. About half
 of those critiques (107) concern whole screens: what a screen shows first,
 how it is organised, what state it reports, and where the user goes next.
-Apart from the reviewer in step 4 below, nothing checks any of that before
+Apart from the reviewers in step 5 below, nothing checks any of that before
 the owner sees it. Of the
 agents' first fixes the owner judged, 37 of 97 (38%) needed another round.
 That 38% is the figure a round of this process is measured against.
@@ -80,18 +80,19 @@ reliable about its general shape and unreliable about its details.
 
 ## A round
 
-A round takes two or three of the top tasks in `UX.md`, or the screen the
-owner asked about, through the steps below.
+A round takes one to three of the top tasks in `UX.md`, as the owner
+chooses, or the screen the owner asked about, through the steps below.
 
 ```mermaid
 flowchart TD
   A["1. Read or write UX.md"] --> B["2. Choose the tasks"]
-  B --> C["3. Capture each task's screens and run the checks"]
-  C --> D["4. A fresh reviewer compares them with the failure list"]
-  D --> E["5. The owner confirms or rejects each finding"]
-  E --> F["6. Fix through kvit-ui's components"]
+  B --> C["3. Replay each task, capture its screens, run the checks"]
+  C --> H["4. Correct the test data, capture again"]
+  H --> D["5. Fresh reviewers: screens and words"]
+  D --> E["6. The owner picks the fixes"]
+  E --> F["7. Fix through kvit-ui's components"]
   F --> C
-  F --> G["7. Write the round's log"]
+  F --> G["8. Write the round's log"]
 ```
 
 **1. Read or write `UX.md`.** If the app has none, write it first, as above.
@@ -99,28 +100,49 @@ flowchart TD
 **2. Choose the tasks.** For each task, list the screens it passes through in
 order, including its empty, failed and still-running states.
 
-**3. Capture each task's screens and run the checks.** Drive the app
-headless through each task, the way the app's own tests do. At each step,
-save the picture (`Session.Capture`) and what a screen reader is told
-(`Session.Tree`), at the app's usual window size and at its smallest. On
-every screen a task passes through, run the checks below. A new problem a
+**3. Replay each task, capture its screens and run the checks.** Replay the
+task headless with the app's own test data and stand-in programs, pressing
+what the owner presses, in a window of the owner's usual size. Screens set
+up directly in a chosen state (an app's screenshot mode) do not serve: they
+are set up rather than reached, and they miss the states between, such as
+work running, failing, or just answered. A `Session` over the app's own
+window comes from `uitest.Attach`. At each step, save the picture
+(`Session.Capture`) and what a screen reader is told (`Session.Tree`), at
+the app's usual window size and at its smallest. Move the pointer off every
+control first, so no hover or tooltip is in the picture. On every screen a
+task passes through, run the checks below. A new problem a
 check finds is a finding like any other. A problem it already knows about
 stays on that check's list of known problems until it is fixed.
 
 | Check | What it catches |
 |---|---|
 | `Session.CheckLabels` | wording, dialogs, menus, tooltips, access keys, Tab order, and disabled buttons that do not say why (R19) |
-| `Session.CheckReach` | anything cut off at the window's smallest size where nothing scrolls it into view (R06) |
-| `Session.CheckResponds` | an action that changes nothing a screen reader is told about (R16) |
+| `Session.CheckReach` | anything cut off at the window's smallest size where nothing scrolls it into view (R06); in round 1 it also reported a tile drawn whole as cut off, so confirm each report on the picture |
+| `Session.CheckResponds` | an action that changes nothing a screen reader is told about (R16); it says that something changed, not where, so whether the result shows where the user looks is the reviewer's to judge |
 | `uitest.CheckApp` over `Collect`ed screens | one name, symbol and key per command across the app |
 | `uitest.CheckRules`, `uitest.CheckGeometry` | colour literals, numeric font sizes, unnamed sizes and forbidden wording in the source |
 
 At each step, also call `Session.WriteWords`, which writes the screen's
 picture with its words numbered and a table of the words with their
-context, for the word review in step 4.
+context, for the word review in step 5.
 
-**4. A fresh reviewer.** The review is done by an agent that did not build
-the screens, started with nothing but these inputs:
+The label checks read the app's own verbs from `uitest.Verbs` and its
+names from `uitest.ProperNouns`. Set them in a package every test of the app imports,
+since a list set in one test package's `init` is missing from the others,
+and the checks then report the app's verbs ("Commit…", "Answer") as words
+that are not verbs.
+
+**4. Correct the test data, and capture again.** Test data and stand-in
+programs often differ from real use in ways that change the screens. In
+round 1, the stand-in agent changed no files (so a different button stood
+where it normally is), asked its question within milliseconds (so a
+question was drawn as already read) and failed with an error unlike the
+real program's. The reviewer lists what may come from the test data rather
+than the app; correct the data and capture again before anything reaches
+the owner. Reading the app's source lets a reviewer tell the two apart.
+
+**5. Fresh reviewers.** The review is done by agents that did not build the
+screens, started with nothing but these inputs:
 
 - `UX.md`;
 - the failure list below;
@@ -140,23 +162,33 @@ It then picks the screens the owner should see, at most five. These are
 screens on the top tasks that changed, screens it is unsure about, and
 screens near earlier findings.
 
-The words get a review of their own. Every string the task's screens show
-is read against `wording.md` by an agent that did not write them, each
-string with its context: the screen's picture, where the string sits, what
-it does and the state it describes. `wording.md` says how.
+The words get a review of their own, by a second agent. Every string the
+task's screens show is read against `wording.md` by an agent that did not
+write them, each string with its context: the screen's picture, where the
+string sits, what it does and the state it describes. Words only a screen
+reader hears are words too: in round 1, 13 of them were wrong. `wording.md`
+says how. In round 1 each review took about 10 minutes and 230,000 to
+260,000 tokens.
 
-**5. The owner confirms.** Show the owner the picked screens with the
-findings marked on them. Ask about each finding as a short choice: confirm,
-reject, or unsure. Do not ask the owner to read a report to find them. A
-rejected finding is not fixed. Where the owner is unsure, build two versions
-of that spot and let the owner pick one.
+**6. The owner picks the fixes.** Merge the two reviews, drop what came
+from the test data, and show the owner the picked screens with the findings
+marked and numbered on them. The report before the questions keeps within
+the owner's limit of 500 words. Ask in a few multiple-choice questions, one
+per screen or group of findings, each option a finding worded as its fix;
+an option left unpicked is a rejected finding. Worded as fixes, the options
+let the owner answer with a design of their own instead, as happened in
+round 1. Do not ask the owner to read a report to find the findings. Where
+the owner is unsure, build two versions of that spot and let the owner pick
+one.
 
-**6. Fix through kvit-ui's components.** Fix a confirmed finding with the
+**7. Fix through kvit-ui's components.** Fix a picked finding with the
 components, never by drawing in the app. When a fix needs something kvit-ui
 does not have, ask kvit-ui for it. Show the owner each fixed screen beside
-its previous version.
+its previous version, and list beside the pictures the choices the builder
+made alone while fixing (what a new button sends, a word chosen for a
+state), so the owner judges them with the fixes.
 
-**7. Write the round's log.** Write it in the app as
+**8. Write the round's log.** Write it in the app as
 `ux/rounds/<date>-<subject>.md`. It records:
 
 - each finding, by failure number: whether the owner confirmed or rejected
@@ -178,10 +210,11 @@ pairs for `wording.md`, checks to add, and components to add or fix.
 
 ## Failures the owner has flagged
 
-These are the 31 failures the owner raised most often about the Kvit apps'
-screens between September and November 2026. Each is written as a rule a
-reviewer can hold a screen against. The number in brackets is how many of
-the owner's critiques fall under it. "Caught by" says what can find it
+R01 to R31 are the failures the owner raised most often about the Kvit
+apps' screens between September and November 2026, and later entries come
+from rounds. Each is written as a rule a reviewer can hold a screen
+against. The number in brackets is how many of the owner's critiques fall
+under it. "Caught by" says what can find it
 before the owner does:
 
 - a reviewer;
@@ -246,9 +279,11 @@ reviewer.
 
 **R09 Who said what (4).** In an agent's conversation, messages the app
 sends to the agent by itself are drawn as part of the agent's work, never as
-if the user wrote them. Everything the user said, including answers given
-through a question card, looks like the user's own messages. An agent's
-progress looks the same whichever agent produced it. *Caught by:* the
+if the user wrote them. Everything the user said is drawn in the user's own
+colour. An answer given through a question card is a band in the user's
+colour within the agent's turn, the form the owner accepted, rather than a
+separate message bubble. An agent's progress looks the same whichever agent
+produced it. *Caught by:* the
 component that draws the conversation.
 
 ### Words on screen
@@ -314,23 +349,30 @@ a reviewer for whether it is the right change in the right place.
 tile or a badge on a tab, follows the same rule as the marks on the items it
 summarises. It appears only for something that waits for the user and shows
 on hover what it stands for. Following it leads, step by step, to the exact
-view that needs the user. *Caught by:* a test in the app that the summary
-mark is computed from the item marks, and a replayed task that follows a
-mark to its item (not built yet).
+view that needs the user. Whether something counts as read is part of this
+entry: an item that arrives on the screen the user is looking at counts as
+read at once, and one that arrives elsewhere stays unread until seen. A
+pane's title mark agrees with the mark on the row of the same item.
+*Caught by:* a test in the app that the summary mark is computed from the
+item marks, and a replayed task that follows a mark to its item and
+compares a pane's title mark with its row's (not built yet).
 
 **R18 Alarms only when true (6).** Warning colours, error marks and warnings
 about losing work appear only when they are true. An outcome the user chose,
 such as closing or stopping, is never an error, and "nothing to do" is not a
 warning. A reading that is missing or out of date says so. A label beside a
-setting describes the current choice. *Caught by:* a reviewer.
+setting describes the current choice. A failure has one colour, the
+failure colour, wherever it is marked. (Read and unread marks are R17.)
+*Caught by:* a reviewer.
 
 **R19 Disabled controls explain themselves (4).** A disabled control says
 on screen, without hovering, why it is disabled. When the main action does
 not apply, the screen offers the action that does, for example Archive when
 there is nothing to push. A fresh install does not leave a feature greyed
 out. *Caught by:* `Session.CheckLabels` for kvit-ui's buttons, which must
-have an explanation when disabled (built); other disabled controls are not
-checked.
+have an explanation when disabled (built), though it accepts the reason in
+a tooltip, where this entry asks for it on screen; the reviewer checks the
+rest. Other disabled controls are not checked.
 
 ### Reaching the next step
 
@@ -383,6 +425,13 @@ pictures and keys. It grows up to a limit, then scrolls with the caret kept
 in view. *Caught by:* one editor component for free text, with tests for
 growth, scrolling and the caret.
 
+**R32 A card in the input's place can be put aside (1).** When a card,
+such as an agent's question, takes the place of the ordinary input, a ✕ on
+it dismisses it and brings the ordinary input back, and a button above the
+input brings the card back. There is never a second input that sends the
+same answer. Added from the owner's own design in round 1. *Caught by:* a
+reviewer.
+
 ### Drawing and likeness
 
 **R27 Rendered content (10).** Markdown is rendered everywhere it appears:
@@ -421,5 +470,50 @@ picture tests at several interface sizes.
 
 ## Lessons from rounds
 
-No round has used this file yet. Each round's lessons are added here, each
-tied to what happened in that round.
+Each round's lessons are added here, each tied to what happened in that
+round. The steps above already include them; this section keeps the
+evidence and what is still open.
+
+### Round 1: Kvit Works, answering an agent's question (2026-12-11)
+
+The owner chose one task, the most frequent in Kvit Works' `UX.md` (897
+answers in 28 days of recorded use). A replay with the app's stand-in agent
+captured six screens. One reviewer held them against the failure list (15
+findings), and another read all 137 strings against `wording.md` (36 marked
+change or remove). Merged, and without what came from the test data, 17
+findings went to the owner in four questions. The owner picked 16 and
+rejected 1, and accepted all 16 fixes at their first showing, so none of 16
+fixes was sent back, against 38% before. That figure rests on headless
+pictures over a stand-in agent: none of the fixes had been tried in the
+real app on the owner's PC when the round ended. The round's log is
+`ux/rounds/2026-12-11-answering-a-question.md` in Kvit Works.
+
+What the round changed in the steps above: a replay rather than screens set
+up in a state (step 3); correcting the test data before review (step 4);
+words only a screen reader hears reviewed too (step 5); findings asked as
+fixes, grouped by screen, within 500 words (step 6); the builder's own
+choices listed beside the fixed pictures (step 7). It added R32 and
+sharpened R09, R17, R18 and R19.
+
+Still open after round 1:
+
+- **Pictures of accepted fixes.** The before and after pictures of the
+  owner's past corrections sit in each app's `.kvit/` folder, which an
+  agent working in Kvit Works cannot open; they need a place every agent can
+  read. They helped even unseen: their descriptions kept the reviewer from
+  two false findings.
+- **The word table** (`Session.WriteWords`) now says how each string is
+  shown (drawn, cut short, on hover, or only told to a screen reader), lists
+  drawn text a screen reader is not told, names each control's component
+  and symbol, says where the source sets each string, and puts first what
+  changed since the screen before. It does not yet name the kind of text as
+  `wording.md` does (status line, error, empty state, figure), it lists the
+  words of a menu or popover only while the replay has it open, and in a
+  dense table its number tags still cover some text.
+- **Checks proposed:** raw Markdown markers, API errors or JSON in visible
+  text; an internal name from `UX.md` in a label or hover; two controls with
+  the same symbol and different commands; a pane's title mark disagreeing
+  with its row's mark; a failure shown with no enabled action beside it.
+- **A component proposed:** an age label that writes itself again each
+  minute in the app's form of time ("3m", "2h"), which Kvit Works now does
+  by hand under each message.
