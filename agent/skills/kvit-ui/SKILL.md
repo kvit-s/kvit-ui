@@ -468,6 +468,19 @@ always on screen is read once and then ignored. (WRD-22)
 - a permanent 50-word paragraph under one setting → one line, the rest in a
   Hint
 
+**31. Choose the voice by who acts.** In a message, status line, tooltip or
+explanation, make the doer the subject when the reader needs to know who
+acts: the reader ("Save the file first", not "The file must be saved
+first") or a named program. Use the passive when the doer is obvious,
+unknown or does not matter ("The file was moved or deleted"), and when the
+active would blame the reader (25). Never give a thing a person's verb
+(knows, wants, hears) or a figurative one (carries, drives) to avoid a
+passive: say what the thing does, name who acts, or use the passive.
+(WRD-28)
+
+- "Kvit leaves the rail", of a project taken out of the sidebar → "Kvit is
+  removed from the rail"
+
 **27. Settings apply at once.** An app's settings are written once, as
 `SettingsPane`s given to `NewSettingsWindow`: a page in the app's window on
 Windows and Linux (`Page`), a window of panes on macOS, and `Command` shows

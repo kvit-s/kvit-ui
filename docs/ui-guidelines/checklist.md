@@ -18,7 +18,7 @@ Report each failure as: item number, the control (its name from the list), what 
 8. **The label fits what the control does.** WRD-10, WRD-1. Fails: "Delete…" that moves to the trash, "Close agent" that opens a browser, "Add the rows shown" that selects all.
 9. **Tooltips say what the control does, briefly.** WRD-13, HLP-2 **[form]**. Fails: a tooltip that repeats a visible label, explains how to operate the control ("Click to…"), runs past one line on the macOS form, or ends with a full stop on the macOS form. On the Windows form the tooltip of a symbol-only control is its name, with the shortcut in parentheses.
 10. **No implementation words.** WRD-23. Fails: "popover", "modal", "pane", "list view", "text box", "agent session object" in visible text.
-11. **Plain, calm words.** WRD-14, WRD-15, WRD-28. Fails: "we" or "you" as the subject of a problem ("We couldn't…", "You entered…"), "Oops", exclamation marks, italics for emphasis, "invalid", "illegal", "fatal", "abort", "failed to", jargon without a definition.
+11. **Plain, calm words.** WRD-14, WRD-15, WRD-28. Fails: "we" or "you" as the subject of a problem ("We couldn't…", "You entered…"), "Oops", exclamation marks, italics for emphasis, "invalid", "illegal", "fatal", "abort", "failed to", jargon without a definition; a passive that hides what the reader must do ("The file must be saved first" for "Save the file first"); a thing given a person's or a figurative verb to avoid a passive ("Kvit leaves the rail" for "Kvit is removed from the rail").
 
 ## Symbols and text
 

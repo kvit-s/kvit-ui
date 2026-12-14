@@ -126,6 +126,10 @@ Where the current guidance and the Windows 7 guide disagree on behaviour, the cu
 
 The downloaded pages and their text conversions are kept outside the repository, in `~/.cache/kvit/ui-guidelines/`.
 
+### Other sources
+
+`extracted.jsonl` and the counts below hold only the three guideline sets above, read page by page. A rule that also rests on a passage from elsewhere, such as another company's writing style guide or one of the owner's own writing rules, names it in rules.md under **Other sources**, with a link and the point in our own words, and without a record or a quote. So far only WRD-28 has them: the Apple Style Guide, the Microsoft Writing Style Guide and Google's developer documentation style guide on when to use the passive voice, and the rule on voice the owner added to the writing rules of every agent on 2026-12-13.
+
 ### Licence of the text quoted from Microsoft
 
 The quotes in the Microsoft records of `extracted.jsonl` (`quote`) and the sentence quoted above from the Windows 7 guide are excerpts from Microsoft's documentation, © Microsoft Corporation and the contributors to its documentation repositories. Microsoft publishes that documentation under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0), as the LICENSE file of each repository states:
