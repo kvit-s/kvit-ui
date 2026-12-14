@@ -5,7 +5,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/kvit-s/kvit-ui/icons"
+	"github.com/kvit-s/kvit-ui/palette"
 	"github.com/kvit-s/kvit-ui/text"
+	"github.com/kvit-s/kvit-ui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/pathop"
@@ -41,9 +44,18 @@ type Progress struct {
 	OnHalt   func()
 	// Pausable draws Pause beside the bar, Resume while Paused, for work
 	// that cancelling would throw away (FDB-3); OnPause runs with the new
-	// state.
+	// state. While Paused the bar says so itself, with Pause or without: the
+	// fill turns the warning colour and stands still, and the pause symbol
+	// and "Paused" take the place of the time left (FDB-2).
 	Pausable, Paused bool
 	OnPause          func(paused bool)
+	// Problem says in a few words what stops the work going on, such as
+	// "Can't reach the bank"; "" while nothing does. The bar then shows it
+	// itself: the fill turns the danger colour and stands still where the
+	// work stopped, and the error symbol and these words take the place of
+	// the time left, ahead of a pause (FDB-2). The message saying how to fix
+	// it is the application's, in a Notice beside the bar (MSG-6).
+	Problem string
 
 	halt, pause *Button
 
@@ -55,6 +67,10 @@ type Progress struct {
 	started  time.Time
 	sliding  bool
 	band     time.Time // when the moving band started
+	framing  bool      // a redraw for the next frame is asked for and has not come
+	// labelRoom and holdRoom are the widths the label and the words of what
+	// stops the work had when the bar was last drawn, for cutShort.
+	labelRoom, holdRoom float32
 }
 
 // NewProgress returns a determinate bar at value of 1, labelled.
@@ -79,7 +95,50 @@ func NewProgress(ui *UI, label string, value float64) *Progress {
 	}
 	p.SetLayout(syncing{Layout: progressLayout{p}, sync: p.sync})
 	p.DrawCallback = p.draw
+	// Words cut short show whole in a tooltip while the pointer rests on the
+	// words or the bar, as a label's do; the buttons have their own.
+	p.UpdateTooltipCallback = func(where geom.Point, _ geom.Rect) geom.Rect {
+		r := p.wordsAndBar()
+		p.Tooltip = nil
+		if where.In(r) && p.TooltipWords() != "" {
+			hold, _ := p.held(ui.Theme.Tokens())
+			p.Tooltip = newTooltip(ui, p.Label, hold.words)
+		}
+		return p.RectToRoot(r)
+	}
 	return p
+}
+
+// wordsAndBar is where the words and the bar are drawn: the bar's whole
+// width but for its buttons.
+func (p *Progress) wordsAndBar() geom.Rect {
+	r := p.ContentRect(false)
+	r.Width = max(0, r.Width-p.buttonsWidth())
+	return r
+}
+
+// TooltipWords are what the bar's tooltip says now: the label, and the words
+// of what stops the work, when either is cut short; "" when neither is.
+func (p *Progress) TooltipWords() string {
+	hold, held := p.held(p.ui.Theme.Tokens())
+	if !p.cutShort(hold, held) {
+		return ""
+	}
+	return joinLines(p.Label, hold.words)
+}
+
+// cutShort says whether the label, or the words of what stops the work, were
+// cut short when the bar was last drawn.
+func (p *Progress) cutShort(hold progressHold, held bool) bool {
+	st := p.ui.Type(RoleSmall, text.Regular, p.ui.Theme.Tokens().TextSecondary)
+	wider := func(words string, room float32) bool {
+		if words == "" {
+			return false
+		}
+		w, _ := p.ui.Fonts.Layout([]text.Span{{Text: words, Style: st}}, text.Options{}).Size()
+		return w > room+1
+	}
+	return wider(p.Label, p.labelRoom) || held && wider(hold.words, p.holdRoom)
 }
 
 // sync shows the buttons the fields ask for.
@@ -98,6 +157,29 @@ func (p *Progress) sync() {
 	}
 	showOnly(p.AsPanel(), parts...)
 }
+
+// progressHold is what the bar shows while the work stands still: its words,
+// its symbol and its colour.
+type progressHold struct {
+	words, symbol string
+	tone          palette.Color
+}
+
+// held is what stops the work, a problem before a pause, and false while
+// nothing does.
+func (p *Progress) held(t tokens.Tokens) (progressHold, bool) {
+	switch {
+	case p.Problem != "":
+		return progressHold{p.Problem, "error", t.Danger}, true
+	case p.Paused:
+		return progressHold{"Paused", "pause", t.Warning}, true
+	}
+	return progressHold{}, false
+}
+
+// progressHoldShare is the most of the line of words that what stops the
+// work takes, so the label keeps room beside a long problem.
+const progressHoldShare = 0.6
 
 // buttonsWidth is the width the buttons take at the bar's end, with the gap
 // before them.
@@ -164,11 +246,22 @@ func (p *Progress) percent() string {
 func (p *Progress) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, t, m := p.ui, p.ui.Theme.Tokens(), p.ui.Interface
 	pt := painterFor(gc, ui)
-	r := p.ContentRect(false)
-	r.Width = max(0, r.Width-p.buttonsWidth())
+	r := p.wordsAndBar()
 	gap := float32(m.Space())
 	right := r.Right()
-	if left := p.remainingWords(); left != "" {
+	hold, held := p.held(t)
+	if held {
+		s, snug := float32(m.IconSizeSmall()), float32(m.SpaceSnug())
+		p.holdRoom = max(1, r.Width*progressHoldShare-s-snug)
+		l := ui.Fonts.Layout([]text.Span{{Text: hold.words, Style: ui.Type(RoleSmall, text.Regular, t.TextSecondary)}},
+			text.Options{MaxWidth: p.holdRoom, Elide: true})
+		w, lh := l.Size()
+		l.Draw(gc, right-w, r.Y)
+		if g, ok := icons.Glyph(hold.symbol); ok {
+			drawGlyph(gc, ui, g, s, hold.tone, geom.NewRect(right-w-snug-s, r.Y+(lh-s)/2, s, s))
+		}
+		right -= w + snug + s + gap
+	} else if left := p.remainingWords(); left != "" {
 		l := ui.Fonts.Layout([]text.Span{{Text: left, Style: ui.Type(RoleSmall, text.Regular, t.TextMuted)}}, text.Options{})
 		w, _ := l.Size()
 		l.Draw(gc, right-w, r.Y)
@@ -182,8 +275,9 @@ func (p *Progress) draw(gc *unison.Canvas, _ geom.Rect) {
 		l.Draw(gc, right-w, r.Y)
 		right -= w + gap
 	}
+	p.labelRoom = max(1, right-r.X)
 	l := ui.Fonts.Layout([]text.Span{{Text: p.Label, Style: ui.Type(RoleSmall, text.Regular, t.TextSecondary)}},
-		text.Options{MaxWidth: max(1, right-r.X), Elide: true})
+		text.Options{MaxWidth: p.labelRoom, Elide: true})
 	l.Draw(gc, r.X, r.Y)
 
 	h := float32(m.BarHeight())
@@ -193,13 +287,19 @@ func (p *Progress) draw(gc *unison.Canvas, _ geom.Rect) {
 	gc.Save()
 	gc.ClipRect(track, pathop.Intersect, false)
 	scale := ui.Theme.MotionScale()
+	ink := t.Accent
+	if held {
+		ink = hold.tone
+	}
 	if p.Determinate {
-		pt.round(geom.NewRect(track.X, track.Y, p.fill(track.Width, scale), h), radius, t.Accent)
-	} else if scale <= 0 {
+		pt.round(geom.NewRect(track.X, track.Y, p.fill(track.Width, scale), h), radius, ink)
+	} else if scale <= 0 || held {
 		// With motion stilled the band does not move: the whole track takes
 		// a muted fill, so the reader still sees that something is happening
-		// rather than an empty bar that looks stalled.
-		pt.roundTint(track, radius, t.Accent, 0.4)
+		// rather than an empty bar that looks stalled. Work that stands
+		// still takes the same fill in its own colour, and the band stops,
+		// since a bar moves only while work goes on.
+		pt.roundTint(track, radius, ink, 0.4)
 	} else {
 		if p.band.IsZero() {
 			p.band = time.Now()
@@ -249,24 +349,44 @@ func (p *Progress) fill(width float32, scale float64) float32 {
 }
 
 // nextFrame asks for the bar to be drawn again a frame from now. It is asked
-// only from a draw, so a bar that is not drawn, being hidden or out of its
-// window, stops asking.
+// only from a draw and only while no request is waiting, so a bar has at most
+// one at a time: were each draw to ask, every other redraw of the window, a
+// key typed elsewhere, would start a further run of frames that never ends.
+// A bar that is not drawn, being hidden, removed or out of its window's view,
+// stops asking once its last request comes.
 func (p *Progress) nextFrame() {
-	unison.InvokeTaskAfter(p.MarkForRedraw, 16*time.Millisecond)
+	if p.framing {
+		return
+	}
+	p.framing = true
+	redrawAfter(func() {
+		p.framing = false
+		if p.Window() != nil && !p.Hidden {
+			p.MarkForRedraw()
+		}
+	}, 16*time.Millisecond)
 }
 
 // ProvideAccessibility reads the bar as its label and how far it is, or that
-// it is under way.
+// it is under way, and what stops it.
 func (p *Progress) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n := b.Node()
 	if n.Role == role.Auto {
 		n.Role = role.ProgressBar
 	}
 	n.Name = p.Label
+	hold, held := p.held(p.ui.Theme.Tokens())
 	if p.Determinate {
 		n.Description = joinWords(strconv.Itoa(int(math.Round(p.fraction()*100)))+" percent", p.remainingWords())
+		if held {
+			n.Description = strconv.Itoa(int(math.Round(p.fraction()*100))) + " percent, " + hold.words
+		}
 		n.HasNumber = true
 		n.Number, n.Min, n.Max = p.fraction()*100, 0, 100
+		return
+	}
+	if held {
+		n.Description = hold.words
 		return
 	}
 	n.Description = "in progress"

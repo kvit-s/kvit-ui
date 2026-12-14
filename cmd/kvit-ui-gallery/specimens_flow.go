@@ -126,6 +126,37 @@ func progressForms(ui *kvitui.UI) unison.Paneler {
 		kvitui.FullWidth(kvitui.NewProgress(ui, "Importing statement", 0.47)), kvitui.FullWidth(reconciling)))
 }
 
+func progressStopped(ui *kvitui.UI) unison.Paneler {
+	// Work the reader paused and work a problem holds up each show it on the
+	// bar itself, by colour, symbol and words. The message saying how to fix
+	// the problem is the app's, in a notice beside the bar.
+	paused := kvitui.NewProgress(ui, "Importing statement", 0.47)
+	paused.Pausable, paused.Paused = true, true
+	blocked := kvitui.NewProgress(ui, "Syncing accounts", 0.62)
+	blocked.Problem = "Can't reach the bank"
+	return kvitui.Width(ui, kvitui.Px(480), kvitui.Column(ui, kvitui.SizeSpaceLoose, kvitui.FullWidth(paused), kvitui.FullWidth(blocked)))
+}
+
+func progressRingBesideWords(ui *kvitui.UI) unison.Paneler {
+	// The ring stands in front of the line saying what is under way, and a
+	// screen reader is told the same words.
+	words := "Reading the May statement…"
+	return kvitui.Row(ui, kvitui.SizeSpaceSnug, kvitui.NewProgressRing(ui, words), kvitui.NewLabel(ui, words))
+}
+
+func progressRingInPlace(ui *kvitui.UI) unison.Paneler {
+	// Work that holds up a whole pane shows a larger ring in the middle of
+	// where its result will appear, over the words of what it waits for.
+	words := "Fetching the accounts from the bank…"
+	ring := kvitui.NewProgressRing(ui, words)
+	ring.Diameter = kvitui.Px(32)
+	waiting := kvitui.Column(ui, kvitui.SizeSpace, kvitui.Centred(ring), kvitui.Centred(kvitui.NewLabel(ui, words)))
+	pane := kvitui.NewPanel(ui)
+	pane.SetLayout(&unison.FlexLayout{Columns: 1})
+	pane.AddChild(kvitui.Centred(waiting))
+	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(160), pane))
+}
+
 func sliderWithValue(ui *kvitui.UI) unison.Paneler {
 	opacity := kvitui.NewSlider(ui, "Opacity", 0.6)
 	opacity.Unit = "%"

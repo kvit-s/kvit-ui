@@ -688,7 +688,7 @@ func newTableHeader(t *Table) *tableHeader {
 		if h.edgeAt(where) >= 0 || h.resizing >= 0 {
 			return unison.ResizeHorizontalCursor()
 		}
-		return unison.ArrowCursor()
+		return t.ui.arrow(h)
 	}
 	h.FrameChangeCallback = func() {
 		if w := h.Window(); w != nil {

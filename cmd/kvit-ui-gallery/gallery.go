@@ -34,7 +34,7 @@ var groups = []group{
 	{"Commands", []string{"KvitCommand", "KvitMenuBar", "KvitToolbar", "KvitMenuButton", "KvitSplitButton", "KvitChoiceButton", "KvitUndoStack"}},
 	{"Feedback", []string{"KvitTooltip", "KvitPopover", "KvitHint", "KvitHoverCard", "KvitToast", "KvitNotice", "KvitDialog", "KvitTip", "KvitHelpLink", "KvitFloatingView"}},
 	{"Data", []string{"KvitBar", "KvitStackedBar", "KvitSpark", "KvitNetFlow", "KvitTrend", "KvitDistribution", "KvitGauge", "KvitDelta", "KvitStatTile", "KvitFigureBlock", "KvitCell", "KvitTable"}},
-	{"Flow", []string{"KvitScrollBar", "KvitMenu", "KvitMenuItem", "KvitTree", "KvitSwitch", "KvitRadioGroup", "KvitProgress", "KvitSlider", "KvitSplitView", "KvitSegmented", "KvitTypeAhead", "KvitConfirmInPlace", "KvitTimeline", "KvitNumberField", "KvitMoneyField", "KvitDualList", "KvitSpotlight"}},
+	{"Flow", []string{"KvitScrollBar", "KvitMenu", "KvitMenuItem", "KvitTree", "KvitSwitch", "KvitRadioGroup", "KvitProgress", "KvitProgressRing", "KvitSlider", "KvitSplitView", "KvitSegmented", "KvitTypeAhead", "KvitConfirmInPlace", "KvitTimeline", "KvitNumberField", "KvitMoneyField", "KvitDualList", "KvitSpotlight"}},
 }
 
 // pageNames lists the pages that exist: the foundations, then every

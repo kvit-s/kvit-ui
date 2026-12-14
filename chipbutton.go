@@ -64,7 +64,7 @@ func NewChipButton(ui *UI, words string) *ChipButton {
 	c.DrawCallback = c.draw
 	c.UpdateCursorCallback = func(geom.Point) *unison.Cursor {
 		if c.UnavailableReason != "" {
-			return unison.ArrowCursor()
+			return ui.arrow(c)
 		}
 		return unison.PointingCursor()
 	}

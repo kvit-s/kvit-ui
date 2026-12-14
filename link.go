@@ -51,7 +51,7 @@ func NewLink(ui *UI, s string) *Link {
 	l.DrawCallback = l.draw
 	l.UpdateCursorCallback = func(geom.Point) *unison.Cursor {
 		if !l.Enabled() {
-			return unison.ArrowCursor()
+			return ui.arrow(l)
 		}
 		return unison.PointingCursor()
 	}

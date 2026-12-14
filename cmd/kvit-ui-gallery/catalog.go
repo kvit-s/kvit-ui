@@ -186,10 +186,11 @@ var catalog = []entry{
 	{
 		name:    "KvitWindow",
 		group:   "Structure",
-		summary: "The application shell: header, optional sidebar, body and status bar, with the sidebar collapsing to its rail below the laptop breakpoint and opening over the body while the pointer rests on it. Not shown here because it is a window; see the code sample.",
+		summary: "The application shell: header, optional sidebar, body and status bar, with the sidebar collapsing to its rail below the laptop breakpoint and opening over the body while the pointer rests on it. `Busy` shows the busy pointer, the arrow with a small ring, over the window while short work that nothing else shows goes on, on Windows and Linux and not while a KvitProgress or KvitProgressRing is in the window (FDB-2). Not shown here because it is a window; see the code sample.",
 		specimens: []specimen{
 			{caption: "The whole shell", build: windowShell, sourceOnly: true},
 			{caption: "A document's title, its unsaved mark, and where it was left", build: windowDocument, sourceOnly: true},
+			{caption: "The busy pointer while short work goes on", build: windowBusy, sourceOnly: true},
 		},
 	},
 	{
@@ -804,10 +805,20 @@ var catalog = []entry{
 	{
 		name:    "KvitProgress",
 		group:   "Flow",
-		summary: "How far through something the application is. An unknown total is a moving band rather than a bar creeping toward the end, and it carries a label saying how far through what.",
+		summary: "How far through something the application is. An unknown total is a moving band rather than a bar creeping toward the end, and it carries a label saying how far through what. Work that stands still shows it on the bar itself, by more than colour (FDB-2): while `Paused` the fill turns the warning colour, and with a `Problem` the danger colour, the fill and any band stop, and the pause or error symbol and the words take the place of the time left. The message saying how to fix a problem is the application's, in a KvitNotice beside the bar. When the label or the problem is cut short, both show whole in a tooltip while the pointer rests on the words or the bar.",
 		specimens: []specimen{
 			{caption: "Determinate and indeterminate", build: progressForms},
 			{caption: "With Stop, Pause and the time left", build: progressHalt},
+			{caption: "Paused, and held up by a problem", build: progressStopped},
+		},
+	},
+	{
+		name:    "KvitProgressRing",
+		group:   "Flow",
+		summary: "Work of unknown length that holds up the window, or a large part of it, shown where its result will appear (FDB-2): a faint circle in the accent with a quarter of it at full strength going round. A component of its own rather than a form of KvitProgress, since it draws no words and has no buttons; the words saying what is under way are the caller's, beside the ring or under it, and `Name` tells them to a screen reader, which hears a busy progress bar. `Diameter` is 14 design pixels unless set, to sit beside a line of body or small text. The quarter moves a twelfth of a turn every 100 ms, read from the clock so every ring turns together, and asks for one redraw at a time, so a hidden or removed ring stops asking. With motion reduced it stands still at the top right, which is how the gallery's screenshots, taken with motion reduced, draw it.",
+		specimens: []specimen{
+			{caption: "Beside the words of what is under way", build: progressRingBesideWords},
+			{caption: "Larger, where a pane's result will appear", build: progressRingInPlace},
 		},
 	},
 	{

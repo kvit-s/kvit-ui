@@ -83,7 +83,7 @@ func newTableBody(t *Table) *tableBody {
 		if row, _ := b.cellAt(where); row >= 0 {
 			return unison.PointingCursor()
 		}
-		return unison.ArrowCursor()
+		return t.ui.arrow(b)
 	}
 	b.FrameChangeCallback = func() {
 		if w := b.Window(); w != nil {

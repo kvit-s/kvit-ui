@@ -220,6 +220,20 @@ func labelSelectable(ui *kvitui.UI) unison.Paneler {
 	return iban
 }
 
+func windowBusy(ui *kvitui.UI) unison.Paneler {
+	// Source only, as every window is. Short work that nothing else shows,
+	// one to five seconds, turns the arrow into the busy arrow until it
+	// ends; longer work shows a Progress instead. Here two seconds stand in
+	// for the work.
+	window, err := kvitui.NewWindow(ui, "")
+	if err != nil {
+		return nil
+	}
+	done := window.Busy()
+	unison.InvokeTaskAfter(done, 2*time.Second)
+	return nil
+}
+
 func windowDocument(ui *kvitui.UI) unison.Paneler {
 	// Source only, as every window is. The title is the document and the
 	// app on Windows and Linux, with an asterisk while there are unsaved

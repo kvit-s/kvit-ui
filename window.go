@@ -65,6 +65,7 @@ type Window struct {
 	popups                        []*Popup        // shown above everything, the last on top
 	scrim                         *scrim          // behind the topmost modal popup
 	spillHosts                    []*unison.Panel // the panels drawing what their components draw past their boxes
+	busy                          int             // the calls of Busy not yet ended
 }
 
 // NewWindow returns a shell window, the design width wide and 960 design
@@ -109,6 +110,9 @@ func newWindow(ui *UI, title string, options ...unison.WindowOption) (*Window, e
 		}
 	}
 	content.SetLayout(windowLayout{w})
+	// Where no panel under the pointer sets one, the pointer is the arrow,
+	// or the busy arrow while Busy holds the window.
+	content.UpdateCursorCallback = func(geom.Point) *unison.Cursor { return w.busyPointer() }
 	uw.MinMaxContentSizeCallback = func() (minimum, maximum geom.Size) {
 		m := ui.Interface
 		return geom.NewSize(float32(m.WidthFloor()), float32(m.HeightFloor())),

@@ -1,6 +1,10 @@
 package kvitui
 
-import "time"
+import (
+	"time"
+
+	"github.com/richardwilkes/unison"
+)
 
 // SetCaretRestAfter shortens, for a test, how long a field's caret blinks
 // with the field left alone, and returns what puts it back. A test registers
@@ -20,3 +24,25 @@ func SetCaretRestAfter(d time.Duration) (restore func()) {
 func NativeMenuLines(u *UI, std StdMenu, title string) []MenuItem {
 	return u.nativeLines(barKey{std: std, title: title})
 }
+
+// SetRingClock makes progress rings read the time from now, and returns what
+// puts the clock back. A test registers the return with t.Cleanup before it
+// starts a headless screen, so it runs once the screen has stopped.
+func SetRingClock(now func() time.Time) (restore func()) {
+	saved := ringNow
+	ringNow = now
+	return func() { ringNow = saved }
+}
+
+// SetRedrawScheduler makes progress rings and progress bars ask to be drawn
+// again through after rather than through unison's timer, so a test sees
+// each request and runs its task when it chooses; it returns what puts
+// unison's timer back.
+func SetRedrawScheduler(after func(task func(), wait time.Duration)) (restore func()) {
+	saved := redrawAfter
+	redrawAfter = after
+	return func() { redrawAfter = saved }
+}
+
+// BusyPointer is the pointer Window.Busy shows.
+func BusyPointer() *unison.Cursor { return busyArrow() }
