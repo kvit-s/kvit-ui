@@ -437,12 +437,13 @@ var catalog = []entry{
 		name:    "KvitSelect",
 		looks:   true,
 		group:   "Controls",
-		summary: "A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields.",
+		summary: "A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add agent… at the end of a list of agents, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.",
 		specimens: []specimen{
 			{caption: "A currency picker", build: selectCurrency},
 			{caption: "Compact, a filter stating its value", build: selectCompact},
 			{caption: "Plain, a value repeated down a list", build: selectPlainRows},
 			{caption: "Options with a picture or a symbol on their lines in the list", build: selectPictures},
+			{caption: "A command after the options, for an option that is not there", build: selectCommand},
 		},
 	},
 	{

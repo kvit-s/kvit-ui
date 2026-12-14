@@ -11,6 +11,7 @@ import (
 	"github.com/kvit-s/kvit-ui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/enums/role"
 )
 
 // found reports whether a problem of a rule mentioning a word was found.
@@ -467,6 +468,52 @@ func TestADashPlaceholderStandsForAnUnsetValue(t *testing.T) {
 	if !found(problems, "WRD-19", "Name") {
 		t.Errorf("words ending in punctuation were not reported: %v", problems)
 	}
+}
+
+// A select's command lines are commands, whose words start with a verb
+// (WRD-1), closed or open, in either form, while its options stay exempt.
+func TestASelectsCommandsAreReadAsCommands(t *testing.T) {
+	var sel *kvitui.Select
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		sel = kvitui.NewSelect(ui, "Agent",
+			kvitui.Option{Value: "claude", Label: "Claude Code"},
+			kvitui.Option{Value: "copilot", Label: "Copilot"})
+		sel.Commands = []kvitui.MenuItem{
+			{Text: "Add agent", Asks: true, OnSelect: func() {}},
+			{Text: "Agent settings", OnSelect: func() {}},
+		}
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Width(ui, kvitui.Px(200), sel))
+	})
+	read := func(what string) {
+		t.Helper()
+		for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
+			s.SetForm(form)
+			var problems []uitest.Problem
+			s.Do(func() { problems = uitest.Labels(s.Window) })
+			reported := false
+			for _, p := range problems {
+				if p.Rule != "WRD-1" {
+					continue
+				}
+				// The macOS form writes the command's words in title case.
+				switch line := strings.ToLower(p.String()); {
+				case strings.Contains(line, `line "agent settings"`):
+					reported = true
+				case strings.Contains(line, "add agent"), strings.Contains(line, "claude code"), strings.Contains(line, "copilot"):
+					t.Errorf("%s on the %v form, a line was read wrongly: %s", what, form, p)
+				}
+			}
+			if !reported {
+				t.Errorf("%s on the %v form, the command without a verb was not reported: %v", what, form, problems)
+			}
+		}
+		s.SetForm(kvitui.FormWindows)
+	}
+	read("closed")
+	s.Do(func() { sel.Focus() })
+	s.Screen.KeyPress(unison.KeySpace, 0)
+	s.WaitFor("the select's list", func() bool { return len(s.Nodes(role.MenuItem)) == 4 })
+	read("open")
 }
 
 // A compact select's words are the value in force: no WRD-1 in either form,

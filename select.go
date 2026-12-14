@@ -20,7 +20,9 @@ import (
 // the chosen option ticked; Up and Down change the choice without opening it.
 // An option's Symbol or Picture is drawn before its words on its line in the
 // list, and never in the closed select, which in every form draws the chosen
-// option's words alone.
+// option's words alone. Commands are lines after the options, below a
+// separator, that run something rather than choose a value, such as "Add
+// agent…" at the end of a list of agents.
 //
 // Compact draws the same choice as a quiet button: the optional Symbol before
 // the chosen option's words, no field outline. It is the control for a filter
@@ -40,6 +42,19 @@ type Select struct {
 	Label string
 	// Options are the choices.
 	Options []Option
+	// Commands are lines drawn after the options, below a separator, that run
+	// something rather than choose a value, such as "Add agent…" at the end of
+	// a list of agents, for the reader whose option is not there. Choosing one
+	// runs its OnSelect, or its Command, and leaves Current alone, without
+	// calling OnChoose. Each is a plain menu line with its Symbol, Asks and
+	// Explanation, never a radio line or ticked, and its words are a
+	// command's, in title case on the macOS form. Up and Down on the closed
+	// select and typing an option's words pass over them; in the open list the
+	// arrow keys reach them as any line. A select with no options but a
+	// command still opens, to the commands alone. On the Windows form kvit-ui
+	// gives them no access key of its own choosing, as it gives the options
+	// none, so a letter typed in the open list runs nothing by accident.
+	Commands []MenuItem
 	// Current is the Value of the chosen option.
 	Current string
 	// Placeholder is what the select says while no option is chosen.
@@ -189,6 +204,7 @@ func (s *Select) open() {
 		items = append(items, MenuItem{Text: PlainMenuText(o.Label), Verbatim: true, Symbol: o.Symbol, Picture: o.Picture,
 			Radio: true, Checked: o.Value == s.Current, OnSelect: func() { s.Choose(o.Value) }})
 	}
+	items = append(items, s.commandLines()...)
 	if s.Plain && runtime.GOOS == "darwin" {
 		// The system's menu holds the program until it closes, so the ground
 		// that marks the row has to be drawn before it opens.
@@ -203,6 +219,22 @@ func (s *Select) open() {
 		}()
 	}
 	s.ui.ShowMenu(s, s.Label, items)
+}
+
+// commandLines are the Commands as the list shows them: after a separator,
+// which the menu drops when no option comes before it, as plain lines that
+// are never a choice and have no access key of kvit-ui's choosing.
+func (s *Select) commandLines() []MenuItem {
+	if len(s.Commands) == 0 {
+		return nil
+	}
+	lines := []MenuItem{{Separator: true}}
+	for _, c := range s.Commands {
+		c.Radio, c.Checked, c.Mixed = false, false, false
+		c.noAccessKey = true
+		lines = append(lines, c)
+	}
+	return lines
 }
 
 // menuOpen reports whether the select's list is open now.

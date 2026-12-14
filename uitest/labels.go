@@ -244,7 +244,12 @@ func (c *labelCheck) walk(p *unison.Panel, region *unison.Panel, inDialog bool) 
 		c.optionLabel("switch", v.Text)
 	case *kvitui.Select:
 		// A select's words are the value in force, read as a value and never
-		// as a command: no WRD-1, in any form.
+		// as a command: no WRD-1, in any form. The lines after its options
+		// that run something are commands, read as a menu's lines are, open
+		// or closed.
+		if len(v.Commands) > 0 {
+			c.menu("select "+quote(v.Label), c.ui.MenuLines(v.Commands, false), false, 0)
+		}
 	case *kvitui.Link:
 		c.link(v)
 	case *kvitui.HelpLink:

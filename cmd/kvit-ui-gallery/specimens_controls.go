@@ -312,6 +312,19 @@ func selectPictures(ui *kvitui.UI) unison.Paneler {
 		kvitui.Option{Value: "old-backups", Label: "old-backups", Symbol: "folder"})
 }
 
+func selectCommand(ui *kvitui.UI) unison.Paneler {
+	// A choice whose list may lack the option the reader wants: one line
+	// after the options, below a separator, runs a command rather than
+	// choosing, here opening the place agents are added. It leaves the
+	// chosen option as it was, and Up and Down on the closed select pass
+	// over it.
+	agent := kvitui.NewSelect(ui, "Agent",
+		kvitui.Option{Value: "claude", Label: "Claude Code"},
+		kvitui.Option{Value: "copilot", Label: "Copilot"})
+	agent.Commands = []kvitui.MenuItem{{Text: "Add agent", Asks: true, OnSelect: func() {}}}
+	return agent
+}
+
 func textAreaFitted(ui *kvitui.UI) unison.Paneler {
 	// Read-only text shown whole: the area is exactly as tall as its text at
 	// the width it is given, for a scrolling region around it to scroll.

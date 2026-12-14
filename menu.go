@@ -103,6 +103,11 @@ type MenuItem struct {
 	// closed again by Left or Escape. The line draws a chevron where a
 	// shortcut would go.
 	Items []MenuItem
+
+	// noAccessKey keeps the Windows form from giving the line an access key
+	// of kvit-ui's choosing, for a command line in a select's list, where a
+	// letter typed is meant for an option.
+	noAccessKey bool
 }
 
 // AccessText splits a menu line's words at the access key: "Open &folder…"
@@ -137,7 +142,7 @@ func menuAccessKeys(items []MenuItem) []MenuItem {
 		}
 	}
 	for i, it := range out {
-		if it.Separator || it.Verbatim || it.Text == "" {
+		if it.Separator || it.Verbatim || it.noAccessKey || it.Text == "" {
 			continue
 		}
 		plain, k, _ := AccessText(it.Text)
