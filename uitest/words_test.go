@@ -226,19 +226,34 @@ func TestWordsMarkHowEachStringIsShown(t *testing.T) {
 	}
 }
 
-// A word that only moves, as when the group around it is renamed, is listed
-// once in short with where it moved, rather than in full and again as gone.
-func TestWordsTableListsAWordThatMovedInShort(t *testing.T) {
+// A group renamed between two screens is one changed row saying its old
+// name, and the words inside it are as they were, not moved; so are the
+// words under a renamed heading. A word that did move into another group is
+// listed once in short with where it moved, rather than in full and again
+// as gone.
+func TestWordsTableTellsARenamedGroupFromAMove(t *testing.T) {
 	var running *unison.Panel
+	var keep *kvitui.Button
+	var heading *kvitui.SectionHeading
 	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
 		stop := kvitui.NewButton(ui, "Stop")
 		stop.OnClick = func() {}
+		keep = kvitui.NewButton(ui, "Keep")
+		keep.OnClick = func() {}
 		running = group(ui, role.Group, "The agent's turn, running", kvitui.Left(stop))
-		return running
+		heading = kvitui.NewSectionHeading(ui, "Agents")
+		return kvitui.Column(ui, kvitui.SizeSpace, running, group(ui, role.Group, "Earlier turns", kvitui.Left(keep)),
+			heading, kvitui.Left(kvitui.NewLabel(ui, "Two agents are running")))
 	})
 	dir := t.TempDir()
 	s.WriteWords(dir, "running")
-	s.Do(func() { running.Accessibility.Name = "Agent, turn 2" })
+	s.Do(func() {
+		running.Accessibility.Name = "Agent, turn 2"
+		keep.RemoveFromParent()
+		running.AddChild(keep)
+		running.MarkForLayoutRecursivelyUpward()
+		heading.Text = "Agents and helpers"
+	})
 	s.Sync()
 	s.WriteWords(dir, "renamed")
 	table, err := os.ReadFile(filepath.Join(dir, "renamed.md"))
@@ -246,11 +261,134 @@ func TestWordsTableListsAWordThatMovedInShort(t *testing.T) {
 		t.Fatal(err)
 	}
 	changed, rest, _ := strings.Cut(string(table), "## As on running")
-	if strings.Contains(changed, "| Stop |") || strings.Contains(string(table), `"Stop" (Button)`) {
-		t.Errorf("the button that only moved is listed in full or as gone:\n%s", table)
+	for _, want := range []string{
+		`| Agent, turn 2 | screen reader only | Group |  |  |  |  | was "The agent's turn, running" |`,
+		`| Agents and helpers |`,
+		`| was "Agents" |`,
+	} {
+		if !strings.Contains(changed, want) {
+			t.Errorf("the changed words do not say %q:\n%s", want, table)
+		}
 	}
-	if !strings.Contains(rest, `| Stop | drawn | was Group "The agent's turn, running", now Group "Agent, turn 2" |`) {
-		t.Errorf("the button that moved is not listed in short with where it moved:\n%s", table)
+	for _, unchanged := range []string{"| Stop |", "| Two agents are running |", "| Keep |"} {
+		if strings.Contains(changed, unchanged) {
+			t.Errorf("%s is listed as new or changed:\n%s", unchanged, table)
+		}
+	}
+	for _, want := range []string{
+		"| Stop | drawn |  |",
+		"| Two agents are running | drawn |  |",
+		`| Keep | drawn | was Group "Earlier turns", now Group "Agent, turn 2" |`,
+	} {
+		if !strings.Contains(rest, want) {
+			t.Errorf("the words as they were do not list %q:\n%s", want, table)
+		}
+	}
+	if strings.Contains(rest, "## Gone") {
+		t.Errorf("a word that stayed is listed as gone:\n%s", table)
+	}
+}
+
+// Rows of the words as they were that have the same words, shown the same
+// way, as one question shown on hover by three things, each say which thing
+// they belong to: its kind, its name where the row is its hover, and the
+// nearest named thing it sits in. In the full table, rows alike in every
+// column name the control whose hover each is.
+func TestWordsTableTellsAlikeRowsApart(t *testing.T) {
+	const question = "Which branch should the fix go on?"
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		dot := func() *kvitui.Label {
+			d := kvitui.NewLabel(ui, "•")
+			d.Ignored = true
+			kvitui.AddTooltip(ui, d, func() string { return question })
+			return d
+		}
+		badge := kvitui.NewLabel(ui, "1 waits for you")
+		kvitui.AddTooltip(ui, badge, func() string { return question })
+		return kvitui.Column(ui, kvitui.SizeSpace,
+			group(ui, role.Group, "atlas", kvitui.Left(dot()), kvitui.Left(badge)),
+			group(ui, role.Group, "Question keys", kvitui.Left(dot())))
+	})
+	dir := t.TempDir()
+	s.WriteWords(dir, "first")
+	first, err := os.ReadFile(filepath.Join(dir, "first.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// In the full table, the two hovers alike in every column are told
+	// apart by the name of the control whose hover each is.
+	for _, want := range []string{
+		"| " + question + ` | on hover | Label "1 waits for you" | Group "atlas" |`,
+		"| " + question + ` | on hover | Label | Group "atlas" |`,
+		"| " + question + ` | on hover | Label | Group "Question keys" |`,
+	} {
+		if !strings.Contains(string(first), want) {
+			t.Errorf("the first screen's table does not have %q:\n%s", want, first)
+		}
+	}
+	s.WriteWords(dir, "again")
+	table, err := os.ReadFile(filepath.Join(dir, "again.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(table), "## As on first")
+	for _, want := range []string{
+		"| # | Text | Shown | Which | Moved |",
+		"| " + question + ` | on hover | Label, in Group "atlas" |  |`,
+		"| " + question + ` | on hover | Label "1 waits for you", in Group "atlas" |  |`,
+		"| " + question + ` | on hover | Label, in Group "Question keys" |  |`,
+	} {
+		if !strings.Contains(rest, want) {
+			t.Errorf("the words as they were do not have %q:\n%s", want, table)
+		}
+	}
+	if !strings.Contains(rest, "| 1 waits for you | drawn |  |  |") {
+		t.Errorf("a row no other is like says which it is:\n%s", table)
+	}
+}
+
+// A part of the window made again is the same part: the words made again
+// inside it, as the agent's report is when its turn ends, are as they were.
+// The same words in a part made differently are another thing: a paragraph
+// of an editor that went is gone, and one of an editor that came is new,
+// rather than one paragraph that moved.
+func TestWordsTableMatchesAWordMadeAgainOnlyWhereItSitsAlike(t *testing.T) {
+	var ui *kvitui.UI
+	var content *unison.Panel
+	turn := func(name string) *unison.Panel {
+		return group(ui, role.Group, name, kvitui.Left(kvitui.NewLabel(ui, "Worked for 1s")))
+	}
+	s := uitest.Open(t, uitest.Options{}, func(u *kvitui.UI) unison.Paneler {
+		ui = u
+		content = kvitui.Column(ui, kvitui.SizeSpace, turn("The agent's turn, running"),
+			group(ui, role.Document, "Question", group(ui, role.Group, "Answer box", kvitui.Left(kvitui.NewLabel(ui, "Paragraph block")))))
+		return content
+	})
+	dir := t.TempDir()
+	s.WriteWords(dir, "running")
+	s.Do(func() {
+		content.RemoveAllChildren()
+		content.AddChild(turn("Agent, turn 2"))
+		content.AddChild(group(ui, role.Document, "Message box", kvitui.Left(kvitui.NewLabel(ui, "Paragraph block"))))
+		content.MarkForLayoutRecursivelyUpward()
+	})
+	s.Sync()
+	s.WriteWords(dir, "ended")
+	table, err := os.ReadFile(filepath.Join(dir, "ended.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, rest, _ := strings.Cut(string(table), "## As on running")
+	_, gone, _ := strings.Cut(rest, "## Gone since running")
+	if !strings.Contains(changed, `| was "The agent's turn, running" |`) || !strings.Contains(rest, "| Worked for 1s | drawn |  |") {
+		t.Errorf("the turn made again is not one renamed turn with its words as they were:\n%s", table)
+	}
+	if !strings.Contains(changed, `| Paragraph block | drawn | Label | Document "Message box" |`) || !strings.Contains(changed, "| new |") ||
+		!strings.Contains(gone, `- "Paragraph block" (Label), in Document "Question" › Group "Answer box"`) {
+		t.Errorf("the paragraph of the editor that came is not new, or that of the one that went not gone:\n%s", table)
+	}
+	if strings.Contains(string(table), ", now ") {
+		t.Errorf("a word is listed as moved:\n%s", table)
 	}
 }
 

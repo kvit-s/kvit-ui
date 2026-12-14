@@ -248,11 +248,12 @@ func TestPlaceTagKeepsOffText(t *testing.T) {
 	outline := image.Rect(100, 0, 140, 20)
 	size := image.Pt(20, 17)
 	word := image.Rect(60, 2, 98, 18) // the word drawn to the outline's left
-	tag := placeTag(outline, size, bounds, nil, []image.Rectangle{word})
+	m := &markBox{box: outline.Inset(markLine), r: outline}
+	tag, _ := placeTag(m, []*markBox{m}, size, bounds, nil, []image.Rectangle{word})
 	if tag.Overlaps(word) || !tag.In(bounds) {
 		t.Errorf("the tag at %v covers the word at %v or leaves the picture", tag, word)
 	}
-	if free := placeTag(outline, size, bounds, nil, nil); free != image.Rect(80, 0, 100, 17) {
+	if free, _ := placeTag(m, []*markBox{m}, size, bounds, nil, nil); free != image.Rect(80, 0, 100, 17) {
 		t.Errorf("with nothing drawn around, the tag is at %v, not to the outline's left", free)
 	}
 }

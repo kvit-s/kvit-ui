@@ -93,6 +93,18 @@ type Word struct {
 	// node is the screen reader's node the word belongs to, which a word on
 	// the next screen is compared by.
 	node accessibility.NodeID
+	// within are the nodes Within names, in its order, and underNode the
+	// heading Under names, by which a thing renamed between two screens is
+	// told from a word that moved.
+	within    []withinPlace
+	underNode accessibility.NodeID
+}
+
+// withinPlace is one of the things Within names: its screen-reader node,
+// and its kind as Within writes it without its name.
+type withinPlace struct {
+	node accessibility.NodeID
+	kind string
 }
 
 // Words lists every piece of text the window shows now, in the order a
@@ -128,6 +140,7 @@ func (s *Session) words() ([]Word, []geom.Rect) {
 	var kept []*accessibility.Node             // the nodes a screen reader skips
 	var within []*accessibility.Node
 	under := ""
+	var underNode accessibility.NodeID
 	var walk func(id accessibility.NodeID)
 	walk = func(id accessibility.NodeID) {
 		n := tree.Nodes[id]
@@ -168,6 +181,7 @@ func (s *Session) words() ([]Word, []geom.Rect) {
 				nameWord[id] = len(out)
 			}
 			nodeOf = append(nodeOf, id)
+			where, whereNodes := places(tree, facts.component, within, text)
 			out = append(out, Word{
 				N:         len(out) + 1,
 				Text:      text,
@@ -175,11 +189,13 @@ func (s *Session) words() ([]Word, []geom.Rect) {
 				Kind:      n.Role.String(),
 				Component: facts.component[id],
 				Symbol:    facts.symbol[id],
-				Within:    places(tree, facts.component, within, text),
+				Within:    where,
 				Under:     under,
 				State:     stateOf(n),
 				Does:      facts.does[id],
 				Bounds:    n.Bounds,
+				within:    whereNodes,
+				underNode: underNode,
 			})
 		}
 		had := len(out)
@@ -199,7 +215,7 @@ func (s *Session) words() ([]Word, []geom.Rect) {
 				add(n.Value, "value")
 			}
 			if n.Role == role.Heading && strings.TrimSpace(n.Name) != "" {
-				under = strings.TrimSpace(n.Name)
+				under, underNode = strings.TrimSpace(n.Name), id
 			}
 		}
 		// A thing a screen reader is told nothing about, or skips, may still
@@ -215,14 +231,14 @@ func (s *Session) words() ([]Word, []geom.Rect) {
 		// A heading inside a part of the window with a name of its own, a
 		// scrolling region, a dialog, a menu or the status bar is not the
 		// heading of what follows that part.
-		before := under
+		before, beforeNode := under, underNode
 		within = append(within, n)
 		for _, c := range n.Children {
 			walk(c)
 		}
 		within = within[:len(within)-1]
 		if endsHeadings(n, facts.component[id]) {
-			under = before
+			under, underNode = before, beforeNode
 		}
 	}
 	walk(tree.Root)
@@ -623,10 +639,11 @@ func typedIn(n *accessibility.Node) bool {
 // by its component's type where it is one, such as `Dialog "Push"`, and each
 // unnamed group that is a component, such as Notice. The window is left
 // out, since its title is a word of its own and every word is in it, and so
-// is a name made of the word itself or of the group's own content.
-func places(tree *accessibility.Tree, component map[accessibility.NodeID]string, nodes []*accessibility.Node, word string) []string {
-	var out []string
-	for _, n := range nodes {
+// is a name made of the word itself or of the group's own content. nodes are
+// the same things, each with its node and its kind without its name.
+func places(tree *accessibility.Tree, component map[accessibility.NodeID]string, chain []*accessibility.Node,
+	word string) (out []string, nodes []withinPlace) {
+	for _, n := range chain {
 		if n.Role == role.Window {
 			continue
 		}
@@ -637,14 +654,17 @@ func places(tree *accessibility.Tree, component map[accessibility.NodeID]string,
 		}
 		switch {
 		case name != "" && kind != "":
-			out = append(out, kind+" "+strconv.Quote(shorten(name)))
 		case name != "":
-			out = append(out, n.Role.String()+" "+strconv.Quote(shorten(name)))
+			kind = n.Role.String()
 		case kind != "" && n.Role == role.Group:
-			out = append(out, kind)
+			out, nodes = append(out, kind), append(nodes, withinPlace{node: n.ID, kind: kind})
+			continue
+		default:
+			continue
 		}
+		out, nodes = append(out, kind+" "+strconv.Quote(shorten(name))), append(nodes, withinPlace{node: n.ID, kind: kind})
 	}
-	return out
+	return out, nodes
 }
 
 // shortenAt is how many characters of a place's name are kept.
@@ -1245,7 +1265,7 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 	fmt.Fprintf(&b, "on its screen, with how it is shown, its kind, where it sits, its state and what it does, ")
 	fmt.Fprintf(&b, "against the kvit-ui skill's `wording.md`.\n\n")
 	if before == nil {
-		writeWordRows(&b, words, nil)
+		writeWordRows(&b, words, nil, words)
 		return b.String()
 	}
 	// A word is the same as one before when everything but where it sits is;
@@ -1261,6 +1281,23 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 	for i := range match {
 		match[i] = -1
 	}
+	// Two nodes are one thing on both screens when they are the same node or
+	// when a word of one was matched with a word of the other, as a part of
+	// the window made again is: a word inside a thing that was only renamed
+	// has not moved, and the thing's own word says it was renamed.
+	pairs := map[[2]accessibility.NodeID]bool{}
+	pair := func(was, now Word) {
+		if was.node != 0 && now.node != 0 {
+			pairs[[2]accessibility.NodeID{was.node, now.node}] = true
+		}
+	}
+	oneThing := func(a, b accessibility.NodeID) bool {
+		return a != 0 && (a == b || pairs[[2]accessibility.NodeID{a, b}])
+	}
+	// Where a word was is read with the names that the same nodes have now,
+	// so that a word inside a thing that was renamed has not moved.
+	sameNode := func(a, b accessibility.NodeID) bool { return a != 0 && a == b }
+	wasWhere := func(was, now Word) string { return whereOf(namedAsNow(was, now, sameNode)) }
 	for pass := range 3 {
 		for i, w := range words {
 			if match[i] >= 0 {
@@ -1268,10 +1305,12 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 			}
 			for _, j := range had[wordKey(w)] {
 				if taken[j] || pass == 0 && (w.node == 0 || before[j].node != w.node) ||
-					pass == 1 && whereOf(before[j]) != whereOf(w) {
+					pass == 1 && wasWhere(before[j], w) != whereOf(w) ||
+					pass == 2 && !sameShape(before[j], w, oneThing) {
 					continue
 				}
 				match[i], taken[j] = j, true
+				pair(before[j], w)
 				break
 			}
 		}
@@ -1291,17 +1330,17 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 				if match[i] >= 0 || changedFrom[i] >= 0 || w.Part == "hover" {
 					continue
 				}
-				same := func(o Word) bool {
-					return o.Part == w.Part && o.Kind == w.Kind && o.Component == w.Component && whereOf(o) == whereOf(w)
+				same := func(o Word, where string) bool {
+					return o.Part == w.Part && o.Kind == w.Kind && o.Component == w.Component && where == whereOf(w)
 				}
 				var now, was []int
 				for k, o := range words {
-					if match[k] < 0 && changedFrom[k] < 0 && same(o) {
+					if match[k] < 0 && changedFrom[k] < 0 && same(o, whereOf(o)) {
 						now = append(now, k)
 					}
 				}
 				for j, o := range before {
-					if !taken[j] && same(o) {
+					if !taken[j] && same(o, wasWhere(o, w)) {
 						was = append(was, j)
 					}
 				}
@@ -1320,11 +1359,16 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 					continue
 				}
 				if pass == 0 && o.node != 0 && o.node == w.node ||
-					pass == 1 && o.Kind == w.Kind && o.Component == w.Component && whereOf(o) == whereOf(w) {
+					pass == 1 && o.Kind == w.Kind && o.Component == w.Component && wasWhere(o, w) == whereOf(w) {
 					changedFrom[i], taken[j] = j, true
 					break
 				}
 			}
+		}
+	}
+	for i, w := range words {
+		if j := changedFrom[i]; j >= 0 {
+			pair(before[j], w)
 		}
 	}
 	var changed, same []Word
@@ -1333,14 +1377,14 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 		if match[i] < 0 {
 			changed = append(changed, w)
 			if changedFrom[i] >= 0 {
-				changes = append(changes, changeOf(before[changedFrom[i]], w))
+				changes = append(changes, changeOf(namedAsNow(before[changedFrom[i]], w, oneThing), w))
 			} else {
 				changes = append(changes, "new")
 			}
 			continue
 		}
 		same = append(same, w)
-		movedFrom = append(movedFrom, moved(whereOf(before[match[i]]), whereOf(w)))
+		movedFrom = append(movedFrom, moved(whereOf(namedAsNow(before[match[i]], w, oneThing)), whereOf(w)))
 	}
 	var gone []Word
 	for j, w := range before {
@@ -1362,10 +1406,19 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 	fmt.Fprintf(&b, "%d words: %d new or changed since `%s`, %d as they were, and %d gone.\n\n",
 		len(words), len(changed), beforeName, len(same), len(gone))
 	fmt.Fprintf(&b, "## New or changed since %s\n\n", beforeName)
-	writeWordRows(&b, changed, changes)
-	fmt.Fprintf(&b, "\n## As on %s\n\n| # | Text | Shown | Moved |\n|---|---|---|---|\n", beforeName)
-	for i, w := range same {
-		fmt.Fprintf(&b, "| %d | %s | %s | %s |\n", w.N, cell(w.Text), shownCell(w), cell(movedFrom[i]))
+	writeWordRows(&b, changed, changes, words)
+	fmt.Fprintf(&b, "\n## As on %s\n\n", beforeName)
+	if which := whichOf(same, words); slices.ContainsFunc(which, func(s string) bool { return s != "" }) {
+		b.WriteString("Which tells apart the rows that have the same words, shown the same way.\n\n")
+		b.WriteString("| # | Text | Shown | Which | Moved |\n|---|---|---|---|---|\n")
+		for i, w := range same {
+			fmt.Fprintf(&b, "| %d | %s | %s | %s | %s |\n", w.N, cell(w.Text), shownCell(w), cell(which[i]), cell(movedFrom[i]))
+		}
+	} else {
+		b.WriteString("| # | Text | Shown | Moved |\n|---|---|---|---|\n")
+		for i, w := range same {
+			fmt.Fprintf(&b, "| %d | %s | %s | %s |\n", w.N, cell(w.Text), shownCell(w), cell(movedFrom[i]))
+		}
 	}
 	if len(gone) > 0 {
 		fmt.Fprintf(&b, "\n## Gone since %s\n\n", beforeName)
@@ -1387,6 +1440,56 @@ func WordsTableSince(name string, words []Word, beforeName string, before []Word
 func wordKey(w Word) string {
 	return strings.Join([]string{w.Text, w.Part, w.Shown, w.Kind, w.Component, w.Symbol,
 		strings.Join(w.State, ","), w.Does}, "\x00")
+}
+
+// sameShape reports whether a word on the screen before and one now, made
+// again as another node, sit alike in the nearest thing both sit in, by
+// oneThing: below it, the things around each are of the same kinds, one
+// inside the other in the same order. A word in a part of the window that
+// was made again, or that moved, is then one word on both screens, while a
+// word of one editor that went and the same word of another editor that
+// came are two.
+func sameShape(was, now Word, oneThing func(was, now accessibility.NodeID) bool) bool {
+	if len(was.within) != len(was.Within) || len(now.within) != len(now.Within) {
+		return true // where they sit is not known
+	}
+	a, b := 0, 0
+	for i := len(was.within) - 1; i >= 0 && a == 0; i-- {
+		for k := len(now.within) - 1; k >= 0; k-- {
+			if oneThing(was.within[i].node, now.within[k].node) {
+				a, b = i+1, k+1
+				break
+			}
+		}
+	}
+	return slices.EqualFunc(was.within[a:], now.within[b:], func(p, q withinPlace) bool { return p.kind == q.kind })
+}
+
+// namedAsNow is a word as it was, with each thing it sat in that is one
+// thing with a thing the word sits in now, by oneThing and its kind, and the
+// heading it was under when that is one thing with the heading it is under
+// now, named as they are now: a renamed thing is not a move of the words
+// inside it.
+func namedAsNow(was, now Word, oneThing func(was, now accessibility.NodeID) bool) Word {
+	if len(was.within) == len(was.Within) && len(now.within) == len(now.Within) {
+		var within []string
+		for k, p := range was.within {
+			m := slices.IndexFunc(now.within, func(q withinPlace) bool { return q.kind == p.kind && oneThing(p.node, q.node) })
+			if m >= 0 && was.Within[k] != now.Within[m] {
+				if within == nil {
+					within = slices.Clone(was.Within)
+				}
+				within[k] = now.Within[m]
+			}
+		}
+		if within != nil {
+			was.Within = within
+		}
+	}
+	if was.Under != now.Under && was.underNode != 0 && oneThing(was.underNode, now.underNode) {
+		was.Under = now.Under
+	}
+	return was
 }
 
 // whereOf is where a word sits, as the table's Where column says it.
@@ -1431,28 +1534,166 @@ func moved(was, now string) string {
 }
 
 // writeWordRows writes words as the rows of the full table, with what
-// changed in each since the screen before where changes is not nil.
-func writeWordRows(b *strings.Builder, words []Word, changes []string) {
+// changed in each since the screen before where changes is not nil. all are
+// the screen's words, which the names of the controls are read from.
+func writeWordRows(b *strings.Builder, words []Word, changes []string, all []Word) {
+	kinds := kindsApart(words, all)
 	if changes == nil {
 		b.WriteString("| # | Text | Shown | Kind | Where | State | Does | Set at |\n|---|---|---|---|---|---|---|---|\n")
 	} else {
 		b.WriteString("| # | Text | Shown | Kind | Where | State | Does | Set at | Change |\n|---|---|---|---|---|---|---|---|---|\n")
 	}
 	for i, w := range words {
-		kind := w.Kind
-		if w.Component != "" && w.Component != strings.ReplaceAll(w.Kind, " ", "") {
-			kind += " (" + w.Component + ")"
-		}
-		if w.Symbol != "" {
-			kind += ", symbol " + strconv.Quote(w.Symbol)
-		}
-		fmt.Fprintf(b, "| %d | %s | %s | %s | %s | %s | %s | %s |", w.N, cell(w.Text), shownCell(w), cell(kind),
+		fmt.Fprintf(b, "| %d | %s | %s | %s | %s | %s | %s | %s |", w.N, cell(w.Text), shownCell(w), cell(kinds[i]),
 			cell(whereOf(w)), strings.Join(w.State, ", "), cell(w.Does), cell(w.SetAt))
 		if changes != nil {
 			fmt.Fprintf(b, " %s |", cell(changes[i]))
 		}
 		b.WriteString("\n")
 	}
+}
+
+// kindOf is a word's kind as the table's Kind column says it: what a screen
+// reader calls it, its component's type and the symbol it draws.
+func kindOf(w Word) string {
+	kind := w.Kind
+	if w.Component != "" && w.Component != strings.ReplaceAll(w.Kind, " ", "") {
+		kind += " (" + w.Component + ")"
+	}
+	if w.Symbol != "" {
+		kind += ", symbol " + strconv.Quote(w.Symbol)
+	}
+	return kind
+}
+
+// kindsApart are the rows' kinds as the Kind column says them, each with
+// the name of its control where the row is another of the control's texts,
+// such as its hover, and another row has the same words, way of being shown,
+// kind and place: two hovers saying one failure in one tile, one of its
+// "1 failed" and one of its dot, are then told apart.
+func kindsApart(rows, all []Word) []string {
+	key := func(w Word) string {
+		return strings.Join([]string{plain(w.Text), shownCell(w), kindOf(w), whereOf(w)}, "\x00")
+	}
+	alike := map[string]int{}
+	out := make([]string, len(rows))
+	for i, w := range rows {
+		out[i] = kindOf(w)
+		alike[key(w)]++
+	}
+	for i, w := range rows {
+		if name := controlName(w, all); alike[key(w)] > 1 && name != "" {
+			out[i] += " " + strconv.Quote(shorten(name))
+		}
+	}
+	return out
+}
+
+// controlName is the name of the control a word is another text of, such as
+// its hover or its description, "" for a word that is a name itself or whose
+// control has none.
+func controlName(w Word, all []Word) string {
+	if w.Part == "" || w.node == 0 {
+		return ""
+	}
+	for _, o := range all {
+		if o.node == w.node && o.Part == "" && o.Text != w.Text {
+			return o.Text
+		}
+	}
+	return ""
+}
+
+// whichOf tells apart the rows that have the same words and are shown the
+// same way, as one question shown on hover by three controls, "" for a row
+// that no other is like: each says its kind, the name of its control where
+// the row is another of the control's texts, such as its hover, and the
+// nearest thing it sits in; or, where two of them are alike in that too,
+// its kind and where it sits from the first thing they do not all sit in;
+// or nothing, where that is alike too. all are the screen's words, which
+// the names of the controls are read from.
+func whichOf(rows, all []Word) []string {
+	out := make([]string, len(rows))
+	alike := map[string][]int{}
+	for i, w := range rows {
+		k := plain(w.Text) + "\x00" + shownCell(w)
+		alike[k] = append(alike[k], i)
+	}
+	for _, group := range alike {
+		if len(group) < 2 {
+			continue
+		}
+		seen := map[string]int{}
+		for _, i := range group {
+			w := rows[i]
+			which := kindOf(w)
+			if name := controlName(w, all); name != "" {
+				which += " " + strconv.Quote(shorten(name))
+			}
+			switch {
+			case len(w.Within) > 0:
+				which += ", in " + w.Within[len(w.Within)-1]
+			case w.Under != "":
+				which += ", under " + strconv.Quote(w.Under)
+			}
+			out[i] = which
+			seen[which]++
+		}
+		// Of the rows still alike, each says where it sits from the first
+		// thing they do not all sit in.
+		var still []int
+		for _, i := range group {
+			if seen[out[i]] > 1 {
+				still = append(still, i)
+			}
+		}
+		shared := 0
+		for len(still) > 0 && shared < len(rows[still[0]].Within) {
+			p := rows[still[0]].Within[shared]
+			if slices.ContainsFunc(still, func(i int) bool {
+				return shared >= len(rows[i].Within) || rows[i].Within[shared] != p
+			}) {
+				break
+			}
+			shared++
+		}
+		whole := map[int]string{}
+		wholeSeen := map[string]int{}
+		for _, i := range still {
+			w := rows[i]
+			var where []string
+			if shared < len(w.Within) {
+				where = append(where, w.Within[shared])
+				if last := len(w.Within) - 1; last > shared+1 {
+					where = append(where, "…", w.Within[last])
+				} else if last == shared+1 {
+					where = append(where, w.Within[last])
+				}
+			}
+			under := ""
+			if w.Under != "" && w.Under != w.Text {
+				under = "under " + strconv.Quote(w.Under)
+			}
+			switch {
+			case len(where) > 0 && under != "":
+				whole[i] = kindOf(w) + ", in " + strings.Join(where, " › ") + " › " + under
+			case len(where) > 0:
+				whole[i] = kindOf(w) + ", in " + strings.Join(where, " › ")
+			case under != "":
+				whole[i] = kindOf(w) + ", " + under
+			}
+			wholeSeen[whole[i]]++
+		}
+		// Rows alike in all of where they sit too are told apart only by
+		// their numbers on the picture, so Which says nothing for them.
+		for _, i := range still {
+			out[i] = ""
+			if w := whole[i]; w != "" && wholeSeen[w] == 1 {
+				out[i] = w
+			}
+		}
+	}
+	return out
 }
 
 // changeOf says what changed in a word since the screen before: its words,
@@ -1520,12 +1761,21 @@ func cell(s string) string {
 }
 
 // The marks WriteWords draws: an outline of markLine pixels just outside
-// each thing with words, and its numbers on a tag beside its top left,
-// markPad pixels round the digits. The colour is one no theme uses, so a mark is never
-// taken for part of the screen.
+// each thing with words, and its numbers on a tag beside it, markPadX pixels
+// left and right of the digits and markPad above and below. The colour is
+// one no theme uses, so a mark is never taken for part of the screen.
 const (
 	markLine = 2
 	markPad  = 2
+	markPadX = 1
+)
+
+// markNear is how near, in pixels, a tag may come to another thing's words
+// before it reads as that thing's number, and markBeside how near to the
+// left or right end of another thing's box at the same height.
+const (
+	markNear   = 4
+	markBeside = 4
 )
 
 var (
@@ -1533,36 +1783,61 @@ var (
 	markText   = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 )
 
+// markBox is one thing marked on the picture, in the picture's pixels.
+type markBox struct {
+	// box is where the thing is, and r its outline: the box with markLine
+	// round it, within the picture.
+	box, r image.Rectangle
+	// nums are the numbers of its words, nodes their screen-reader nodes and
+	// ups the nodes those sit in, which tell what holds what where the boxes
+	// do not nest.
+	nums       []string
+	nodes, ups []accessibility.NodeID
+	// shows is where it shows itself, which another thing's tag keeps off:
+	// its own lines of text with markNear round them, or its whole box when
+	// it holds no text and nothing else marked, as a symbol button or a
+	// state's dot.
+	shows []image.Rectangle
+}
+
 // markWords is a copy of a window's picture with each thing that has words
-// outlined, and its words' numbers on a tag beside it, kept off the lines of
-// text the window draws (texts) where there is room.
+// outlined, and its words' numbers on a tag placed by placeTag, kept off the
+// lines of text the window draws (texts) and the other things marked.
 func markWords(pic image.Image, words []Word, texts []geom.Rect, scale float32) *image.NRGBA {
 	out := image.NewNRGBA(pic.Bounds())
 	draw.Draw(out, out.Bounds(), pic, pic.Bounds().Min, draw.Src)
-	type mark struct {
-		r    image.Rectangle
-		nums []string
-	}
-	var marks []*mark
-	byPlace := map[image.Rectangle]*mark{}
+	var marks []*markBox
+	byPlace := map[image.Rectangle]*markBox{}
 	for _, w := range words {
 		if w.Kind == role.Window.String() {
 			continue // the window's title: an outline round the whole picture marks nothing
 		}
-		r := image.Rect(int(w.Bounds.X*scale), int(w.Bounds.Y*scale),
-			int((w.Bounds.X+w.Bounds.Width)*scale), int((w.Bounds.Y+w.Bounds.Height)*scale)).
-			Add(pic.Bounds().Min).Inset(-markLine).Intersect(out.Bounds())
+		box := image.Rect(int(w.Bounds.X*scale), int(w.Bounds.Y*scale),
+			int((w.Bounds.X+w.Bounds.Width)*scale), int((w.Bounds.Y+w.Bounds.Height)*scale)).Add(pic.Bounds().Min)
+		r := box.Inset(-markLine).Intersect(out.Bounds())
 		if r.Empty() {
 			continue
 		}
 		m := byPlace[r]
 		if m == nil {
-			m = &mark{r: r}
+			m = &markBox{box: box.Intersect(out.Bounds()), r: r}
 			byPlace[r] = m
 			marks = append(marks, m)
 		}
 		m.nums = append(m.nums, strconv.Itoa(w.N))
+		if w.node != 0 {
+			m.nodes = append(m.nodes, w.node)
+		}
+		for _, p := range w.within {
+			m.ups = append(m.ups, p.node)
+		}
 	}
+	var lettering []image.Rectangle
+	for _, t := range texts {
+		lettering = append(lettering, image.Rect(int(t.X*scale), int(t.Y*scale),
+			int((t.X+t.Width)*scale), int((t.Y+t.Height)*scale)).Add(pic.Bounds().Min))
+	}
+	showsOf(marks, lettering)
 	ink := image.NewUniform(markColour)
 	for _, m := range marks {
 		r := m.r
@@ -1575,37 +1850,145 @@ func markWords(pic image.Image, words []Word, texts []geom.Rect, scale float32) 
 			draw.Draw(out, edge.Intersect(out.Bounds()), ink, image.Point{}, draw.Src)
 		}
 	}
-	face := basicfont.Face7x13
-	var placed []image.Rectangle
-	var lettering []image.Rectangle
-	for _, t := range texts {
-		lettering = append(lettering, image.Rect(int(t.X*scale), int(t.Y*scale),
-			int((t.X+t.Width)*scale), int((t.Y+t.Height)*scale)).Add(pic.Bounds().Min))
+	tags, ties := placeTags(marks, out.Bounds(), lettering)
+	for i, m := range marks {
+		if ties[i] {
+			drawTie(out, tags[i], m.r, ink)
+		}
 	}
-	for _, m := range marks {
-		label := strings.Join(m.nums, ",")
-		size := image.Pt(font.MeasureString(face, label).Ceil()+2*markPad, face.Metrics().Height.Ceil()+2*markPad)
-		tag := placeTag(m.r, size, out.Bounds(), placed, lettering)
-		placed = append(placed, tag)
+	face := basicfont.Face7x13
+	for i, m := range marks {
+		tag := tags[i]
 		draw.Draw(out, tag.Intersect(out.Bounds()), ink, image.Point{}, draw.Src)
 		d := font.Drawer{Dst: out, Src: image.NewUniform(markText), Face: face,
-			Dot: fixed.P(tag.Min.X+markPad, tag.Min.Y+markPad+face.Metrics().Ascent.Ceil())}
-		d.DrawString(label)
+			Dot: fixed.P(tag.Min.X+markPadX, tag.Min.Y+markPad+face.Metrics().Ascent.Ceil())}
+		d.DrawString(strings.Join(m.nums, ","))
 	}
 	return out
 }
 
-// placeTag is where a mark's tag of a size goes: beside its outline, at the
-// first of its usual places around it that stays in the picture and covers
-// no tag already placed and no line of text the window draws (lettering);
-// failing that, at the free place nearest the outline's top left within
-// tagReach of it; and failing that, where it covers no tag and the least
-// text, or to the left of the outline, or inside it where the picture's edge
-// leaves no room.
-func placeTag(r image.Rectangle, size image.Point, bounds image.Rectangle, placed, lettering []image.Rectangle) image.Rectangle {
+// placeTags places each mark's tag in turn, sized for its numbers, as
+// placeTag says, and says which must be tied to their outlines by a line.
+func placeTags(marks []*markBox, bounds image.Rectangle, lettering []image.Rectangle) (tags []image.Rectangle, ties []bool) {
+	face := basicfont.Face7x13
+	for _, m := range marks {
+		label := strings.Join(m.nums, ",")
+		size := image.Pt(font.MeasureString(face, label).Ceil()+2*markPadX, face.Metrics().Height.Ceil()+2*markPad)
+		tag, tie := placeTag(m, marks, size, bounds, tags, lettering)
+		tags, ties = append(tags, tag), append(ties, tie)
+	}
+	return tags, ties
+}
+
+// showsOf finds where each thing marked shows itself: each line of text is
+// the own of the smallest thing whose outline holds it, and a thing with no
+// text and nothing else marked inside it shows its whole box.
+func showsOf(marks []*markBox, lettering []image.Rectangle) {
+	for _, l := range lettering {
+		var owner *markBox
+		for _, m := range marks {
+			if l.In(m.r) && (owner == nil || area(m.box) < area(owner.box)) {
+				owner = m
+			}
+		}
+		if owner != nil {
+			owner.shows = append(owner.shows, l.Inset(-markNear))
+		}
+	}
+	for _, m := range marks {
+		if len(m.shows) > 0 {
+			continue
+		}
+		holds := false
+		for _, o := range marks {
+			if o != m && m.holds(o) {
+				holds = true
+				break
+			}
+		}
+		if !holds {
+			m.shows = []image.Rectangle{m.box}
+		}
+	}
+}
+
+// holds reports whether another thing marked is inside this one: in its box,
+// or in its node in the screen reader's tree.
+func (m *markBox) holds(o *markBox) bool {
+	if o.box.In(m.box) && o.box != m.box {
+		return true
+	}
+	for _, n := range m.nodes {
+		if slices.Contains(o.ups, n) {
+			return true
+		}
+	}
+	return false
+}
+
+// area is how many pixels a rectangle covers.
+func area(r image.Rectangle) int { return r.Dx() * r.Dy() }
+
+// placeTag is where a mark's tag of a size goes, and whether a line must tie
+// it to its outline. A place reads as the mark's own when it touches the
+// mark's outline, stays in the picture, and covers no tag already placed,
+// no line of text the window draws (lettering) and nothing that reads as
+// another thing's: another thing's text or, where it has none, its symbol
+// (markBox.shows), a thing inside the mark, or the left or right end of
+// another thing's box at the same height, as the row above or beside. The
+// tag goes at the first such place of these: beside the outline, at its
+// usual places around it, off every other thing's box; inside the outline
+// over its empty space, from the right end, as at the end of a list row;
+// along the outline's sides, nearest its top left, off every other thing's
+// box; and beside the outline or along its sides on another thing's box.
+// Failing those, it goes at the nearest such place within tagReach of the
+// outline, tied to it by a line that crosses as little as can be; then at
+// the nearest place there covering no tag and no text, tied the same way;
+// and last where it covers no tag and the least text.
+func placeTag(m *markBox, marks []*markBox, size image.Point, bounds image.Rectangle, placed,
+	lettering []image.Rectangle) (tag image.Rectangle, tie bool) {
+	r := m.r
 	at := func(x, y int) image.Rectangle {
 		return image.Rectangle{Min: image.Pt(x, y), Max: image.Pt(x+size.X, y+size.Y)}
 	}
+	covered := func(c image.Rectangle) int {
+		n := 0
+		for _, l := range lettering {
+			n += area(c.Intersect(l))
+		}
+		return n
+	}
+	free := func(c image.Rectangle) bool {
+		return c.In(bounds) && !slices.ContainsFunc(placed, c.Inset(-tagApart).Overlaps) && covered(c) == 0
+	}
+	// apart says whether a place keeps off the boxes of all the things
+	// that neither hold the mark nor are inside it, rather than only off
+	// their rows.
+	fits := func(c image.Rectangle, apart bool) bool {
+		if !free(c) {
+			return false
+		}
+		for _, o := range marks {
+			if o == m {
+				continue
+			}
+			if slices.ContainsFunc(o.shows, c.Overlaps) {
+				return false
+			}
+			switch {
+			case o.holds(m) || m.box.In(o.box): // the tag may sit anywhere in what holds the mark
+			case m.holds(o):
+				if c.Overlaps(o.box) || besideRow(c, o.box) {
+					return false
+				}
+			case apart && c.Overlaps(o.box) || besideRow(c, o.box):
+				return false
+			}
+		}
+		return true
+	}
+	own := func(c image.Rectangle) bool { return fits(c, false) }
+	apart := func(c image.Rectangle) bool { return fits(c, true) }
 	usual := []image.Rectangle{
 		at(r.Min.X-size.X, r.Min.Y),        // left, at the top
 		at(r.Min.X-size.X, r.Min.Y-size.Y), // above, to the left
@@ -1614,48 +1997,108 @@ func placeTag(r image.Rectangle, size image.Point, bounds image.Rectangle, place
 		at(r.Max.X, r.Min.Y),               // right
 		at(r.Min.X, r.Max.Y),               // below
 		at(r.Min.X-size.X, r.Max.Y-size.Y), // left, at the bottom
-		at(r.Min.X, r.Min.Y),               // inside, at the top left
 	}
-	covered := func(c image.Rectangle) int {
-		area := 0
-		for _, l := range lettering {
-			if o := c.Intersect(l); !o.Empty() {
-				area += o.Dx() * o.Dy()
+	for _, c := range usual {
+		if apart(c) {
+			return c, false
+		}
+	}
+	// Inside, from the right end, at the top and then at the bottom; where
+	// the tag is a little wider than the outline, at its left end, mostly
+	// inside it.
+	for _, y := range []int{r.Min.Y, r.Max.Y - size.Y} {
+		for x := r.Max.X - size.X; ; x -= insideStep {
+			x = max(x, r.Min.X)
+			if c := at(x, y); area(c.Intersect(r))*4 >= area(c)*3 && own(c) {
+				return c, false
+			}
+			if x == r.Min.X {
+				break
 			}
 		}
-		return area
 	}
-	free := func(c image.Rectangle) bool { return c.In(bounds) && !slices.ContainsFunc(placed, c.Overlaps) }
-	for _, c := range usual {
-		if free(c) && covered(c) == 0 {
-			return c
+	// Along the outline's sides, nearest its top left first.
+	var sides []image.Rectangle
+	for x := r.Min.X - size.X; x <= r.Max.X; x += tagStep {
+		sides = append(sides, at(x, r.Min.Y-size.Y), at(x, r.Max.Y))
+	}
+	for y := r.Min.Y - size.Y; y <= r.Max.Y; y += tagStep {
+		sides = append(sides, at(r.Min.X-size.X, y), at(r.Max.X, y))
+	}
+	fromCorner := func(c image.Rectangle) int {
+		dx, dy := c.Min.X-r.Min.X, c.Min.Y-r.Min.Y
+		return dx*dx + dy*dy
+	}
+	slices.SortStableFunc(sides, func(a, b image.Rectangle) int { return fromCorner(a) - fromCorner(b) })
+	for _, c := range sides {
+		if apart(c) {
+			return c, false
 		}
 	}
-	// Further out, nearest the outline's top left first.
+	// Beside the outline on another thing's box, though not at its height
+	// nor on its words, as under a menu's title over the top of a heading.
+	for _, c := range slices.Concat(usual, sides) {
+		if own(c) {
+			return c, false
+		}
+	}
+	// Further out, nearest the outline first.
 	var around []image.Rectangle
 	for y := r.Min.Y - size.Y - tagReach; y <= r.Max.Y+tagReach; y += tagStep {
 		for x := r.Min.X - size.X - tagReach; x <= r.Max.X+tagReach; x += tagStep {
-			c := at(x, y)
-			if c.Overlaps(r.Inset(markLine)) {
-				continue
+			if c := at(x, y); !c.Overlaps(r) {
+				around = append(around, c)
 			}
-			around = append(around, c)
 		}
 	}
-	distance := func(c image.Rectangle) int {
-		dx := max(r.Min.X-c.Max.X, c.Min.X-r.Min.X, 0)
-		dy := max(r.Min.Y-c.Max.Y, c.Min.Y-r.Min.Y, 0)
-		return dx*dx + dy*dy
+	slices.SortStableFunc(around, func(a, b image.Rectangle) int {
+		if d := gap(a, r) - gap(b, r); d != 0 {
+			return d
+		}
+		return fromCorner(a) - fromCorner(b)
+	})
+	// A line to the outline that crosses no text, no tag and no other
+	// thing's words or symbol is better than one that does, and one that
+	// crosses fewer of them better than one that crosses more.
+	crossed := func(c image.Rectangle) int {
+		n := 0
+		if gap(c, r) == 0 {
+			return 0
+		}
+		for _, p := range tieDots(c, r) {
+			if slices.ContainsFunc(lettering, p.Overlaps) || slices.ContainsFunc(placed, p.Overlaps) {
+				n++
+				continue
+			}
+			for _, o := range marks {
+				if o != m && slices.ContainsFunc(o.shows, p.Overlaps) {
+					n++
+					break
+				}
+			}
+		}
+		return n
 	}
-	slices.SortStableFunc(around, func(a, b image.Rectangle) int { return distance(a) - distance(b) })
-	for _, c := range around {
-		if free(c) && covered(c) == 0 {
-			return c
+	for _, ok := range []func(image.Rectangle) bool{own, free} {
+		best, fewest := -1, 0
+		for i, c := range around {
+			if !ok(c) {
+				continue
+			}
+			if n := crossed(c); best < 0 || n < fewest {
+				best, fewest = i, n
+				if n == 0 {
+					break
+				}
+			}
+		}
+		if best >= 0 {
+			return around[best], gap(around[best], r) > 0
 		}
 	}
 	best, bestCover := -1, 0
 	for i, c := range usual {
-		if !free(c) {
+		if !c.In(bounds) || slices.ContainsFunc(placed, c.Overlaps) {
 			continue
 		}
 		if cover := covered(c); best < 0 || cover < bestCover {
@@ -1663,17 +2106,82 @@ func placeTag(r image.Rectangle, size image.Point, bounds image.Rectangle, place
 		}
 	}
 	if best >= 0 {
-		return usual[best]
+		return usual[best], false
 	}
 	if usual[0].In(bounds) {
-		return usual[0]
+		return usual[0], false
 	}
-	return usual[len(usual)-1]
+	return at(r.Min.X, r.Min.Y), false
+}
+
+// besideRow reports whether a tag sits at the height of a thing's box, half
+// of it or more within the box's height, and on the box or within markBeside
+// of its left or right end, where it reads as that thing's, as a number at
+// the start of a list's row does.
+func besideRow(c, box image.Rectangle) bool {
+	tall := min(c.Max.Y, box.Max.Y) - max(c.Min.Y, box.Min.Y)
+	return tall*2 >= min(c.Dy(), box.Dy()) &&
+		c.Overlaps(image.Rect(box.Min.X-markBeside, box.Min.Y, box.Max.X+markBeside, box.Max.Y))
+}
+
+// gap is the distance, in pixels, between two rectangles, 0 where they
+// touch or overlap.
+func gap(a, b image.Rectangle) int {
+	dx := max(b.Min.X-a.Max.X, a.Min.X-b.Max.X, 0)
+	dy := max(b.Min.Y-a.Max.Y, a.Min.Y-b.Max.Y, 0)
+	return max(dx, dy)
+}
+
+// drawTie draws a line of markLine pixels from a tag to the nearest point of
+// its outline, so a tag placed away from its outline is read as its.
+func drawTie(out *image.NRGBA, tag, r image.Rectangle, ink image.Image) {
+	for _, dot := range tieDots(tag, r) {
+		draw.Draw(out, dot.Intersect(out.Bounds()), ink, image.Point{}, draw.Src)
+	}
+}
+
+// tieDots are the squares a line from a tag to the nearest point of its
+// outline is drawn with, the line's ends left out.
+func tieDots(tag, r image.Rectangle) []image.Rectangle {
+	near := func(lo, hi, rlo, rhi int) (int, int) {
+		switch {
+		case hi <= rlo:
+			return hi - 1, rlo
+		case lo >= rhi:
+			return lo, rhi - 1
+		}
+		mid := (max(lo, rlo) + min(hi, rhi)) / 2
+		return mid, mid
+	}
+	x0, x1 := near(tag.Min.X, tag.Max.X, r.Min.X, r.Max.X)
+	y0, y1 := near(tag.Min.Y, tag.Max.Y, r.Min.Y, r.Max.Y)
+	steps := max(abs(x1-x0), abs(y1-y0), 1)
+	var out []image.Rectangle
+	for i := 1; i < steps; i++ {
+		x := x0 + (x1-x0)*i/steps - markLine/2
+		y := y0 + (y1-y0)*i/steps - markLine/2
+		out = append(out, image.Rect(x, y, x+markLine, y+markLine))
+	}
+	return out
+}
+
+// abs is the size of a number without its sign.
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // tagReach is how far from its outline, in pixels, a tag is put when no
-// place beside it is free, and tagStep the steps it is looked for in.
+// place beside it is free, and tagStep the steps it is looked for in;
+// insideStep is the steps it is looked for in inside the outline, finer
+// since a box's empty end is often only a little wider than the tag; and
+// tagApart is the room kept between two tags, so that two numbers side by
+// side are not read as one tag's.
 const (
-	tagReach = 48
-	tagStep  = 4
+	tagReach   = 48
+	tagStep    = 4
+	insideStep = 2
+	tagApart   = 2
 )

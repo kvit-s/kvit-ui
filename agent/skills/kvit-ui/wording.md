@@ -237,7 +237,11 @@ In a round of interface work (`ux-process.md`):
 
 1. For each screen a task passes through, call `Session.WriteWords(dir,
    name)` in the task's replay. It writes `name.png`, the screen's picture
-   with each thing that has words outlined and numbered, and `name.md`, a
+   with each thing that has words outlined and numbered, each number
+   touching its own outline and kept off text and off the rows beside it
+   (inside the thing's box, at its empty end, where there is no room
+   outside, and tied to the outline by a line where it has to go further),
+   and `name.md`, a
    table of every string by those numbers with how it is shown, its kind,
    where it sits, its state, what it does and where the source sets it
    (`Session.Words` gives the same list to a test). How a string is shown
@@ -259,7 +263,16 @@ In a round of interface work (`ux-process.md`):
    what changed ("new", `was "Commit"`, "was selected"), lists in short
    the ones as they were, with where a string moved when only its place
    changed, and lists the ones that have gone, with where each was when
-   another string on either screen has the same words and kind.
+   another string on either screen has the same words and kind. A thing
+   renamed between the two screens, as an agent's turn is when it ends, is
+   one changed row saying its old name, and the strings inside it are as
+   they were rather than moved; a string made again in a part of the window
+   built differently, as a paragraph of another editor, is new rather than
+   moved. Where two of the strings as they were have the same words, shown
+   the same way, as one question shown on hover by three controls, a column
+   "Which" says whose each is: its kind, the control's name, and the nearest
+   named thing it sits in. In the full table, a hover alike in every column
+   with another names its control in the Kind column.
    What a control does is its command, or the place in the source of its
    handler. Where that handler is kvit-ui's own and the app gave the
    component an action, as a `SectionHeading`'s or an `EmptyState`'s, the

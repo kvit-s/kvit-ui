@@ -273,12 +273,14 @@ func untold(tree *accessibility.Tree, component map[accessibility.NodeID]string,
 		if l.used || !hasLetterOrDigit(l.words) || toldAround(l) {
 			continue
 		}
+		where, whereNodes := places(tree, component, l.chain, l.words)
 		out = append(out, Word{
 			Text:   l.words,
 			Kind:   "Text",
-			Within: places(tree, component, l.chain, l.words),
+			Within: where,
 			Shown:  ShownNotToldTo,
 			Bounds: l.where,
+			within: whereNodes,
 		})
 	}
 	return out
