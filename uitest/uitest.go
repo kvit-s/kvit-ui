@@ -248,10 +248,11 @@ func (s *Session) WaitFor(what string, cond func() bool) {
 // does not say what kind of thing it is or what it is called: a control with
 // no name is read as "button" and nothing else. An empty table cell may have
 // no name, since its description names its row, and so may a menu, whose
-// lines each have one.
+// lines each have one. It also fails for every control a screen reader is
+// told nothing about at all (Unannounced).
 func (s *Session) CheckNamed() {
 	s.t.Helper()
-	for _, problem := range Unnamed(s.Tree()) {
+	for _, problem := range append(Unnamed(s.Tree()), Unannounced(s.Screen, s.Window)...) {
 		s.t.Error(problem)
 	}
 }

@@ -92,9 +92,94 @@ func TestTheViewHeadIsARowTallWithItsControlsAtTheRight(t *testing.T) {
 			t.Errorf("the control is centred at %.1f, not on the head's middle %.1f", mid, head.Height/2)
 		}
 	})
-	n := screen.AccessibilityNodeFor(full)
-	if n == nil || n.Role != role.Heading || n.Name != "Transactions" {
-		t.Errorf("the head's node: %+v", n)
+}
+
+// told is a role and a name a screen reader is given.
+type told struct {
+	role role.Enum
+	name string
+}
+
+// toldIn is what a screen reader is told of what a panel's node holds, in
+// reading order and without the nodes it passes over.
+func toldIn(t *testing.T, screen *unison.HeadlessScreen, p unison.Paneler) []told {
+	t.Helper()
+	top := screen.AccessibilityNodeFor(p)
+	if top == nil {
+		t.Fatal("the panel has no node")
+	}
+	tree := screen.AccessibilityTree(p.AsPanel().Window())
+	var out []told
+	var walk func(id accessibility.NodeID)
+	walk = func(id accessibility.NodeID) {
+		n := tree.Node(id)
+		if !n.Ignored {
+			out = append(out, told{n.Role, n.Name})
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	for _, c := range top.Children {
+		walk(c)
+	}
+	return out
+}
+
+// Only the title is the heading: unison leaves out what a heading holds, so
+// the strip itself is passed over and each thing in it is announced.
+func TestTheViewHeadAnnouncesItsTitleAndWhatIsBesideIt(t *testing.T) {
+	var plain, full, grouped *kvitui.ViewHead
+	var all, off *kvitui.Button
+	pressed := 0
+	screen, _ := session(t, func(ui *kvitui.UI) []unison.Paneler {
+		ui.Locale = language.AmericanEnglish
+		plain = kvitui.NewViewHead(ui, "Accounts")
+		all = kvitui.NewButton(ui, "Select all")
+		all.OnClick = func() { pressed++ }
+		off = kvitui.NewButton(ui, "Export")
+		off.SetEnabled(false)
+		full = kvitui.NewViewHead(ui, "Transactions", all, off)
+		full.Count, full.Counted, full.Subtitle = 250000, "transaction", "All history"
+		grouped = kvitui.NewViewHead(ui, "Review", kvitui.NewButton(ui, "Update all"))
+		grouped.Accessibility.Role = role.Group
+		return []unison.Paneler{plain, full, grouped}
+	})
+	for _, c := range []struct {
+		head *kvitui.ViewHead
+		want []told
+	}{
+		{plain, []told{{role.Heading, "Accounts"}}},
+		{full, []told{
+			{role.Heading, "Transactions"}, {role.Label, "250,000 transactions"}, {role.Label, "All history"},
+			{role.Button, "Select all"}, {role.Button, "Export"},
+		}},
+		{grouped, []told{{role.Heading, "Review"}, {role.Button, "Update all"}}},
+	} {
+		if got := toldIn(t, screen, c.head); !slices.Equal(got, c.want) {
+			t.Errorf("the head %q holds %v, want %v", c.head.Title, got, c.want)
+		}
+	}
+	for _, h := range []*kvitui.ViewHead{plain, full} {
+		if n := screen.AccessibilityNodeFor(h); !n.Ignored || n.Name != "" {
+			t.Errorf("the strip of %q is announced itself: %+v", h.Title, n)
+		}
+	}
+	// A role the application sets is kept, under the title's name.
+	if n := screen.AccessibilityNodeFor(grouped); n.Role != role.Group || n.Name != "Review" || n.Ignored {
+		t.Errorf("the head made a group is %+v", n)
+	}
+	if n := screen.AccessibilityNodeFor(off); n == nil || !n.Disabled {
+		t.Errorf("the disabled button's node: %+v", n)
+	}
+	n := screen.AccessibilityNodeFor(all)
+	if n == nil || n.Disabled || !n.Focusable {
+		t.Fatalf("the button's node: %+v", n)
+	}
+	screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: accessibility.Press})
+	screen.Sync()
+	if pressed != 1 {
+		t.Errorf("a screen reader's press made %d presses", pressed)
 	}
 }
 
@@ -181,8 +266,49 @@ func TestTheHeaderKeepsItsThreePlaces(t *testing.T) {
 			t.Errorf("the actions end at %.1f, want %.1f", right, box.Width-margin)
 		}
 	})
-	if n := screen.AccessibilityNodeFor(h); n == nil || n.Role != role.TabList || n.Name != "Application header" {
-		t.Errorf("the header's node: %+v", n)
+}
+
+// The header is a group whatever it was given, and the tabs in it, where it
+// has any, sit in a tab list of their own.
+func TestTheHeaderIsAGroupAndItsTabsAreATabList(t *testing.T) {
+	var bare, buttons, tabs, own, hidden, set *kvitui.Header
+	screen, _ := session(t, func(ui *kvitui.UI) []unison.Paneler {
+		row := func(children ...unison.Paneler) *unison.Panel { return kvitui.Row(ui, kvitui.SizeSpace, children...) }
+		bare = kvitui.NewHeader(ui, "Kvit Cash", nil)
+		buttons = kvitui.NewHeader(ui, "", row(kvitui.NewButton(ui, "Back"), kvitui.NewButton(ui, "Forward")))
+		tabs = kvitui.NewHeader(ui, "", kvitui.FullWidth(row(row(kvitui.NewTab(ui, "Today"), kvitui.NewTab(ui, "Projects")))),
+			kvitui.NewButton(ui, "Sync"))
+		named := row(kvitui.NewTab(ui, "Today"))
+		named.Accessibility.Role, named.Accessibility.Name = role.TabList, "Places"
+		own = kvitui.NewHeader(ui, "", named)
+		gone := kvitui.NewTab(ui, "Today")
+		gone.Hidden = true
+		hidden = kvitui.NewHeader(ui, "", row(gone))
+		set = kvitui.NewHeader(ui, "", row(kvitui.NewTab(ui, "Today")))
+		set.Accessibility.Role = role.TabList
+		return []unison.Paneler{bare, buttons, tabs, own, hidden, set}
+	})
+	for _, c := range []struct {
+		what   string
+		header *kvitui.Header
+		role   role.Enum
+		want   []told
+	}{
+		{"no navigation", bare, role.Group, []told{{role.Label, "Kvit Cash"}}},
+		{"buttons", buttons, role.Group, []told{{role.Button, "Back"}, {role.Button, "Forward"}}},
+		{"tabs", tabs, role.Group, []told{
+			{role.TabList, "Navigation"}, {role.Tab, "Today"}, {role.Tab, "Projects"}, {role.Button, "Sync"},
+		}},
+		{"a tab list of the application's", own, role.Group, []told{{role.TabList, "Places"}, {role.Tab, "Today"}}},
+		{"a hidden tab", hidden, role.Group, nil},
+		{"tabs, and made a tab list", set, role.TabList, []told{{role.Tab, "Today"}}},
+	} {
+		if n := screen.AccessibilityNodeFor(c.header); n == nil || n.Role != c.role || n.Name != "Application header" {
+			t.Errorf("the header with %s is %+v", c.what, n)
+		}
+		if got := toldIn(t, screen, c.header); !slices.Equal(got, c.want) {
+			t.Errorf("the header with %s holds %v, want %v", c.what, got, c.want)
+		}
 	}
 }
 

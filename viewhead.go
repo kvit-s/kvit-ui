@@ -45,7 +45,7 @@ func NewViewHead(ui *UI, title string, controls ...unison.Paneler) *ViewHead {
 	h := &ViewHead{ui: ui, Title: title, Count: -1, Counted: "item", Padding: SizeViewMargin}
 	h.Self = h
 	h.title = NewLabel(ui, "")
-	h.title.Role, h.title.Weight = RoleTitle, text.Bold
+	h.title.Role, h.title.Weight, h.title.Heading = RoleTitle, text.Bold, true
 	h.count = NewLabel(ui, "")
 	h.count.Role, h.count.Ink, h.count.Tabular = RoleSmall, InkTextFaint, true
 	h.subtitle = NewLabel(ui, "")
@@ -92,13 +92,16 @@ func (h *ViewHead) sync() {
 	}
 }
 
-// ProvideAccessibility announces the head as the view's heading.
+// ProvideAccessibility says nothing of the strip itself, which is then a
+// group with no name that a screen reader passes over: the title in it is the
+// heading, and the count, the subtitle and each control are announced beside
+// it. The strip cannot be the heading, because unison leaves out whatever a
+// heading holds. A role the application gives the strip is kept, named by the
+// title.
 func (h *ViewHead) ProvideAccessibility(b *unison.AccessibilityBuilder) {
-	n := b.Node()
-	if n.Role == role.Auto {
-		n.Role = role.Heading
+	if n := b.Node(); n.Role != role.Auto {
+		n.Name = h.Title
 	}
-	n.Name = h.Title
 }
 
 // viewHeadLayout puts the title, with the count beside it, and the subtitle

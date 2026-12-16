@@ -102,7 +102,8 @@ is, the keyboard cannot get to it, and Space does nothing. Anything whose
 whole label is a symbol also needs a `Label` in words, and that one string
 becomes both the tooltip and the name a screen reader says. The gallery's
 `TestEveryControlSaysWhatItIs` fails on a reachable control with no role or
-no name.
+no name, and on one a screen reader is told nothing about, as a button inside
+a heading is; `Session.CheckNamed` checks an app's screen for the same.
 
 **A symbol is asked for by meaning.** `kvitui.NewIcon(ui, "chevron-right")`,
 never a literal `›`. The catalogue lists the names. An unknown name draws a

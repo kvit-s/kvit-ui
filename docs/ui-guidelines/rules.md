@@ -2383,7 +2383,7 @@ Treat accessibility as a requirement from the start: run the automated checks on
 - **Enforce:**
   - Test, one screen: uitest's screen-reader view (exists).
   - Review: Core tasks tried with a screen reader and keyboard only before release.
-- **kvit-ui now:** enforces it. `uitest.Open` gives a test a Kvit window and `Session.Tree` what a screen reader is told about it, and `Session.CheckNamed` fails every control without a role or a name (`uitest/uitest.go`); the checks run in `./build.sh --test`, and `tools/check-all.sh` runs that in every Kvit Go repository; trying the core tasks with a screen reader, the keyboard alone and the people who rely on them is the reviewer's.
+- **kvit-ui now:** enforces it. `uitest.Open` gives a test a Kvit window and `Session.Tree` what a screen reader is told about it, and `Session.CheckNamed` fails every control without a role or a name (`uitest/uitest.go`) and every control Tab reaches that a screen reader is told nothing about, as one inside a heading is (`uitest/announced.go`); the checks run in `./build.sh --test`, and `tools/check-all.sh` runs that in every Kvit Go repository; trying the core tasks with a screen reader, the keyboard alone and the people who rely on them is the reviewer's.
 
 ### A11Y-8
 

@@ -4,6 +4,7 @@ import (
 	"github.com/kvit-s/kvit-ui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/align"
 	"github.com/richardwilkes/unison/enums/role"
 )
@@ -40,6 +41,14 @@ func NewHeader(ui *UI, wordmark string, navigation unison.Paneler, actions ...un
 	// Navigation takes the width left over, and its contents sit at its left,
 	// centred on the header's height.
 	h.navigation = unison.NewPanel()
+	h.navigation.Accessibility.Callback = func(n *accessibility.Node) {
+		// Tabs need a tab list around them: Windows tells a screen reader
+		// which one is chosen through it. An application that makes the whole
+		// header one has it already.
+		if h.Accessibility.Role != role.TabList && holdsTabs(h.navigation) {
+			n.Role, n.Name = role.TabList, "Navigation"
+		}
+	}
 	h.navigation.SetLayout(&unison.FlexLayout{Columns: 1, HAlign: align.Start, VAlign: align.Middle})
 	h.navigation.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, VAlign: align.Fill, HGrab: true, VGrab: true})
 	if navigation != nil {
@@ -56,14 +65,35 @@ func NewHeader(ui *UI, wordmark string, navigation unison.Paneler, actions ...un
 	return h
 }
 
-// ProvideAccessibility names the header, which holds the application's
-// top-level navigation.
+// ProvideAccessibility announces the header as a group, whatever navigation
+// it was given, since that may be a Back button or a choice of theme as well
+// as tabs. Tabs in it are announced inside a tab list of their own.
 func (h *Header) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n := b.Node()
 	if n.Role == role.Auto {
-		n.Role = role.TabList
+		n.Role = role.Group
 	}
 	n.Name = "Application header"
+}
+
+// holdsTabs reports whether a panel shows tabs, itself or in the plain panels
+// in it that put things in rows and columns. A panel the application has given
+// a role says what it holds itself, so it is not looked into.
+func holdsTabs(p *unison.Panel) bool {
+	for _, c := range p.Children() {
+		if c.Hidden || c.Accessibility.Role != role.Auto {
+			continue
+		}
+		switch c.Self.(type) {
+		case *Tab:
+			return true
+		case *unison.Panel:
+			if holdsTabs(c) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // sides is a border that is only space at the left and right, a Measure

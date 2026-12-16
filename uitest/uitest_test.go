@@ -1,6 +1,8 @@
 package uitest_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	kvitui "github.com/kvit-s/kvit-ui"
@@ -8,6 +10,7 @@ import (
 	"github.com/kvit-s/kvit-ui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/role"
 )
 
@@ -53,6 +56,40 @@ func TestTheNamingCheckFindsAControlWithNoName(t *testing.T) {
 	}
 	if n := s.Named("Delete"); n == nil || n.Role != role.Button {
 		t.Errorf("the named button's node is %+v", n)
+	}
+}
+
+// The naming check cannot see a control that is not announced at all, so a
+// check of its own reads the window for them: a control inside a heading,
+// enabled or disabled, one left out by its role and one marked to be passed
+// over. A control nobody can see and a button in a group are no problem.
+func TestTheAnnouncedCheckFindsControlsAScreenReaderIsNotToldOf(t *testing.T) {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		row := func(children ...unison.Paneler) *unison.Panel { return kvitui.Row(ui, kvitui.SizeSpace, children...) }
+		off, gone := kvitui.NewButton(ui, "Export"), kvitui.NewButton(ui, "Archive")
+		off.SetEnabled(false)
+		gone.Hidden = true
+		heading := row(kvitui.NewButton(ui, "Select all"), off, gone)
+		heading.Accessibility.Role, heading.Accessibility.Name = role.Heading, "Transactions"
+		none, passed := kvitui.NewButton(ui, "Undo"), kvitui.NewButton(ui, "Redo")
+		none.Accessibility.Role = role.None
+		passed.Accessibility.Callback = func(n *accessibility.Node) { n.Ignored = true }
+		group := row(kvitui.NewButton(ui, "Save"))
+		group.Accessibility.Role, group.Accessibility.Name = role.Group, "Document"
+		return kvitui.Column(ui, kvitui.SizeSpace, heading, none, passed, group)
+	})
+	if got := uitest.Unnamed(s.Tree()); len(got) != 0 {
+		t.Errorf("the naming check found %v", got)
+	}
+	const inside = ` is not announced: it is inside the heading "Transactions", and a screen reader is told nothing of what that holds`
+	want := []string{
+		`button "Select all"` + inside,
+		`button "Export"` + inside,
+		`button "Undo" is not announced: its role is none`,
+		`button "Redo" is not announced: it is marked for a screen reader to pass over`,
+	}
+	if got := uitest.Unannounced(s.Screen, s.Window); !slices.Equal(got, want) {
+		t.Errorf("found\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

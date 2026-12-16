@@ -242,7 +242,8 @@ func TestTheSidebarFilters(t *testing.T) {
 // TestEveryControlSaysWhatItIs opens every page, in both forms, and checks
 // that everything a reader can reach or press tells a screen reader what
 // kind of thing it is and what it is called: a control with no name is read
-// as "button" and nothing else.
+// as "button" and nothing else, and one inside a heading or a line of text is
+// not read at all.
 func TestEveryControlSaysWhatItIs(t *testing.T) {
 	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
 	if err != nil {
@@ -258,6 +259,9 @@ func TestEveryControlSaysWhatItIs(t *testing.T) {
 	defer screen.Stop()
 	screen.EnableAccessibility()
 	screen.Sync()
+	unsaid := func() []string {
+		return append(uitest.Unnamed(screen.AccessibilityTree(g.wnd.Window)), uitest.Unannounced(screen, g.wnd)...)
+	}
 	for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
 		for _, page := range pageNames() {
 			screen.Do(func() {
@@ -265,7 +269,7 @@ func TestEveryControlSaysWhatItIs(t *testing.T) {
 				g.setPage(page)
 			})
 			screen.Sync()
-			for _, problem := range uitest.Unnamed(screen.AccessibilityTree(g.wnd.Window)) {
+			for _, problem := range unsaid() {
 				t.Errorf("%s, %s form: %s", page, form, problem)
 			}
 			screen.KeyPress(unison.KeyEscape, 0)
@@ -287,7 +291,7 @@ func TestEveryControlSaysWhatItIs(t *testing.T) {
 				g.setPage(page)
 			})
 			screen.Sync()
-			for _, problem := range uitest.Unnamed(screen.AccessibilityTree(g.wnd.Window)) {
+			for _, problem := range unsaid() {
 				t.Errorf("%s, %s look: %s", page, l.look, problem)
 			}
 		}
