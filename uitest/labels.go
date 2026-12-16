@@ -208,6 +208,7 @@ func (c *labelCheck) walk(p *unison.Panel, region *unison.Panel, inDialog bool) 
 		if len(opts) > 7 {
 			c.add("CTL-3", "segmented "+quote(v.Label), fmt.Sprintf("%d segments; past about five a select is the control", len(opts)))
 		}
+		c.sameValues("segmented "+quote(v.Label), opts)
 		for _, o := range opts {
 			words := c.ui.CommandCase(o.Label)
 			c.heading("segment", words)
@@ -219,7 +220,9 @@ func (c *labelCheck) walk(p *unison.Panel, region *unison.Panel, inDialog bool) 
 			c.add("CTL-2", "radio group "+quote(v.Label), fmt.Sprintf("%d options; a group holds two to five", len(opts)))
 		}
 		seen := map[string]bool{}
+		var values []kvitui.Option
 		for _, o := range opts {
+			values = append(values, kvitui.Option{Value: o.Value, Label: o.Label})
 			if seen[o.Label] {
 				c.add("WRD-29", "radio group "+quote(v.Label), "two options named "+quote(o.Label))
 			}
@@ -228,6 +231,7 @@ func (c *labelCheck) walk(p *unison.Panel, region *unison.Panel, inDialog bool) 
 				c.add("WRD-22", "radio option "+quote(o.Label), "its detail repeats its label")
 			}
 		}
+		c.sameValues("radio group "+quote(v.Label), values)
 	case *kvitui.SearchField:
 		if v.Placeholder == "Filter…" {
 			c.add("CTL-15", "search field "+quote(v.Label), "the bare default placeholder; say what it searches")
@@ -247,6 +251,7 @@ func (c *labelCheck) walk(p *unison.Panel, region *unison.Panel, inDialog bool) 
 		// as a command: no WRD-1, in any form. The lines after its options
 		// that run something are commands, read as a menu's lines are, open
 		// or closed.
+		c.sameValues("select "+quote(v.Label), v.Options)
 		if len(v.Commands) > 0 {
 			c.menu("select "+quote(v.Label), c.ui.MenuLines(v.Commands, false), false, 0)
 		}
@@ -536,6 +541,37 @@ func (c *labelCheck) heading(kind, words string) {
 func (c *labelCheck) fieldLabel(f *kvitui.Field) {
 	if strings.HasSuffix(strings.TrimSpace(f.Label), ":") {
 		c.add("WRD-19", "field "+quote(f.Label), "its label ends in a colon")
+	}
+}
+
+// sameValues reports the options of a select, a radio group or a segmented
+// control that have the same Value (CTL-4), one problem for each value that
+// repeats. These controls know the chosen option by its value alone, so a
+// select shows the first of them whichever the reader chose, a radio group and
+// a segmented control draw them all as chosen, and OnChoose gets the same value
+// for each: two projects at one path on two machines, told apart only in
+// their words, are one choice to the app.
+//
+// Every option is compared, so an empty value counts as any other: one "None"
+// or "All accounts" with the value "" is right, and two options with it are
+// reported. A select's separators and lines that cannot act are among its
+// Commands, which have no value and are not compared. Options with the same
+// words and different values pass here, since the app can tell them apart; a
+// radio group's are reported for their words (WRD-29).
+func (c *labelCheck) sameValues(where string, options []kvitui.Option) {
+	labels := map[string][]string{}
+	for _, o := range options {
+		labels[o.Value] = append(labels[o.Value], quote(o.Label))
+	}
+	for _, o := range options {
+		same := labels[o.Value]
+		if len(same) < 2 {
+			continue
+		}
+		delete(labels, o.Value) // reported once, at its first option
+		last := len(same) - 1
+		c.add("CTL-4", where, fmt.Sprintf("options %s and %s have the same value, %s; give each its own, or the app cannot tell which was chosen",
+			strings.Join(same[:last], ", "), same[last], quote(o.Value)))
 	}
 }
 

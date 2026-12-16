@@ -116,9 +116,9 @@ stays on that check's list of known problems until it is fixed.
 
 | Check | What it catches |
 |---|---|
-| `Session.CheckLabels` | wording, dialogs, menus, tooltips, access keys, Tab order, and disabled buttons that do not say why (R19) |
+| `Session.CheckLabels` | wording, dialogs, menus, tooltips, access keys, Tab order, disabled buttons that do not say why (R19), and a select, radio group or segmented control with the same value on two options |
 | `Session.CheckReach` | anything cut off at the window's smallest size where nothing scrolls it into view (R06); in round 1 it also reported a tile drawn whole as cut off, so confirm each report on the picture |
-| `Session.CheckResponds` | an action that changes nothing a screen reader is told about (R16); it says that something changed, not where, so whether the result shows where the user looks is the reviewer's to judge |
+| `Session.CheckResponds` | an action that changes nothing a screen reader is told about (R16); it says that something changed, not where, so whether the result shows where the user looks is the reviewer's to judge, and whether the right project changed takes the recorded requests described below |
 | `uitest.CheckApp` over `Collect`ed screens | one name, symbol and key per command across the app |
 | `uitest.CheckRules`, `uitest.CheckGeometry` | colour literals, numeric font sizes, unnamed sizes and forbidden wording in the source |
 
@@ -131,6 +131,23 @@ names from `uitest.ProperNouns`. Set them in a package every test of the app imp
 since a list set in one test package's `init` is missing from the others,
 and the checks then report the app's verbs ("Commit…", "Answer") as words
 that are not verbs.
+
+Where a control chooses among items from different projects, machines or
+accounts, put two items with the same name in the test data, and with the same
+path where they have one. Have the stand-in programs record every request they
+get, and replay three things:
+
+1. Choose one of the two and change something. The read that fills the screen
+   and the write that saves the change both go to the item chosen, and the
+   other item gets neither.
+2. Switch to the other item and do the same.
+3. Switch again while a reply is still on its way, and deliver that earlier
+   reply late. The screen keeps showing the item chosen last.
+
+Only the recorded requests show a mistake here. The picture and the
+screen-reader tree show the name the user expects, and a press that changes
+the screen passes `Session.CheckResponds`, while a different project is read
+and changed. Round 2 below has the example this comes from.
 
 **4. Correct the test data, and capture again.** Test data and stand-in
 programs often differ from real use in ways that change the screens. In
@@ -343,7 +360,9 @@ list at once. A sent message shows whether it is waiting, sent or read. A
 toggle shows its state, Copy confirms, and a step shows what it produced.
 An action whose effect happens elsewhere says plainly whether it arrived.
 *Caught by:* `Session.CheckResponds` (built) for whether anything changed;
-a reviewer for whether it is the right change in the right place.
+a reviewer for whether it is the right change in the right place; a replayed
+task that records its requests for whether the right project, machine or
+account got them (step 3).
 
 **R17 Marks that lead somewhere (6).** A summary mark, such as a dot on a
 tile or a badge on a tab, follows the same rule as the marks on the items it
@@ -524,3 +543,30 @@ Still open after round 1:
 - **A component proposed:** an age label that writes itself again each
   minute in the app's form of time ("3m", "2h"), which Kvit Works now does
   by hand under each message.
+
+### Round 2: Kvit Works, six frequent tasks and the phone pages (2026-12-16)
+
+Four replays with stand-in projects and agents went through the six frequent
+tasks in `UX.md` at 1675 × 1534 and at the smallest size, 880 × 600. A wider
+run checked 137 desktop states in both forms and drew 55 phone pages. The
+owner picked seven findings to fix. After seeing the fixes, the owner kept
+four as shown, asked for a shorter line of text in one and reverted two, so
+three of seven were sent back (43%, against 38% before the rounds). Seven are
+too few to show a trend. The owner gave no reason for the two reverts, so they
+add no rule here. The round's log is `ux/rounds/2026-12-16-desktop-and-phone.md`
+in Kvit Works.
+
+**The picker that changed another project.** Project settings said
+"atlas · North". Two machines, North and South, each had a project called atlas
+at the same folder path, and each option of the `Select` had the folder alone
+as its value. A test that recorded the requests showed that South got the read
+and the write and North got neither. Once the app matched both the machine and
+the folder, the same press read and wrote North alone. The picture and the
+screen-reader tree looked right before and after, so neither reviewer could
+have found it from them.
+
+What the round changed above: the repeated name, the recorded requests and the
+late reply (step 3); `Session.CheckLabels` reports a select, radio group or
+segmented control with the same value on two options; R16 names the replay as
+what finds a change made to the wrong item. `wording.md` gained two pairs, on
+naming which ticked files an action takes and on the line under an option.

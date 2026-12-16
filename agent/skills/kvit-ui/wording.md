@@ -54,7 +54,11 @@ the program does, in the third person, as a narrator would ("Counts each
 day's activity"). It also does not reassure ("Nothing is deleted"), explain
 how the system works inside, say what will not happen, or tell how to work
 a control ("Shift+Enter starts a new line"). A status line does not repeat
-what the thing under it already shows.
+what the thing under it already shows. A line under an option is one short
+line that names the decision or the next action ("Review the plan before
+starting."), and it promises only the decision the user will be asked for:
+"which changes to apply" is wrong where the user accepts or refuses one whole
+plan.
 
 **4. The program's own work is worded as activity.** Steps the program
 carries out, shown as progress, read as what it is doing ("Saving",
@@ -65,8 +69,10 @@ for the user.
 "rejected"), not a word that only says something happened ("decided"). A
 heading agrees with the items under it, and a status line names what is
 actually running. When an action's target depends on what is selected, the
-target is named ("Ship main to this PC"). Two things that share a name are
-told apart wherever they appear.
+target is named ("Ship main to this PC"). When a list has checkboxes, read
+the action's label with only one of its rows ticked: "them" then seems to
+mean the whole list, and "selected files" says what the action takes. Two
+things that share a name are told apart wherever they appear.
 
 **6. Leave it out.** The first edit to consider is removing the words. An
 empty section, a notice the user can neither act on nor needs, a second line
@@ -152,6 +158,7 @@ screen reader hears.
 | Push steps "Save outstanding work", "Merge main into track", "Draft push subject" | "Saving", "Merging", "Drafting" | the program's work as activity, not as commands to the user |
 | A banner: "Some decisions may be missing from this list until it answers…" | removed; a notice shows only when the service is not answering | a notice the user can neither act on nor needs |
 | "Downloading the Nemotron model: 115 of 728 MB. You can keep using this dialog." | a progress bar | progress is a bar, and the reassurance goes |
+| "You decide which changes to apply before the track starts." (the line under the option "Ask an agent first") | "Review the plan before starting." | the owner found it too much prose; the user accepts or refuses one whole plan, not each change |
 | Tooltip "Runs a one-off command in this track." | removed | narrates the program |
 | Tooltip "A shell in this track's folder." | removed | explains the obvious |
 | Tooltip "What it wrote so far stays." on Stop | removed | reassurance |
@@ -188,6 +195,7 @@ screen reader hears.
 |---|---|---|
 | "{pc}" and "{pc}" for two coordinators on one PC | "{pc} · Windows" and "{pc} · WSL Ubuntu" | two things with one name are told apart |
 | A ship button that names no track | "Ship main to this PC" | names the target that depends on what is selected |
+| "Commit them to main first" (an option over a list of files with checkboxes) | "Commit selected files to main" | with one of two files ticked, "them" said both; only ticked files are committed |
 | "21 weeks worked", "18 h of yours · 6 weeks left" | "104 h / 21 wk", "18 h / 6 wk", explained in a tooltip | short figures, with the explanation on hover |
 | "646 min" | "10 h" | the largest sensible unit |
 | "4176550 tokens · 359.6 s" | "4.18M tokens · 6.0 min" | the same |

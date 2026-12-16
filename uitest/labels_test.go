@@ -516,6 +516,85 @@ func TestASelectsCommandsAreReadAsCommands(t *testing.T) {
 	read("open")
 }
 
+// Each option of a select, a radio group and a segmented control has a value
+// of its own (CTL-4): the check names the control and the words of the options
+// that share one, in either form. It takes an empty value as a value, and
+// passes options with the same words and different values.
+func TestAChoicesOptionsEachHaveAValueOfTheirOwn(t *testing.T) {
+	const path = "/home/me/atlas"
+	option := func(value, label string) kvitui.Option { return kvitui.Option{Value: value, Label: label} }
+	cases := []struct {
+		label   string
+		options []kvitui.Option
+		// want are the problems' words after the select's name, none for a
+		// select that passes.
+		want []string
+	}{
+		{"Project by folder", []kvitui.Option{option("/home/me/notes", "notes · North"), option(path, "atlas · North"), option(path, "atlas · South")},
+			[]string{`options "atlas · North" and "atlas · South" have the same value, "/home/me/atlas"`}},
+		{"Project by machine and folder", []kvitui.Option{option("north:"+path, "atlas · North"), option("south:"+path, "atlas · South")}, nil},
+		{"Same words, two values", []kvitui.Option{option("north:"+path, "atlas"), option("south:"+path, "atlas")}, nil},
+		{"Same words, one value", []kvitui.Option{option(path, "atlas"), option(path, "atlas")},
+			[]string{`options "atlas" and "atlas" have the same value`}},
+		{"Two values repeated", []kvitui.Option{option("a", "One"), option("b", "Two"), option("a", "Three"), option("b", "Four"), option("a", "Five")},
+			[]string{`options "One", "Three" and "Five" have the same value, "a"`, `options "Two" and "Four" have the same value, "b"`}},
+		{"One empty value", []kvitui.Option{option("", "All accounts"), option("main", "Main account")}, nil},
+		{"Two empty values", []kvitui.Option{option("", "All accounts"), option("main", "Main account"), option("", "No account")},
+			[]string{`options "All accounts" and "No account" have the same value, ""`}},
+		{"No options", nil, nil},
+	}
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		var rows []unison.Paneler
+		for _, c := range cases {
+			sel := kvitui.NewSelect(ui, c.label, c.options...)
+			// The lines that are no options: separators and a command that
+			// cannot act, none of which has a value to compare.
+			sel.Commands = []kvitui.MenuItem{{Text: "Add item", OnSelect: func() {}}, {Separator: true},
+				{Text: "Remove item", Disabled: true}, {Separator: true}, {Text: "Edit items", OnSelect: func() {}}}
+			radios := make([]kvitui.RadioOption, len(c.options))
+			for i, o := range c.options {
+				radios[i] = kvitui.RadioOption{Value: o.Value, Label: o.Label}
+			}
+			rows = append(rows, kvitui.Width(ui, kvitui.Px(200), sel),
+				kvitui.NewRadioGroup(ui, c.label, radios...), kvitui.NewSegmented(ui, c.label, c.options...))
+		}
+		// The choice fused to a button is a select too.
+		rows = append(rows, kvitui.NewChoiceButton(ui, "Move", "Where to", option(path, "atlas · North"), option(path, "atlas · South")))
+		return kvitui.Column(ui, kvitui.SizeSpace, rows...)
+	})
+	for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
+		s.SetForm(form)
+		var problems []uitest.Problem
+		s.Do(func() { problems = uitest.Labels(s.Window) })
+		got := map[string][]string{}
+		for _, p := range problems {
+			if p.Rule == "CTL-4" {
+				got[p.Where] = append(got[p.Where], p.What)
+			}
+		}
+		check := func(kind, label string, want []string) {
+			t.Helper()
+			where := kind + ` "` + label + `"`
+			what := got[where]
+			if len(what) != len(want) {
+				t.Errorf("%v form, %s: %d problems, want %d: %q", form, where, len(what), len(want), what)
+				return
+			}
+			for i := range want {
+				if !strings.HasPrefix(what[i], want[i]) {
+					t.Errorf("%v form, %s: reported %q, want it to start %q", form, where, what[i], want[i])
+				}
+			}
+		}
+		for _, c := range cases {
+			for _, kind := range []string{"select", "radio group", "segmented"} {
+				check(kind, c.label, c.want)
+			}
+		}
+		check("select", "Where to", []string{`options "atlas · North" and "atlas · South" have the same value`})
+	}
+}
+
 // A compact select's words are the value in force: no WRD-1 in either form,
 // and one calendar meaning whatever the period is (CON-2).
 func TestACompactSelectReadsAsAValue(t *testing.T) {

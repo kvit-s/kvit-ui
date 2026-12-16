@@ -431,6 +431,15 @@ width of its cell. `Compact` is for a filter that states its value, and down
 a list it reads as a column of buttons. A column's name above the list stands
 `PlainSelectInset` in from the cell's edge, over the words.
 
+Give every option of a `Select`, `RadioGroup` or `Segmented` a `Value` of its
+own. The control knows the chosen option by its value alone, so where the
+options come from different projects, machines or accounts, the value says
+which of those as well as the item's name or path. `Session.CheckLabels` fails
+a control that repeats a value. (CTL-4)
+
+- Two projects at one path on two machines, each with the path as its value →
+  the machine and the path as the value
+
 **30. An action run with a chosen value is a `ChoiceButton`.** Where one
 action is repeated with a setting changed less often than the action is
 run, such as Measure taking all the items, or 5, or 10, use

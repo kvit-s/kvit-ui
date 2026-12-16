@@ -1746,9 +1746,9 @@ A choice starts on its safest value, or where safety is not at stake on the one 
   - Fluent: [ui-controls-combo-box](https://learn.microsoft.com/en-us/windows/apps/design/controls/combo-box) 5, 6, 7, 20, 22, 23; [ui-controls-radio-button](https://learn.microsoft.com/en-us/windows/apps/design/controls/radio-button) 1
 - **Enforce:**
   - Component: Select: an explicit None option and a blank shown value when several selected objects differ; RadioGroup: no option chosen only when the caller says the choice must be explicit.
-  - Test, one screen: Fail a Select or RadioGroup option whose words are empty.
+  - Test, one screen: Fail a Select or RadioGroup option whose words are empty; fail a Select, RadioGroup or Segmented with two options of one value, since the app cannot tell which of them was chosen.
   - Review: Which value is safest and which is likeliest; option order.
-- **kvit-ui now:** partly. Select shows its value, starts on the first option, shows its `Placeholder` when nothing is chosen and opens with the current option ticked (`select.go`); it has no typed (combo) form, no None option and no mixed value of its own. RadioGroup starts with no option chosen unless the caller sets `Current` (`radiogroup.go`), the reverse of the rule's default. `Session.CheckNamed` fails a radio option with no words, and a Select's only while its list is open (`uitest/uitest.go`).
+- **kvit-ui now:** partly. Select shows its value, starts on the first option, shows its `Placeholder` when nothing is chosen and opens with the current option ticked (`select.go`); it has no typed (combo) form, no None option and no mixed value of its own. RadioGroup starts with no option chosen unless the caller sets `Current` (`radiogroup.go`), the reverse of the rule's default. `Session.CheckNamed` fails a radio option with no words, and a Select's only while its list is open (`uitest/uitest.go`). `uitest.Labels` fails a Select, RadioGroup or Segmented whose options repeat a value, the empty value included (`uitest/labels.go`); options with the same words and different values pass, except that a RadioGroup's are reported under WRD-29.
 
 ### CTL-5
 

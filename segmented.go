@@ -13,7 +13,11 @@ import (
 
 // Option is one choice in a Segmented control or a Select.
 type Option struct {
-	// Value is what the choice means to the caller.
+	// Value is what the choice means to the caller, different for every option
+	// of one control, since the chosen option is known by it alone: items from
+	// several projects, machines or accounts need the project, machine or
+	// account in it too. uitest.Labels reports a control that repeats one
+	// (CTL-4).
 	Value string
 	// Label is what the segment, or the select's line, says, in sentence
 	// case: a segment is written in title case on the macOS form (WRD-6). It
