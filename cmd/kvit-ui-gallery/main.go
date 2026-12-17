@@ -28,8 +28,8 @@ import (
 	"slices"
 	"time"
 
-	kvitui "github.com/kvit-s/kvit-ui"
-	"github.com/kvit-s/kvit-ui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/unison"
 )
 

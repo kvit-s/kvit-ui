@@ -97,7 +97,7 @@ Save this as `main.go`:
 package main
 
 import (
-	kvitui "github.com/kvit-s/kvit-ui"
+	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/richardwilkes/unison"
 )
 
@@ -181,9 +181,9 @@ components one by one.
 
 kvit-ui is under the [Mozilla Public License 2.0](LICENSE). It includes:
 
-- the Phosphor icon font, under the [MIT licence](icons/Phosphor-LICENSE.txt),
+- the Phosphor icon font, under the [MIT licence](kvitui/icons/Phosphor-LICENSE.txt),
   with a few symbols added;
 - the shape of one Heroicons symbol, under the
-  [MIT licence](icons/Heroicons-LICENSE.txt);
-- a copy of go-text's `fontscan` package, in `text/internal/fontscan/`, under
+  [MIT licence](kvitui/icons/Heroicons-LICENSE.txt);
+- a copy of go-text's `fontscan` package, in `kvitui/text/internal/fontscan/`, under
   the Unlicense or BSD-3-Clause.

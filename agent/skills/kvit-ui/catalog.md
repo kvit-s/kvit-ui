@@ -5,7 +5,7 @@ from the same list the gallery draws and the library's own source, so what is
 described here is what the repository contains.
 
 Every component is in the `kvitui` package: one
-`import kvitui "github.com/kvit-s/kvit-ui"` reaches all of them, the `UI` that
+`import "github.com/kvit-s/kvit-ui/kvitui"` reaches all of them, the `UI` that
 holds the theme, the interface size and the fonts, and every colour and size
 by name.
 

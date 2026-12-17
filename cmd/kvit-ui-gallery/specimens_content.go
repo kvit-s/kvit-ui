@@ -3,7 +3,7 @@ package main
 // The Content group's specimens.
 
 import (
-	kvitui "github.com/kvit-s/kvit-ui"
+	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/align"
 )

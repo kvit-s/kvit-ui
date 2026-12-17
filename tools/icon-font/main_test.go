@@ -6,7 +6,7 @@ import (
 
 	"github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/font/opentype"
-	"github.com/kvit-s/kvit-ui/icons"
+	"github.com/kvit-s/kvit-ui/kvitui/icons"
 )
 
 // The embedded font holds Kvit's symbols as they are drawn now; rerun the
@@ -17,7 +17,7 @@ func TestTheFontIsWhatTheToolWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(icons.Font, want) {
-		t.Error("icons/Phosphor.ttf does not hold Kvit's symbols as tools/icon-font/symbols.go draws them: go run ./tools/icon-font")
+		t.Error("kvitui/icons/Phosphor.ttf does not hold Kvit's symbols as tools/icon-font/symbols.go draws them: go run ./tools/icon-font")
 	}
 }
 

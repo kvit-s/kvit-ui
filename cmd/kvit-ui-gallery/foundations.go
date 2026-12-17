@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"reflect"
 
-	kvitui "github.com/kvit-s/kvit-ui"
-	"github.com/kvit-s/kvit-ui/icons"
-	"github.com/kvit-s/kvit-ui/palette"
-	"github.com/kvit-s/kvit-ui/text"
-	"github.com/kvit-s/kvit-ui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/icons"
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
+	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 )
 

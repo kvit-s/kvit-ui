@@ -8,9 +8,9 @@ const (
 	lastChar  = 0xf8ff
 )
 
-// symbol is one of Kvit's own symbols: the name icons/catalog_gen.go gives
-// it, its character, and its drawing as lines in Phosphor's grid (256 units,
-// y down), stroked as Phosphor's regular weight strokes.
+// symbol is one of Kvit's own symbols: the name kvitui/icons/catalog_gen.go
+// gives it, its character, and its drawing as lines in Phosphor's grid (256
+// units, y down), stroked as Phosphor's regular weight strokes.
 type symbol struct {
 	name  string
 	char  rune

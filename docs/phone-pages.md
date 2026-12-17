@@ -11,8 +11,9 @@ the owner's iPhone. Added to the iPhone's home screen, it opens full screen
 like an app, shows what the desktop app shows of the owner's work, takes
 answers and messages, and receives notifications. Kvit Works was the first
 app to do this; kvit-hub is the second. The parts that have nothing to do
-with either app's own pages live in the package `github.com/kvit-s/kvit-ui/phone`,
-so that both apps serve their pages with one copy of them.
+with either app's own pages live in the package
+`github.com/kvit-s/kvit-ui/kvitui/phone`, so that both apps serve their pages
+with one copy of them. Paths below that start with `phone/` are in `kvitui/`.
 
 The package holds the way in and the frame around the pages: the pairing of
 a phone, the gate that lets in a paired phone alone, Tailscale, the layout

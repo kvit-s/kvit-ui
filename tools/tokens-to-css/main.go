@@ -13,8 +13,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/kvit-s/kvit-ui/palette"
-	"github.com/kvit-s/kvit-ui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 )
 
 func main() {

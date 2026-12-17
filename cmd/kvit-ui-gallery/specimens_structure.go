@@ -4,9 +4,9 @@ package main
 
 import (
 	"fmt"
-	"github.com/kvit-s/kvit-ui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/text"
 
-	kvitui "github.com/kvit-s/kvit-ui"
+	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/richardwilkes/unison"
 )
 

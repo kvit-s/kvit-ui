@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/kvit-s/kvit-ui/icons"
+	"github.com/kvit-s/kvit-ui/kvitui/icons"
 )
 
 // catalogPath is where the vocabulary skill's catalogue lives, from the
@@ -60,6 +60,10 @@ func moduleRoot() (string, error) {
 	}
 }
 
+// libraryPath is the kvitui package's folder, from the module's root, and the
+// end of its import path.
+const libraryPath = "kvitui"
+
 // library is the kvitui package's documentation, read from its source.
 type library struct {
 	fset *token.FileSet
@@ -67,9 +71,10 @@ type library struct {
 }
 
 func readLibrary(root string) (*library, error) {
+	dir := filepath.Join(root, libraryPath)
 	fset := token.NewFileSet()
 	files := map[string]*ast.File{}
-	entries, err := os.ReadDir(root)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -79,14 +84,14 @@ func readLibrary(root string) (*library, error) {
 		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(fset, filepath.Join(root, name), nil, parser.ParseComments)
+		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.ParseComments)
 		if err != nil {
 			return nil, err
 		}
 		files[name] = f
 		parsed = append(parsed, f)
 	}
-	pkg, err := doc.NewFromFiles(fset, parsed, "github.com/kvit-s/kvit-ui")
+	pkg, err := doc.NewFromFiles(fset, parsed, "github.com/kvit-s/kvit-ui/"+libraryPath)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +245,7 @@ from the same list the gallery draws and the library's own source, so what is
 described here is what the repository contains.
 
 Every component is in the ` + "`kvitui`" + ` package: one
-` + "`import kvitui \"github.com/kvit-s/kvit-ui\"`" + ` reaches all of them, the ` + "`UI`" + ` that
+` + "`import \"github.com/kvit-s/kvit-ui/kvitui\"`" + ` reaches all of them, the ` + "`UI`" + ` that
 holds the theme, the interface size and the fonts, and every colour and size
 by name.
 

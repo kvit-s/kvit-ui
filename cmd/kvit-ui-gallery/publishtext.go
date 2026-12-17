@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/kvit-s/kvit-ui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 )
 
 // The words and the order of the published gallery (docs/gallery), written

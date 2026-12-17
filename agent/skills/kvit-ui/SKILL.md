@@ -6,12 +6,12 @@ description: The shared interface vocabulary for the kvit desktop applications, 
 # Building a screen in the kvit estate
 
 The kvit desktop applications share one interface layer, `kvit-ui` (module
-`github.com/kvit-s/kvit-ui`, imported as `kvitui`), built on the unison
-toolkit. It has three parts: the design values (colours, type sizes, spacing
+`github.com/kvit-s/kvit-ui`, its components in the package `kvitui`), built on
+the unison toolkit. It has three parts: the design values (colours, type sizes, spacing
 and density as named values), a vocabulary of components built from them,
 and a drawing layer for proposing a screen before building it.
 
-One `import kvitui "github.com/kvit-s/kvit-ui"` reaches every component, the
+One `import "github.com/kvit-s/kvit-ui/kvitui"` reaches every component, the
 `UI` that holds the theme (`ui.Theme`), the interface size (`ui.Interface`)
 and the fonts, and every colour and size by name (`kvitui.InkTextMuted`,
 `kvitui.SizeSpace`).
@@ -154,7 +154,7 @@ legible `…Text` partner for small type. `ScopeDiscovered` is work that turned
 up rather than being planned. `SignalHard`, `SignalSoft` and `SignalHygiene`
 are the three severities.
 
-**Charts.** Three ramps, per theme, all checked by `palette/palette_test.go`
+**Charts.** Three ramps, per theme, all checked by `kvitui/palette/palette_test.go`
 against that theme's surfaces and against every hue that already means
 something. `kvitui.InkCategorical(i)` for series identity, the sequential
 ramp for magnitude, the diverging ramp for distance from a reference. Never a
@@ -555,14 +555,14 @@ lessons that apply to every app come back to kvit-ui.
   app is done, and the failures the owner has flagged.
 - `agent/skills/kvit-ui/wording.md`: how to choose the words on a screen,
   with the owner's corrections as pairs.
-- The repository root: the components, one file each, and `UI`.
-- `tokens/`: `Theme`, `Interface` and `Typography`; `palette/`: the colour
-  arithmetic the chart ramps are checked with.
+- `kvitui/`: the components, one file each, and `UI`.
+- `kvitui/tokens/`: `Theme`, `Interface` and `Typography`; `kvitui/palette/`:
+  the colour arithmetic the chart ramps are checked with.
 - `ux/`: `tokens.css` (generated), `frame.css`, `render.sh`, `PATTERN.md`,
   `visual-language.md`.
 - `cmd/kvit-ui-gallery/`: the gallery, which is also the documentation and
   the screenshot run.
-- The tests beside each file, and `rules_test.go`: what holds all of the above
+- The tests beside each file, and `kvitui/rules_test.go`: what holds all of the above
   to the rules on this page.
 - `docs/ui-guidelines/`: the interface rules behind "Words, symbols, commands
   and shortcuts", merged from Apple's and Microsoft's guidelines, with the

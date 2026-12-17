@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"strings"
 
-	kvitui "github.com/kvit-s/kvit-ui"
+	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/richardwilkes/unison"
 )
 

@@ -1,9 +1,9 @@
 // Command icon-font adds Kvit's own symbols to the embedded Phosphor font,
-// icons/Phosphor.ttf, for a symbol the Kvit apps need that Phosphor does not
-// draw. Each is drawn in symbols.go as lines on Phosphor's grid, stroked as
-// Phosphor strokes its regular weight, and added as a glyph at the end of
-// the font with a character from U+F800, so every component draws it as it
-// draws Phosphor's own.
+// kvitui/icons/Phosphor.ttf, for a symbol the Kvit apps need that Phosphor
+// does not draw. Each is drawn in symbols.go as lines on Phosphor's grid,
+// stroked as Phosphor strokes its regular weight, and added as a glyph at the
+// end of the font with a character from U+F800, so every component draws it
+// as it draws Phosphor's own.
 //
 //	go run ./tools/icon-font
 //
@@ -20,7 +20,7 @@ import (
 )
 
 // fontFile is the font, from the repository's root.
-const fontFile = "icons/Phosphor.ttf"
+const fontFile = "kvitui/icons/Phosphor.ttf"
 
 func main() {
 	if err := run(); err != nil {

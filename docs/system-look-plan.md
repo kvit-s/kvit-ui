@@ -6,7 +6,7 @@ This replaces one of the owner's decisions of 2026-10-23, recorded in `docs/ui-g
 
 Built so far: the choice of look; all the interface's text in the look's font and type ramp (step 1 of the order below); and these components drawn in the Windows look and the Mac look: the button, the text field and the switch (the first trial), the check box and the radio button (step 2), the fields built on the text field, the search, number and money fields, the type-ahead and the text area (step 3), and the select, the segmented control and the buttons with a joined part, the menu, split and choice buttons (step 4). An app that does not choose draws exactly as before: the 1,235 screenshots of the gallery's screenshot set in Kvit's own look are byte for byte the same as before any system look was built.
 
-The document covers, in order: how an app chooses a look; what a look changes and what stays the theme's; how the four themes and the interface size apply; what is built and where it stops; which of the 334 visual rules become rules; the order to bring the other components into the looks; how the gallery and the screenshot set show the looks; and the decisions the owner has to make.
+The document covers, in order: how an app chooses a look; what a look changes and what stays the theme's; how the four themes and the interface size apply; what is built and where it stops; which of the 334 visual rules become rules; the order to bring the other components into the looks; how the gallery and the screenshot set show the looks; and the decisions the owner has to make. The library's files are named from its folder, `kvitui/`.
 
 ## How an app chooses a look
 

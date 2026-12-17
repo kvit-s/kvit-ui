@@ -6,30 +6,36 @@ Kvit desktop app draws with. It is built on the unison toolkit
 
 ## What is where
 
-| Package | What it holds |
+The library's source is in `kvitui/`: the components are its Go files, and the
+packages they use are its subfolders. GitHub lists every file of the root folder
+above the README and its pictures, so nothing goes into the root that could go
+into a folder. Files of the library are named from `kvitui/` in this document,
+so `form.go` is `kvitui/form.go`.
+
+| Folder | What it holds |
 |---|---|
-| `palette` | Colours and the colour science the design values are checked with: OKLab/OKLCH, perceptual distance, colour-vision simulation, WCAG contrast, chart-ramp rules |
-| `tokens` | `Theme` (four colour tables, overrides, reduced motion, following the desktop), `Interface` (everything derived from the 10–24 px interface size), `Typography` (document text). `tables_gen.go` holds the four colour tables and is edited by hand, and `look.go` the system looks' sizes and colours, also by hand |
-| `settings` | The settings file (`ui.json`) |
-| `platform` | What the desktop says about dark mode, high contrast and reduced motion, its accent colour (`accent.go`: the registry's `AccentPalette` on Windows, AppKit's control accent colour on macOS, compiled but not yet run on a Mac), and about the keyboard (the Mac's full keyboard access, Windows' "Underline access keys"; `keyboard.go`); the dot in a macOS window's close button for unsaved changes (`document.go`, compiled but not yet run on a Mac); the tray icon, its menu and notifications (`tray.go`, with a backend per system: Shell_NotifyIcon on Windows, StatusNotifierItem and dbusmenu over D-Bus on Linux, NSStatusItem and UNUserNotificationCenter on macOS through purego, compiled but not yet run on a Mac); the file dialog with a title and named filters, which unison's `OpenDialog` cannot be given (`filedialog.go`: IFileOpenDialog on Windows, zenity or kdialog on Linux, NSOpenPanel on macOS, compiled but not yet run on a Mac); how long the PC has had no keyboard or mouse input (`idle.go`, Windows only) |
-| `icons` | The embedded Phosphor font and its names. `catalog_gen.go` holds the glyph and meaning tables and is edited by hand. Kvit's own symbols, for what Phosphor does not draw (so far the inbox), are drawn on Phosphor's grid in `tools/icon-font/symbols.go` and added to the end of `Phosphor.ttf` from U+F800 by that tool |
-| `text` | Font discovery and fallback, shaping, line breaking, caret and hit testing, drawing through unison's canvas, and room kept in a line for something the caller draws over the text, such as a typeset formula (`Style.Box`, placed with `CaretAt` and `Layout.LineBaseline`); `RecordLines` tells a test each line of text drawn and where, which `uitest`'s word table uses |
-| root (`kvitui`) | `UI`, which ties the above together and applies the theme to unison (one made with `Options.Detached`, for drawing pages off the screen, never writes unison's shared colours and lays out no window; `Options.Fonts` gives it another interface's fonts); the platform form (`form.go`: the Windows form, also Linux's, or the macOS form); the look (`look.go`: Kvit's own, the default, or Windows' or the Mac's: in a system look all text is in the system's font and type ramp, and so far the button, the text field and the fields built on it, the switch, the check box, the radio button, the select, the segmented control and the menu, split and choice buttons are drawn as the system draws them; `docs/system-look-plan.md`); commands, their shortcuts and the window's shortcut registry (`command.go`, `shortcut.go`, `commandkeys.go`); access keys (`accesskey.go`); and the components, one file each (`label.go`, `sidebar.go`, `menubar.go`, …) |
-| `phone` | An app's pages for the owner's iPhone, served over Tailscale (`docs/phone-pages.md`): the pairing file and codes, the gate (`ServeHTTP`), Tailscale's state and set-up, the layout with its bar, tabs and notices (`Render`), the shared stylesheet, script and service worker (`static/`), the manifest and home-screen icon, live updates (`Events`), pictures from the phone, notifications (`Notify`, with Web Push in `phone/webpush`), and `phone/phonetest` for an app's tests and pictures at an iPhone's size. It draws nothing with unison |
-| `uitest` | Headless test helpers for the library and the applications: a Kvit window in a chosen theme, interface size and form (`Open`), or a Session over an app's own window (`Attach`), a screen reader's view of it, the check that every control is announced and has a role and a name (`CheckNamed`), the interface rules of `docs/ui-guidelines` read from one screen (`Labels`, `Session.CheckLabels`) and from every screen of an app (`Collect`, `CheckApp`), what a reader cannot reach with the window at its smallest size (`Reach`, `Session.CheckReach`), whether an action changes anything a reader can see or hear (`Responses`, `Session.CheckResponds`), every string a screen shows with how it is shown (drawn, cut short, on hover, drawn in other words, screen reader only), its kind, place, state, action and where the source sets it, the text drawn without telling a screen reader, and a picture with each numbered, for reviewing the words (`Session.Words`, `Session.WriteWords`), and the checks on a program's source for colour literals, numeric font sizes and forbidden wording (`CheckRules`) and for unnamed geometry values (`CheckGeometry`) |
+| `kvitui/palette` | Colours and the colour science the design values are checked with: OKLab/OKLCH, perceptual distance, colour-vision simulation, WCAG contrast, chart-ramp rules |
+| `kvitui/tokens` | `Theme` (four colour tables, overrides, reduced motion, following the desktop), `Interface` (everything derived from the 10–24 px interface size), `Typography` (document text). `tables_gen.go` holds the four colour tables and is edited by hand, and `look.go` the system looks' sizes and colours, also by hand |
+| `kvitui/settings` | The settings file (`ui.json`) |
+| `kvitui/platform` | What the desktop says about dark mode, high contrast and reduced motion, its accent colour (`accent.go`: the registry's `AccentPalette` on Windows, AppKit's control accent colour on macOS, compiled but not yet run on a Mac), and about the keyboard (the Mac's full keyboard access, Windows' "Underline access keys"; `keyboard.go`); the dot in a macOS window's close button for unsaved changes (`document.go`, compiled but not yet run on a Mac); the tray icon, its menu and notifications (`tray.go`, with a backend per system: Shell_NotifyIcon on Windows, StatusNotifierItem and dbusmenu over D-Bus on Linux, NSStatusItem and UNUserNotificationCenter on macOS through purego, compiled but not yet run on a Mac); the file dialog with a title and named filters, which unison's `OpenDialog` cannot be given (`filedialog.go`: IFileOpenDialog on Windows, zenity or kdialog on Linux, NSOpenPanel on macOS, compiled but not yet run on a Mac); how long the PC has had no keyboard or mouse input (`idle.go`, Windows only) |
+| `kvitui/icons` | The embedded Phosphor font and its names. `catalog_gen.go` holds the glyph and meaning tables and is edited by hand. Kvit's own symbols, for what Phosphor does not draw (so far the inbox), are drawn on Phosphor's grid in `tools/icon-font/symbols.go` and added to the end of `Phosphor.ttf` from U+F800 by that tool |
+| `kvitui/text` | Font discovery and fallback, shaping, line breaking, caret and hit testing, drawing through unison's canvas, and room kept in a line for something the caller draws over the text, such as a typeset formula (`Style.Box`, placed with `CaretAt` and `Layout.LineBaseline`); `RecordLines` tells a test each line of text drawn and where, which `uitest`'s word table uses |
+| `kvitui` | `UI`, which ties the above together and applies the theme to unison (one made with `Options.Detached`, for drawing pages off the screen, never writes unison's shared colours and lays out no window; `Options.Fonts` gives it another interface's fonts); the platform form (`form.go`: the Windows form, also Linux's, or the macOS form); the look (`look.go`: Kvit's own, the default, or Windows' or the Mac's: in a system look all text is in the system's font and type ramp, and so far the button, the text field and the fields built on it, the switch, the check box, the radio button, the select, the segmented control and the menu, split and choice buttons are drawn as the system draws them; `docs/system-look-plan.md`); commands, their shortcuts and the window's shortcut registry (`command.go`, `shortcut.go`, `commandkeys.go`); access keys (`accesskey.go`); and the components, one file each (`label.go`, `sidebar.go`, `menubar.go`, …) |
+| `kvitui/phone` | An app's pages for the owner's iPhone, served over Tailscale (`docs/phone-pages.md`): the pairing file and codes, the gate (`ServeHTTP`), Tailscale's state and set-up, the layout with its bar, tabs and notices (`Render`), the shared stylesheet, script and service worker (`static/`), the manifest and home-screen icon, live updates (`Events`), pictures from the phone, notifications (`Notify`, with Web Push in `phone/webpush`), and `phone/phonetest` for an app's tests and pictures at an iPhone's size. It draws nothing with unison |
+| `kvitui/uitest` | Headless test helpers for the library and the applications: a Kvit window in a chosen theme, interface size and form (`Open`), or a Session over an app's own window (`Attach`), a screen reader's view of it, the check that every control is announced and has a role and a name (`CheckNamed`), the interface rules of `docs/ui-guidelines` read from one screen (`Labels`, `Session.CheckLabels`) and from every screen of an app (`Collect`, `CheckApp`), what a reader cannot reach with the window at its smallest size (`Reach`, `Session.CheckReach`), whether an action changes anything a reader can see or hear (`Responses`, `Session.CheckResponds`), every string a screen shows with how it is shown (drawn, cut short, on hover, drawn in other words, screen reader only), its kind, place, state, action and where the source sets it, the text drawn without telling a screen reader, and a picture with each numbered, for reviewing the words (`Session.Words`, `Session.WriteWords`), and the checks on a program's source for colour literals, numeric font sizes and forbidden wording (`CheckRules`) and for unnamed geometry values (`CheckGeometry`) |
 | `cmd/kvit-ui-gallery` | The gallery, its screenshot mode, `--catalog`, which writes the skill's component catalogue, `--publish`, which writes the gallery shown on GitHub (`docs/gallery`), the sample app window pictured at the top of the README (`sample.go`, opened with `--sample`), and its icon (`icons/kvit-ui-gallery.svg`, with the pictures drawn from it and the Windows resources in `winres/`) |
 | `docs/gallery` | The gallery shown on GitHub: `README.md` with a picture of every component in the light and dark themes, and the sample app in all four. All of it is written by `./build.sh --publish`; the words, the order and which specimens are pictured are in `cmd/kvit-ui-gallery/publishtext.go`. Its own `go.mod` keeps the pictures out of what an app downloads |
 | `agent/skills` | The two agent skills, `kvit-ui` (the vocabulary, with the generated `catalog.md`, `ux-process.md`, how a round of interface work on an app is done, and `wording.md`, how to choose the words on a screen, with the owner's corrections as pairs) and `kvit-preview`. The `./build.sh --update-gh` of kvit-works, kvit-hub and kvit-cash copies both folders into the app's `.claude/skills/` from the kvit-ui commit it builds against; kvit-notes takes no copy |
 | `ux` | The drawing layer for proposing a screen as HTML: `tokens.css`, written by `tools/tokens-to-css`, and the hand-written `frame.css`, `render.sh`, `PATTERN.md` and `visual-language.md` |
-| `text/internal/fontscan` | go-text's `fontscan` package (v0.3.5), which picks the installed font for each character, with one patch (see below) |
+| `kvitui/text/internal/fontscan` | go-text's `fontscan` package (v0.3.5), which picks the installed font for each character, with one patch (see below) |
 
 The generated files are rebuilt with:
 
 ```sh
-go run ./tools/gen-names > names_gen.go
+go run ./tools/gen-names > kvitui/names_gen.go
 go run ./tools/tokens-to-css > ux/tokens.css
 go run ./cmd/kvit-ui-gallery --catalog agent/skills/kvit-ui/catalog.md
-go run ./tools/icon-font    # Kvit's own symbols into icons/Phosphor.ttf
+go run ./tools/icon-font    # Kvit's own symbols into kvitui/icons/Phosphor.ttf
 ./build.sh --publish        # docs/gallery, the gallery shown on GitHub
 ```
 
@@ -48,7 +54,7 @@ go run ./tools/appicon
 cmd/kvit-ui-gallery/winres/make-syso.sh
 ```
 
-**One go-text package is a patched copy.** `text/internal/fontscan` is
+**One go-text package is a patched copy.** `kvitui/text/internal/fontscan` is
 go-text v0.3.5's `fontscan` package with one addition, `SetFaceLoader`, which
 lets the `text` package give it fonts parsed without their glyph outlines.
 `KVIT-PATCH.md` there says what, why, what the copy costs and when it goes
@@ -129,7 +135,8 @@ not run the tests, so run `./build.sh --test` before committing work
 
 ## Conventions
 
-- **Module path.** It is `github.com/kvit-s/kvit-ui`. Apps take it from
+- **Module path.** It is `github.com/kvit-s/kvit-ui`, and the components are
+  imported from `github.com/kvit-s/kvit-ui/kvitui`. Apps take the module from
   GitHub by commit: an app's `go.mod` requires the pseudo-version of a
   kvit-ui commit (`go get github.com/kvit-s/kvit-ui@<commit>`), with no
   `replace` line, so `tools/check-all.sh` tests each app against the commit

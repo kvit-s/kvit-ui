@@ -1,6 +1,6 @@
 # Open questions and the owner's decisions
 
-The decisions the rules needed from the owner. Each question names the rules it touches, the options, what each option changes, the recommendation, and what was decided.
+The decisions the rules needed from the owner. Each question names the rules it touches, the options, what each option changes, the recommendation, and what was decided. The library's files are named from its folder, `kvitui/`.
 
 The questions under "Decisions that block the most work" were the ones the library work depended on most.
 
