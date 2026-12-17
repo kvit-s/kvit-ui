@@ -10,6 +10,8 @@
 #                            drew its first frame and how much memory Windows gave it
 #   ./build.sh --shots       write the gallery's screenshot set into build/shots, and
 #                            the pictures comparing the looks into build/shots/looks
+#   ./build.sh --publish     redraw the gallery shown on GitHub, docs/gallery: its
+#                            pictures and its README.md
 #   ./build.sh --run         start the gallery here (needs a display)
 #
 # Everything builds with cgo off. KVIT_WIN_DIR overrides where Windows builds go
@@ -17,7 +19,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export CGO_ENABLED=0
-test=0 cross=0 win=0 smoke=0 run=0 shots=0
+test=0 cross=0 win=0 smoke=0 run=0 shots=0 publish=0
 for a in "$@"; do
     case $a in
         --test) test=1 ;;
@@ -25,8 +27,9 @@ for a in "$@"; do
         --win) win=1 ;;
         --win-smoke) win=1 smoke=1 ;;
         --shots) shots=1 ;;
+        --publish) publish=1 ;;
         --run) run=1 ;;
-        -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $a" >&2; exit 2 ;;
     esac
 done
@@ -80,6 +83,10 @@ if [ $shots = 1 ]; then
     rm -rf build/shots
     build/kvit-ui-gallery --shots build/shots
     build/kvit-ui-gallery --looks build/shots/looks
+fi
+
+if [ $publish = 1 ]; then
+    build/kvit-ui-gallery --publish docs/gallery
 fi
 
 if [ $run = 1 ]; then

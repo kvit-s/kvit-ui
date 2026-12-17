@@ -17,7 +17,8 @@ Kvit desktop app draws with. It is built on the unison toolkit
 | root (`kvitui`) | `UI`, which ties the above together and applies the theme to unison (one made with `Options.Detached`, for drawing pages off the screen, never writes unison's shared colours and lays out no window; `Options.Fonts` gives it another interface's fonts); the platform form (`form.go`: the Windows form, also Linux's, or the macOS form); the look (`look.go`: Kvit's own, the default, or Windows' or the Mac's: in a system look all text is in the system's font and type ramp, and so far the button, the text field and the fields built on it, the switch, the check box, the radio button, the select, the segmented control and the menu, split and choice buttons are drawn as the system draws them; `docs/system-look-plan.md`); commands, their shortcuts and the window's shortcut registry (`command.go`, `shortcut.go`, `commandkeys.go`); access keys (`accesskey.go`); and the components, one file each (`label.go`, `sidebar.go`, `menubar.go`, …) |
 | `phone` | An app's pages for the owner's iPhone, served over Tailscale (`docs/phone-pages.md`): the pairing file and codes, the gate (`ServeHTTP`), Tailscale's state and set-up, the layout with its bar, tabs and notices (`Render`), the shared stylesheet, script and service worker (`static/`), the manifest and home-screen icon, live updates (`Events`), pictures from the phone, notifications (`Notify`, with Web Push in `phone/webpush`), and `phone/phonetest` for an app's tests and pictures at an iPhone's size. It draws nothing with unison |
 | `uitest` | Headless test helpers for the library and the applications: a Kvit window in a chosen theme, interface size and form (`Open`), or a Session over an app's own window (`Attach`), a screen reader's view of it, the check that every control is announced and has a role and a name (`CheckNamed`), the interface rules of `docs/ui-guidelines` read from one screen (`Labels`, `Session.CheckLabels`) and from every screen of an app (`Collect`, `CheckApp`), what a reader cannot reach with the window at its smallest size (`Reach`, `Session.CheckReach`), whether an action changes anything a reader can see or hear (`Responses`, `Session.CheckResponds`), every string a screen shows with how it is shown (drawn, cut short, on hover, drawn in other words, screen reader only), its kind, place, state, action and where the source sets it, the text drawn without telling a screen reader, and a picture with each numbered, for reviewing the words (`Session.Words`, `Session.WriteWords`), and the checks on a program's source for colour literals, numeric font sizes and forbidden wording (`CheckRules`) and for unnamed geometry values (`CheckGeometry`) |
-| `cmd/kvit-ui-gallery` | The gallery, its screenshot mode, `--catalog`, which writes the skill's component catalogue, and its icon (`icons/kvit-ui-gallery.svg`, with the pictures drawn from it and the Windows resources in `winres/`) |
+| `cmd/kvit-ui-gallery` | The gallery, its screenshot mode, `--catalog`, which writes the skill's component catalogue, `--publish`, which writes the gallery shown on GitHub (`docs/gallery`), the sample app window pictured at the top of the README (`sample.go`, opened with `--sample`), and its icon (`icons/kvit-ui-gallery.svg`, with the pictures drawn from it and the Windows resources in `winres/`) |
+| `docs/gallery` | The gallery shown on GitHub: `README.md` with a picture of every component in the light and dark themes, and the sample app in all four. All of it is written by `./build.sh --publish`; the words, the order and which specimens are pictured are in `cmd/kvit-ui-gallery/publishtext.go`. Its own `go.mod` keeps the pictures out of what an app downloads |
 | `agent/skills` | The two agent skills, `kvit-ui` (the vocabulary, with the generated `catalog.md`, `ux-process.md`, how a round of interface work on an app is done, and `wording.md`, how to choose the words on a screen, with the owner's corrections as pairs) and `kvit-preview`. The `./build.sh --update-gh` of kvit-works, kvit-hub and kvit-cash copies both folders into the app's `.claude/skills/` from the kvit-ui commit it builds against; kvit-notes takes no copy |
 | `ux` | The drawing layer for proposing a screen as HTML: `tokens.css`, written by `tools/tokens-to-css`, and the hand-written `frame.css`, `render.sh`, `PATTERN.md` and `visual-language.md` |
 | `text/internal/fontscan` | go-text's `fontscan` package (v0.3.5), which picks the installed font for each character, with one patch (see below) |
@@ -29,9 +30,14 @@ go run ./tools/gen-names > names_gen.go
 go run ./tools/tokens-to-css > ux/tokens.css
 go run ./cmd/kvit-ui-gallery --catalog agent/skills/kvit-ui/catalog.md
 go run ./tools/icon-font    # Kvit's own symbols into icons/Phosphor.ttf
+./build.sh --publish        # docs/gallery, the gallery shown on GitHub
 ```
 
-A test fails when any of them is out of date.
+A test fails when any of them is out of date, except a picture in
+`docs/gallery`: the test says when one is missing or left over, and not when its
+component has come to look different. Run `./build.sh --publish` after changing
+how a component looks; a picture that has not changed is written the same, byte
+for byte, on the same machine.
 
 The gallery's icon is drawn from `cmd/kvit-ui-gallery/icons/kvit-ui-gallery.svg`.
 After editing it, rewrite the pictures and the Windows resource file, and
@@ -92,7 +98,7 @@ kerning, emoji sequences or right-to-left ordering.
   heading) goes through `ui.CommandCase`; a control with words has an access
   key on the Windows form by implementing `accessWords` and `accessPress`
   (`accesskey.go`). `docs/ui-guidelines/rules.md` says what each form does.
-- **Every component gets a gallery page** in `cmd/kvit-ui-gallery`: a catalogue entry in `catalog.go` and one Go function per specimen in `specimens_<group>.go`, whose source is the page's code sample. Name the test and the screenshot as the evidence.
+- **Every component gets a gallery page** in `cmd/kvit-ui-gallery`: a catalogue entry in `catalog.go` and one Go function per specimen in `specimens_<group>.go`, whose source is the page's code sample. It also gets a line in `publishtext.go`, in plain words for a stranger, and its picture from `./build.sh --publish`. Name the test and the screenshot as the evidence.
 
 ## Building and checking
 

@@ -20,7 +20,7 @@ const kvitWorksFile = `{
     {"id": "3f9a0c71", "name": "iPhone", "token": "0d2f", "pairedAt": "2026-11-02T19:04:11.512Z",
      "lastAt": "2026-12-01T08:00:00.000Z",
      "subscription": {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "KEY", "auth": "AUTH"}},
-     "origin": "https://aorus.tail585a76.ts.net"},
+     "origin": "https://my-pc.example.ts.net"},
     {"id": "77aa", "name": "Old phone", "token": "99ee", "pairedAt": "2026-11-03T10:00:00.000Z"}
   ]
 }`
@@ -47,7 +47,7 @@ func TestAKvitWorksPairingFileIsKept(t *testing.T) {
 		t.Fatalf("the phones read are %+v", phones)
 	}
 	if subscribed := s.subscribed(); len(subscribed) != 1 || subscribed[0].subscription.Keys.Auth != "AUTH" ||
-		subscribed[0].origin != "https://aorus.tail585a76.ts.net" {
+		subscribed[0].origin != "https://my-pc.example.ts.net" {
 		t.Fatalf("the subscriptions read are %+v", subscribed)
 	}
 	if vapid, _ := s.keys(); vapid.Private != "PRIVATE" || vapid.Public != "PUBLIC" {

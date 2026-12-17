@@ -30,7 +30,7 @@ and Linux.
 
 ```mermaid
 flowchart LR
-  phone["iPhone<br/>(Tailscale app)"] -- "https://aorus.tail585a76.ts.net:8443" --> ts["tailscale serve<br/>on the PC"]
+  phone["iPhone<br/>(Tailscale app)"] -- "https://my-pc.example.ts.net:8443" --> ts["tailscale serve<br/>on the PC"]
   ts -- "http://127.0.0.1:47410<br/>+ Tailscale-User-Login" --> gate["phone.Server<br/>(the gate)"]
   gate -- "paired phone" --> app["the app's pages"]
   gate -- "no cookie" --> pair["/pair"]
@@ -53,8 +53,8 @@ flowchart LR
    of the cookie's token.
 
 Two apps on one PC need two HTTPS ports: Kvit Works' pages are at 443
-(`https://aorus.tail585a76.ts.net`) and kvit-hub's at 8443
-(`https://aorus.tail585a76.ts.net:8443`). They also need two cookie names,
+(`https://my-pc.example.ts.net`) and kvit-hub's at 8443
+(`https://my-pc.example.ts.net:8443`). They also need two cookie names,
 since a browser sends a host's cookies to every port of it. The gate treats
 a form from the other port as another site's.
 

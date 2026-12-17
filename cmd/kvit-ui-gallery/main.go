@@ -8,6 +8,8 @@
 //	kvit-ui-gallery --form mac                        in the macOS form on any system
 //	kvit-ui-gallery --look windows                    in Windows' look (or mac, or kvit) on any system
 //	kvit-ui-gallery --shots DIR                       write the screenshot set and exit
+//	kvit-ui-gallery --sample                          the sample app window, the README's picture
+//	kvit-ui-gallery --publish DIR                     write the gallery shown on GitHub (docs/gallery) and exit
 //	kvit-ui-gallery --looks DIR                       write the pictures comparing the looks and exit
 //	kvit-ui-gallery --looks DIR --desktop-accent      the same, in the desktop's accent colour
 //	kvit-ui-gallery --smoke 3s                        close after 3 s, printing when the first frame was drawn
@@ -41,6 +43,8 @@ func main() {
 	look := flag.String("look", "", "kvit, windows or mac: how the components are drawn (default: Kvit's own look)")
 	shots := flag.String("shots", "", "write the screenshot set into this directory and exit")
 	looksDir := flag.String("looks", "", "write the pictures comparing Kvit's own look with the system looks into this directory and exit")
+	publishDir := flag.String("publish", "", "write the gallery shown on GitHub into this directory and exit, replacing its pictures ("+publishPath+" in a checkout)")
+	sample := flag.Bool("sample", false, "open the sample app window instead of the gallery")
 	desktopAccent := flag.Bool("desktop-accent", false, "with --looks, draw the system looks in the desktop's accent colour rather than the system's default blue")
 	smoke := flag.Duration("smoke", 0, "close the window after this long, printing when its first frame was drawn")
 	heapProfile := flag.String("heap-profile", "", "with --smoke: write a heap profile to this file halfway through")
@@ -52,6 +56,15 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		return
+	}
+
+	if *publishDir != "" {
+		if err := publish(*publishDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Printf("wrote %d pictures and README.md to %s\n", len(publishedPictures()), *publishDir)
 		return
 	}
 
@@ -112,6 +125,15 @@ func main() {
 		unison.ThemeChangedCallback(ui.Appearance.Refresh),
 		unison.StartupFinishedCallback(func() {
 			setTitleIcons()
+			if *sample {
+				w, err := newSampleWindow(ui)
+				if err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+				w.ToFront()
+				return
+			}
 			var g *gallery
 			var err error
 			g, err = newGallery(ui, *page, func() {

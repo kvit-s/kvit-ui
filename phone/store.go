@@ -8,7 +8,7 @@ package phone
 //	 "phones": [{"id": "3f9a0c71", "name": "iPhone", "token": "<SHA-256 of the cookie, hex>",
 //	             "pairedAt": "2026-11-02T19:04:11.512Z", "lastAt": "…",
 //	             "subscription": {"endpoint": "…", "keys": {"p256dh": "…", "auth": "…"}},
-//	             "origin": "https://aorus.tail585a76.ts.net"}]}
+//	             "origin": "https://my-pc.example.ts.net"}]}
 //
 // The port is chosen once, so the address Tailscale passes requests to
 // stays the same. The token a phone was given is kept only as its digest,

@@ -158,8 +158,8 @@ func progressRingInPlace(ui *kvitui.UI) unison.Paneler {
 }
 
 func sliderWithValue(ui *kvitui.UI) unison.Paneler {
-	opacity := kvitui.NewSlider(ui, "Opacity", 0.6)
-	opacity.Unit = "%"
+	opacity := kvitui.NewSlider(ui, "Opacity", 60)
+	opacity.To, opacity.Unit = 100, "%"
 	return kvitui.Width(ui, kvitui.Px(200), opacity)
 }
 

@@ -219,20 +219,12 @@ func writeLooks(dir string, desktopAccent bool) ([]string, error) {
 	screen.Sync()
 	var written []string
 	for _, theme := range tokens.BuiltInThemes() {
-		cells := make([][]image.Image, len(lookRows))
-		var ground unison.Color
-		for _, col := range lookColumns {
-			for i, row := range lookRows {
-				img, err := lookCell(screen, ui, theme, col, i == 0, row)
-				if err != nil {
-					return written, err
-				}
-				cells[i] = append(cells[i], img)
-			}
-			screen.Do(func() { ground = kvitui.Color(ui.Theme.Tokens().WindowBackground) })
+		img, err := lookPicture(screen, ui, theme, lookRows)
+		if err != nil {
+			return written, err
 		}
 		name := lookPictureName(theme)
-		if err := savePNG(filepath.Join(dir, name), joinCells(cells, ground)); err != nil {
+		if err := savePNG(filepath.Join(dir, name), img); err != nil {
 			return written, err
 		}
 		written = append(written, name)
@@ -241,6 +233,23 @@ func writeLooks(dir string, desktopAccent bool) ([]string, error) {
 		return written, e
 	}
 	return written, nil
+}
+
+// lookPicture draws rows in each look, side by side, in a theme.
+func lookPicture(screen *unison.HeadlessScreen, ui *kvitui.UI, theme string, rows []func(ui *kvitui.UI) (unison.Paneler, func())) (image.Image, error) {
+	cells := make([][]image.Image, len(rows))
+	var ground unison.Color
+	for _, col := range lookColumns {
+		for i, row := range rows {
+			img, err := lookCell(screen, ui, theme, col, i == 0, row)
+			if err != nil {
+				return nil, err
+			}
+			cells[i] = append(cells[i], img)
+		}
+		screen.Do(func() { ground = kvitui.Color(ui.Theme.Tokens().WindowBackground) })
+	}
+	return joinCells(cells, ground), nil
 }
 
 // lookCell draws one row of a comparison picture in a column's look, in a

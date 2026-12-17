@@ -2,8 +2,8 @@ package phone
 
 // The phone reaches the pages through Tailscale on this PC: `tailscale
 // serve` takes HTTPS requests at the PC's name on the owner's Tailscale
-// network (https://aorus.tail585a76.ts.net, or with the app's HTTPS port
-// after it, https://aorus.tail585a76.ts.net:8443), with a certificate
+// network (https://my-pc.example.ts.net, or with the app's HTTPS port
+// after it, https://my-pc.example.ts.net:8443), with a certificate
 // Tailscale fetches and renews, and passes them to the pages on 127.0.0.1.
 // The app's settings say what is missing for that, and set it up with one
 // button.
@@ -94,7 +94,7 @@ type tailscaleStatus struct {
 }
 
 // serveStatus is what `tailscale serve status --json` says that is read
-// here: for each name and port ("aorus.tail585a76.ts.net:443"), where each
+// here: for each name and port ("my-pc.example.ts.net:443"), where each
 // path's requests are passed.
 type serveStatus struct {
 	Web map[string]struct {

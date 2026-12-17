@@ -85,7 +85,7 @@ func settingsWindowOpen(ui *kvitui.UI) unison.Paneler {
 
 func phoneSettingsPairing(ui *kvitui.UI) unison.Paneler {
 	// An app gives the section its *phone.Server; here, pages that stand still.
-	pages := &galleryPhonePages{status: phone.Status{On: true, Address: "https://aorus.tail585a76.ts.net:8443",
+	pages := &galleryPhonePages{status: phone.Status{On: true, Address: "https://my-pc.example.ts.net:8443",
 		Code: "K7QM-3RXA", Expires: time.Now().Add(9*time.Minute + 20*time.Second),
 		Phones: []phone.Phone{
 			{ID: "3f9a0c71", Name: "iPhone", PairedAt: time.Date(2026, 11, 2, 19, 4, 0, 0, time.UTC), Notifies: true},
