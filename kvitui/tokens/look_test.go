@@ -9,10 +9,8 @@ import (
 
 // The words on Windows' accent fill contrast with it by 4.5:1 or more in
 // every theme, as Kvit's own words must. The Mac's white words on Apple's
-// blue are below that, 4.0:1 on light and 3.7:1 on dark, and stay so by the
-// owner's decision that the Mac look keeps Apple's blue (L-3 in
-// docs/system-look-plan.md); the check holds them to 3.5:1 so that a change
-// making them worse is caught.
+// blue are below that, 4.0:1 on light and 3.7:1 on dark. The test sets a floor
+// of 3.5:1 to catch a loss of contrast (L-3 in docs/system-look-plan.md).
 func TestWordsOnTheAccentCanBeRead(t *testing.T) {
 	looks := []struct {
 		name   string

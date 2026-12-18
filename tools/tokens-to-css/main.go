@@ -154,11 +154,7 @@ func scaleBlock(b *strings.Builder) {
 		{"space-tight", m.SpaceTight(), ""}, {"space-snug", m.SpaceSnug(), ""}, {"space-near", m.SpaceNear(), ""},
 		{"space", m.Space(), "the ordinary gap"}, {"space-wide", m.SpaceWide(), ""}, {"space-loose", m.SpaceLoose(), ""},
 	})
-	// kvit-hub's older type names on the merged scale, which the drawings
-	// made before the merge still write.
-	list("\n  /* kvit-hub's older type names, on the merged scale. New work\n"+
-		"   * uses the seven roles above; these keep the existing mockups\n"+
-		"   * rendering until Wave 3 moves them over. */\n", []entry{
+	list("\n  /* Aliases for older mockups. Use the seven roles above in new ones. */\n", []entry{
 		{"type-micro", m.Caption(), "was baseSize - 6"}, {"type-small", m.Small(), "was baseSize - 5"},
 		{"type-secondary", m.Small(), "was baseSize - 4"}, {"type-row", m.Body(), "was baseSize - 3"},
 		{"type-name", m.Strong(), "was baseSize"}, {"type-heading", m.Title(), "was baseSize + 1"},

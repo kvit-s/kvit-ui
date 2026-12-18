@@ -1,4 +1,7 @@
 build/
+/.kvit/
+/briefs/
+/docs/briefs/
 .clauding
 /kvit-ui-gallery
 /kvit-ui-gallery.test

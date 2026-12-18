@@ -51,9 +51,8 @@ func (l Look) String() string {
 }
 
 // SystemLook is the look of the system the app runs on: Windows' on Windows
-// and the Mac's on a Mac. Linux draws in Kvit's own look, by the owner's
-// decision (docs/system-look-plan.md, L-1): Linux desktops have no one
-// system look, and have neither Windows' fonts nor the Mac's.
+// and the Mac's on a Mac. Linux uses Kvit's own look because Linux
+// desktops have no single system look (docs/system-look-plan.md, L-1).
 func SystemLook() Look {
 	switch runtime.GOOS {
 	case "windows":
@@ -102,7 +101,7 @@ func (u *UI) systemLook() (systemLook, bool) {
 		c = tokens.MacColors(resolved, t)
 	}
 	// The accent the desktop is set to, as the system fills a control with
-	// it in this theme (the owner's decision L-4). The high-contrast theme
+	// it in this theme (L-4). The high-contrast theme
 	// keeps its own colours.
 	if u.Appearance != nil && resolved != tokens.HighContrast {
 		if a := u.Appearance.Accent(); a.Known {

@@ -656,8 +656,8 @@ func contrastLook(t Tokens, inner bool) LookColors {
 // lightness step it had from the default. With wordsByContrast, as Windows
 // is drawn, the words and the knob on the accent are white or black,
 // whichever contrasts more with it, which is always 4.5:1 or more; without
-// it they keep the system's own colour, as the Mac keeps white (the owner's
-// decision L-3 in docs/system-look-plan.md).
+// it they keep the system's own colour, as the Mac keeps white (L-3 in
+// docs/system-look-plan.md).
 func (c LookColors) WithAccent(accent palette.Color, wordsByContrast bool) LookColors {
 	old := c.Accent.Color
 	if accent.Equal(old) {

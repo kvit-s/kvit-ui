@@ -11,10 +11,10 @@ import (
 	"github.com/richardwilkes/unison"
 )
 
-// fileMode is an app's own type holding a tab's words, as Kvit Works' is.
+// fileMode supplies the tab title and hint through an application type.
 type fileMode struct{ name, hint string }
 
-// smallLabel is an app's own function making a label, as Kvit Works' is.
+// smallLabel tests wording passed through a helper outside kvit-ui.
 func smallLabel(ui *kvitui.UI, words string) *kvitui.Label {
 	l := kvitui.NewLabel(ui, words)
 	l.Role = kvitui.RoleCaption
@@ -69,8 +69,8 @@ func TestTheLabelChecksFindPossessiveOwn(t *testing.T) {
 
 var words = []string{
 	"The file’s own text.",
-	"The agent's own log is copied into the session folder when a turn ends, so what is below is this side of the exchange until then.",
-	"The program's own", "Copilot's own", "Kvit's own", "Type's own color", "Sam's own note", "Page's own color",
+	"The printer's own tray supplies paper for every page unless you select a different tray in the print settings.",
+	"The printer's own", "Printer's own", "Editor’s own", "Type's own color", "Sam's own note", "Page's own color",
 	"Back to the theme's own colours.", "This uses the app's own key", "The hidden label's own words", "sam's own",
 }
 
@@ -80,11 +80,11 @@ func account(name string) string { return fmt.Sprintf("Sign in with %s's own acc
 		mode := fileMode{"Source", "The file’s own text."}
 		tab := kvitui.NewTab(ui, mode.name)
 		tab.Explanation = mode.hint
-		log := smallLabel(ui, "The agent's own log is copied into the session folder when a turn ends, so what is below is this side of the exchange until then.")
-		model := kvitui.NewField(ui)
-		model.Label, model.Placeholder = "Model", "The program's own"
-		talk := kvitui.NewSelect(ui, "Interface", kvitui.Option{Value: "sdk", Label: "Copilot's own"}, kvitui.Option{Value: "acp", Label: "ACP"})
-		view := kvitui.NewSegmented(ui, "View", kvitui.Option{Value: "a", Label: "Kvit's own"}, kvitui.Option{Value: "b", Label: "System"})
+		hint := smallLabel(ui, "The printer's own tray supplies paper for every page unless you select a different tray in the print settings.")
+		size := kvitui.NewField(ui)
+		size.Label, size.Placeholder = "Paper size", "The printer's own"
+		tray := kvitui.NewSelect(ui, "Paper tray", kvitui.Option{Value: "default", Label: "Printer's own"}, kvitui.Option{Value: "manual", Label: "Manual feed"})
+		view := kvitui.NewSegmented(ui, "View", kvitui.Option{Value: "a", Label: "Editor’s own"}, kvitui.Option{Value: "b", Label: "System"})
 		colour := kvitui.NewMenuButton(ui, "Change colour",
 			kvitui.MenuItem{Text: "Type's own color"}, kvitui.MenuItem{Text: "Sam's own note", Verbatim: true},
 			kvitui.MenuItem{Text: "Show more", Items: []kvitui.MenuItem{{Text: "Page's own color"}}})
@@ -93,24 +93,24 @@ func account(name string) string { return fmt.Sprintf("Sign in with %s's own acc
 		notice := kvitui.NewNotice(ui, "This uses the app's own key")
 		hidden := kvitui.NewLabel(ui, "The hidden label's own words")
 		hidden.Hidden = true
-		return kvitui.Column(ui, kvitui.SizeSpace, tab, log, model, talk, view, colour, reset, notice, hidden,
+		return kvitui.Column(ui, kvitui.SizeSpace, tab, hint, size, tray, view, colour, reset, notice, hidden,
 			kvitui.NewTag(ui, "sam's own"), kvitui.NewLabel(ui, "Corners of its own"), kvitui.NewLabel(ui, "Each project's owner"),
-			kvitui.NewLabel(ui, "Sign in with Codex's own account"), kvitui.NewLabel(ui, "Read the CLI's own session log"))
+			kvitui.NewLabel(ui, "Sign in with Sam's own account"), kvitui.NewLabel(ui, "Read the camera's own manual"))
 	})
 	var problems []uitest.Problem
 	s.Do(func() { problems = uitest.Labels(s.Window) })
 	got := ownWords(problems)
 	want := []string{
 		`Tab Explanation "The file’s own text."`,
-		`Label Text "The agent's own log is copied into the…"`,
-		`Field Placeholder "The program's own"`,
-		`Option Label "Copilot's own"`,
-		`Option Label "Kvit's own"`,
+		`Label Text "The printer's own tray supplies paper for every…"`,
+		`Field Placeholder "The printer's own"`,
+		`Option Label "Printer's own"`,
+		`Option Label "Editor’s own"`,
 		`MenuItem Text "Type's own color"`,
 		`MenuItem Text "Page's own color"`,
 		`Command Explanation "Back to the theme's own colours."`,
 		`Notice Text "This uses the app's own key"`,
-		`Label Text "Sign in with Codex's own account"`,
+		`Label Text "Sign in with Sam's own account"`,
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("found:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

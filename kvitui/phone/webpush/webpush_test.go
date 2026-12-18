@@ -210,7 +210,7 @@ func TestEncryptRoundTrips(t *testing.T) {
 	b := newBrowser(t)
 	sub := b.subscription("https://web.push.apple.com/QGuQyavXutnMH-example")
 	largest := bytes.Repeat([]byte("x"), MaxPlaintext)
-	for _, plaintext := range [][]byte{nil, []byte("Kvit Works\nA question is waiting"), largest} {
+	for _, plaintext := range [][]byte{nil, []byte("Planner\nA question is waiting"), largest} {
 		body, err := Encrypt(sub, plaintext)
 		if err != nil {
 			t.Fatalf("%d bytes: %v", len(plaintext), err)

@@ -10,7 +10,7 @@ import (
 // where it was left, and full screen.
 
 // SetDocument titles the window for the document it shows (WIN-12): on the
-// Windows form, which Linux takes, "Report - Kvit Cash", the document and
+// Windows form, which Linux takes, "Report - Ledger", the document and
 // then the app's name, with an asterisk before the document while it has
 // unsaved changes (WIN-20, decided Q-13); on the macOS form the document
 // alone. "" titles it with the app's name.

@@ -1,15 +1,13 @@
 ---
 name: kvit-ui
-description: The shared interface vocabulary for the kvit desktop applications, written in Go on unison: how to describe a screen, which component to reach for, what each colour means and what it is reserved for, how to word labels, menus, dialogs and messages and when to use a symbol or a shortcut, and the workflow for getting a screen from a description to working Go. Use whenever building, changing or reviewing a screen in kvit-works, kvit-notes, kvit-notes-pro, kvit-hub or kvit-cash, or when writing anything in Go that draws.
+description: Build and review Go desktop interfaces with kvit-ui and unison. Choose components, colours, labels, commands and shortcuts, then check the result in the gallery and in headless tests.
 ---
 
-# Building a screen in the kvit estate
+# Desktop interfaces with kvit-ui
 
-The kvit desktop applications share one interface layer, `kvit-ui` (module
-`github.com/kvit-s/kvit-ui`, its components in the package `kvitui`), built on
-the unison toolkit. It has three parts: the design values (colours, type sizes, spacing
-and density as named values), a vocabulary of components built from them,
-and a drawing layer for proposing a screen before building it.
+Use the library's components and named design values to build Go
+interfaces on unison. The HTML mockups let you compare layouts before
+implementing a screen.
 
 One `import "github.com/kvit-s/kvit-ui/kvitui"` reaches every component, the
 `UI` that holds the theme (`ui.Theme`), the interface size (`ui.Interface`)
@@ -147,8 +145,7 @@ and `RemovedText` are the figures of a diff, such as `+5 −0`, and are always
 drawn beside their sign, which is their second channel; they too are not
 `Success` and `Danger`.
 
-**The portfolio vocabulary**, used by kvit-hub and available to anything
-else: `AxisAttention` is the reader's own time and `AxisAgent` is agent time,
+**Time and scope.** `AxisAttention` is the reader's own time and `AxisAgent` is agent time,
 everywhere, and the two never share a scale or a total. Each has a more
 legible `…Text` partner for small type. `ScopeDiscovered` is work that turned
 up rather than being planned. `SignalHard`, `SignalSoft` and `SignalHygiene`
@@ -174,9 +171,8 @@ is.
 The rules below are about the form of the words. Choosing the words
 themselves is in `wording.md` beside this file: no names from the code, no
 invented phrases, no text that narrates what the program does, the specific
-word for a status, short figures, and errors that name the cause. It holds
-the owner's corrections as pairs of what an agent wrote and what the app was
-changed to. Read it before writing any words for a screen.
+word for a status, short figures, and errors that name the cause. It gives
+examples of labels and explains each suggested revision. Read it before writing any words for a screen.
 
 The rules below hold on every system unless they say Windows or macOS; Linux
 takes the Windows form. Each names its rules in
@@ -185,7 +181,7 @@ library follows the system the app runs on (`UI.Form`: `FormWindows`, also
 Linux's, or `FormMac`); a test draws either form on any system with
 `uitest.Options{Form: kvitui.FormMac}`, and `Session.CheckLabels` and
 `uitest.CheckApp` check a screen and an app against these rules in both.
-Two more checks come from the failures the owner has flagged in the apps:
+Two more checks cover layout and responses.
 `Session.CheckReach` shrinks the window to its smallest size and fails a
 control, scroll view, dialog or menu cut off
 where nothing scrolls it into view (LAY-3), and `Session.CheckResponds`
@@ -307,7 +303,7 @@ not archive, withdraw, remove or cancel. (CON-2)
 
 - X for archive → `archive`, "Archive"
 - X for withdraw → `undo`, "Withdraw"
-- X labelled "Close agent" that opens a browser → `external`, "Open in
+- X labelled "Close" that opens a browser → `external`, "Open in
   browser"
 
 ### Commands
@@ -376,7 +372,10 @@ A window answers the keys of the commands on its menu bar
 focused field. Ctrl+F and Ctrl+E go to the window's search field by
 themselves; a window that also has a find bar gives it a Command with
 `Std: StdFind` and `FindBar: true`, which takes Ctrl+F (Cmd-F) and leaves
-Ctrl+E to the search field. A control that uses a Find key itself, as an\neditor uses Ctrl+E for inline code, says so with\n`KeepsFindKey(editor, Keys(unison.KeyE, ModPrimary))` and gets the key\nwhile the keyboard is in it. A shortcut whose command cannot act does nothing, silently.
+Ctrl+E to the search field. A control that uses a Find key itself, as an
+editor uses Ctrl+E for inline code, says so with
+`KeepsFindKey(editor, Keys(unison.KeyE, ModPrimary))` and gets the key
+while the keyboard is in it. A shortcut whose command cannot act does nothing, silently.
 (KEY-2, KEY-13)
 
 - Save with no Ctrl+S → Save on Ctrl+S
@@ -493,8 +492,7 @@ active would blame the reader (25). Never give a thing a person's verb
 passive: say what the thing does, name who acts, or use the passive.
 (WRD-28)
 
-- "Kvit leaves the rail", of a project taken out of the sidebar → "Kvit is
-  removed from the rail"
+- "Atlas leaves the sidebar" → "Atlas is removed from the sidebar"
 
 **27. Settings apply at once.** An app's settings are written once, as
 `SettingsPane`s given to `NewSettingsWindow`: a page in the app's window on
@@ -528,7 +526,7 @@ with, so the drawing is in the colours the application will actually use.
 `ux/visual-language.md` is what the values mean. Nothing in a mockup loads
 anything over the network.
 
-**2. Render it and put the image in front of the owner.** `ux/render.sh`
+**2. Show the rendered image to the user.** `ux/render.sh`
 writes a PNG at 1440×960. The `kvit-preview` skill wraps this. A screen is
 approved by looking at it rather than by reading a description of it.
 
@@ -544,22 +542,18 @@ alone becomes obvious.
 
 ## Improving an app's screens
 
-`ux-process.md` beside this file is how to find out what is wrong with an
-app's existing screens and check that a fix is right. It has the app's user
-description (`UX.md`), the steps of a round of work, the failures the
-owner has flagged in the Kvit apps, and the lessons earlier rounds taught.
-Use it whenever the owner asks for a screen or an app to be improved, or
-when reviewing a screen. A round ends with a log of what it learned, and the
-lessons that apply to every app come back to kvit-ui.
+`ux-process.md` explains how to replay a task, check each screen and
+compare the result with the previous version. Use it when reviewing
+an app or improving its screens. Keep app-specific evidence with the app.
 
 ## Where things live
 
 - `agent/skills/kvit-ui/catalog.md`: every component, written by
   `kvit-ui-gallery --catalog`.
 - `agent/skills/kvit-ui/ux-process.md`: how a round of interface work on an
-  app is done, and the failures the owner has flagged.
+  app is done, with checks for common problems.
 - `agent/skills/kvit-ui/wording.md`: how to choose the words on a screen,
-  with the owner's corrections as pairs.
+  with examples and suggested revisions.
 - `kvitui/`: the components, one file each, and `UI`.
 - `kvitui/tokens/`: `Theme`, `Interface` and `Typography`; `kvitui/palette/`:
   the colour arithmetic the chart ramps are checked with.
@@ -571,7 +565,7 @@ lessons that apply to every app come back to kvit-ui.
   to the rules on this page.
 - `docs/ui-guidelines/`: the interface rules behind "Words, symbols, commands
   and shortcuts", merged from Apple's and Microsoft's guidelines, with the
-  owner's decisions and a reviewer's checklist.
+  library's decisions and a reviewer's checklist.
 
 An application keeps its own mockups, its own data packs and its own
 components built on top; only the stylesheets, the render script and the two

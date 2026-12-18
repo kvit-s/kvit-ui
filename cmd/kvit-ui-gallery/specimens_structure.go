@@ -254,7 +254,7 @@ func windowShell(ui *kvitui.UI) unison.Paneler {
 	// Source only: a window has no place inside another window, so this is
 	// the one page that shows a sample without drawing it. The gallery's
 	// tests build and run it like every other sample.
-	window, err := kvitui.NewWindow(ui, "kvit-cash")
+	window, err := kvitui.NewWindow(ui, "ledger")
 	if err != nil {
 		return nil
 	}

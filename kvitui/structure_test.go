@@ -274,7 +274,7 @@ func TestTheHeaderIsAGroupAndItsTabsAreATabList(t *testing.T) {
 	var bare, buttons, tabs, own, hidden, set *kvitui.Header
 	screen, _ := session(t, func(ui *kvitui.UI) []unison.Paneler {
 		row := func(children ...unison.Paneler) *unison.Panel { return kvitui.Row(ui, kvitui.SizeSpace, children...) }
-		bare = kvitui.NewHeader(ui, "Kvit Cash", nil)
+		bare = kvitui.NewHeader(ui, "Ledger", nil)
 		buttons = kvitui.NewHeader(ui, "", row(kvitui.NewButton(ui, "Back"), kvitui.NewButton(ui, "Forward")))
 		tabs = kvitui.NewHeader(ui, "", kvitui.FullWidth(row(row(kvitui.NewTab(ui, "Today"), kvitui.NewTab(ui, "Projects")))),
 			kvitui.NewButton(ui, "Sync"))
@@ -294,7 +294,7 @@ func TestTheHeaderIsAGroupAndItsTabsAreATabList(t *testing.T) {
 		role   role.Enum
 		want   []told
 	}{
-		{"no navigation", bare, role.Group, []told{{role.Label, "Kvit Cash"}}},
+		{"no navigation", bare, role.Group, []told{{role.Label, "Ledger"}}},
 		{"buttons", buttons, role.Group, []told{{role.Button, "Back"}, {role.Button, "Forward"}}},
 		{"tabs", tabs, role.Group, []told{
 			{role.TabList, "Navigation"}, {role.Tab, "Today"}, {role.Tab, "Projects"}, {role.Button, "Sync"},

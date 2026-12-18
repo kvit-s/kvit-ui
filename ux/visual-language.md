@@ -1,38 +1,9 @@
 # Visual language for the mockups
 
-## What this is for
-
-Step 3 of the design programme in `ux/` produces static HTML mockups, rendered to PNG with
-headless Chromium, which the owner judges as images. A mockup proposes a change to the
-portfolio dashboard, a desktop application that shows where every recorded project
-stands. For the owner to judge a proposal rather than a picture, the mockups have to look
-like the application they are changing: same colours, same type sizes, same row heights,
-same treatment of a measured figure and of a missing one. Otherwise every difference on
-screen is ambiguous between "this is the proposal" and "this is the mockup being sloppy".
-
-`tokens.css` is that shared appearance, expressed as CSS custom properties and a small set
-of base element styles. Every mockup imports it and adds only what its own layout needs.
-This file explains what is in it, where each value came from, and the rules a drawing agent
-must not break.
-
-Two terms recur and are worth stating once. **Attention** is the owner's own engaged time;
-**agent-wall** is wall-clock time of agent runs. Every effort figure in the system is one of
-the two, they are never summed, and each owns a colour used for nothing else.
-
-## Where the values come from
-
-The dashboard shares the document editor's theme token system, so the two
-applications restyle from one source and look like one product. The colour
-tables are the four themes (light, dark, sepia, high contrast) in the
-`tokens` package, each filling the same token struct; the
-portfolio-specific colours (the two axis hues, discovery violet, the three
-signal severities, the hatch stroke) are defined there too, one value per
-theme, even though the editor itself never draws with them.
-
-Type is one base size with integer offsets; spacing, row heights and radii
-are named values in the design system. The values in `tokens.css` are
-generated from those design values, so a token there names a number that is
-really on screen.
+The HTML mockups in [PATTERN.md](PATTERN.md) use the library's colours
+and sizes so a proposed layout can be compared with an application window.
+`tools/tokens-to-css` writes `tokens.css` from `kvitui/tokens`. The classes
+in `frame.css` use those values for controls, text and charts.
 
 ## Token map
 
@@ -92,14 +63,8 @@ on colour alone.
 
 ## The default theme
 
-`:root` carries **dark**, and a mockup renders dark unless it says otherwise. The reason is
-what the owner's own installation is set to: `theme.id` is `"dark"` in
-`~/.config/kvit/kvit-hub-dashboard/settings.json`, and the dashboard's own screenshot pass
-renders dark whenever `--theme` is not forced. A mockup should look like the window he has
-open.
-
-Light is a class away. Put `theme-light`, `theme-dark`, `theme-sepia` or `theme-contrast` on
-`<body>` and the whole page restyles, because everything downstream reads variables.
+The default theme is dark. Set the class on `<body>` to `theme-light`,
+`theme-dark`, `theme-sepia` or `theme-contrast` to choose a theme.
 
 ## Type
 
@@ -117,26 +82,14 @@ arithmetic.
 | `Headline` | `--type-headline` | 17 | a pane title, the wordmark |
 | `Display` | `--type-display` | 20 | a page title |
 
-The stylesheet also keeps kvit-hub's older type names on the same scale, for the mockups
-drawn before the seven roles: `--type-micro` 10, `--type-secondary` 11, `--type-row` 12,
-`--type-name` 13, `--type-heading` 15 and `--type-page` 17. New work uses the seven roles.
-
-Families are local, since no mockup may fetch anything over the network. `--font-ui` is
-`Ubuntu, "Ubuntu Sans", "DejaVu Sans", system-ui, sans-serif`, because Ubuntu is the family
-the owner has selected in his settings and it is installed on this machine. `--font-mono` is
-`"DejaVu Sans Mono", "Ubuntu Mono", ui-monospace, monospace`, which is what the application's
-default `monospace` resolves to here.
-
-Monospace carries identity, and nothing else: a milestone slug, a task slug, an evidence
-anchor, a bucket letter. Prose, titles and figures are always the UI family. The current
-interface leans on adjacent steps of this scale — `--type-secondary` and `--type-row` differ
-by one pixel — which is part of why the owner reads the surfaces as walls of text. Prefer two
-steps of separation between a title and the data under it.
+The stylesheet includes aliases for earlier type names. Use the seven
+roles above in new mockups. Keep the local font stacks from `frame.css`
+so the browser can render the page offline. Use the monospace family
+for identifiers and code.
 
 ## Density
 
-One reader, one data set, a desktop window, no mobile target. The application opens at
-1400×900 and refuses to go below 1280×600; the mockups render at 1440×960.
+The following sizes apply at the default interface size of 12 px.
 
 | Measure | CSS variable | px | `Interface` method |
 |---|---|---|---|
@@ -159,74 +112,38 @@ Radii are `--radius-bar` 2, `--radius-chip` 3, `--radius-control` 4, `--radius-c
 `--radius-pill` 8. Every separator is one pixel of `--border`; the rule under a column header
 row is `--border-strong`.
 
-A project row is two lines at 56 px: the name at `--type-name` bold, and a one-line
-description in `--text-muted` at `--type-secondary` beneath it. That shape is a settled
-change (L1 in `dashboard/new-ui-v2.md`) and mockups should keep it.
+For a two-line row, use a bold name and a smaller description in
+`--text-muted`. A single line can use `.row--slim`.
 
-## How a figure is rendered
+## Time charts
 
-A figure is a measured quantity in hours, on one of the two axes. It is drawn as a graphic
-sized to be read, with a small number as its label — never as a full-strength printed number
-with a bar too small to carry it.
+In a chart of work time, distinguish time a person spent on the task
+(`AxisAttention`) from elapsed time for an automated task (`AxisAgent`).
+They can overlap. Give each its own row, label and scale.
 
-The graphic is `.bar`: a hairline track that is always drawn, a solid segment for hours spent
-in the axis's bar hue, and a lighter outlined segment for hours remaining, both positioned on
-one continuous scale shared by every row in that column. Set `--spent` and `--remaining` as
-percentages of that shared scale. The two axes get their own row and their own scale, and
-they never stack or sum.
+Use `.bar` for the track. Set `--spent` and `--remaining` to percentages
+of a scale shared by the rows in that column. The spent part is solid
+and the remaining part has an outline. For an upper bound, add
+`.is-bounded` to the spent part and prefix the number with ≤.
 
-The number is `.figure`: `--type-secondary`, tabular numerals so a column aligns, tinted with
-the axis's text hue when it belongs to an axis. Precision is whole hours at 10 h and above
-and one decimal below. Tenths of an hour on a 200-hour project are digit
-noise, and the exact value belongs in a tooltip.
+Use `.figure` for the label. Its tabular numerals line up across rows.
+For a chart of hours, show whole hours at 10 h and above and one decimal
+below. A percentage needs a denominator. For example, show completed and
+open counts next to the progress bar.
 
-An upper bound adds the hatch. Apply `.is-bounded` to the spent segment and prefix the label
-with `≤`; the two always travel together, so a hatch with no `≤` or a `≤` with no hatch is a
-drawing error. Note that at task and milestone level the `≤` is being retired: the owner
-ruled on 2026-07-29 that shared evidence is divided among the items it witnesses, giving each
-an approximate figure printed with no marker at all. The application has not caught up yet.
-For a mockup, follow what the mockup is proposing and say which convention it uses.
+## Missing measurements
 
-A percentage never travels alone. `.scope` draws the item scope as one bar — closed solid,
-open as outlined ground, the discovered share hatched violet across the tail — and the
-percentage sits beside it with its closed, open and discovered counts. Discovery enlarges the
-denominator, so the number can move down, and the counts are what make that legible.
+Use `<span class="dash"></span>` for a missing value. Leave the track
+empty and omit the unit. Show a measured zero as 0 with its unit.
 
-## How "not measured" is rendered
+## Status colours
 
-An em dash in `--text-faint`, with no unit. The `.dash` class styles it, and an empty
-`<span class="dash"></span>` renders the dash on its own.
+Use `--signal-hard` for something the reader can act on immediately,
+`--signal-soft` for a decision and `--signal-hygiene` for cleanup.
+For ordinary waiting, use muted text and say what needs to finish.
+Reserve `--danger` for errors such as a file the app cannot open.
 
-Zero, none-measured and unknown are three different states and the interface keeps them
-apart. A zero-length bar reads as "measured: zero", so an unknown figure draws no ink inside
-the track at all — the empty track stays, because a missing bar and a missing column look the
-same. `≤ 0 h` never prints: an upper bound of zero means nothing was measured, so it renders
-as the dash. Terms whose value is zero and carries no information (`+0 discovered`,
-`rework 0`) are omitted rather than printed.
-
-Where a whole object is absent, the surface says so in words on the object itself. A project
-with no record shows "Activity measured; no project record", and the reason — which the
-registry already holds in a `note` field — is one gesture away. A blank cell means "nothing
-here", which is true of some objects and false of others.
-
-## What red is reserved for
-
-Red (`--signal-hard`) marks something the reader can act on today. That is the whole of its
-meaning, and spending it anywhere else is the specific failure the v2 review identified: on
-the interface as it stands, ordinary sequencing renders in the alarm colour on every blocked
-row, which leaves nothing distinct for the one thing on screen that does want action.
-
-In practice: a milestone whose items are all closed and whose gate needs a ruling is red. A
-blocker that has stalled is red. A wait whose blocker is progressing is muted ink and reads
-"after M1 open-core split". Within-project sequencing is muted always. Amber
-(`--signal-soft`) means a decision is wanted; violet (`--signal-hygiene`) means record
-cleanup, and it is the same violet as discovered scope.
-
-`--danger` is a separate token for the application failing — the data root could not be read,
-a tool exited non-zero. It is not a data state and a mockup should not use it to colour a
-figure.
-
-## What an interactive affordance looks like
+## Interactive states
 
 The application distinguishes four states, and a static mockup cannot hover, so the
 stylesheet exposes each as a class you paint deliberately.
@@ -244,60 +161,18 @@ stylesheet exposes each as a class you paint deliberately.
 - **A tab** is a pill at `--radius-control`; the current one fills with `--selection-tint` and
   goes bold. A count riding on a tab is a `--signal-soft` badge.
 
-Anything the reader can press should look pressable at a glance in the PNG. A mockup that
-depends on a hover state to be understood is a mockup the owner cannot judge, so paint the
-state and label it.
+A screenshot cannot respond to a pointer. Make essential information
+visible at rest and draw a separate example when a hover or focus state
+matters.
 
-## Rules a drawing agent must not break
+## Checks
 
-1. **No network requests of any kind.** No web fonts, no CDN stylesheets, no remote images,
-   no `fetch`. Chromium renders these files offline. Use the two font stacks in the sheet,
-   and inline any graphic as SVG or a data URI.
-2. **No literal colours.** Every colour comes from a variable. A hex code in a mockup is a
-   colour that will be wrong in three of the four themes, and it silently breaks the
-   high-contrast check.
-3. **No distinction resting on colour alone.** The application encodes measurement confidence
-   as border style (solid exact, dashed bounded, dotted unmeasured), milestone status as fill
-   style (filled closed, partly filled active, dashed planned, dotted unestimated), and an
-   upper bound as a hatch. Colour is a second channel on top. If a mockup introduces a
-   distinction, give it a shape, a style or a word as well, then render it with
-   `class="theme-contrast"` and confirm it survives.
-4. **Red only for what can be acted on today.** See above.
-5. **Unknown is a dash, never a zero and never an empty cell.**
-6. **The two axes never stack or sum.** Attention and agent-wall get separate rows and
-   separate scales.
-7. **No dates on forward-looking figures.** Everything forward is effort ("8 h to go",
-   "2–3.5 working days"), because converting effort to a date needs a model of how the
-   owner's attention is allocated across projects and that model does not exist. Only
-   historical facts carry dates.
-8. **No project-level percentage complete.** A milestone has an agreed scope, so its percent
-   is defined. A project spans closed milestones that predate estimates and future ones not
-   yet planned, so it has no denominator; project effort appears as absolute measured hours.
-9. **Titles for people, identifiers on demand.** A row a person reads leads with the title.
-   The slug follows in `.slug`, monospace and secondary. A cross-project reference renders as
-   project plus milestone chip plus title, and never as `project:milestone-slug`.
-10. **No abbreviation the mockup never explains.** "aw", "a/g", "disc", "conf", "P1" either
-    get spelled out or get a legend. The mockup is judged as an image, so a tooltip is not
-    available as an escape hatch — anything essential has to be visible.
-11. **Match the density.** Rows at 56 px, margins at 16, column gaps at 14. A mockup drawn
-    airier than the application will read as a proposal to make it airier, whether or not that
-    was the intent.
-
-## Rendering a mockup
-
-`render.sh` in this directory drives headless Chromium over every `*.html` here and writes
-PNGs to `renders/`:
-
-```bash
-./render.sh                # every mockup
-./render.sh today-a.html   # just these
-```
-
-The viewport is 1440×960, overridable with the `WIDTH` and `HEIGHT` environment variables. A
-page taller than the viewport is captured whole, so a long surface renders in full, and a
-mockup meant to be judged as one screen should fit 960 px. Then open the PNG and look at it:
-the mockup's only output is what it draws, so nothing else says whether it is right.
-
-To check a mockup in another theme, change the `<body>` class and render again. The
-high-contrast pass is worth doing once per mockup, because it is what catches a distinction
-that turned out to rest on colour.
+- Keep fonts, styles and images local. Inline small symbols as SVG.
+- Use named colours and sizes. Check all four themes, especially high
+  contrast. Every distinction needs a shape, label or pattern as well
+  as a colour.
+- Explain abbreviations and give each row a readable title before any
+  identifier. Check that text fits at the intended window size.
+- Run `./render.sh` and inspect the PNGs in `renders/`. The default
+  viewport is 1440 × 960. When changing `WIDTH` or `HEIGHT`, match
+  `--page-width` and `--page-height` in the page so the frame fits.

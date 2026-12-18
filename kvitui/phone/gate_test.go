@@ -254,7 +254,7 @@ func TestARequestFromAnotherSiteOrAccountIsRefused(t *testing.T) {
 }
 
 // The pages of an app on another HTTPS port of the same name are another
-// site: a form from Kvit Works' pages (443) is not taken by pages at 8443,
+// site: a form from the app at port 443 is not taken by pages at 8443,
 // nor one from 8443 by pages at 443.
 func TestAFormFromAnotherPortIsAnotherSite(t *testing.T) {
 	for _, c := range []struct {
@@ -307,13 +307,13 @@ func TestThePagesLetABrowserNameThemAsAFormsOrigin(t *testing.T) {
 // cookie does not open the other's pages, and an app without a cookie's name
 // is refused.
 func TestTwoAppsCookiesDoNotMeet(t *testing.T) {
-	works, _ := newServer(t, func(o *phone.Options) { o.Cookie = "kvit_phone" })
-	hub, _ := newServer(t, func(o *phone.Options) { o.Cookie = "kvit_hub_phone"; o.HTTPSPort = 8443 })
-	appPages(works)
-	appPages(hub)
-	p := phonetest.Open(t, works, "kvit_phone")
+	ledger, _ := newServer(t, func(o *phone.Options) { o.Cookie = "ledger_phone" })
+	planner, _ := newServer(t, func(o *phone.Options) { o.Cookie = "planner_phone"; o.HTTPSPort = 8443 })
+	appPages(ledger)
+	appPages(planner)
+	p := phonetest.Open(t, ledger, "ledger_phone")
 	p.Pair()
-	same := phonetest.Open(t, hub, "kvit_hub_phone")
+	same := phonetest.Open(t, planner, "planner_phone")
 	same.Cookie = p.Cookie
 	if response, _ := same.Get("/"); response.StatusCode != http.StatusSeeOther {
 		t.Fatalf("one app's cookie opened the other's pages: %d", response.StatusCode)

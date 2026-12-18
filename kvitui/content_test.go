@@ -174,12 +174,12 @@ func TestAListRowActsOnlyWhenItSaysItDoes(t *testing.T) {
 func TestASlimRowSaysItsPartsInOrder(t *testing.T) {
 	var row *kvitui.SlimRow
 	screen, _ := session(t, func(ui *kvitui.UI) []unison.Paneler {
-		row = kvitui.NewSlimRow(ui, "kvit-cash")
+		row = kvitui.NewSlimRow(ui, "ledger")
 		row.Kind, row.Phrase, row.Measured = "application", "not started", false
 		row.SetLayoutData(&unison.FlexLayoutData{SizeHint: geom.NewSize(500, 0)})
 		return []unison.Paneler{row}
 	})
-	if n := screen.AccessibilityNodeFor(row); n == nil || n.Name != "kvit-cash, application, not started" {
+	if n := screen.AccessibilityNodeFor(row); n == nil || n.Name != "ledger, application, not started" {
 		t.Errorf("the slim row's node: %+v", n)
 	}
 	// An unmeasured figure is still there to be read, as "not measured".

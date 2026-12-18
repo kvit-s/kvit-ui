@@ -157,7 +157,7 @@ func TestSettingsMakeAPageOnWindows(t *testing.T) {
 			kvitui.SettingsPane{Name: "General", Symbol: "settings", Content: kvitui.Column(ui, kvitui.SizeSpace, kvitui.FullWidth(row))},
 			kvitui.SettingsPane{Name: "Accounts", Symbol: "bank", Content: kvitui.Column(ui, kvitui.SizeSpace,
 				kvitui.FullWidth(kvitui.NewSettingRow(ui, "Group by bank", "", kvitui.NewSwitch(ui, ""))))})
-		about := &kvitui.About{Name: "Kvit Cash", Version: "2.4.1"}
+		about := &kvitui.About{Name: "Ledger", Version: "2.4.1"}
 		settings.Command(func() { w.SetBody(settings.Page(about)) }).Run()
 		if settings.Window() != nil {
 			t.Error("on the Windows form Settings opened a window")
@@ -263,11 +263,11 @@ func TestAFieldMasksLimitsAndClears(t *testing.T) {
 func TestTheWindowTitlesAndKeepsItsDocument(t *testing.T) {
 	screen, ui, w := windowSession(t, func(*kvitui.UI) []unison.Paneler { return nil })
 	screen.Do(func() {
-		ui.AppName = "Kvit Cash"
+		ui.AppName = "Ledger"
 		w.SetDocument("May budget")
 		w.SetEdited(true)
 	})
-	if got := w.Title(); got != "*May budget - Kvit Cash" {
+	if got := w.Title(); got != "*May budget - Ledger" {
 		t.Errorf("the Windows form's title is %q", got)
 	}
 	screen.Do(func() { ui.SetForm(kvitui.FormMac) })

@@ -21,11 +21,11 @@ so `form.go` is `kvitui/form.go`.
 | `kvitui/icons` | The embedded Phosphor font and its names. `catalog_gen.go` holds the glyph and meaning tables and is edited by hand. Kvit's own symbols, for what Phosphor does not draw (so far the inbox), are drawn on Phosphor's grid in `tools/icon-font/symbols.go` and added to the end of `Phosphor.ttf` from U+F800 by that tool |
 | `kvitui/text` | Font discovery and fallback, shaping, line breaking, caret and hit testing, drawing through unison's canvas, and room kept in a line for something the caller draws over the text, such as a typeset formula (`Style.Box`, placed with `CaretAt` and `Layout.LineBaseline`); `RecordLines` tells a test each line of text drawn and where, which `uitest`'s word table uses |
 | `kvitui` | `UI`, which ties the above together and applies the theme to unison (one made with `Options.Detached`, for drawing pages off the screen, never writes unison's shared colours and lays out no window; `Options.Fonts` gives it another interface's fonts); the platform form (`form.go`: the Windows form, also Linux's, or the macOS form); the look (`look.go`: Kvit's own, the default, or Windows' or the Mac's: in a system look all text is in the system's font and type ramp, and so far the button, the text field and the fields built on it, the switch, the check box, the radio button, the select, the segmented control and the menu, split and choice buttons are drawn as the system draws them; `docs/system-look-plan.md`); commands, their shortcuts and the window's shortcut registry (`command.go`, `shortcut.go`, `commandkeys.go`); access keys (`accesskey.go`); and the components, one file each (`label.go`, `sidebar.go`, `menubar.go`, …) |
-| `kvitui/phone` | An app's pages for the owner's iPhone, served over Tailscale (`docs/phone-pages.md`): the pairing file and codes, the gate (`ServeHTTP`), Tailscale's state and set-up, the layout with its bar, tabs and notices (`Render`), the shared stylesheet, script and service worker (`static/`), the manifest and home-screen icon, live updates (`Events`), pictures from the phone, notifications (`Notify`, with Web Push in `phone/webpush`), and `phone/phonetest` for an app's tests and pictures at an iPhone's size. It draws nothing with unison |
+| `kvitui/phone` | An app's pages for a paired iPhone, served over Tailscale (`docs/phone-pages.md`): the pairing file and codes, the gate (`ServeHTTP`), Tailscale's state and set-up, the layout with its bar, tabs and notices (`Render`), the shared stylesheet, script and service worker (`static/`), the manifest and home-screen icon, live updates (`Events`), pictures from the phone, notifications (`Notify`, with Web Push in `phone/webpush`), and `phone/phonetest` for an app's tests and pictures at an iPhone's size. It draws nothing with unison |
 | `kvitui/uitest` | Headless test helpers for the library and the applications: a Kvit window in a chosen theme, interface size and form (`Open`), or a Session over an app's own window (`Attach`), a screen reader's view of it, the check that every control is announced and has a role and a name (`CheckNamed`), the interface rules of `docs/ui-guidelines` read from one screen (`Labels`, `Session.CheckLabels`) and from every screen of an app (`Collect`, `CheckApp`), what a reader cannot reach with the window at its smallest size (`Reach`, `Session.CheckReach`), whether an action changes anything a reader can see or hear (`Responses`, `Session.CheckResponds`), every string a screen shows with how it is shown (drawn, cut short, on hover, drawn in other words, screen reader only), its kind, place, state, action and where the source sets it, the text drawn without telling a screen reader, and a picture with each numbered, for reviewing the words (`Session.Words`, `Session.WriteWords`), and the checks on a program's source for colour literals, numeric font sizes and forbidden wording (`CheckRules`) and for unnamed geometry values (`CheckGeometry`) |
 | `cmd/kvit-ui-gallery` | The gallery, its screenshot mode, `--catalog`, which writes the skill's component catalogue, `--publish`, which writes the gallery shown on GitHub (`docs/gallery`), the sample app window pictured at the top of the README (`sample.go`, opened with `--sample`), and its icon (`icons/kvit-ui-gallery.svg`, with the pictures drawn from it and the Windows resources in `winres/`) |
 | `docs/gallery` | The gallery shown on GitHub: `README.md` with a picture of every component in the light and dark themes, and the sample app in all four. All of it is written by `./build.sh --publish`; the words, the order and which specimens are pictured are in `cmd/kvit-ui-gallery/publishtext.go`. Its own `go.mod` keeps the pictures out of what an app downloads |
-| `agent/skills` | The two agent skills, `kvit-ui` (the vocabulary, with the generated `catalog.md`, `ux-process.md`, how a round of interface work on an app is done, and `wording.md`, how to choose the words on a screen, with the owner's corrections as pairs) and `kvit-preview`. The `./build.sh --update-gh` of kvit-works, kvit-hub and kvit-cash copies both folders into the app's `.claude/skills/` from the kvit-ui commit it builds against; kvit-notes takes no copy |
+| `agent/skills` | The `kvit-ui` guide to components, the generated `catalog.md`, the review checklist in `ux-process.md`, examples in `wording.md`, and the `kvit-preview` guide to screenshots |
 | `ux` | The drawing layer for proposing a screen as HTML: `tokens.css`, written by `tools/tokens-to-css`, and the hand-written `frame.css`, `render.sh`, `PATTERN.md` and `visual-language.md` |
 | `kvitui/text/internal/fontscan` | go-text's `fontscan` package (v0.3.5), which picks the installed font for each character, with one patch (see below) |
 
@@ -94,8 +94,8 @@ kerning, emoji sequences or right-to-left ordering.
 - **Screen readers:** unison folds the children of a text node (`Label`, `Heading`, `SpinButton`, `TextField` and the other roles
   `role.Enum.IsText` lists) into its name and leaves them out of the tree. A
   component that holds a control must not take one of those roles.
-- **Text entry is unison's field, by the owner's choice (2026-09-26),** with the Kvit look drawn around it (`field.go`). **Menus are Kvit's** on Windows and Linux, drawn in the window's popup layer, and the system's
-  own on macOS (owner's choice, 2026-09-27; `menu.go`).
+- **Text entry is unison's field** with the Kvit look drawn around it (`field.go`). **Menus are Kvit's** on Windows and Linux, drawn in the window's popup layer, and the system's
+  own on macOS (`menu.go`).
 - **Read the look like a colour,** at layout and draw time (`ui.systemLook()`, false in Kvit's own look). A component's code for Kvit's own look stays as it is, and the screenshot set's existing pictures stay byte for byte the same, when it gains a system look.
 - **Set text in a type role with `ui.Type(role, weight, ink)`,** which is the role's size in the chrome's family in Kvit's own look and the system's text style in a system look. `ui.Chrome(size, …)` is for a size that is not a role's, and `ui.ChromeFamily()` is the family to give anything else that sets the interface's text.
 - **Read the platform form like a colour,** at layout and draw time
@@ -112,10 +112,9 @@ kerning, emoji sequences or right-to-left ordering.
 ./build.sh               # build every package and build/kvit-ui-gallery
 ./build.sh --test        # also gofmt check, go vet and the headless tests
 ./build.sh --cross       # also the gallery for Windows, macOS (both) and Linux
-./build.sh --win         # the gallery for Windows onto D:, started on the Windows desktop (only from WSL)
+./build.sh --win         # build and start the Windows gallery from WSL
 ./build.sh --win-smoke   # the same, closing after 6 s, with first-frame time and memory
 ./build.sh --shots       # the screenshot set into build/shots/
-tools/check-all.sh       # ./build.sh --test in every Kvit Go repository
 ```
 
 The git hook in `.githooks/pre-commit` checks the Go files a commit changes:
@@ -124,35 +123,24 @@ not run the tests, so run `./build.sh --test` before committing work
 (`git config core.hooksPath .githooks` enables the hook in a fresh clone).
 
 - **Tests run headless.** They use `unison.StartHeadless`, which runs the real event loop against an in-memory screen, with input injection, screenshots and screen-reader assertions. Tests never open a window on the desktop.
-- **Looking at something in a real window.** Windows is the main platform.
-  `./build.sh --win` builds the gallery onto D: and starts it on the Windows
-  desktop, which works only from WSL on a Windows machine. This machine runs
-  Ubuntu directly, with no Windows and no D:, so `--win` fails here at its
-  first step. Here, `./build.sh --cross` writes the Windows executable to
-  `build/windows-amd64/` for running on a Windows machine, and
-  `./build.sh --run` starts the gallery on this machine's own display.
+- **Gallery.** `./build.sh --run` opens a window on the current display.
+  From WSL, `./build.sh --win` starts the Windows executable. Set
+  `KVIT_WIN_DIR` to override its default directory, `build/windows-amd64/`.
+  For a build without launching a window, use `./build.sh --cross`.
 - **cgo is always off,** and every build must stay cross-compilable.
 
 ## Conventions
 
 - **Module path.** It is `github.com/kvit-s/kvit-ui`, and the components are
-  imported from `github.com/kvit-s/kvit-ui/kvitui`. Apps take the module from
-  GitHub by commit: an app's `go.mod` requires the pseudo-version of a
-  kvit-ui commit (`go get github.com/kvit-s/kvit-ui@<commit>`), with no
-  `replace` line, so `tools/check-all.sh` tests each app against the commit
-  it names. To test an app against this working copy without changing the
-  app, copy its `go.mod` and `go.sum` to `/tmp/app.mod` and `/tmp/app.sum`,
-  run `go mod edit -replace=github.com/kvit-s/kvit-ui=$HOME/kvit-ui
-  /tmp/app.mod`, and run `go test -mod=mod -modfile=/tmp/app.mod ./...` in
-  the app's folder.
-- **unison version.** One version is used across all the Kvit Go
-  repositories. Change it only with `tools/bump-unison.sh <version>`, which
-  moves every repository and then runs `tools/check-all.sh`. unison is a 0.x
-  series, so read its release notes first.
+  imported from `github.com/kvit-s/kvit-ui/kvitui`. Pin a
+  revision with `go get github.com/kvit-s/kvit-ui@<commit>`.
+- **unison version.** Check the release notes before updating the version
+  in `go.mod`. Run the tests and cross builds after an update.
 - **unison stays unmodified.** Anything unison lacks is written here or in the app, never patched into unison. Bugs in unison go upstream as issues
   with a test that reproduces them.
-- **History.** Commit on `main` and keep it linear, with no branches and no
-  merge commits.
+- **Public examples.** Use fictional names, accounts and data in tests,
+  samples and screenshots. Keep project correspondence, usage records and
+  personal settings outside this repository. Check generated files too.
 - **The library's rules:**
   - no colour literal, numeric font size or unnamed geometry value outside
     the design values;

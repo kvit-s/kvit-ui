@@ -263,7 +263,7 @@ func iconButtonSizes(ui *kvitui.UI) unison.Paneler {
     // heading bar, reads as larger than its row at the full size.
     strip := func(dense bool) *unison.Panel {
         search := kvitui.NewIconButton(ui, "search", "Search")
-        add := kvitui.NewIconButton(ui, "plus", "New track")
+        add := kvitui.NewIconButton(ui, "plus", "New branch")
         branch := kvitui.NewIconButton(ui, "git", "Switch branch")
         search.Dense, add.Dense, branch.Dense = dense, dense, dense
         return kvitui.Row(ui, kvitui.SizeSpace, search, add, branch)
@@ -281,7 +281,7 @@ func iconButtonExplanation(ui *kvitui.UI) unison.Paneler {
     // what pressing this changes, or why it cannot be pressed. Both go to
     // the tooltip and to the accessible description, in that order.
     rename := kvitui.NewIconButton(ui, "rename", "Rename")
-    rename.Explanation = "Renames the track and its branch. Its history and folder stay unchanged."
+    rename.Explanation = "Changes the name of the local branch."
     rename.Focus()
     archive := kvitui.NewIconButton(ui, "archive", "Archive")
     archive.Explanation = "The branch has work that has not been pushed."
@@ -963,7 +963,7 @@ func windowShell(ui *kvitui.UI) unison.Paneler {
     // Source only: a window has no place inside another window, so this is
     // the one page that shows a sample without drawing it. The gallery's
     // tests build and run it like every other sample.
-    window, err := kvitui.NewWindow(ui, "kvit-cash")
+    window, err := kvitui.NewWindow(ui, "ledger")
     if err != nil {
         return nil
     }
@@ -999,7 +999,7 @@ func windowDocument(ui *kvitui.UI) unison.Paneler {
     // app on Windows and Linux, with an asterisk while there are unsaved
     // changes, and the document alone on a Mac; AllowClose asks before the
     // window closes; RememberFrame puts it back where it was left.
-    ui.AppName = "Kvit Cash"
+    ui.AppName = "Ledger"
     window, err := kvitui.NewWindow(ui, "")
     if err != nil {
         return nil
@@ -1410,7 +1410,7 @@ func slimRowMeasured(ui *kvitui.UI) unison.Paneler {
     library := kvitui.NewSlimRow(ui, "kvit-ui")
     library.Symbol, library.Kind, library.Phrase = "folder", "library", "waiting on review"
     library.Figure, library.Unit = "3.5", "d"
-    app := kvitui.NewSlimRow(ui, "kvit-cash")
+    app := kvitui.NewSlimRow(ui, "ledger")
     app.Symbol, app.Kind, app.Phrase = "folder", "application", "not started"
     app.Measured = false
     return kvitui.FullWidth(kvitui.Column(ui, kvitui.Px(0), library, app))
@@ -1491,7 +1491,7 @@ func NewPane(ui *UI, title string, content ...unison.Paneler) *Pane
 | `Panel` | embedded | Everything a Panel has. |
 | `Title` | `string` | Title names what the pane shows. |
 | `CloseLabel` | `string` | CloseLabel is what the close control is called, on hover and to a screen reader: "Close record" for a pane holding one record, since the reader is closing the record rather than the furniture it arrived in. |
-| `Closable` | `bool` | Closable draws the close control; true unless set, and off for a pane the reader cannot dismiss (kvit-cash). |
+| `Closable` | `bool` | Closable draws the close control; true unless set, and off for a pane the reader cannot dismiss. |
 | `OnClose` | `func()` | OnClose runs when the close control is pressed. |
 
 Methods: `Open`, `SetOpen`.
@@ -1533,7 +1533,7 @@ func dividerBothWays(ui *kvitui.UI) unison.Paneler {
 
 ### KvitDisclosure
 
-A trigger with a body under it. Takes a `Group` so several sections can behave as an accordion, which is what most of the eighteen hand-rolled versions in the estate actually are.
+A heading that opens and closes a section. Give several sections the same `Group` to make an accordion.
 
 ```go
 func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure
@@ -2150,9 +2150,9 @@ func chipButtonLeadsTo(ui *kvitui.UI) unison.Paneler {
     ahead.TrailingSymbol = "chevron-right"
     behind := kvitui.NewChipButton(ui, "2 behind")
     behind.TrailingSymbol = "chevron-right"
-    hub := kvitui.NewChipButton(ui, "Open on the hub")
-    hub.TrailingSymbol = "external"
-    return kvitui.Row(ui, kvitui.SizeSpaceNear, changes, ahead, behind, hub)
+    browser := kvitui.NewChipButton(ui, "Open in browser")
+    browser.TrailingSymbol = "external"
+    return kvitui.Row(ui, kvitui.SizeSpaceNear, changes, ahead, behind, browser)
 }
 ```
 
@@ -2462,7 +2462,7 @@ func checkStates(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSelect
 
-A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add agent… at the end of a list of agents, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
+A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
 
 ```go
 func NewSelect(ui *UI, label string, options ...Option) *Select
@@ -2567,14 +2567,14 @@ func selectPictures(ui *kvitui.UI) unison.Paneler {
 func selectCommand(ui *kvitui.UI) unison.Paneler {
     // A choice whose list may lack the option the reader wants: one line
     // after the options, below a separator, runs a command rather than
-    // choosing, here opening the place agents are added. It leaves the
+    // choosing, here opening the form to add an account. It leaves the
     // chosen option as it was, and Up and Down on the closed select pass
     // over it.
-    agent := kvitui.NewSelect(ui, "Agent",
-        kvitui.Option{Value: "claude", Label: "Claude Code"},
-        kvitui.Option{Value: "copilot", Label: "Copilot"})
-    agent.Commands = []kvitui.MenuItem{{Text: "Add agent", Asks: true, OnSelect: func() {}}}
-    return agent
+    account := kvitui.NewSelect(ui, "Account",
+        kvitui.Option{Value: "everyday", Label: "Everyday"},
+        kvitui.Option{Value: "savings", Label: "Savings"})
+    account.Commands = []kvitui.MenuItem{{Text: "Add account", Asks: true, OnSelect: func() {}}}
+    return account
 }
 ```
 
@@ -2982,7 +2982,7 @@ func settingsAbout(ui *kvitui.UI) unison.Paneler {
     // On Windows and Linux the settings page ends with About; on a Mac About
     // is in the app menu, which opens the same section in a window.
     return kvitui.Width(ui, kvitui.Px(520), kvitui.NewAboutSection(ui, kvitui.About{
-        Name: "Kvit Cash", Version: "2.4.1", Details: []string{"Build 2026-10-24"},
+        Name: "Ledger", Version: "2.4.1", Details: []string{"Build 2026-10-24"},
         Links: []kvitui.AboutLink{{Text: "Report a problem"}, {Text: "Third-party notices"}, {Text: "Terms of use"}},
     }))
 }
@@ -3023,7 +3023,7 @@ func settingsPageOnPage(ui *kvitui.UI) unison.Paneler {
     // On Windows and Linux the same panes make a page in the app's window,
     // one scrolling column ending with About, shown here in a ruled frame
     // where the window's body would be.
-    page := kvitui.NewSettingsPage(ui, &kvitui.About{Name: "Kvit Cash", Version: "2.4.1"}, settingsPanes(ui)...)
+    page := kvitui.NewSettingsPage(ui, &kvitui.About{Name: "Ledger", Version: "2.4.1"}, settingsPanes(ui)...)
     frame := kvitui.NewPanel(ui)
     frame.RuleTop, frame.RuleBottom, frame.RuleLeft, frame.RuleRight = true, true, true, true
     frame.SetLayout(&unison.FlexLayout{Columns: 1, HAlign: align.Fill, VAlign: align.Fill})
@@ -3049,7 +3049,7 @@ func settingsWindowOpen(ui *kvitui.UI) unison.Paneler {
 
 ### KvitPhoneSettings
 
-The Phone section of an app's settings, for the pages the app serves to the owner's iPhone over Tailscale (package `phone`, `docs/phone-pages.md`): the switch that serves them, with their address under it; what Tailscale lacks, with Connect Tailscale or Check again; Pair phone, with the code it shows and a QR code of the address beside it; and each phone paired, with Unpair, which asks first. It takes the app's `*phone.Server` and the settings key of the switch, which the server follows. The QR code is dark on light in every theme, as a camera reads it.
+The Phone section of an app's settings, for the pages the app serves to a paired iPhone over Tailscale (package `phone`, `docs/phone-pages.md`): the switch that serves them, with their address under it; what Tailscale lacks, with Connect Tailscale or Check again; Pair phone, with the code it shows and a QR code of the address beside it; and each phone paired, with Unpair, which asks first. It takes the app's `*phone.Server` and the settings key of the switch, which the server follows. The QR code is dark on light in every theme, as a camera reads it.
 
 ```go
 func NewPhoneSettings(ui *UI, pages PhonePages, key string) *PhoneSettings
@@ -3069,8 +3069,8 @@ func phoneSettingsPairing(ui *kvitui.UI) unison.Paneler {
     pages := &galleryPhonePages{status: phone.Status{On: true, Address: "https://my-pc.example.ts.net:8443",
         Code: "K7QM-3RXA", Expires: time.Now().Add(9*time.Minute + 20*time.Second),
         Phones: []phone.Phone{
-            {ID: "3f9a0c71", Name: "iPhone", PairedAt: time.Date(2026, 11, 2, 19, 4, 0, 0, time.UTC), Notifies: true},
-            {ID: "77aa01be", Name: "iPad", PairedAt: time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)},
+            {ID: "00000001", Name: "iPhone", PairedAt: time.Date(2026, 11, 2, 19, 4, 0, 0, time.UTC), Notifies: true},
+            {ID: "00000002", Name: "iPad", PairedAt: time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)},
         }}}
     return kvitui.Width(ui, kvitui.Px(560), kvitui.NewPhoneSettings(ui, pages, "phone.pages"))
 }
@@ -3128,7 +3128,7 @@ func tooltipSetOnAControl(ui *kvitui.UI) unison.Paneler {
     wrap := kvitui.NewCheck(ui, "Wrap long lines")
     wrap.SetTooltip(func() string { return "Lines wider than the pane continue on the next line" })
     rename := kvitui.NewIconButton(ui, "pencil", "Edit")
-    rename.SetTooltip(func() string { return "Rename the track" })
+    rename.SetTooltip(func() string { return "Rename the branch" })
     return kvitui.Row(ui, kvitui.SizeSpaceLoose, wrap, rename)
 }
 ```
@@ -3312,7 +3312,7 @@ func NewNotice(ui *UI, condition string) *Notice
 | `Detail` | `string` | Text is the condition; Detail, optional, says more. |
 | `Tone` | `Tone` | Tone is info, success, warning or danger. |
 | `Action` | `string` | Action is the words of the way out of the condition; "" for none. |
-| `ActionHint` | `string` | ActionHint says what pressing the action does, where its words cannot (kvit-cash): the action's tooltip. |
+| `ActionHint` | `string` | ActionHint is the tooltip explaining what the action does. |
 | `Dismissible` | `bool` | Dismissible draws a close control. |
 | `OnAction` | `func()` | OnAction and OnDismiss run when the action or the close control is pressed. |
 | `OnDismiss` | `func()` | OnAction and OnDismiss run when the action or the close control is pressed. |
@@ -3881,7 +3881,7 @@ func deltaDirections(ui *kvitui.UI) unison.Paneler {
 
 ### KvitStatTile
 
-A card carrying one figure, what it is, how it changed and its recent shape — the shape of six of kvit-cash's seven dashboard widgets. The order is fixed so a row of tiles can be scanned one part at a time.
+A card with a figure, its label, its change and a chart of recent values. Each part has a fixed position so readers can compare figures across a row of cards.
 
 ```go
 func NewStatTile(ui *UI, label, value, unit string) *StatTile
@@ -4101,7 +4101,7 @@ func tableEmpty(ui *kvitui.UI) unison.Paneler {
 
 ### KvitScrollBar
 
-A scroll bar, occupying its own strip rather than floating over content. Thirty-two files in the estate have a private version; an overlay bar hides the right-hand column of a table and the last character of every elided label.
+A scroll bar with its own space beside the content. The last column of a table stays visible while you scroll.
 
 ```go
 func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar
@@ -4124,7 +4124,7 @@ func scrollBarBesideColumn(ui *kvitui.UI) unison.Paneler {
 
 ### KvitMenu
 
-A list of commands. Eighteen private versions in the estate, and what they mostly get wrong is the same two things: no keyboard route in, and no separator before the destructive item. Opened by a button, a right-click, the Menu key or Shift+F10; drawn by Kvit on Windows and Linux and by the system on macOS. A menu caps its height at fifteen lines and scrolls the rest, opening on its checked line.
+A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time.
 
 ```go
 func (u *UI) ShowMenu(anchor unison.Paneler, title string, items []MenuItem) (closeMenu func())
@@ -4289,7 +4289,7 @@ func menuItemStates(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTree
 
-A nested list the reader can open and close. Twelve private versions; what a shared one has to get right is the keyboard, because depth without Left and Right is a wall.
+A nested list with branches that open and close. Use Left and Right to navigate the hierarchy from the keyboard.
 
 ```go
 func NewTree(ui *UI, label string, nodes ...TreeNode) *Tree
@@ -4565,7 +4565,7 @@ func splitTwoPanes(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSegmented
 
-One choice from two to five short options, all visible — the shape kvit-cash's dashboard period control needs, where a control governing seven widgets should say what they are showing without being opened.
+One choice from two to five short options, all visible. For example, show which period applies to every chart on a dashboard.
 
 ```go
 func NewSegmented(ui *UI, label string, options ...Option) *Segmented
@@ -4657,7 +4657,7 @@ func confirmAfterBulkEdit(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTimeline
 
-What happened to something, newest first, with who did it. In an estate where an agent and a person change the same things, who is the column that makes a history worth reading.
+A list of events, newest first, showing when each change happened and who made it.
 
 ```go
 func NewTimeline(ui *UI, label string, entries ...TimelineEntry) *Timeline

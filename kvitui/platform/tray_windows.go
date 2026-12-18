@@ -559,8 +559,7 @@ func (t *winTray) showMenu(x, y int32) {
 // Windows draws a popup menu in its light style unless the program has said
 // it can be drawn dark. The only way to say so is uxtheme.dll's
 // SetPreferredAppMode, which is undocumented and exported by number alone,
-// as are the two others used here; Win32 programs with dark menus, such as
-// kvit-dictate, call the same functions. Given AllowDark, the menu follows
+// as are the two others used here. Given AllowDark, the menu follows
 // "Choose your default app mode" in Windows' colour settings
 // (AppsUseLightTheme). In Windows 10
 // 1809 the same number was AllowDarkModeForApp(true), with the same effect;

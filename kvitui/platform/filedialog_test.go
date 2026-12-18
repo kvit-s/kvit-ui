@@ -5,20 +5,20 @@ import (
 	"testing"
 )
 
-// Kvit Cash's workspace picker.
+// Ledger's workspace picker.
 var workspacePicker = FileDialog{
-	Title:       "Open a Kvit Cash workspace",
-	NameFilters: []string{"Kvit Cash workspace (*.sqlite)", "All files (*)"},
+	Title:       "Open a Ledger workspace",
+	NameFilters: []string{"Ledger workspace (*.sqlite)", "All files (*)"},
 	Folder:      "/home/reader/finance",
 }
 
 // A name filter's whole string is what the reader sees, and its patterns are
 // what is in its last parentheses, or the whole string when it has none.
 func TestANameFilterShowsItsWholeStringAndMatchesItsLastParentheses(t *testing.T) {
-	d := FileDialog{NameFilters: []string{"Kvit Cash workspace (*.sqlite)", "All files (*)", "*.csv *.tsv",
+	d := FileDialog{NameFilters: []string{"Ledger workspace (*.sqlite)", "All files (*)", "*.csv *.tsv",
 		"Statements (bank (2024)) (*.ofx *.qfx)", " ", "Nothing ()"}}
 	want := []nameFilter{
-		{"Kvit Cash workspace (*.sqlite)", []string{"*.sqlite"}},
+		{"Ledger workspace (*.sqlite)", []string{"*.sqlite"}},
 		{"All files (*)", []string{"*"}},
 		{"*.csv *.tsv", []string{"*.csv", "*.tsv"}},
 		{"Statements (bank (2024)) (*.ofx *.qfx)", []string{"*.ofx", "*.qfx"}},
@@ -40,19 +40,19 @@ func TestANameFilterShowsItsWholeStringAndMatchesItsLastParentheses(t *testing.T
 func TestEachSystemIsGivenTheTitleAndTheNamedFilters(t *testing.T) {
 	// Windows adds " (*)" to a name whose pattern is "*" itself.
 	if got, want := workspacePicker.fileTypes(), [][2]string{
-		{"Kvit Cash workspace (*.sqlite)", "*.sqlite"}, {"All files", "*"},
+		{"Ledger workspace (*.sqlite)", "*.sqlite"}, {"All files", "*"},
 	}; !slices.Equal(got, want) {
 		t.Errorf("Windows is given %q", got)
 	}
 	if got, want := workspacePicker.zenityArgs(), []string{
-		"--file-selection", "--title=Open a Kvit Cash workspace", "--filename=/home/reader/finance/",
-		"--file-filter=Kvit Cash workspace (*.sqlite) | *.sqlite", "--file-filter=All files (*) | *",
+		"--file-selection", "--title=Open a Ledger workspace", "--filename=/home/reader/finance/",
+		"--file-filter=Ledger workspace (*.sqlite) | *.sqlite", "--file-filter=All files (*) | *",
 	}; !slices.Equal(got, want) {
 		t.Errorf("zenity is given %q", got)
 	}
 	if got, want := workspacePicker.kdialogArgs(), []string{
-		"--title", "Open a Kvit Cash workspace", "--getopenfilename", "/home/reader/finance/",
-		"*.sqlite|Kvit Cash workspace (*.sqlite)\n*|All files (*)",
+		"--title", "Open a Ledger workspace", "--getopenfilename", "/home/reader/finance/",
+		"*.sqlite|Ledger workspace (*.sqlite)\n*|All files (*)",
 	}; !slices.Equal(got, want) {
 		t.Errorf("kdialog is given %q", got)
 	}

@@ -31,7 +31,7 @@ func slimRowMeasured(ui *kvitui.UI) unison.Paneler {
 	library := kvitui.NewSlimRow(ui, "kvit-ui")
 	library.Symbol, library.Kind, library.Phrase = "folder", "library", "waiting on review"
 	library.Figure, library.Unit = "3.5", "d"
-	app := kvitui.NewSlimRow(ui, "kvit-cash")
+	app := kvitui.NewSlimRow(ui, "ledger")
 	app.Symbol, app.Kind, app.Phrase = "folder", "application", "not started"
 	app.Measured = false
 	return kvitui.FullWidth(kvitui.Column(ui, kvitui.Px(0), library, app))

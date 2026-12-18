@@ -1,14 +1,14 @@
-# Open questions and the owner's decisions
+# Platform decisions
 
-The decisions the rules needed from the owner. Each question names the rules it touches, the options, what each option changes, the recommendation, and what was decided. The library's files are named from its folder, `kvitui/`.
+Each question lists the relevant rules, the options, their effects and the decision. File paths in the library are relative to `kvitui/`.
 
 The questions under "Decisions that block the most work" were the ones the library work depended on most.
 
-Microsoft's current guidance (Fluent and WinUI, read on 2026-10-23 from the copy the owner supplied) settled eleven questions and narrowed five; those are at the end, under "Settled by Microsoft's current guidance", with what was decided. Questions Q-41 to Q-52 are new: the current guidance raised them.
+Microsoft’s Fluent and WinUI guidance resolved eleven questions and narrowed five others. See “Settled by Microsoft's current guidance” below.
 
 ## The decisions
 
-The owner decided every open question on 2026-10-23: Q-40, Q-3, Q-7, Q-5, Q-11 and Q-41 by option 1, Q-39 by keeping the Windows 7 forms, and the rest as recommended. rules.md, checklist.md and the kvit-ui skill follow these decisions. Each question below keeps its options for the record, with the decision under its heading.
+The table summarises the decisions of 2026-10-23. The corresponding sections below give the alternatives and reasoning.
 
 | Question | Decision |
 |---|---|
@@ -20,7 +20,7 @@ The owner decided every open question on 2026-10-23: Q-40, Q-3, Q-7, Q-5, Q-11 a
 | Q-8. A close symbol on dialogs on macOS | No close symbol on macOS dialogs. |
 | Q-10. Command links | No command links on any system. |
 | Q-11. How far access keys go | Option 1: full access keys on Windows and Linux, checked by a test. |
-| Q-12. Save automatically or ask on close | Autosave for kvit-notes and kvit-works; kvit-cash asks on close and has Save on its shortcut. |
+| Q-12. Save automatically or ask on close | Autosave notes. When a save commits a ledger, offer Save with its standard shortcut and ask on close. |
 | Q-13. Marking unsaved changes on Windows and Linux | An asterisk in the window title, through Window.Edited. |
 | Q-14. Delete or Move to Trash | Move to Trash… on macOS; Delete… on Windows and Linux, the dialog or undo saying where it went. |
 | Q-15. "We" in messages, and one string for two systems | Messages in a form that suits both systems; "we" on neither. |
@@ -60,7 +60,7 @@ The owner decided every open question on 2026-10-23: Q-40, Q-3, Q-7, Q-5, Q-11 a
 
 **Decided (2026-10-23):** Option 1: Linux takes the Windows form, with no Linux-specific additions.
 
-The owner applies the Windows form on Linux until Linux is decided. That choice matters for the rules listed in the last section. In most of them GTK and Qt do what Windows does (access keys, Enter on the focused button, Ctrl+Tab, every control a Tab stop). They part ways in a handful of visible places:
+Linux uses the Windows form. That choice matters for the rules listed in the last section. In most of them GTK and Qt do what Windows does (access keys, Enter on the focused button, Ctrl+Tab, every control a Tab stop). They part ways in a handful of visible places:
 
 - WIN-1: GNOME puts the confirming button last, as macOS does; KDE puts it first, as Windows does.
 - WRD-6: GNOME and KDE use title case on buttons and menus in many apps; the Windows form is sentence case for everything.
@@ -87,7 +87,7 @@ Options:
 1. **The app writes sentence case; the component converts to title case on macOS.** One string per label. Conversion follows Apple's title-style rule ([Menus: Labels](https://developer.apple.com/design/human-interface-guidelines/menus#Labels)): articles, coordinating conjunctions and prepositions of three letters or fewer stay lower case, the first and last word and all other words start with a capital. Cost: a converter in kvit-ui and one call in every component that shows a label (Button, IconButton's tooltip, MenuItem, Tab, Segmented, column titles, Dialog's buttons). Failure cases: proper nouns and product names written lower case on purpose (iCloud, macOS) need an exception list; words the rule cannot classify (Set Up as a verb vs setup as a noun, "Move To…" where To is part of a phrasal verb) come out wrong; mixed strings with a user's data in them (Open "my notes") must not be converted, so data has to be passed apart from the label.
 2. **The app supplies both forms.** Every label has two strings. Cost: twice the strings and translations; nothing checks that the two forms say the same thing, and they drift.
 3. **The app writes title case; the component converts to sentence case on Windows and Linux.** Lowering is easier to get wrong: proper nouns and acronyms (Wi-Fi, PDF, Kvit Notes) must be kept, and the app would need to mark them.
-4. **One form everywhere.** No platform behaviour; breaks the owner's decision.
+4. **One form everywhere.** This would ignore platform conventions.
 
 Recommendation: 1, with a short exception list in kvit-ui and labels that never contain user data (WRD-29 already forbids building text from pieces). A test renders every screen in both forms and compares each name with the converter's output, so the exceptions show up. The current Windows guidance makes option 1 simpler: Windows takes the string as written, titles included.
 
@@ -142,7 +142,7 @@ Options:
 
 What it changes: option 2 is a large library cost and a source of platform bugs (snap layouts, high contrast, accessibility of the caption buttons); option 1 gives up a few pixels and the Windows 11 look.
 
-Recommendation: 1. The rule allows controls in the title bar; it does not require them, and the owner does not take visual appearance.
+Recommendation 1 allows controls in the title bar without requiring them.
 
 ### Q-39. Microsoft's keyboard pages were not read
 
@@ -180,7 +180,7 @@ Recommendation: platform forms; it is one label table.
 
 **Decided (2026-10-23):** Move to Trash… on macOS; Delete… on Windows and Linux, the dialog or undo saying where it went.
 
-Rules: WRD-10. kvit-notes calls a command "Delete…" that moves a folder to the trash. Apple's Finder calls it Move to Trash and gives no warning (`apple-feedback-06`); Windows calls the place the Recycle Bin, and the Windows 7 pages read here do not name the command.
+Rules: WRD-10. An app may have a command "Delete…" that moves a folder to the trash. Apple's Finder calls it Move to Trash and gives no warning (`apple-feedback-06`); Windows calls the place the Recycle Bin, and the Windows 7 pages read here do not name the command.
 
 Options: Move to Trash on macOS and Delete on Windows and Linux, with the dialog saying where it goes; Move to Trash everywhere; Delete everywhere.
 
@@ -260,7 +260,7 @@ Recommendation: Ctrl+G is Go to; Redo is both Ctrl+Y and Ctrl+Shift+Z on Windows
 
 Rules: KEY-13. The Windows 7 guide gives Ctrl+E for the window's search box and Ctrl+F for Find; most Windows and Linux apps now use Ctrl+F for both.
 
-Recommendation: both keys go to the window's search field when there is one; Ctrl+F opens a find bar where there is a separate one. This answers kvit-works' missing Ctrl+F.
+Recommendation: both keys go to the window's search field when there is one; Ctrl+F opens a find bar where there is a separate one.
 
 ### Q-49. Small keyboard differences in the current guidance
 
@@ -297,13 +297,13 @@ Options: drop CTL-25's Windows form and use radio buttons with a specific commit
 Recommendation: drop it. Neither platform's current guidance has the control, and no Kvit screen in the survey needs one.
 ### Q-12. Save automatically or ask on close
 
-**Decided (2026-10-23):** Autosave for kvit-notes and kvit-works; kvit-cash asks on close and has Save on its shortcut.
+**Decided (2026-10-23).** Autosave notes. When a save commits a ledger, offer Save with its standard shortcut and ask before closing with unsaved changes.
 
-Rules: WIN-19, FDB-7. Apple: save automatically; no explicit save needed. Windows 7: closing with unsaved changes asks Save, Don't save, Cancel. kvit-cash has no Ctrl+S today.
+Rules: WIN-19, FDB-7. Apple: save automatically; no explicit save needed. Windows 7: closing with unsaved changes asks Save, Don't save, Cancel.
 
 Options: autosave on every system, Save kept as a command that saves at once; autosave on macOS and ask-on-close on Windows and Linux; ask on close everywhere.
 
-Recommendation: autosave everywhere for notes-like data (kvit-notes, kvit-works); for kvit-cash, where a save commits a ledger, ask on close on every system and give Save its standard shortcut. This is an app decision as much as a library one; the library needs Window.AllowClose either way.
+The app decides which edits need an explicit save. Both cases need `Window.AllowClose` so the app can check for unsaved changes.
 
 ### Q-13. Marking unsaved changes on Windows and Linux
 
@@ -311,7 +311,7 @@ Recommendation: autosave everywhere for notes-like data (kvit-notes, kvit-works)
 
 Rules: WIN-20, WIN-12. The Windows 7 guide sets no mark. Many Windows editors put an asterisk before the document name.
 
-Options: asterisk in the window title (*Report - Kvit Cash); a mark beside the name in the header; no mark.
+Options: asterisk in the window title (*Report - Ledger); a mark beside the name in the header; no mark.
 
 Recommendation: the asterisk, set through Window.Edited, which on macOS sets the system's dot.
 
@@ -468,7 +468,7 @@ Rules: A11Y-3. The current guidance asks for 5:1 text contrast (3:1 for large te
 
 Options: raise every table to 5:1 (they are shared across systems) or keep 4.5:1; read the system's high-contrast colours on Windows or keep Kvit's table.
 
-Recommendation: raise to 5:1 where the palette tests show it costs little, and keep Kvit's own high-contrast table: the owner does not take visual appearance, and the theme already follows the desktop's high-contrast switch.
+Use 5:1 where the palette tests allow it. Keep the Kvit high-contrast table and follow the desktop’s high-contrast switch.
 
 ### Q-51. Windows-only details that could be shared
 
@@ -488,9 +488,9 @@ Recommendation: keep ShowTooltip for the gallery and tests, and say in its doc c
 
 ## Settled by Microsoft's current guidance
 
-The owner's rule is that where the current guidance and the Windows 7 guide disagree on behaviour, the current guidance wins for Windows. Applying it settled these. The rules already say what is written here.
+For Windows behaviour, current guidance takes precedence over the Windows 7 guide. The rules reflect the following choices.
 
-- **Q-1. A menu bar on Windows and Linux.** A menu bar is for apps with many commands in several categories (editing apps, as Notepad keeps one); other main windows may use a toolbar with a More menu as their command surface. Either way every command is reachable from a visible command surface, never only from a context menu (CMD-1). The macOS menu bar stays required. For the Kvit apps that likely means a menu bar in kvit-notes and toolbars with More menus in kvit-cash and kvit-works, an app decision the library should support both ways.
+- **Q-1. A menu bar on Windows and Linux.** A menu bar is for apps with many commands in several categories (editing apps, as Notepad keeps one); other main windows may use a toolbar with a More menu as their command surface. Either way every command is reachable from a visible command surface, never only from a context menu (CMD-1). The macOS menu bar stays required.
 - **Q-2. Settings.** On Windows and Linux, Settings (not Options) is a page in the app's window that applies each change at once, with no OK, Cancel or Apply; it is the last item of the navigation sidebar, or of the toolbar's More menu, or of Tools where there is a menu bar and no sidebar. About is a section at the bottom of the Settings page, not a Help menu item. OK, Cancel and Apply stay only for a properties dialog of one object (WIN-16, WIN-23, CMD-3, CMD-8, CMD-20). This is what Q-2 recommended.
 - **Q-9. The command's name over a Windows message.** No caption: a dialog's title is its main instruction on Windows too (MSG-4, WIN-6).
 - **Q-22. A colon after a label.** No colon after a control's label or a group label on any system (WRD-19, WRD-20, CTL-5).
@@ -505,8 +505,6 @@ The owner's rule is that where the current guidance and the Windows 7 guide disa
 Narrowed, still open above: Q-3 (Windows is now sentence case everywhere, which simplifies the conversion), Q-5, Q-7, Q-10, Q-15 and Q-39.
 
 ## Contradictions settled in the rules
-
-No decision is needed unless the owner disagrees.
 
 - Confirming a destructive menu item (`apple-pull-down-buttons-08`) against no confirmation for undoable actions (`apple-alerts-03`): MSG-3 asks only when the action cannot be undone.
 - Hiding or disabling unavailable context-menu items (`apple-context-menus-07`): CMD-10 has a form per platform.

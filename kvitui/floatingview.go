@@ -14,9 +14,8 @@ import (
 // the list they selected it from rather than beside it: a centred card with
 // the thing's name and a close control along its top, and the list dimmed
 // behind it. A Pane takes its width out of the layout, which on a narrow
-// window pushes a table's last columns off the edge (kvit-cash measured a
-// ledger left 430 pixels wide at its 880-pixel minimum); a floating view takes
-// no width, so the list keeps the whole of it at every window size. It is
+// window can push a table's last columns off the edge. With a floating
+// view the list keeps its full width at every window size. It is
 // not a Dialog: it is closed rather than answered, floats over one region
 // rather than the window, and holds whatever the caller puts in it.
 //

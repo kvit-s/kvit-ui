@@ -161,10 +161,8 @@ const (
 	RedoItemID = 0x3fff0002
 )
 
-// stdCommands are the standard commands. The Windows keys are Microsoft's
-// (KEY-2, with the owner's decisions of 2026-10-23: Redo on Ctrl+Y and
-// Ctrl+Shift+Z, Find on Ctrl+F and Ctrl+E, Ctrl+Q never bound); the macOS
-// keys are Apple's.
+// stdCommands uses the platform shortcuts in KEY-2. On Windows, Redo has
+// Ctrl+Y and Ctrl+Shift+Z, Find has Ctrl+F and Ctrl+E, and Ctrl+Q is unbound.
 var stdCommands = [stdCount]stdInfo{
 	StdNew:    {name: "New", symbol: "plus", menu: MenuFile, win: []Shortcut{k(unison.KeyN, ModPrimary)}, mac: []Shortcut{k(unison.KeyN, ModPrimary)}},
 	StdOpen:   {name: "Open", symbol: "open", menu: MenuFile, asks: true, win: []Shortcut{k(unison.KeyO, ModPrimary)}, mac: []Shortcut{k(unison.KeyO, ModPrimary)}},

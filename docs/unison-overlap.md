@@ -291,9 +291,9 @@ checked by a test:
 
 - `NumberField`'s value and range. unison tells Windows screen readers a
   field's range only when the field is a spin button, and a spin button is
-  expected to step with Up and Down. The owner decided on 2026-12-10 that
-  number and money fields do not step with the arrow keys, so they stay text
-  fields to a screen reader and their range is not given.
+  expected to step with Up and Down. Number and money fields do not step
+  with the arrow keys. A screen reader reports them as text fields and
+  omits their range.
 - `Label`'s text given with character positions, so it can be reviewed by
   character and word.
 - Disabled options in `Select`.
@@ -310,7 +310,7 @@ no way to replace the drawing (`unison/markdown.go:456`, `492`, `594`), so it
 does not suit kvit-ui. kvit-ui has no document view of its own; its `text`
 package and the document sizes in `tokens/typography.go` are what one would be
 built from. `Well`, `ColorEditor` and `GradientEditor` offer free colour
-choice, which the owner's decision in `docs/ui-guidelines/rules.md` (rule
+choice, which `docs/ui-guidelines/rules.md` (rule
 CTL-20) rules out: readers pick colours only for their own categories and
 only from the chart ramp's named steps. `FontPanel` chooses unison fonts,
 not the fonts kvit-ui's `text` package finds.

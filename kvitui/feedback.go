@@ -229,8 +229,7 @@ type Notice struct {
 	Tone Tone
 	// Action is the words of the way out of the condition; "" for none.
 	Action string
-	// ActionHint says what pressing the action does, where its words cannot
-	// (kvit-cash): the action's tooltip.
+	// ActionHint is the tooltip explaining what the action does.
 	ActionHint string
 	// Dismissible draws a close control.
 	Dismissible bool

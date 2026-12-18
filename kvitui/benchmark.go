@@ -7,7 +7,7 @@ import (
 )
 
 // BenchmarkRows is how many rows a BenchmarkTableModel generates unless told
-// otherwise: the size of kvit-cash's transaction browser.
+// otherwise.
 const BenchmarkRows = 250000
 
 var (

@@ -479,7 +479,7 @@ A settings window with a row of sections across the top, as Mac apps have. [Code
 
 ### PhoneSettings
 
-Settings for pages the app serves to its owner's iPhone over Tailscale. [Code](../../agent/skills/kvit-ui/catalog.md#kvitphonesettings)
+Settings for pages the app serves to a paired iPhone over Tailscale. [Code](../../agent/skills/kvit-ui/catalog.md#kvitphonesettings)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-PhoneSettings.png">

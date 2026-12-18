@@ -13,8 +13,7 @@
 # build` get the icon too.
 #
 # The tool is go-winres (github.com/tc-hib/go-winres), run with `go run` at a
-# pinned version, as kvit-notes and kvit-works run it, so it needs nothing
-# installed and leaves go.mod alone.
+# pinned version, so it needs no installation and leaves go.mod alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

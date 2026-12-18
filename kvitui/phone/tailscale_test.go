@@ -97,9 +97,8 @@ func TestTailscaleIsSetUpToPassThePhonesRequests(t *testing.T) {
 	}
 }
 
-// An app given another HTTPS port, as kvit-hub is beside Kvit Works, is set
-// up at that port, and its address has the port after the name; what
-// another app serves at 443 is not in its way.
+// A second app can serve pages on its own HTTPS port while the first
+// keeps port 443. Its address includes the port number.
 func TestTailscaleIsSetUpAtTheAppsPort(t *testing.T) {
 	srv, ts := newServer(t, func(o *phone.Options) { o.HTTPSPort = 8443 })
 	ts.Serve("443", "http://127.0.0.1:47310")

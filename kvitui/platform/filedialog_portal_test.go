@@ -37,7 +37,7 @@ func TestAFolderPickerAsksForFoldersWithoutFilters(t *testing.T) {
 func TestThePortalIsGivenTheNamedFilters(t *testing.T) {
 	got := portalFilters(workspacePicker.filters())
 	want := []portalFilter{
-		{"Kvit Cash workspace (*.sqlite)", []portalPattern{{0, "*.sqlite"}}},
+		{"Ledger workspace (*.sqlite)", []portalPattern{{0, "*.sqlite"}}},
 		{"All files (*)", []portalPattern{{0, "*"}}},
 	}
 	if !reflect.DeepEqual(got, want) {

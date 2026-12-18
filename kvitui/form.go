@@ -6,7 +6,7 @@ import "runtime"
 // Microsoft's guidelines differ: the order of a dialog's buttons, the case
 // of labels, the command key and the shortcuts, where Settings and Exit or
 // Quit go, access keys, the words for a toggle. Linux takes the Windows form
-// (the owner's decision of 2026-10-23, docs/ui-guidelines Q-40).
+// (docs/ui-guidelines Q-40).
 //
 // The form says what the app does, not what the system can do: the system's
 // own menus on macOS, and which key deletes a word, follow the system the app

@@ -17,7 +17,7 @@ import (
 // page with them; each theme's pictures are also put side by side in
 // pages-<theme>.png.
 //
-//	KVIT_PHONE_SHOTS=build/phone go test ./phone -run TestShotsOfThePages
+//	KVIT_PHONE_SHOTS="$PWD/build/phone" go test ./kvitui/phone -run TestShotsOfThePages
 func TestShotsOfThePages(t *testing.T) {
 	folder := os.Getenv("KVIT_PHONE_SHOTS")
 	if folder == "" {

@@ -1,29 +1,4 @@
-/* frame.css — the shared frame every kvit mockup is drawn inside.
- *
- * Load order is always tokens.css first, then this file.
- *
- * tokens.css is generated from the running application's token table by
- * tools/tokens-to-css, and it carries values only: the four themes' colours,
- * the type scale, the density scale and the three chart ramps. Nothing in it
- * is a design decision that was made in CSS.
- *
- * This file is hand-written, and stays hand-written, because it is the window
- * and layout vocabulary rather than a mirror of anything. It carries:
- *
- *   1. the base elements and the small components — .row, .chip, .tag,
- *      .figure, .bar, .slug and the rest — which were in kvit-hub's tokens.css
- *      until this repository separated the generated half from the drawn half;
- *   2. the window — a fixed 1440x960 page that never scrolls, with the global
- *      chrome and a caption strip;
- *   3. a section heading, a phrase, a sparkline, a disclosure, a toast, a side
- *      pane, and the layout helpers a view needs so it can be written without
- *      inventing its own scaffolding.
- *
- * The contract for a drawing agent is PATTERN.md in this directory. Nothing
- * here loads anything over the network, and no rule below introduces a literal
- * colour: every value is a token, so all four themes restyle from the <body>
- * class alone.
- */
+/* Load tokens.css before frame.css. See PATTERN.md for a sample page. */
 
 /* ══════════════════════════════════════════ base elements ══════ */
 
@@ -45,10 +20,7 @@ h1, h2, h3, h4 {
   font-weight: 700;
   line-height: 1.2;
 }
-/* display, not title: in the merged scale `title` is a section heading at 15
- * and the page-title role is `display` at 20. This rule was written against
- * kvit-hub's older scale, where `title` was the page title at 25, and left
- * unchanged it sets an h1 and an h2 at the same size. */
+/* The page title uses display. The title role is for section headings. */
 h1 { font-size: var(--type-display); }
 h2 { font-size: var(--type-heading); }
 h3 { font-size: var(--type-name); }
@@ -167,7 +139,7 @@ tbody tr:hover { background: var(--hover-tint); }
 /* A measured quantity. Tabular figures so a column of them aligns; the axis
  * variants tint the number with its axis's text hue, which is the darker /
  * more legible partner of the bar hue. Round whole at 10 h and above, one
- * decimal below (the app's fmt.js rule). */
+ * decimal below. */
 .figure {
   font-size: var(--type-secondary);
   font-variant-numeric: tabular-nums;
@@ -514,7 +486,7 @@ tbody tr:hover { background: var(--hover-tint); }
   /* A row at rest, carrying one line. tokens.css's --row-height (56 px) is the
    * two-line ledger row: name over description, with chips and figures beside
    * them. A view whose rows carry a single line uses this instead — see
-   * PATTERN.md, "row heights". */
+   * PATTERN.md, "Available space". */
   --row-height-slim: 30px;
 
   /* The side pane, which is the same width wherever it appears. */
@@ -564,9 +536,7 @@ body {
 
 /* ═══════════════════════════════════════════════ global chrome ══════ */
 
-/* One strip, on every view: back, the wordmark, the three top-level places,
- * and the window tools. Today, Projects and Decisions are the only places
- * reachable from here; everything else is entered from something on screen. */
+/* Header with navigation, tabs and window tools. */
 .chrome {
   flex: none;
   display: flex;
@@ -716,20 +686,8 @@ body {
 .heading--strong::after { background: var(--border-strong); }
 
 /* ── a list row ─────────────────────────────────────────────────────
- * tokens.css's .row is the row: 56 px, hairline under, .is-hover / .is-focus
- * for the two painted states. Two additions here.
- *
- * .row--slim is the one-line row, for a list at rest that carries a name, a
- * description, one phrase and one figure. Every registered project keeps a row
- * and there are twenty-six of them, so a layer cannot take the row back to the
- * full .row height: twenty-six of those need 1,456px against the 874 a stage
- * has. A layer therefore spends the description rather than the height, which
- * is what "a layer changes the rows rather than appending columns" means here.
- * The layer drawings all do this; it is a consequence of the height, and the
- * owner has not ruled on losing the description while a layer is on.
- *
- * .row-name / .row-what / .row-when are the slots inside a slim row; a view
- * lays them out with its own grid so its columns line up. */
+ * .row--slim holds one line. Lay out .row-name, .row-what and .row-when
+ * in a grid so the columns align across the list. */
 .row--slim {
   min-height: var(--row-height-slim);
   padding: 4px 2px;
@@ -759,7 +717,7 @@ a.row-name, .row-name.link { color: var(--link); }
  * Health and absence, stated in words. Four levels, and each one carries a
  * shape as well as a hue so nothing here rests on colour:
  *
- *   .phrase--act    red, bold, with a solid left bar — something he can settle
+ *   .phrase--act    red, bold, with a solid left bar — an action available
  *                   today. Nothing else in a mockup may use red.
  *   .phrase--decide amber, with a hollow left bar — a decision is wanted.
  *   .phrase--tidy   violet, with a small square marker — record cleanup.
@@ -923,9 +881,7 @@ a.row-name, .row-name.link { color: var(--link); }
 }
 
 /* ── a toast ────────────────────────────────────────────────────────
- * What a change he just made says back to him: the action in plain words, the
- * reason field already focused, and undo. It applies on the spot, so nothing
- * in it asks him to approve his own action. */
+ * Show the action, a focused reason field and an undo command. */
 .toast {
   position: absolute;
   display: flex;
@@ -1020,10 +976,7 @@ a.row-name, .row-name.link { color: var(--link); }
 
 /* ═══════════════════════════════════════════════════ the caption ══════ */
 
-/* Outside the application, and deliberately unlike it: a dashed rule, faint
- * italic text and the view id in monospace. It states which of the three data
- * states the drawing is in, and it must never be mistakable for a component
- * of the interface. */
+/* The caption identifies the sample outside the application window. */
 .caption {
   flex: none;
   height: var(--caption-height);
@@ -1064,15 +1017,7 @@ a.row-name, .row-name.link { color: var(--link); }
 
 /* ═══════════════════════════════════════════════ the sidebar ══════ */
 
-/* The navigation. Replaces .chrome and .crumbs, which the v2 drawings do not
- * use: a left column carrying search, the three places, the saved views, the
- * projects, and the window tools that had nowhere to go once the header strip
- * went. `‹‹` collapses it to a 48px icon rail on an entered view.
- *
- * A view omits .chrome and .crumbs entirely and puts .pv-nav and .pv-main as
- * the two children of .app. All nineteen v2 drawings do this; see
- * conventions.html and resize-v2.html.
- */
+/* Place an optional .pv-nav beside .pv-main inside .app. */
 
 .app { flex-direction: row; }
 .pv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -1085,10 +1030,7 @@ a.row-name, .row-name.link { color: var(--link); }
 }
 .pv-nav .brand { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
 .pv-nav .brand .wordmark { font-size: var(--type-body); color: var(--text-secondary); }
-/* Back and forward through the views visited, keyed by route. The trail in a
- * view header returns to the parent object, which is a different thing: back
- * returns to wherever he came from, across as many views as he walked. Alt ←
- * and Alt →, and the control names its destination on hover. */
+/* Back and forward follow the sequence of visited pages. */
 .pv-hist { display: flex; align-items: center; gap: 1px; margin-left: auto; position: relative; }
 .pv-hist > span {
   display: inline-flex; align-items: center; justify-content: center;
@@ -1153,10 +1095,7 @@ a.row-name, .row-name.link { color: var(--link); }
 
 /* ══════════════════════════════════ the data-display shapes ══════════
  *
- * The drawing forms for the components prd.md §5.5 adds: the trend, the
- * distribution, the stat tile and the table. Nothing in the estate had a
- * drawing form for these, which is why a chart could not be proposed as an
- * image before it was built.
+ * Trends, distributions, stat tiles and tables.
  *
  * Each carries the same rules the component it stands for does, because a drawing
  * that breaks one of them is a drawing that gets approved and then cannot be

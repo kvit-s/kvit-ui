@@ -12,11 +12,8 @@ import (
 )
 
 // Spotlight darkens a region except for one part of it and says something
-// about that part. It is the primitive under a guided tour and deliberately
-// only that: kvit-cash's first-run flow reads a fixed script while
-// kvit-notes-pro's decides the next step from what the agent is doing, so a
-// shared stepper would be wrong for one of them; what is shared is lighting a
-// part, and each application brings its own reason to move on. Escape always
+// about that part. The app decides whether to advance the tour on a
+// button press or in response to a change on screen. Escape always
 // closes it, and so does a press anywhere on the shade, since a reader who
 // cannot get out of a tour force-quits the application.
 type Spotlight struct {

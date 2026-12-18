@@ -140,7 +140,7 @@ func TestAListRowsFitRoomAndArrange(t *testing.T) {
 		wantSizes(t, "a row arranged by a line", arranged.AsPanel(), geom.NewSize(300, 0),
 			geom.NewSize(2*tight, slim), geom.NewSize(30+50+gap+2*tight, slim), geom.NewSize(unison.DefaultMaxSize, slim))
 		// With FitContent and FitAtLeastForm it is as tall as the taller of the
-		// form and the line, as Kvit Works' rows on a line are.
+		// form and the line.
 		arranged.FitContent, arranged.FitAtLeastForm = true, true
 		fixed.SetSizer(func(geom.Size) (geom.Size, geom.Size, geom.Size) {
 			return geom.Size{}, geom.NewSize(50, 70), geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)

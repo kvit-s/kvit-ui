@@ -70,7 +70,7 @@ func iconButtonSizes(ui *kvitui.UI) unison.Paneler {
 	// heading bar, reads as larger than its row at the full size.
 	strip := func(dense bool) *unison.Panel {
 		search := kvitui.NewIconButton(ui, "search", "Search")
-		add := kvitui.NewIconButton(ui, "plus", "New track")
+		add := kvitui.NewIconButton(ui, "plus", "New branch")
 		branch := kvitui.NewIconButton(ui, "git", "Switch branch")
 		search.Dense, add.Dense, branch.Dense = dense, dense, dense
 		return kvitui.Row(ui, kvitui.SizeSpace, search, add, branch)
@@ -84,7 +84,7 @@ func iconButtonExplanation(ui *kvitui.UI) unison.Paneler {
 	// what pressing this changes, or why it cannot be pressed. Both go to
 	// the tooltip and to the accessible description, in that order.
 	rename := kvitui.NewIconButton(ui, "rename", "Rename")
-	rename.Explanation = "Renames the track and its branch. Its history and folder stay unchanged."
+	rename.Explanation = "Changes the name of the local branch."
 	rename.Focus()
 	archive := kvitui.NewIconButton(ui, "archive", "Archive")
 	archive.Explanation = "The branch has work that has not been pushed."

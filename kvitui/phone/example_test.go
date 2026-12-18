@@ -15,9 +15,9 @@ type task struct{ ID, Title, Project, Mark, State string }
 
 func tasksForToday() []task {
 	return []task{
-		{"1", "Answer the agent on phone pages", "kvit-ui", "question", "Asks"},
-		{"2", "Review the board layout", "kvit-hub", "running", "Running"},
-		{"3", "Release 0.1.9", "kvit-works", "finished", "Done"},
+		{"1", "Choose a map layout", "Atlas", "question", "Asks"},
+		{"2", "Review the board layout", "Planner", "running", "Running"},
+		{"3", "Release 0.1.9", "Ledger", "finished", "Done"},
 	}
 }
 

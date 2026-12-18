@@ -94,7 +94,7 @@ var publicGroups = []publicGroup{
 		{name: "KvitFormRow", about: "A field with its label, which is above the field on Windows and Linux and beside it on a Mac."},
 		{name: "KvitSettingRow", about: "One line of a settings page: the name, a short explanation and the control.", pick: []int{0}},
 		{name: "KvitSettingsWindow", about: "A settings window with a row of sections across the top, as Mac apps have.", pick: []int{0}},
-		{name: "KvitPhoneSettings", about: "Settings for pages the app serves to its owner's iPhone over Tailscale.", pick: []int{0}},
+		{name: "KvitPhoneSettings", about: "Settings for pages the app serves to a paired iPhone over Tailscale.", pick: []int{0}},
 	}},
 	{"Tables and lists", []publicComponent{
 		{name: "KvitTable", about: "A table whose columns can be sorted, resized, moved and hidden. The first one pictured has 250,000 rows.", pick: []int{0, 1}},

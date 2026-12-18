@@ -1,47 +1,20 @@
 # Words on screen
 
-This file is about the words in a Kvit app's interface: labels, buttons,
-menu lines, tooltips, status lines, headings, messages and figures. Coding
-agents choose these words badly in a consistent way. They describe what the
-program does, use the code's own names, invent phrases nobody says, and
-explain what needs no explanation. The owner has had to correct this more
-than anything else: 51 of the 223 critiques the owner made of the Kvit apps'
-screens between September and November 2026 were about words. In the first
-round of interface work (Kvit Works, December 2026), a reviewer marked 36 of
-a task's 137 strings to change or remove.
+Choose words that help someone recognise a choice, understand the result
+of a command or recover from an error. The same guidance applies to text
+that only a screen reader announces, such as the name of a symbol button.
 
-`SKILL.md`'s section "Words, symbols, commands and shortcuts" gives the rules
-for the form of interface text, taken from Apple's and Microsoft's
-guidelines: a command starts with its verb, has one to three words, and has
-no articles. This file is about choosing the words themselves. It holds the
-principles the owner's corrections follow, then the corrections, as pairs of
-what an agent wrote and what the app was changed to, each with the reason.
-Read the pairs before writing any words for a screen. A new label is right
-when it would sit comfortably among the "changed to" column.
-
-The owner's rules for writing documents ask for whole sentences and no
-compressed labels, and those two do not apply to a label. Their rules about
-words do apply, more strictly than in prose, because a label has only two or
-three words and every one of them is read:
-
-- no internal names;
-- no invented names;
-- literal meaning;
-- no cute or inflated phrasing;
-- consequences stated at their actual size.
-
-Words only a screen reader hears, such as the name of a symbol button or of
-a mark, are words too, and the same principles apply to them: in that first
-round, 13 of them were wrong ("Needs you" on marks where nothing waited).
+The section “Words, symbols, commands and shortcuts” in `SKILL.md` covers
+platform conventions and the form of a command. The examples below focus
+on meaning. Use the reader's terms, describe consequences accurately and
+leave out implementation details.
 
 ## Principles
 
-**1. The user's words, never the code's.** A word from the code (surface,
-target, artifact, revision, stage, promote, provenance, plan, records,
-modes) never reaches the screen, and neither does a raw marker such as
-"[dictated:" or a model's identifier. When the code's word is the only one
-that comes to mind, ask what the user calls the thing. The app's `UX.md`
-lists the words the user uses and the internal names to avoid.
+**1. Use the reader's words.** Keep internal identifiers, raw input
+markers and storage details out of labels. If the only term you know
+comes from the code, look up the term users know in the app's glossary
+or ask someone who uses it.
 
 **2. The outcome the user wants, never the mechanism.** A button says what
 the user gets ("Update"), not how the program gets there ("Rebuild"). One
@@ -60,27 +33,27 @@ starting."), and it promises only the decision the user will be asked for:
 "which changes to apply" is wrong where the user accepts or refuses one whole
 plan.
 
-**4. The program's own work is worded as activity.** Steps the program
-carries out, shown as progress, read as what it is doing ("Saving",
-"Merging"). Worded as commands ("Save outstanding work"), they read as tasks
-for the user.
+**4. Describe progress as activity.** Use “Saving” or “Merging” when the
+program is already doing the work. A command such as “Save outstanding
+work” suggests the reader still needs to act.
 
 **5. The specific word.** A status gives the actual outcome ("accepted",
 "rejected"), not a word that only says something happened ("decided"). A
 heading agrees with the items under it, and a status line names what is
 actually running. When an action's target depends on what is selected, the
-target is named ("Ship main to this PC"). When a list has checkboxes, read
+target is named ("Export to USB drive"). When a list has checkboxes, read
 the action's label with only one of its rows ticked: "them" then seems to
 mean the whole list, and "selected files" says what the action takes. Two
-things that share a name are told apart wherever they appear. No label,
-hint or tooltip is built as "X's own": the owner knows no desktop app that
-uses the phrase, and it leaves the reader asking whose and what. The thing
-is named instead, as a default, a protocol or plain text: "The program's
-own" became "GitHub Copilot's default", and "Copilot's own" became "Copilot
-SDK protocol". An app's `uitest.CheckRules` test reports the phrase where the
-source gives it to a kvit-ui component's words, explanation or hint, and
-`uitest.Labels` reports it on each screen a test opens, however the words
-reached the component.
+things that share a name are told apart wherever they appear.
+
+In a label, hint or tooltip, name the setting or choice directly. “The
+printer's own” leaves the reader guessing which setting applies. For a
+paper size, “Printer default” tells them which size the app will use.
+
+`uitest.CheckRules` checks the wording in Go source. When a test opens a
+screen, `uitest.Labels` can also find “X's own” in text that reached a
+control through an app's helper function or data type. Both checks
+report this as WRD-15.
 
 **6. Leave it out.** The first edit to consider is removing the words. An
 empty section, a notice the user can neither act on nor needs, a second line
@@ -94,13 +67,10 @@ things should land", "Good to do today") are replaced by the plain short
 word ("ETA", "To do").
 
 **8. Short figures.** Numbers are short, in the largest sensible unit
-("4.18M tokens"), never raw ("646 min", "4176550 tokens"). Every time and
-figure on an app's screens takes one form, which the app's `UX.md` sets:
-Kvit Works writes "6s · 2h · 3d · 1 Mar", with no space before the unit,
-while the Kvit Hub pairs below write "10 h" and "18 h / 6 wk". A time
-something happened is shown as its age ("3m"), with the clock time in a
-tooltip. Their explanation goes in a tooltip. A button has no count, date
-or name; those go beside it.
+("4.18M tokens"), never raw ("646 min", "4176550 tokens"). Use the same
+format throughout an app. If a list shows the age of a message as “3m”,
+give the exact time in a tooltip. Put a count, date or name beside a
+button when it would make the label hard to scan.
 
 **9. Errors name the cause and the way out.** An error names the cause that
 applies to this user, in the user's terms, and offers a button that fixes
@@ -109,129 +79,56 @@ program printed first. It never gives a list of causes that might apply, or
 a terse order ("Check the machine again.") the user has to decode. It never
 reports a failure the app has not confirmed.
 
-## Pairs
+## Examples
 
-"Written" is what an agent put on screen; "changed to" is the wording the
-app took after the owner's critique. Most of these changes the owner
-accepted outright; in a few the owner asked for more change to the same
-thing. Names of the owner's machines are written as `{pc}`, and of the
-owner's projects as `{project}`. Rows marked "(reader)" are words only a
-screen reader hears.
+The same principles apply to menus, fields, notifications and text that
+only a screen reader announces.
 
-### Code words and generated phrases
+### Names and commands
 
-| Written | Changed to | Why |
+| Written | Suggested wording | Reason |
 |---|---|---|
-| "This saved surface is unavailable. The saved target no longer exists." | "This view is unavailable" | "surface" and "target" are the code's words |
-| "artifact", "revision" | "file", "version" | the code's words |
-| "Pause after the current stage" | "Pause after this step" | "stage" is the code's word |
-| "Promote tree to main" | "Put the work on main" | "promote" and "tree" are the code's words |
-| "provenance" | "project history" | the code's word |
-| "tool default" (a model setting) | "agent default" | the user chooses agents, not tools |
-| "At once" (a limit on instances) | "Max instances" | names what the setting limits |
-| "Reads session instructions" | "Reads standing instructions" | the user's name for them |
-| "Writing what you decided…" | "Saving your answers to the project files…" | the everyday word for what is happening |
-| "written", "decided", "Write now" | "saved", "not yet saved", "Save now" | the same, for each state |
-| "Runs by itself" | "Automatic" | a generated phrase; "by itself" became "automatically" across the app |
-| "No order yet: most worked first" | "Most active first" | awkward and self-contradicting |
-| "When things should land" | "ETA" | a generated phrase where a short word exists |
-| "Used Search: /home/…/views/ui" | "Searched for …" | one verb pattern for every step, and no raw path |
-| An agent named by the raw start of its first message, "[dictated: …" | a short summarised name | a raw marker on screen, and a name the user has to read |
-| "Untitled 3" | a short title from the item's content | a numbered placeholder tells items apart by nothing |
-| "Home and this track already include current main" | "Up to date with main" | "Home" is the code's name for main |
-| "Open urgent item in {project}", "1 need attention" (reader) | "Open what waits in {project}", "1 needs you" | "urgent item" and "attention" are invented words |
-| "Working" in one place and "Running" in another, for one state (reader) | "Running" | one word for one state |
-| "Conversation transcript" as the name of each message (reader) | "Message" | one name used for many things |
-| "The program's own" (grey hint of an empty Model box) | "GitHub Copilot's default", naming the program that chooses the model | "own" without its noun leaves the reader asking whose and what |
-| "Copilot's own" (a choice of the Interface drop-down) | "Copilot SDK protocol", beside the other choice, "Agent Client Protocol (ACP)" | "own" without its noun leaves the reader asking whose and what |
-| "The file's own text." (hover of a file view's Source tab) | "The file as plain text." | "own" without its noun leaves the reader asking whose and what |
+| This saved surface is unavailable | This view is unavailable | Use the name shown in the app. |
+| Artifact, revision | File, version | Use terms familiar to the reader. |
+| At once | Max downloads | Say what the setting limits. |
+| The printer's own | Printer default | Say which setting applies when the reader leaves the field empty. |
+| The file’s own text | The file as plain text | Describe the view the reader will see. |
+| Runs by itself | Automatic | Keep a choice short. |
+| No order yet, most worked first | Most active first | Name the order directly. |
+| Untitled 3 | March statement | Use the contents to distinguish items. |
+| Rebuild | Update | Name the result the user wants. |
+| Close these 42 | Close | Show the count beside the command. |
+| Show more | Show more, then Show fewer | Give the reader a way back. |
+| End session on a question card | Dismiss question | Say which part will close. |
+| Save them | Save selected files | Specify what happens when only one file is selected. |
+| Local, Local | Local · Windows, Local · Linux | Make the two options distinguishable. |
+| Conversation transcript on every message | Message | A screen reader announces one item at a time. |
 
-### Buttons and menu lines
+### Status and progress
 
-| Written | Changed to | Why |
+| Written | Suggested wording | Reason |
 |---|---|---|
-| "Rebuild" | "Update" | the mechanism, not the outcome the user wants |
-| "Discuss" (starts planning) | "Plan", and the other planning button "Plan tasks" | the label names the action it starts |
-| "Measure all 60", "Measure 2026-06-05" | "Measure all", with the count beside the step's name | no counts or dates on a button |
-| "Close these 42" | "Close", under "42 of 44 old decisions can be closed without you" | the bar says what was found; the button says what it does |
-| "Show more" that cannot be undone | "Show more", then "Show fewer" | what opens can be closed again |
-| A square "End turn" on a question card that closed the agent | a ✕ "Dismiss question" | drawn like the message box's Stop, it acted like the title bar's close |
-
-### Text that describes the program
-
-| Written | Changed to | Why |
-|---|---|---|
-| "Counts each day's activity. No agent; about a minute a day." | "Collect each day's activity." | an instruction, not a narration of the program |
-| "An agent writes each measured day's report." | "Write each day's report by agent." | the same |
-| "Kvit leaves the rail. Its folder and everything in it stay on disk." | "Kvit is removed from the rail. Its folder stays intact." | one plain sentence with the action's own verb |
-| Tooltip "Close agent" with "Nothing is deleted; the transcript stays readable." | "Close agent" | no reassurance line |
-| Tooltip "Starts an agent on this track that Claude Cloud runs. Nothing happens until you send its first message." | "Starts Claude Cloud on this track." | one short phrase; no sentence about what will not happen |
-| Push steps "Save outstanding work", "Merge main into track", "Draft push subject" | "Saving", "Merging", "Drafting" | the program's work as activity, not as commands to the user |
-| A banner: "Some decisions may be missing from this list until it answers…" | removed; a notice shows only when the service is not answering | a notice the user can neither act on nor needs |
-| "Downloading the Nemotron model: 115 of 728 MB. You can keep using this dialog." | a progress bar | progress is a bar, and the reassurance goes |
-| "You decide which changes to apply before the track starts." (the line under the option "Ask an agent first") | "Review the plan before starting." | the owner found it too much prose; the user accepts or refuses one whole plan, not each change |
-| Tooltip "Runs a one-off command in this track." | removed | narrates the program |
-| Tooltip "A shell in this track's folder." | removed | explains the obvious |
-| Tooltip "What it wrote so far stays." on Stop | removed | reassurance |
-| Tooltip "Shift+Enter starts a new line." on Send | removed | tells how to work the control |
-| Tooltip "Nothing to push; archives the track" on Archive | "Nothing to push" | the second half repeats the button |
-
-### Status lines
-
-| Written | Changed to | Why |
-|---|---|---|
-| "Agent running · Catch up", while no agent ran | "Running · Catch up" | names what is actually running |
-| Closing question "An agent is still running" | "Catch up is still running" | the same |
-| "decided" on an answered decision | "accepted", "rejected" or "edited" | the specific outcome |
-| "Waiting for you" counting 4 where the sidebar said 2 | sub-headings "Decisions 2", "Follow-ups 3" | the same count everywhere |
-| "Waiting for your answer" above the question card | removed | the card under it says the same |
-| "working" or "Failed" at a pane's top left | removed | the marks already say it |
-| "Needs you" on marks where nothing waited (reader) | no name | said something waits when nothing did |
+| Writing what you decided… | Saving your answers… | Say what is being saved. |
+| Atlas leaves the sidebar | Atlas is removed from the sidebar | The project cannot perform the action. |
+| Save files, merge changes | Saving, merging | Distinguish automatic steps from commands. |
+| A task is still running | Export is still running | Identify the work that would stop. |
+| Decided | Accepted, rejected or edited | Give the result. |
+| 115 of 728 MB downloaded. You can keep using this window. | A progress bar showing 115 of 728 MB | Show progress without narrating the window's behaviour. |
+| Needs you on an informational badge | Omit the announcement | The message asks for no action. |
+| An empty Overdue section with a zero count | Omit the section | In a list of tasks, show only groups with work to do. |
+| 4176550 tokens · 359.6 s | 4.18M tokens · 6.0 min | Use readable units and precision. |
+| 05:33 under a recent message | 3m, with Sent 05:33 on hover | Keep the exact time available. |
 
 ### Messages and errors
 
-| Written | Changed to | Why |
+| Written | Suggested wording | Reason |
 |---|---|---|
-| "127.0.0.1:47202: dial tcp 127.0.0.1:47202: connectex: No connection could be made…" | "Ubuntu (WSL) coordinator not running" | what is wrong and what it affects, not the raw error |
-| "Starting new session: …" in a failed turn's error box | the reason the agent sent back ("API error 401: This API key has expired…") | the actual cause, not the first line printed |
-| "The track could not start." after the track had started | "No answer came from the coordinator. Press Start again to check whether the track started." | never report a failure the app has not confirmed |
-| "Main is in use: 1 conversation" | the conversation's name, with a Stop or End turn button | name what blocks, and offer what clears it |
-| "a start has words, a picture or a page" | "Nothing to start: write a message, or add a picture or a page." | written for a person: what is missing and what to do |
-| "18 are outdated, 24 are routine" | "42 of 44 old decisions can be closed without you" | says what the check found, in the user's terms |
-| "API Error: 529 {"type":"error","error":{"type":"overloaded_error",…}}", shown twice | "Anthropic's servers are overloaded.", once, with Retry | the cause in the user's terms, once, with the way on |
-
-### Names and figures
-
-| Written | Changed to | Why |
-|---|---|---|
-| "{pc}" and "{pc}" for two coordinators on one PC | "{pc} · Windows" and "{pc} · WSL Ubuntu" | two things with one name are told apart |
-| A ship button that names no track | "Ship main to this PC" | names the target that depends on what is selected |
-| "Commit them to main first" (an option over a list of files with checkboxes) | "Commit selected files to main" | with one of two files ticked, "them" said both; only ticked files are committed |
-| "21 weeks worked", "18 h of yours · 6 weeks left" | "104 h / 21 wk", "18 h / 6 wk", explained in a tooltip | short figures, with the explanation on hover |
-| "646 min" | "10 h" | the largest sensible unit |
-| "4176550 tokens · 359.6 s" | "4.18M tokens · 6.0 min" | the same |
-| "Most worked: … of yours", "Good to do today", "more that can wait" | a reason line such as "7.7 h a week over the last 56 days"; headings "To do", "Show 24 more" | short ordinary words instead of phrases that explain the obvious |
-| "Your work today" | "Next up" | the heading said something the list did not hold |
-| Empty "Overdue" and "Due soon" sections with zero counts | hidden | an empty section says nothing |
-| "05:33" under a message | "3m", with "Sent 05:33" in a tooltip | an age, in the form every time on screen takes |
-| "\`Commit the change\` running" on a step line | "Commit the change · running" | raw Markdown in plain text |
-
-### Faults with no accepted wording yet
-
-Each of these was flagged and has no wording the owner accepted. They show
-what to avoid.
-
-| Written | Why it fails |
-|---|---|
-| "Unavailable in this desktop session" | says neither what the setting is for nor why it is unavailable |
-| "Check {pc} again." | an order the user has to decode: what is wrong, why, where to check |
-| "too old" beside a coordinator | no cause and no way to fix it |
-| "Fix 1 problem" | a count, without the problem or what pressing does |
-| "Interrupted before completion; reopen the plan to continue." | "plan" is the code's word, and there is no button to resume |
-| "Measure 7 Nov: Exit code 1." | an exit code, and the details lost after a restart |
-| A heading "Behind" over items marked "Up to date" and "Nothing to do" | the heading disagrees with its items |
-| A connection error that lists an outdated system as a possible cause, when the system was current | a list of possible causes, one of them false for this user |
-| An "Add agent" menu offering only "Claude Code" where one already exists | reads as adding the same agent again; "New Claude Code agent" would say what it makes |
+| Connection refused | Couldn’t connect to the local server | Name the affected service without guessing why it failed. |
+| Starting export… in an error box | The destination folder is full | Report the confirmed cause of failure. |
+| Upload failed after a timeout | No response from the server. Check upload status. | A timeout alone cannot establish whether the file arrived. |
+| File in use | Close March.csv in the editor and try again. | When the app knows the file and program, name both. |
+| Exit code 1 | The file could not be opened. | Explain the effect and keep technical details available separately. |
+| Two copies of an overload error | The service is busy. | Show one message with a Retry button. |
 
 ## Reviewing the words
 
@@ -283,7 +180,7 @@ In a round of interface work (`ux-process.md`):
    the ones as they were, with where a string moved when only its place
    changed, and lists the ones that have gone, with where each was when
    another string on either screen has the same words and kind. A thing
-   renamed between the two screens, as an agent's turn is when it ends, is
+   renamed between the two screens, as a download is when it ends, is
    one changed row saying its old name, and the strings inside it are as
    they were rather than moved; a string made again in a part of the window
    built differently, as a paragraph of another editor, is new rather than
@@ -313,7 +210,7 @@ In a round of interface work (`ux-process.md`):
    outside all of those is marked "(a guess)". A string of digits gets no
    place, nor does one under three characters unless an access-key label
    holds it (`"&Go"`). The replay names the words of its own data, such as
-   an agent's question, its options and a branch's name, with
+   a file name, an account name or a transaction amount, with
    `Session.TestData`, so they get no place from a literal that spells them
    the same way; an app names the files that never hold a screen's words,
    such as a screenshot tool's script, in `uitest.SourceWithoutWords`.
@@ -321,21 +218,15 @@ In a round of interface work (`ux-process.md`):
    screen, with the pictures, against this file. For each string it marks
    keep, change (with the proposed words and the principle) or remove. It
    also reports words that disagree with each other across the task.
-3. The owner sees only the strings marked change or remove, each on its
+3. Show the user only the strings marked change or remove, each on its
    screen's picture, as a short choice between the current and the proposed
    words.
 
-What the table does not yet give is listed under "Lessons from rounds" in
-`ux-process.md`; until then the reviewer reads it from the picture and the
-source.
+If the table leaves a label's meaning unclear, check the picture and the
+source code before recommending a change.
 
-## Adding pairs
+## New examples
 
-Each app keeps `ux/wording-pairs.md`. Whenever an agent changes on-screen
-words because the owner corrected them, in a round or in any other session,
-it adds one line there: what was written, what it was changed to, and why,
-in a few words. Words that belong only to that app go into the glossary in
-its `UX.md`. At the end of a round, the pairs that apply to every app go to
-kvit-ui with the round's log and are added here, under the kind of text they
-belong to. A principle above changes only when several pairs show it is
-wrong or missing.
+Keep each app's terminology in its own glossary. For a reusable example,
+describe the original wording, the revision and the reason for it. Use
+fictional data and omit identifying details and private conversations.

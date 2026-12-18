@@ -136,11 +136,10 @@ func TestTheScalesAreOrderedAtEverySize(t *testing.T) {
 	}
 }
 
-// The density tokens of the Kvit Hub version built with Qt (viewMargin,
-// typeTitle and the rest) each have a value here.
-func TestEveryKvitHubTokenHasAHome(t *testing.T) {
+// Each legacy name still maps to a positive size on the current scale.
+func TestLegacySizesHaveInterfaceValues(t *testing.T) {
 	got := derived(tokens.NewInterface())
-	for hub, name := range map[string]string{
+	for legacy, name := range map[string]string{
 		"viewMargin": "ViewMargin", "columnGap": "ColumnGap", "stackGap": "StackGap", "sidebarWidth": "SidebarWidth",
 		"railWidth": "RailWidth", "paneWidth": "PaneWidth", "headerHeight": "HeaderHeight", "breadcrumbHeight": "BreadcrumbHeight",
 		"rowHeight": "RowHeight", "rowHeightSub": "RowHeightSub", "rowHeightSlim": "RowHeightSlim", "rowHeightCompact": "RowHeightCompact",
@@ -152,7 +151,7 @@ func TestEveryKvitHubTokenHasAHome(t *testing.T) {
 		"typeBody": "Body", "typeRow": "Body", "typeSecondary": "Small", "typeSmall": "Small", "typeMicro": "Caption",
 	} {
 		if v, ok := got[name]; !ok || v <= 0 {
-			t.Errorf("kvit-hub's %s has nowhere to go: Interface.%s", hub, name)
+			t.Errorf("%s has no positive value in Interface.%s", legacy, name)
 		}
 	}
 }

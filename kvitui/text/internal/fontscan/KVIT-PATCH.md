@@ -70,9 +70,8 @@ go-text release has it, and v0.3.5 is go-text's latest release as of
   through canvas's font manager, which fills the list of go-text's own
   `fontscan`. This copy fills its own when the `text` package's `NewFonts`
   runs, so a running app holds the list twice.
-  On the Ubuntu development machine, with 404 installed fonts, one list
-  takes 0.9 MB of memory and 12 ms to read back from its index file;
-  Windows 11 has about 750 font files, so expect a few megabytes there. The
+  In a benchmark on Ubuntu with 404 fonts, one list took 0.9 MB of
+  memory and 12 ms to read back from its index file. The
   copy writes its index file to `kvit/fontscan/font_index_v6.cache` under
   the user's cache directory (`%LocalAppData%` on Windows).
 - **A second compiled copy of the package** in every program, since
@@ -107,4 +106,4 @@ loading from disk. `go test ./...` runs it with kvit-ui's other tests.
 When `go.mod` moves to another go-text release, delete the `.go` files
 here, copy in that release's `fontscan/*.go` files that are not tests, run
 `patch -p2 < face-loader.patch` in this folder (which also writes
-`faceloader_test.go` back), and run `tools/check-all.sh`.
+`faceloader_test.go` back), and run `./build.sh --test` from the repository root.

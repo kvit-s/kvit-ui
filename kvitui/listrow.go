@@ -14,9 +14,8 @@ import (
 	"github.com/richardwilkes/unison/enums/role"
 )
 
-// RowForm is one of a list row's four heights. The height is chosen by what
-// the row holds rather than by how many rows a view wants to fit: shrinking
-// rows to fit more in is what made kvit-hub's earlier interface read as busy.
+// RowForm is one of a list row's four heights. Choose it to fit the
+// contents of a single row.
 type RowForm int
 
 const (

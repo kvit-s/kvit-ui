@@ -271,7 +271,7 @@ var catalog = []entry{
 	{
 		name:    "KvitDisclosure",
 		group:   "Content",
-		summary: "A trigger with a body under it. Takes a `Group` so several sections can behave as an accordion, which is what most of the eighteen hand-rolled versions in the estate actually are.",
+		summary: "A heading that opens and closes a section. Give several sections the same `Group` to make an accordion.",
 		specimens: []specimen{
 			{caption: "Open and closed", build: disclosureOpenAndClosed},
 		},
@@ -439,7 +439,7 @@ var catalog = []entry{
 		name:    "KvitSelect",
 		looks:   true,
 		group:   "Controls",
-		summary: "A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add agent… at the end of a list of agents, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.",
+		summary: "A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.",
 		specimens: []specimen{
 			{caption: "A currency picker", build: selectCurrency},
 			{caption: "Compact, a filter stating its value", build: selectCompact},
@@ -551,7 +551,7 @@ var catalog = []entry{
 	{
 		name:    "KvitPhoneSettings",
 		group:   "Controls",
-		summary: "The Phone section of an app's settings, for the pages the app serves to the owner's iPhone over Tailscale (package `phone`, `docs/phone-pages.md`): the switch that serves them, with their address under it; what Tailscale lacks, with Connect Tailscale or Check again; Pair phone, with the code it shows and a QR code of the address beside it; and each phone paired, with Unpair, which asks first. It takes the app's `*phone.Server` and the settings key of the switch, which the server follows. The QR code is dark on light in every theme, as a camera reads it.",
+		summary: "The Phone section of an app's settings, for the pages the app serves to a paired iPhone over Tailscale (package `phone`, `docs/phone-pages.md`): the switch that serves them, with their address under it; what Tailscale lacks, with Connect Tailscale or Check again; Pair phone, with the code it shows and a QR code of the address beside it; and each phone paired, with Unpair, which asks first. It takes the app's `*phone.Server` and the settings key of the switch, which the server follows. The QR code is dark on light in every theme, as a camera reads it.",
 		specimens: []specimen{
 			{caption: "Serving, with a code waiting and two phones paired", build: phoneSettingsPairing},
 			{caption: "Turned on, before Tailscale passes the phone's requests", build: phoneSettingsSetUp},
@@ -715,7 +715,7 @@ var catalog = []entry{
 	{
 		name:    "KvitStatTile",
 		group:   "Data",
-		summary: "A card carrying one figure, what it is, how it changed and its recent shape — the shape of six of kvit-cash's seven dashboard widgets. The order is fixed so a row of tiles can be scanned one part at a time.",
+		summary: "A card with a figure, its label, its change and a chart of recent values. Each part has a fixed position so readers can compare figures across a row of cards.",
 		specimens: []specimen{
 			{caption: "A dashboard row", build: statTileRow},
 		},
@@ -751,7 +751,7 @@ var catalog = []entry{
 	{
 		name:    "KvitScrollBar",
 		group:   "Flow",
-		summary: "A scroll bar, occupying its own strip rather than floating over content. Thirty-two files in the estate have a private version; an overlay bar hides the right-hand column of a table and the last character of every elided label.",
+		summary: "A scroll bar with its own space beside the content. The last column of a table stays visible while you scroll.",
 		specimens: []specimen{
 			{caption: "Beside a scrolling column", build: scrollBarBesideColumn},
 		},
@@ -759,7 +759,7 @@ var catalog = []entry{
 	{
 		name:    "KvitMenu",
 		group:   "Flow",
-		summary: "A list of commands. Eighteen private versions in the estate, and what they mostly get wrong is the same two things: no keyboard route in, and no separator before the destructive item. Opened by a button, a right-click, the Menu key or Shift+F10; drawn by Kvit on Windows and Linux and by the system on macOS. A menu caps its height at fifteen lines and scrolls the rest, opening on its checked line.",
+		summary: "A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time.",
 		specimens: []specimen{
 			{caption: "Opened, with shortcuts and a destructive item", build: menuOpened},
 			{caption: "Long, capped at fifteen lines with a handle for the rest", build: menuLong},
@@ -779,7 +779,7 @@ var catalog = []entry{
 	{
 		name:    "KvitTree",
 		group:   "Flow",
-		summary: "A nested list the reader can open and close. Twelve private versions; what a shared one has to get right is the keyboard, because depth without Left and Right is a wall.",
+		summary: "A nested list with branches that open and close. Use Left and Right to navigate the hierarchy from the keyboard.",
 		specimens: []specimen{
 			{caption: "A small hierarchy", build: treeAccounts},
 		},
@@ -842,7 +842,7 @@ var catalog = []entry{
 		name:    "KvitSegmented",
 		looks:   true,
 		group:   "Flow",
-		summary: "One choice from two to five short options, all visible — the shape kvit-cash's dashboard period control needs, where a control governing seven widgets should say what they are showing without being opened.",
+		summary: "One choice from two to five short options, all visible. For example, show which period applies to every chart on a dashboard.",
 		specimens: []specimen{
 			{caption: "A period control", build: segmentedPeriod},
 		},
@@ -867,7 +867,7 @@ var catalog = []entry{
 	{
 		name:    "KvitTimeline",
 		group:   "Flow",
-		summary: "What happened to something, newest first, with who did it. In an estate where an agent and a person change the same things, who is the column that makes a history worth reading.",
+		summary: "A list of events, newest first, showing when each change happened and who made it.",
 		specimens: []specimen{
 			{caption: "An account's recent history", build: timelineHistory},
 		},

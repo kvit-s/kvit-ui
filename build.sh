@@ -5,7 +5,7 @@
 #   ./build.sh --test        also check formatting, run go vet and the headless tests
 #   ./build.sh --cross       also build the gallery for windows/amd64, darwin/arm64,
 #                            darwin/amd64 and linux/amd64 into build/<os>-<arch>/
-#   ./build.sh --win         build the gallery for Windows onto D: and start it there
+#   ./build.sh --win         build and start the Windows gallery from WSL
 #   ./build.sh --win-smoke   the same, but it closes itself after 6 s; prints when it
 #                            drew its first frame and how much memory Windows gave it
 #   ./build.sh --shots       write the gallery's screenshot set into build/shots, and
@@ -15,7 +15,7 @@
 #   ./build.sh --run         start the gallery here (needs a display)
 #
 # Everything builds with cgo off. KVIT_WIN_DIR overrides where Windows builds go
-# (default /mnt/d/projects/kvit-ui).
+# (default build/windows-amd64 for --win and --win-smoke).
 set -euo pipefail
 cd "$(dirname "$0")"
 export CGO_ENABLED=0
@@ -58,7 +58,7 @@ if [ $cross = 1 ]; then
 fi
 
 if [ $win = 1 ]; then
-    dest=${KVIT_WIN_DIR:-/mnt/d/projects/kvit-ui}
+    dest=${KVIT_WIN_DIR:-build/windows-amd64}
     mkdir -p "$dest"
     GOOS=windows GOARCH=amd64 go build -o "$dest/kvit-ui-gallery.exe" ./cmd/kvit-ui-gallery
     if [ $smoke = 0 ]; then

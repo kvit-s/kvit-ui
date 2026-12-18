@@ -11,7 +11,7 @@
 //
 // The SVG is drawn by unison's own raster canvas, so the pictures need
 // nothing installed. The .ico holds a PNG at each size, which Windows reads
-// since Vista. Kvit Works draws its icon with the same tool.
+// since Vista.
 package main
 
 import (

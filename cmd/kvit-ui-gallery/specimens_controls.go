@@ -164,9 +164,9 @@ func chipButtonLeadsTo(ui *kvitui.UI) unison.Paneler {
 	ahead.TrailingSymbol = "chevron-right"
 	behind := kvitui.NewChipButton(ui, "2 behind")
 	behind.TrailingSymbol = "chevron-right"
-	hub := kvitui.NewChipButton(ui, "Open on the hub")
-	hub.TrailingSymbol = "external"
-	return kvitui.Row(ui, kvitui.SizeSpaceNear, changes, ahead, behind, hub)
+	browser := kvitui.NewChipButton(ui, "Open in browser")
+	browser.TrailingSymbol = "external"
+	return kvitui.Row(ui, kvitui.SizeSpaceNear, changes, ahead, behind, browser)
 }
 
 func chipButtonUnavailable(ui *kvitui.UI) unison.Paneler {
@@ -328,14 +328,14 @@ func selectPictures(ui *kvitui.UI) unison.Paneler {
 func selectCommand(ui *kvitui.UI) unison.Paneler {
 	// A choice whose list may lack the option the reader wants: one line
 	// after the options, below a separator, runs a command rather than
-	// choosing, here opening the place agents are added. It leaves the
+	// choosing, here opening the form to add an account. It leaves the
 	// chosen option as it was, and Up and Down on the closed select pass
 	// over it.
-	agent := kvitui.NewSelect(ui, "Agent",
-		kvitui.Option{Value: "claude", Label: "Claude Code"},
-		kvitui.Option{Value: "copilot", Label: "Copilot"})
-	agent.Commands = []kvitui.MenuItem{{Text: "Add agent", Asks: true, OnSelect: func() {}}}
-	return agent
+	account := kvitui.NewSelect(ui, "Account",
+		kvitui.Option{Value: "everyday", Label: "Everyday"},
+		kvitui.Option{Value: "savings", Label: "Savings"})
+	account.Commands = []kvitui.MenuItem{{Text: "Add account", Asks: true, OnSelect: func() {}}}
+	return account
 }
 
 func textAreaFitted(ui *kvitui.UI) unison.Paneler {

@@ -6,11 +6,8 @@ import (
 	"github.com/richardwilkes/unison/enums/role"
 )
 
-// BeforeAfter is one value as it stands and the value something proposes to
-// replace it with: the shape every screen asking the reader to approve a
-// change is built from, of which kvit-cash alone has four (the import
-// preview, the quarantine group, the diff before a recipe update, the review
-// of an agent's proposal). The old value is on the left in the muted colour
+// BeforeAfter shows a proposed change, for example in an import preview.
+// The old value is on the left in the muted colour
 // and the new one on the right in the ordinary colour, with an arrow between,
 // so position, weight of colour and the arrow's direction all say which is
 // which. Both are Figures, so a side nobody measured is an em dash: a record

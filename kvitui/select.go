@@ -16,7 +16,7 @@ import (
 // Select is a choice from a list too long to lay out: a font family, a
 // currency, a folder. For a few mutually exclusive options worth seeing at
 // once, Segmented is right: a three-item list hides two of the answers behind
-// a press. The list opens as unison's menu, as the owner chose for menus, with
+// a press. The list opens as a menu with
 // the chosen option ticked; Up and Down change the choice without opening it.
 // An option's Symbol or Picture is drawn before its words on its line in the
 // list, and never in the closed select, which in every form draws the chosen

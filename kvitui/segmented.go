@@ -45,10 +45,7 @@ type Option struct {
 //
 // The chosen segment is filled with the accent, the colour that means
 // selection, with its label in the colour that contrasts with the fill and
-// bold, and no outline of its own. This is kvit-cash's form of the control:
-// an outlined segment raised out of the strip read as three buttons rather
-// than as one choice of three, and a raised shape is the shape of a control
-// being pressed.
+// bold, and no outline of its own. A raised segment would look pressed.
 type Segmented struct {
 	unison.Panel
 	ui *UI

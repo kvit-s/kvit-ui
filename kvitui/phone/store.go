@@ -1,12 +1,12 @@
 package phone
 
 // What the pages keep between runs, in a file the app names (phone.json
-// beside its settings file, in both Kvit apps):
+// beside its settings file, for example):
 //
 //	{"schema": 1, "port": 47310,
 //	 "vapid": {"private": "…", "public": "…"},
-//	 "phones": [{"id": "3f9a0c71", "name": "iPhone", "token": "<SHA-256 of the cookie, hex>",
-//	             "pairedAt": "2026-11-02T19:04:11.512Z", "lastAt": "…",
+//	 "phones": [{"id": "00000001", "name": "iPhone", "token": "<SHA-256 of the cookie, hex>",
+//	             "pairedAt": "2026-01-01T12:00:00.000Z", "lastAt": "…",
 //	             "subscription": {"endpoint": "…", "keys": {"p256dh": "…", "auth": "…"}},
 //	             "origin": "https://my-pc.example.ts.net"}]}
 //
@@ -15,8 +15,8 @@ package phone
 // so the file names no phone's key. The key pair notifications are signed
 // with (VAPID) is made the first time a phone asks for it, and each phone's
 // subscription is what its browser gave when the owner allowed
-// notifications there. The file is the one Kvit Works wrote before these
-// parts moved here, so a phone paired then stays paired.
+// notifications there. Preserve these fields when reading and writing
+// schema 1 so that existing phones stay paired.
 
 import (
 	"bytes"
@@ -435,7 +435,7 @@ func (s *store) forgetSubscription(id, endpoint string) {
 }
 
 // isoTime is t as the file keeps times, in UTC to the millisecond,
-// "2026-11-02T19:04:11.512Z"; "" for none.
+// "2026-01-01T12:00:00.000Z"; "" for none.
 func isoTime(t time.Time) string {
 	if t.IsZero() {
 		return ""

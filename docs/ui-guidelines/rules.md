@@ -4,9 +4,9 @@ The rules Kvit apps follow for wording, commands, keyboard, pointer, windows and
 
 How to read a rule:
 
-- **Windows** and **macOS** give the two forms where the platforms differ. The app uses the form for the system it runs on; Linux uses the Windows form (the owner's decision, open-questions.md Q-40). Where no forms are given, the rule is the same everywhere.
+- **Windows** and **macOS** give the two forms where the platforms differ. The app uses the form for the system it runs on; Linux uses the Windows form (open-questions.md Q-40). Where no forms are given, the rule is the same everywhere.
 - **Sources** lists the extracted records (ids in extracted.jsonl, `apple-<page>-<n>` or `win7-<page>-<n>`), grouped by page, each number the record's counter on that page (the record's url in extracted.jsonl links its section). A `*` marks a record on Microsoft's own checklist (top-violations).
-- **Other sources**, where a rule has them, names passages outside the three guideline sets, such as another style guide or one of the owner's own writing rules. They are not records in extracted.jsonl and are not in its counts; README.md says why.
+- **Other sources**, where a rule has them, names passages outside the three guideline sets, such as another style guide. They are not records in extracted.jsonl and are not in its counts; README.md says why.
 - **Enforce** says where the rule should be held: a component, a test reading the Go source, a test reading one running screen's controls with their roles and names, a test reading every screen of an app together, or a reviewer.
 - **kvit-ui now** says whether the library enforces the rule today, partly does, contradicts it, or does not cover it, with the files that do it, named from `kvitui/`, the library's folder (line numbers in rules not yet changed are as of commit 0a36b77). A rule is enforced when every component and test its Enforce list asks for is built, partly covered when some are, and not covered when none are; the review items are the reviewer's and do not count. A rule whose Enforce list has only review items is marked by what the library itself does for it.
 
@@ -215,19 +215,19 @@ Speak to the reader as you; never call them the user; say you can, not the app l
 
 ### WRD-15
 
-Use plain words in the reader's terms: what they want to do, not the technology behind it. One clear word where one will do (lock, not lock down; because, not since), short product names without trademarks or versions, accurate statements; no jargon or abbreviation without a definition where the reader first meets it, no abbreviations that look alike or in text that will be translated, no idioms, slang, jokes or exclamations such as Oops. No label, hint or tooltip is built as "X's own" (The program's own), which leaves the reader asking whose and what: name the thing (GitHub Copilot's default). Short fragments are fine where they read naturally.
+Use words the reader knows. Describe the task in plain language and define unfamiliar terms when they first appear. Prefer short, distinct names. Avoid idioms, jokes, slang, unnecessary trademarks and exclamations such as “Oops”. Short fragments are fine where they read naturally.
+
+For labels, hints and tooltips, kvit-ui also checks for “X's own”. Name the choice directly. For example, use “Printer default” for a paper size or “The file as plain text” for a tab's description.
 
 - **Sources** (49 records, 8 on Microsoft's checklist):
   - Apple: [inclusion](https://developer.apple.com/design/human-interface-guidelines/inclusion) 2, 5, 6, 7; [writing](https://developer.apple.com/design/human-interface-guidelines/writing) 19, 5, 3, 1
   - Windows 7: [text-style-tone](https://learn.microsoft.com/en-us/windows/win32/uxguide/text-style-tone) 20, 1, 4, 5, 12, 13, 14, 15, 16, 32, 34, 35, 8\*, 9, 10; [text-ui](https://learn.microsoft.com/en-us/windows/win32/uxguide/text-ui) 23; [how-to-design-desktop-ux](https://learn.microsoft.com/en-us/windows/win32/uxguide/how-to-design-desktop-ux) 15\*, 17\*; [mess-error](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-error) 62, 64, 55\*, 65; [exper-first-exper](https://learn.microsoft.com/en-us/windows/win32/uxguide/exper-first-exper) 17\*; [win-property-win](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-property-win) 60\*; [top-violations](https://learn.microsoft.com/en-us/windows/win32/uxguide/top-violations) 85\*, 13\*; [mess-notif](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-notif) 52, 51; [exper-printing](https://learn.microsoft.com/en-us/windows/win32/uxguide/exper-printing) 44; [win-dialog-box](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-dialog-box) 195; [ctrl-tooltips-and-infotips](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-tooltips-and-infotips) 37
   - Fluent: [ui-controls-dialogs-and-flyouts-dialogs](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/dialogs) 8; [style-writing-style](https://learn.microsoft.com/en-us/windows/apps/design/style/writing-style) 1, 4, 8, 12, 13, 14, 21, 28, 30
-- **Other sources** (for "X's own"; not records in extracted.jsonl):
-  - The owner's critique of Kvit Works' settings, 2026-12-17: the phrase leaves the reader asking who owns what, and the owner knows no desktop app that uses it.
 - **Enforce:**
-  - Test, Go source: Flag "Oops", "Whoops", "!" at the end of a label or title; "X's own" in the words of a kvit-ui component.
-  - Test, one screen: Fail "X's own" in a component's words, when the app's source writes it.
-  - Review: Jargon, technology words and tone.
-- **kvit-ui now:** partly. `uitest.CheckRules` flags "Oops" in a string and "X's own" in a component's words (`uitest/wording.go`), and `uitest.Labels` fails "X's own" on a screen, however the words reached the component, and passes the reader's data (`uitest/ownwords.go`); "Whoops" and a label ending in "!" are not flagged.
+  - Check labels and titles for “Oops”, “Whoops” and a final exclamation mark.
+  - Check the Go source and each screen for “X's own” in text supplied by the app.
+  - Review the wording for jargon, unnecessary technical detail and tone.
+- **kvit-ui now:** partly. `uitest.CheckRules` flags “Oops” in a string and “X's own” in the text of a component. When a test opens a screen, `uitest.Labels` also checks text supplied through helpers and looks for matching wording in the source. It skips table cells and the words of buttons and menu lines marked `Verbatim`. The checks don't flag “Whoops” or a final exclamation mark.
 
 ### WRD-16
 
@@ -398,7 +398,7 @@ Labels, buttons, menu items, tabs, titles, list items, prompts and main instruct
 
 ### WRD-28
 
-Be polite, calm and positive; never blame, talk down to or alarm the reader. In messages say problem, not error or failure; unable to or can't, not failed to; incorrect or not valid, not illegal, invalid or bad; stop, not abort, kill or terminate; serious, not fatal or catastrophic. Say please only when asking the reader to put up with something, sorry only for serious problems such as lost data, now or immediately only when it is urgent. Write in the present tense, and choose the voice by who acts. Use the active voice where the reader or a named program acts and the reader needs to know which, with the doer as the subject (You can arrange the columns, not The columns can be arranged; Save the file first, not The file must be saved first). Use the passive where the doer is obvious, unknown or does not matter (The file was moved or deleted), where the active would blame the reader (WRD-14), and where the active would make a thing act like a person: never give a thing a person's verb (knows, wants, hears) or a figurative one (carries, drives) to avoid a passive, but say what the thing does, name who acts, or use the passive (Kvit is removed from the rail, not Kvit leaves the rail, of a project taken out of Kvit Works' sidebar). Use contractions where they read naturally, but not with names and never forced to save space, and say what the reader can do rather than what they cannot.
+Be polite, calm and positive; never blame, talk down to or alarm the reader. In messages say problem, not error or failure; unable to or can't, not failed to; incorrect or not valid, not illegal, invalid or bad; stop, not abort, kill or terminate; serious, not fatal or catastrophic. Say please only when asking the reader to put up with something, sorry only for serious problems such as lost data, now or immediately only when it is urgent. Write in the present tense, and choose the voice by who acts. Use the active voice where the reader or a named program acts and the reader needs to know which, with the doer as the subject (You can arrange the columns, not The columns can be arranged; Save the file first, not The file must be saved first). Use the passive where the doer is obvious, unknown or does not matter (The file was moved or deleted), where the active would blame the reader (WRD-14), and where the active would make a thing act like a person: never give a thing a person's verb (knows, wants, hears) or a figurative one (carries, drives) to avoid a passive, but say what the thing does, name who acts, or use the passive (for example, Atlas was removed from the sidebar). Use contractions where they read naturally, but not with names and never forced to save space, and say what the reader can do rather than what they cannot.
 
 - **Sources** (21 records, 4 on Microsoft's checklist):
   - Windows 7: [mess-warn](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-warn) 33; [mess-error](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-error) 56\*, 60, 61; [text-style-tone](https://learn.microsoft.com/en-us/windows/win32/uxguide/text-style-tone) 3, 6, 7, 19, 25, 26, 27, 28\*, 29, 30, 31; [top-violations](https://learn.microsoft.com/en-us/windows/win32/uxguide/top-violations) 14\*, 113\*
@@ -407,7 +407,6 @@ Be polite, calm and positive; never blame, talk down to or alarm the reader. In 
   - Apple Style Guide, [entries under P](https://support.apple.com/guide/applestyleguide/p-apsg4473eab0/web): "passive voice" prefers the active voice and allows the passive where the active would need a convoluted sentence or would make a device or an app act like a person; "prompt" says not to make hardware or software the actor and to use the passive instead (you're prompted to select a file, not the app prompts you).
   - Microsoft Writing Style Guide, [verbs](https://learn.microsoft.com/en-us/style-guide/grammar/verbs#active-and-passive-voice): the active voice wherever possible, the passive to avoid blaming or talking down to the reader, to avoid an awkward sentence, and to put the receiver of the action first.
   - Google developer documentation style guide, [voice](https://developers.google.com/style/voice#exceptions): the passive to put an object before an action, to play down the doer, and where the reader does not need to know who acts.
-  - The owner's writing rules for every agent (Kvit Works, `core/writingrules/defaults/all.md`, 2026-12-13): choose between the active and the passive by who acts, and never give a thing a person's or a figurative verb to avoid a passive.
 - **Enforce:**
   - Test, Go source: Flag error, failure, failed, illegal, invalid, abort, kill, terminate, fatal, catastrophic and sorry in string literals passed to Dialog, Notice, Toast and Field.Error.
   - Review: Tone, blame, needless apology; voice: a passive that hides an action the reader must take, and a thing given a person's or a figurative verb.
@@ -1313,7 +1312,7 @@ Every main window can be resized, moved and minimised in the system's frame, whi
 
 A window's title names its content and tells it apart from the app's other windows; a new document is Untitled until named.
 
-- **Windows:** A document window: "document name - program name", with an asterisk before the name while it has unsaved changes (*Report - Kvit Cash, WIN-20); another main window: the program name; a dialog: its main instruction (WIN-6); a properties window "<name> Properties" ("<first>, … Properties", or Selection Properties, for several). A window on the taskbar puts what tells it apart first (66% Complete, 3 Reminders). A window that shows its name prominently inside may hide the caption, but still sets the title.
+- **Windows:** A document window: "document name - program name", with an asterisk before the name while it has unsaved changes (*Report - Ledger, WIN-20); another main window: the program name; a dialog: its main instruction (WIN-6); a properties window "<name> Properties" ("<first>, … Properties", or Selection Properties, for several). A window on the taskbar puts what tells it apart first (66% Complete, 3 Reminders). A window that shows its name prominently inside may hide the caption, but still sets the title.
 - **macOS:** The document or place, without the app's name.
 - **Sources** (16 records):
   - Apple: [toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) 10, 11, 12; [file-management](https://developer.apple.com/design/human-interface-guidelines/file-management) 19
@@ -1403,7 +1402,7 @@ Open and save files through the system's dialogs, which bring name, folder, form
 
 ### WIN-19
 
-Never lose work: notes-like data (kvit-notes, kvit-works) saves automatically; kvit-cash asks before closing a window or quitting with unsaved changes, with Save, Don't save and Cancel, where Cancel abandons the close or quit, and has Save on its standard shortcut (decided, Q-12).
+Save notes automatically. If a save commits a ledger, give Save its standard shortcut. Before closing a window or quitting with unsaved changes, offer Save, Don't save and Cancel. Cancel leaves the window open (Q-12).
 
 - **Sources** (8 records):
   - Apple: [file-management](https://developer.apple.com/design/human-interface-guidelines/file-management) 4, 23; [the-menu-bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar) 23; [multitasking](https://developer.apple.com/design/human-interface-guidelines/multitasking) 1
@@ -1418,13 +1417,13 @@ Never lose work: notes-like data (kvit-notes, kvit-works) saves automatically; k
 
 Mark a document with unsaved changes through Window.Edited, and clear the mark when saved.
 
-- **Windows:** An asterisk before the document name in the window title (*Report - Kvit Cash) (decided, Q-13).
+- **Windows:** An asterisk before the document name in the window title (*Report - Ledger) (decided, Q-13).
 - **macOS:** The system's dot in the close button.
 - **Sources** (3 records):
   - Apple: [file-management](https://developer.apple.com/design/human-interface-guidelines/file-management) 24, 25, 26
 - **Enforce:**
   - Component: Window.Edited: the title's asterisk on Windows and Linux, the close button's dot on macOS.
-- **kvit-ui now:** enforces it. `Window.SetEdited` puts an asterisk before the document in the title on the Windows form ("*May budget - Kvit Cash"), and on the macOS form asks AppKit for the dot in the close button, finding the window by its title since unison keeps the system's window to itself (`windowstate.go`, `platform/document_darwin.go`); the dot is built but has not been run on a Mac.
+- **kvit-ui now:** enforces it. `Window.SetEdited` puts an asterisk before the document in the title on the Windows form ("*May budget - Ledger"), and on the macOS form asks AppKit for the dot in the close button, finding the window by its title since unison keeps the system's window to itself (`windowstate.go`, `platform/document_darwin.go`); the dot is built but has not been run on a Mac.
 
 ### WIN-22
 
@@ -2073,7 +2072,7 @@ Show progress for the computer's work, never for steps the reader takes in the w
   - Windows 7: [win-dialog-box](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-dialog-box) 67, 76; [progress-bars](https://learn.microsoft.com/en-us/windows/win32/uxguide/progress-bars) 1, 27, 2, 8, 18\*, 21, 22, 25, 29, 31, 5, 6, 7, 20\*, 24\*, 26, 28, 32, 48, 50; [ctrl-command-buttons](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-command-buttons) 16; [inter-mouse](https://learn.microsoft.com/en-us/windows/win32/uxguide/inter-mouse) 40, 41, 42\*; [ctrl-command-links](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-command-links) 12; [win-wizards](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-wizards) 52, 53\*; [top-violations](https://learn.microsoft.com/en-us/windows/win32/uxguide/top-violations) 60\*, 56\*, 58\*; [ctrl-search-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-search-boxes) 3; [ctrl-check-boxes](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-check-boxes) 17; [ctrl-links](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-links) 3
   - Fluent: [ui-controls-progress-controls](https://learn.microsoft.com/en-us/windows/apps/design/controls/progress-controls) 1, 2, 3, 5, 8, 9, 14, 15, 16, 19
 - **Enforce:**
-  - Component: Progress gains Paused and Problem states drawn with a symbol and words, and an indeterminate ring form; a busy-pointer helper shows a busy pointer on Windows and Linux, refusing while a Progress shows. The pointer is Kvit's own still picture, the arrow with a small ring, rather than the system's wait pointer, since unison draws every pointer from a picture of its own and can show none of the system's (owner's choice, 2026-12-14).
+  - Component: Progress gains Paused and Problem states drawn with a symbol and words, and an indeterminate ring form; a busy-pointer helper shows a busy pointer on Windows and Linux, refusing while a Progress shows. The pointer is Kvit's own still picture, the arrow with a small ring, rather than the system's wait pointer, since unison draws every pointer from a picture of its own and can show none of the system's.
   - Review: A bar that jumps to the end and waits; a bar for the reader's own steps; an indicator on each list item.
 - **kvit-ui now:** enforces it. Progress has determinate and indeterminate bar forms with a label, and Pause, which reads Resume while `Paused` (`progress.go`), and the bar itself shows work standing still, by more than colour: while `Paused` the fill turns the warning colour, and with a `Problem` (the few words of what stops the work) the danger colour, the fill or the moving band stands still, and the pause or error symbol with "Paused" or the problem's words takes the place of the time left; a screen reader hears the same words. The indeterminate ring is `ProgressRing`, a component of its own rather than a form of Progress, since it draws no words and has no buttons: a faint accent circle with a quarter of it going round a twelfth of a turn every 100 ms, standing still at the top right with motion reduced, told to a screen reader as a busy progress bar named for what is under way (`progressring.go`). `Window.Busy` shows the busy pointer, unison's arrow with a still ring below its right, wherever the arrow would show, until the function it returns is called; not on the macOS form, where an app sets no wait pointer, and not while a Progress or ProgressRing is in the window (`busy.go`). `Button.Busy` replaces a button's words with its `BusyText`, naming the work (`button.go`).
 
@@ -2128,7 +2127,7 @@ Animate only to tell the reader something, briefly, without ever blocking input,
 
 ### FDB-7
 
-Every edit can be undone back to the last open or save, small related edits undo as one step, and undo shows the change it reverted. Notes-like data (kvit-notes, kvit-works) saves itself; kvit-cash asks on closing with unsaved changes (Save, Don't save, Cancel) on every system and has Save on its standard shortcut (decided, Q-12).
+Users can undo edits back to the last open or save. Group small related edits into one undo and show which change was undone. Save notes automatically. When a save commits a ledger, give Save its standard shortcut and ask before closing with unsaved changes (Q-12).
 
 - **Sources** (7 records):
   - Apple: [edit-menus](https://developer.apple.com/design/human-interface-guidelines/edit-menus) 8; [design-principles](https://developer.apple.com/design/human-interface-guidelines/design-principles) 7; [undo-and-redo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo) 2, 3, 4; [drag-and-drop](https://developer.apple.com/design/human-interface-guidelines/drag-and-drop) 5
@@ -2386,7 +2385,7 @@ Treat accessibility as a requirement from the start: run the automated checks on
 - **Enforce:**
   - Test, one screen: uitest's screen-reader view (exists).
   - Review: Core tasks tried with a screen reader and keyboard only before release.
-- **kvit-ui now:** enforces it. `uitest.Open` gives a test a Kvit window and `Session.Tree` what a screen reader is told about it, and `Session.CheckNamed` fails every control without a role or a name (`uitest/uitest.go`) and every control Tab reaches that a screen reader is told nothing about, as one inside a heading is (`uitest/announced.go`); the checks run in `./build.sh --test`, and `tools/check-all.sh` runs that in every Kvit Go repository; trying the core tasks with a screen reader, the keyboard alone and the people who rely on them is the reviewer's.
+- **kvit-ui now:** `uitest.Open` opens a test window and `Session.Tree` shows what a screen reader can read. `Session.CheckNamed` reports controls without a role or a name (`uitest/uitest.go`) and controls that Tab reaches but a screen reader cannot see, such as a button inside a heading (`uitest/announced.go`). Run these checks with `./build.sh --test`. Try the core tasks with people who use a screen reader or work by keyboard alone.
 
 ### A11Y-8
 

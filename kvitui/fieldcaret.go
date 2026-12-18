@@ -9,9 +9,7 @@ import (
 
 // caretRestAfter is how long a field's caret blinks with nothing typed, no
 // key or press and no caret move, before it stops blinking and stays shown.
-// It is GTK's own (gtk-cursor-blink-timeout) and the time kvit-notes' editor
-// waits, so every caret in a window stops alike. A variable, so a test can
-// shorten it.
+// This matches GTK's gtk-cursor-blink-timeout. Tests can shorten it.
 var caretRestAfter = 10 * time.Second
 
 // caretHold is how long unison is told to keep a resting caret shown: longer

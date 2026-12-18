@@ -357,9 +357,9 @@ func f(ui *kvitui.UI) {
 func TestTheWordingCheckFindsPossessiveOwn(t *testing.T) {
 	src := `package x
 func f(ui *kvitui.UI) {
-	model := kvitui.NewField(ui)
-	model.Placeholder = "The program's own"
-	_ = kvitui.NewSelect(ui, "Interface", kvitui.Option{Label: "Copilot's own"})
+	tray := kvitui.NewField(ui)
+	tray.Placeholder = "The printer's own"
+	_ = kvitui.NewSelect(ui, "Paper tray", kvitui.Option{Label: "Printer's own"})
 	source := kvitui.NewTab(ui, "Source")
 	source.Explanation = "The file’s own text."
 	_ = kvitui.NewButton(ui, "Use the app's own key")
@@ -376,8 +376,8 @@ func f(ui *kvitui.UI) {
 	}
 	got := uitest.WordingViolations(fset, f)
 	want := []string{
-		`x.go:4:22: "X's own" in words a person reads`,
-		`x.go:5:61: "X's own" in words a person reads`,
+		`x.go:4:21: "X's own" in words a person reads`,
+		`x.go:5:62: "X's own" in words a person reads`,
 		`x.go:7:23: "X's own" in words a person reads`,
 		`x.go:8:27: "X's own" in words a person reads`,
 		`x.go:9:58: "X's own" in words a person reads`,

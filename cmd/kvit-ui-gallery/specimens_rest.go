@@ -29,7 +29,7 @@ func settingsAbout(ui *kvitui.UI) unison.Paneler {
 	// On Windows and Linux the settings page ends with About; on a Mac About
 	// is in the app menu, which opens the same section in a window.
 	return kvitui.Width(ui, kvitui.Px(520), kvitui.NewAboutSection(ui, kvitui.About{
-		Name: "Kvit Cash", Version: "2.4.1", Details: []string{"Build 2026-10-24"},
+		Name: "Ledger", Version: "2.4.1", Details: []string{"Build 2026-10-24"},
 		Links: []kvitui.AboutLink{{Text: "Report a problem"}, {Text: "Third-party notices"}, {Text: "Terms of use"}},
 	}))
 }
@@ -64,7 +64,7 @@ func settingsPageOnPage(ui *kvitui.UI) unison.Paneler {
 	// On Windows and Linux the same panes make a page in the app's window,
 	// one scrolling column ending with About, shown here in a ruled frame
 	// where the window's body would be.
-	page := kvitui.NewSettingsPage(ui, &kvitui.About{Name: "Kvit Cash", Version: "2.4.1"}, settingsPanes(ui)...)
+	page := kvitui.NewSettingsPage(ui, &kvitui.About{Name: "Ledger", Version: "2.4.1"}, settingsPanes(ui)...)
 	frame := kvitui.NewPanel(ui)
 	frame.RuleTop, frame.RuleBottom, frame.RuleLeft, frame.RuleRight = true, true, true, true
 	frame.SetLayout(&unison.FlexLayout{Columns: 1, HAlign: align.Fill, VAlign: align.Fill})
@@ -88,8 +88,8 @@ func phoneSettingsPairing(ui *kvitui.UI) unison.Paneler {
 	pages := &galleryPhonePages{status: phone.Status{On: true, Address: "https://my-pc.example.ts.net:8443",
 		Code: "K7QM-3RXA", Expires: time.Now().Add(9*time.Minute + 20*time.Second),
 		Phones: []phone.Phone{
-			{ID: "3f9a0c71", Name: "iPhone", PairedAt: time.Date(2026, 11, 2, 19, 4, 0, 0, time.UTC), Notifies: true},
-			{ID: "77aa01be", Name: "iPad", PairedAt: time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)},
+			{ID: "00000001", Name: "iPhone", PairedAt: time.Date(2026, 11, 2, 19, 4, 0, 0, time.UTC), Notifies: true},
+			{ID: "00000002", Name: "iPad", PairedAt: time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC)},
 		}}}
 	return kvitui.Width(ui, kvitui.Px(560), kvitui.NewPhoneSettings(ui, pages, "phone.pages"))
 }
@@ -239,7 +239,7 @@ func windowDocument(ui *kvitui.UI) unison.Paneler {
 	// app on Windows and Linux, with an asterisk while there are unsaved
 	// changes, and the document alone on a Mac; AllowClose asks before the
 	// window closes; RememberFrame puts it back where it was left.
-	ui.AppName = "Kvit Cash"
+	ui.AppName = "Ledger"
 	window, err := kvitui.NewWindow(ui, "")
 	if err != nil {
 		return nil

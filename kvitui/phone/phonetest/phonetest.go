@@ -137,7 +137,7 @@ func Location(t testing.TB, response *http.Response) *url.URL {
 }
 
 // Tailscale answers the tailscale command as a PC named
-// aorus.example.ts.net, signed in as owner@example.com, with HTTPS
+// my-pc.example.ts.net, signed in as owner@example.com, with HTTPS
 // certificates on unless NoHTTPS, and records what it is asked to serve.
 type Tailscale struct {
 	mu sync.Mutex
@@ -154,7 +154,7 @@ type Tailscale struct {
 // Name and Login are the PC's Tailscale name and the account it is signed
 // in as, as Tailscale answers them.
 const (
-	Name  = "aorus.example.ts.net"
+	Name  = "my-pc.example.ts.net"
 	Login = "owner@example.com"
 )
 

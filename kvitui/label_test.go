@@ -166,7 +166,7 @@ func TestTheRoomALabelAsksFor(t *testing.T) {
 	})
 }
 
-// As Kvit Works tests it: in a column 300 design pixels wide, a long text
+// In a column 300 design pixels wide, a long text
 // limited to two lines is about two lines tall, the same text without the
 // limit is over five, and a limit of one is one line.
 func TestALabelKeepsToItsLineLimit(t *testing.T) {

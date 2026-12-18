@@ -1,19 +1,9 @@
 # Phone pages
 
-*How a Kvit app serves web pages to the owner's iPhone with kvit-ui's
-`phone` package, written 2026-12-02. Where this document and the source
-disagree, the source is right.*
-
-## What they are
-
-A Kvit desktop app on the owner's Windows PC can serve a small web app to
-the owner's iPhone. Added to the iPhone's home screen, it opens full screen
-like an app, shows what the desktop app shows of the owner's work, takes
-answers and messages, and receives notifications. Kvit Works was the first
-app to do this; kvit-hub is the second. The parts that have nothing to do
-with either app's own pages live in the package
-`github.com/kvit-s/kvit-ui/kvitui/phone`, so that both apps serve their pages
-with one copy of them. Paths below that start with `phone/` are in `kvitui/`.
+A desktop app can serve pages to a paired iPhone over Tailscale using
+`github.com/kvit-s/kvit-ui/kvitui/phone`. Add the site to the home screen
+to open it full screen and receive notifications. Paths starting with
+`phone/` below are relative to `kvitui/`.
 
 The package holds the way in and the frame around the pages: the pairing of
 a phone, the gate that lets in a paired phone alone, Tailscale, the layout
@@ -53,11 +43,10 @@ flowchart LR
    then holds a cookie for a year. The pairing file keeps only the SHA-256
    of the cookie's token.
 
-Two apps on one PC need two HTTPS ports: Kvit Works' pages are at 443
-(`https://my-pc.example.ts.net`) and kvit-hub's at 8443
-(`https://my-pc.example.ts.net:8443`). They also need two cookie names,
-since a browser sends a host's cookies to every port of it. The gate treats
-a form from the other port as another site's.
+For two apps on the same PC, use different HTTPS ports, for example
+`https://my-pc.example.ts.net` and `https://my-pc.example.ts.net:8443`.
+Use a distinct cookie name for each app because browsers send cookies to
+every port on a host. The server rejects forms from another port.
 
 ## What the app gives
 
@@ -68,8 +57,8 @@ a form from the other port as another site's.
 | `Name` | The app's name: under its icon on the home screen, on the pairing page, and the title of a notification without one |
 | `Icon` | The app's icon as a PNG, drawn at 180 and 512 pixels on the light theme's window colour |
 | `File` | The pairing file, `phone.json` beside the app's settings file |
-| `Cookie` | The name of the cookie a paired phone holds: `kvit_phone` for Kvit Works, another for kvit-hub |
-| `FirstPort`, `LastPort` | The ports on `127.0.0.1` to choose from; `LastPort` 0 is `FirstPort` + 89. Kvit Works uses 47310 to 47399 |
+| `Cookie` | A unique cookie name for this app, such as `sample_phone` |
+| `FirstPort`, `LastPort` | The ports on `127.0.0.1` to choose from; `LastPort` 0 is `FirstPort` + 89. For example, `FirstPort: 47410` gives 47410 to 47499 |
 | `HTTPSPort` | The port Tailscale takes the phone's requests on; 0 is 443 |
 | `Stylesheet`, `Script` | The app's own stylesheet and script, which every page asks for after kvit-ui's as `/app.css` and `/app.js` |
 | `Said` | The words a page says for each code a form sends the phone back with (`"sent": "Sent"`) |
@@ -101,7 +90,7 @@ a form from the other port as another site's.
 | `phone.PicturesOf(r, field)`, `phone.PictureAsPNG` | Pictures a form sent, each a PNG of at most 2,560 pixels on its long side |
 | `phone.Unnamed(html)` | The controls in a page's HTML without a name a screen reader says |
 | `phone.ThemeCSS()`, `phone.ColoursCSS(theme)`, `phone.Colour(name)`, `phone.CSSName(name)` | The themes' colours as CSS variables |
-| `platform.Idle()` | How long the PC has had no keyboard or mouse input (Windows' `GetLastInputInfo`), for an app that holds notifications while the owner is at the desk |
+| `platform.Idle()` | How long the PC has had no keyboard or mouse input (Windows' `GetLastInputInfo`), for an app that holds notifications while the user is at the desk |
 
 The package answers these paths itself, which the app must not use:
 `/pair`, `/manifest.webmanifest`, `/icon.png`, `/icon-512.png`,
@@ -112,12 +101,11 @@ The Phone section of the app's settings is a kvit-ui component,
 `kvitui.NewPhoneSettings(ui, srv, key)`: a column of setting rows for a
 settings pane, holding the switch (the setting `key` in `UI.Settings`, which
 the server follows) with the pages' address under it; what Tailscale lacks,
-with Connect Tailscale, or Check again for what the owner sets right in
+with Connect Tailscale, or Check again for what the user corrects in
 Tailscale itself; Pair phone, with the code it shows and a QR code of the
 address beside it; and each phone paired, with Unpair, which asks first.
 The app calls the section's `Changed` from `Options.Changed`, and `Refresh`
-as its settings are shown. Kvit Works puts it in Settings > This PC,
-kvit-hub in Settings > General. Its gallery page is KvitPhoneSettings.
+when the settings open. See KvitPhoneSettings in the gallery.
 
 ## The least an app writes
 
@@ -153,7 +141,7 @@ srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 srv.Follow(settingsStore, "phone.pages") // or srv.SetOn(true)
 ```
 
-The app's settings then show `srv.Status()`; the owner turns the pages on,
+The app's settings show `srv.Status()`. The user turns the pages on,
 presses Connect Tailscale, opens the address on the phone, adds it to the home
 screen, and pairs it with the code Pair phone shows.
 
@@ -169,7 +157,7 @@ question card, the buttons, the message box and the tabs with a count:
 ![Every shared part in the light theme](phone-pages/specimen-whole-light.png)
 ![Every shared part in the dark theme](phone-pages/specimen-whole-dark.png)
 
-`KVIT_PHONE_SHOTS=build/phone go test ./phone -run TestShotsOfThePages`
+`KVIT_PHONE_SHOTS="$PWD/build/phone" go test ./kvitui/phone -run TestShotsOfThePages`
 draws these again, with the pairing page, into `build/phone`.
 
 ## The page's parts
@@ -198,7 +186,7 @@ a colour of its own or names a variable no theme sets. Its classes:
 | Buttons | `button` (the accent), `.secondary`, `.quiet`, `.danger`; `a.button` for a link drawn as one; `.actions` for a row of them |
 | Folds | `details.fold > summary` |
 | Segments | `nav.segments > a`, the current one `aria-current="page"` |
-| Replies | `article.turn.reply` > `.turn-head` + `div.md` (Markdown as kvit-notes' export draws it) |
+| Replies | `article.turn.reply` > `.turn-head` + `div.md` (rendered Markdown) |
 | Back to the question | `button.go-to[data-go-to]`, shown while the question or message box is off the screen |
 | Allow notifications | `{{template "allow-notifications" $}}` |
 
@@ -245,31 +233,8 @@ and pictures of pages at an iPhone's size in both themes (`Shoot`, `Sheet`).
 Headless Chrome is `HEADLESS_SHELL`, or Playwright's in
 `~/.cache/ms-playwright`; a test needing it is skipped without it.
 
-## What stays in each app
+## Application code
 
-The pages and their templates; what they read and what each press does;
-Markdown turned into HTML, which both apps do with kvit-notes'
-`export.HTMLFromMarkdown` (kvit-notes depends on kvit-ui, so kvit-ui cannot);
-what is worth a notification and when; and where in its settings the Phone
-section goes.
-
-## Kvit Works' switch
-
-Kvit Works' `ui/phone` and `ui/webpush` (at `f2aab2f3`, 2 December 2026)
-are where these parts came from. Its pairing file is read as it is
-(`TestAKvitWorksPairingFileIsKept`), so the owner's iPhone stays paired.
-What changes in Kvit Works when it switches:
-
-| Kvit Works today | With the package |
-|---|---|
-| `ui/webpush` | `phone/webpush`, the same functions |
-| `store.go`, `tailscale.go`, `ServeHTTP`, `sameOrigin`, pairing handlers, `manifest`, `homeIcon`, `theme.go` (but `exportColours`), `notifyKey`, `subscribe`, `os_windows.go` | `phone.Server` with `Cookie: "kvit_phone"`, `FirstPort: 47310`, `NotPages: /live/, /picture/, /waiting/`; `platform.Idle` |
-| `view` and `layout.html` | `phone.Page` and the package's layout; the app's shared templates (`plan`, `goes`, …) are parsed into each page's copy |
-| `said`, `back`, `newID`, `problem` | `Options.Said`, `phone.Back`, `phone.FormID`, `srv.Problem` |
-| The Waiting tab's count, `data-waiting-count` | `Tab{Count, CountFrom: "/waiting/count"}` |
-| The `reply` live event | `Events.Parts({"reply", "work", "waiting"}, {"progress"})`; MathJax and Mermaid run on `kvit:drawn` |
-| `watcher.tell` | `srv.Notify`, with the watcher's choosing kept |
-| `pictureAsPNG` | `phone.PictureAsPNG` |
-| `app.css`, `app.js` | What `base.css` and `base.js` do not hold stays: quoting, comments, a Push's fold, tracks, files, steps, plans, stages, `.push-press` (whose darkening is the app's `:active` rule) |
-| `KVIT_PHONE_SHOTS` in `shots_test.go` | `phonetest.Shoot` |
-| `ui/dialogs/settingsphone.go`, with `rsc.io/qr` | `kvitui.NewPhoneSettings(ui, srv, "phone.pages")` |
+The app supplies the page templates and data, converts Markdown to HTML,
+and responds to user actions. It decides when to send notifications and
+where to display the Phone section in its settings.

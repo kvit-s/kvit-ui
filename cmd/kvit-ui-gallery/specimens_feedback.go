@@ -179,7 +179,7 @@ func tooltipSetOnAControl(ui *kvitui.UI) unison.Paneler {
 	wrap := kvitui.NewCheck(ui, "Wrap long lines")
 	wrap.SetTooltip(func() string { return "Lines wider than the pane continue on the next line" })
 	rename := kvitui.NewIconButton(ui, "pencil", "Edit")
-	rename.SetTooltip(func() string { return "Rename the track" })
+	rename.SetTooltip(func() string { return "Rename the branch" })
 	return kvitui.Row(ui, kvitui.SizeSpaceLoose, wrap, rename)
 }
 

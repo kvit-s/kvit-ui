@@ -10,27 +10,24 @@ import (
 	"unicode/utf8"
 )
 
-// kvitWorksFile is a pairing file as Kvit Works wrote it before these parts
-// moved to kvit-ui (its docs/phone-pages.md, "What the client keeps").
-const kvitWorksFile = `{
+// Schema 1 with a push subscription and a second phone without one.
+const schemaOneFile = `{
   "schema": 1,
   "port": 47310,
   "vapid": {"private": "PRIVATE", "public": "PUBLIC"},
   "phones": [
-    {"id": "3f9a0c71", "name": "iPhone", "token": "0d2f", "pairedAt": "2026-11-02T19:04:11.512Z",
+    {"id": "00000001", "name": "iPhone", "token": "0d2f", "pairedAt": "2026-01-01T12:00:00.512Z",
      "lastAt": "2026-12-01T08:00:00.000Z",
      "subscription": {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "KEY", "auth": "AUTH"}},
      "origin": "https://my-pc.example.ts.net"},
-    {"id": "77aa", "name": "Old phone", "token": "99ee", "pairedAt": "2026-11-03T10:00:00.000Z"}
+    {"id": "00000002", "name": "Old phone", "token": "99ee", "pairedAt": "2026-11-03T10:00:00.000Z"}
   ]
 }`
 
-// The file Kvit Works keeps today is read as it is, so a phone paired with
-// it stays paired once Kvit Works serves its pages with this package, and it
-// is written again with what it held.
-func TestAKvitWorksPairingFileIsKept(t *testing.T) {
+// Opening and saving a pairing file must preserve every existing field.
+func TestSchemaOnePairingsSurviveSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "phone.json")
-	if err := os.WriteFile(path, []byte(kvitWorksFile), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(schemaOneFile), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s, err := openStore(path, 47310, 47399, time.Now)
@@ -42,8 +39,8 @@ func TestAKvitWorksPairingFileIsKept(t *testing.T) {
 		t.Fatalf("the port kept is %d: %v", port, err)
 	}
 	phones := s.list()
-	if len(phones) != 2 || phones[0].ID != "3f9a0c71" || !phones[0].Notifies || phones[1].Notifies ||
-		!phones[0].PairedAt.Equal(time.Date(2026, 11, 2, 19, 4, 11, 512e6, time.UTC)) {
+	if len(phones) != 2 || phones[0].ID != "00000001" || !phones[0].Notifies || phones[1].Notifies ||
+		!phones[0].PairedAt.Equal(time.Date(2026, 1, 1, 12, 0, 0, 512e6, time.UTC)) {
 		t.Fatalf("the phones read are %+v", phones)
 	}
 	if subscribed := s.subscribed(); len(subscribed) != 1 || subscribed[0].subscription.Keys.Auth != "AUTH" ||
@@ -61,7 +58,7 @@ func TestAKvitWorksPairingFileIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	var before, after any
-	json.Unmarshal([]byte(kvitWorksFile), &before)
+	json.Unmarshal([]byte(schemaOneFile), &before)
 	data, _ := os.ReadFile(path)
 	json.Unmarshal(data, &after)
 	if b, _ := json.Marshal(before); string(b) != func() string { a, _ := json.Marshal(after); return string(a) }() {

@@ -242,7 +242,7 @@ main .notice { margin: 0 0 var(--space); }
 .section a { color: inherit; }
 .more { display: block; text-align: center; padding: var(--space) 0; }
 
-/* Markdown, as kvit-notes' export draws it. */
+/* Markdown content rendered by the app. */
 .md { overflow-wrap: anywhere; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }

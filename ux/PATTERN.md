@@ -1,143 +1,75 @@
-# How to draw a view
+# Desktop mockups
 
-You are drawing one static HTML page that will be rendered to a 1440×960 PNG and judged as
-an image by the owner. This file is the contract: the skeleton to copy, the classes that
-already exist, and the things that will make the drawing wrong. Read it in full before you
-write anything; it is short on purpose.
+Draw a static HTML page beside `tokens.css` and `frame.css`. The first
+stylesheet supplies the generated design values and the second supplies
+the window, controls and layout classes. Use fictional examples that show
+the range of data the screen needs to fit. See [Visual language](visual-language.md)
+for the colours, sizes and states.
 
-Four other files in this directory matter to you:
+## Example page
 
-| File | What it is |
-|---|---|
-| `tokens.css` | the running application's colours, type scale, density and existing components |
-| `frame.css` | the window, the global chrome, the caption strip, and the pieces tokens.css lacks |
-| `../views.md` | what your view contains, in reading order, and which data state it is in |
-| `../concept-model.md` | the only words allowed on the drawing |
-
-`visual-language.md` in this directory is the full design note. You do not need to re-read
-it if you follow this file, but its "Rules a drawing agent must not break" section is the
-authority if anything here is ambiguous.
-
-`data-pack.json` (400 KB) holds real content from the data repository. Inspect it with
-`python3 -c` or `jq`; never read it whole into context.
-
----
-
-## The skeleton
-
-Copy this exactly. Everything between `<div class="stage">` and its closing tag is yours.
+Save this as `accounts.html`. The caption is outside the app window and
+identifies the example when you compare several pictures.
 
 ```html
 <!doctype html>
 <meta charset="utf-8">
-<title>view-id — one clause saying what it shows</title>
+<title>Ledger accounts</title>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="frame.css">
-<style>
-  /* Only what this view needs. Layout, column widths, one-off spacing.
-     Never a colour literal — use the tokens. */
-</style>
-
 <body>
 <div class="app">
-
-  <div class="chrome">
-    <span class="back is-disabled">‹</span>          <!-- drop is-disabled on entered views -->
-    <span class="wordmark">kvit-hub</span>
-    <span class="places">
-      <span class="tab is-current">Today</span>
-      <span class="tab">Projects</span>
-      <span class="tab">Decisions <span class="badge">5</span></span>
-    </span>
-    <span class="tools">
-      <span class="btn btn--quiet">?</span>
-      <span class="btn btn--quiet">↻</span>
-      <span class="btn btn--quiet">⚙</span>
-    </span>
-  </div>
-
-  <!-- Entered views only. Today, Projects and Decisions omit this element. -->
-  <div class="crumbs">
-    <span class="link">Projects</span><span class="sep">›</span>
-    <span class="link">kvit-editor</span><span class="sep">›</span>
-    <span class="here">public open-source launch</span>
-  </div>
-
-  <div class="stage">
-    …your view…
+  <div class="pv-main">
+    <div class="chrome">
+      <span class="wordmark">Ledger</span>
+      <span class="places">
+        <span class="tab is-current">Accounts</span>
+        <span class="tab">Budgets</span>
+        <span class="tab">Reports</span>
+      </span>
+    </div>
+    <div class="stage">
+      <div class="heading">Accounts</div>
+      <div class="region">
+        <div class="row row--slim">
+          <span class="row-name">Everyday</span>
+          <span class="right tabular">4,182.30 USD</span>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
-
 <div class="caption">
-  <span class="id">view-id</span>
-  <span class="state">Real.</span>
-  <span class="said">One sentence naming what the figures and strings came from.</span>
+  <span class="id">accounts</span>
+  <span class="state">Sample</span>
+  <span class="said">One account with a positive balance.</span>
 </div>
 </body>
 ```
 
-Three rules on the skeleton itself.
+For a sidebar, put `.pv-nav` before `.pv-main` inside `.app`. For a nested
+view, place `.crumbs` below `.chrome` and mark the current tab with
+`.is-current`. Match any count on a tab to the items it represents.
 
-**`is-current` moves to whichever of the three places your view lives under.** Today,
-Projects and Decisions are the only top-level places; a project page, a milestone page, the
-work view, the evidence trail and the document surface are all *entered*, so they carry
-`.crumbs` and an enabled back control. A top-level view omits `.crumbs` entirely and leaves
-`is-disabled` on back, because there is nothing behind it.
+## Available space
 
-**The badge on Decisions is 5.** That is the number of rows a decision settles; the fifteen
-informational rows are deliberately not in it. If your view has a reason to show the other
-number, show it inside the view; the badge stays at 5.
+At 1440 × 960 the caption uses 34 px and the header uses 52 px, leaving
+874 px for the stage. Breadcrumbs take another 34 px. Without a sidebar,
+the two 16 px margins leave 1408 px across. Deduct headings and controls
+before counting rows.
 
-**The caption's `state` is one of exactly three words**, matching what `views.md` says about
-your view: `Real.`, `Real with specimen prose.` or `Constructed.` The `id` is your filename
-without `.html`, and it must be the id `views.md` uses. The `said` sentence names the source
-in one line: which day, which record, which tool.
+| Class | Height | Contents |
+|---|---|---|
+| `.row` | 56 px | Name and description |
+| `.row--sub` | 48 px | Expanded detail |
+| `.row--slim` | 30 px | One line |
+| `.row--compact` | 24 px | Disclosure |
 
----
+Use `.region` for a scrolling list. The screenshot shows only the visible
+part, with scrollbars hidden. Make a separate example for any state that
+requires scrolling to see.
 
-## The vertical budget
-
-The page is exactly the screenshot and it never scrolls. Work out whether your content fits
-*before* you write it, because a region that overflows clips silently: the renderer passes
-`--hide-scrollbars`, so nothing appears to tell you it happened.
-
-```
-960  page
--34  caption
--52  chrome
--34  crumbs        (entered views only)
-────
-874  a top-level view's stage
-840  an entered view's stage
-```
-
-Horizontally the stage is 1408 px wide inside its 16 px margins.
-
-Row heights, and how many fit:
-
-| Class | Height | Fits in 874 | What it is |
-|---|---|---|---|
-| `.row` | 56 px | 15 | tokens.css's ledger row: name over description, chips and figures beside |
-| `.row--sub` | 48 px | n/a | an expanded line under a row |
-| `.row--slim` | 30 px | 26 | frame.css's one-line row, for a list at rest |
-| `.row--compact` | 24 px | n/a | a disclosure or triage line |
-
-`projects-base` uses `.row--slim` because 26 projects at the 56 px height need 1456 px and
-it has 833. The drawing makes that a deliberate position: at rest the row carries one line,
-and a layer that adds content takes it back to the full height. If your view's rows carry
-two lines of content, use `.row` and accept that fewer of them fit rather than shrinking the
-row to squeeze more in.
-
-Anything you cannot fit either goes in a `.region` (which owns the leftover height and
-scrolls) or is cut. Cutting and saying so in the caption is better than clipping.
-
----
-
-## What already exists
-
-### From `tokens.css`
-
-Do not redefine these; they are the application's own components.
+## Components in `frame.css`
 
 - `.row` `.row--sub` `.row--compact` `.row--dim` `.row-title` `.row-sub` `.disclose`: rows.
   `.is-hover` and `.is-focus` paint the two states a static page cannot produce.
@@ -158,7 +90,7 @@ Do not redefine these; they are the application's own components.
 - `.btn` `.btn--primary` `.btn--quiet`, `.tab` `.tab .badge`, `.card` `.panel` `.list`.
 - `.stack` `.hstack` `.grow` `.nowrap`, `.muted` `.faint` `.secondary` `.label`.
 
-### From `frame.css`
+### Window and layout
 
 - **window**: `.app`, `.chrome` (`.back` `.wordmark` `.places` `.tools`), `.crumbs`,
   `.stage`, `.caption`. `.stage--flush` drops the margins; `.stage--split` puts a `.pane`
@@ -171,12 +103,12 @@ Do not redefine these; they are the application's own components.
   the right edge. `.heading--strong` for the rule under a column-header row.
 - **`.row--slim`** with `.row-name`, `.row-what` and `.row-when`: the one-line row. Lay the
   slots out with your own grid so the columns line up.
-- **`.phrase`** carries health and absence, in words. Five levels, each with a shape as well as a
+- **`.phrase`** describes status or missing data. Five levels, each with a shape as well as a
   hue, so none of them rests on colour:
 
   | Class | Marker | Means |
   |---|---|---|
-  | `.phrase--act` | tall solid bar, bold text, red | he can settle this today |
+  | `.phrase--act` | tall solid bar, bold text, red | action available today |
   | `.phrase--decide` | short solid bar, amber | a decision is wanted |
   | `.phrase--tidy` | small square, violet | record cleanup |
   | `.phrase--state` | none, capitalised `.lead` | the object is absent or only partly there |
@@ -193,7 +125,7 @@ Do not redefine these; they are the application's own components.
   nothing and zero do not look the same. `.spark--agent` for the other axis; never both in
   one strip.
 - **`.disclosure`**: `.trigger` (with a `.disclose` triangle) over a `.body`, with `.source`
-  for provenance. Add `.is-open` when you are drawing it open.
+  for the source. Add `.is-open` when you are drawing it open.
 - **`.toast`**: `.said` (the action in plain words), `.reason.is-focused` (an empty field
   already focused, with a `.caret`), `.moves`. Position it inside a `position: relative`
   parent.
@@ -203,125 +135,29 @@ Do not redefine these; they are the application's own components.
 
 ---
 
-## Adding a view without touching `frame.css`
+## Page layout
 
-Write your layout in the page's own `<style>` block, scoped under a class you put on the
-container. `projects-base` does exactly this:
+Scope a page's custom styles to a class on the container. For example, a
+list with a name, description and amount could use the following grid.
 
-```html
-<style>
-  .plist .row {
-    display: grid;
-    grid-template-columns: 160px minmax(0, 1fr) 520px 88px;
-    align-items: baseline;
-    column-gap: var(--column-gap);
-  }
-</style>
-…
-<div class="region plist"> …rows… </div>
+```css
+.accounts .row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr) 120px;
+  gap: var(--column-gap);
+}
 ```
 
-Change `frame.css` only if you need a piece no view has needed yet, and say so when you
-report back, because every other drawing already loaded it and a change to a shared class
-silently restyles twenty-seven pages.
+## Rendering
 
----
+From the directory containing your page and the two stylesheets, run
+`./render.sh accounts.html`. Open `renders/accounts.png` and check the
+text, symbols and right and bottom edges. Run `./render.sh` without
+arguments to render every HTML file in the directory.
 
-## Rendering, and checking
-
-```bash
-./render.sh projects-base.html      # → renders/projects-base.png, 1440×960
-./render.sh                         # every *.html in this directory
-```
-
-Then **open the PNG and look at it**. The drawing's only output is what it draws; nothing
-else tells you whether it is right, and the first render is never the last one.
-
-Check one other theme before you finish. Copy the file with a theme class on `<body>`,
-render, look, delete the copy:
-
-```bash
-sed 's|<body>|<body class="theme-contrast">|' myview.html > _t.html
-./render.sh _t.html && rm _t.html renders/_t.png
-```
-
-`theme-contrast` is the accessibility pass, on a pure black ground with white text, and it
-is what catches a distinction that turned out to rest on colour. `theme-light` catches a hue that is
-illegible on white. Leave no `_`-prefixed files behind: `./render.sh` with no arguments
-renders everything in the directory.
-
----
-
-## Rules that must not be broken
-
-1. **No network requests of any kind.** No web fonts, no CDN, no remote images, no `fetch`.
-   Everything inline or local.
-2. **No literal colours.** Every colour comes from a token variable. A hex is wrong in three
-   of the four themes and silently breaks the high-contrast check.
-3. **No distinction resting on colour alone.** Give it a shape, a border style or a word as
-   well, then render `theme-contrast` and confirm it survives.
-4. **Red only for what can be acted on today.** A milestone whose tasks are all finished and
-   whose definition of done is unconfirmed is red; a stalled blocker is red. Ordinary
-   sequencing is muted ink, always. `--danger` is for the application failing and is never a
-   data state.
-5. **Not measured is a dash, never a zero and never an empty cell.** Zero, not-measured and
-   unknown are three different states. An unknown figure draws no ink inside its track; the
-   track still renders.
-6. **The two effort quantities never stack, sum or share a scale.** They are *my time* and
-   *agent time*, on separate rows with separate scales, my time first where both appear.
-7. **No dates on forward-looking figures.** Everything forward is effort ("8 h to go",
-   "2–3.5 working days"). Only historical facts carry dates.
-8. **No project-level percentage complete.** A milestone has a denominator; a project does
-   not. Project effort is absolute measured hours.
-9. **Titles for people, identifiers on demand.** Lead a row with the title; the slug follows
-   in `.slug`. A cross-project reference is project + milestone chip + title, never
-   `project:milestone-slug`.
-10. **No abbreviation the drawing never explains.** It is judged as an image, so a tooltip is
-    not an escape hatch. Anything essential is visible.
-11. **Match the density.** Margins 16, column gaps 14, rows at their table height above. A
-    drawing airier than the application reads as a proposal to make it airier.
-
----
-
-## The words
-
-Every string on the drawing comes from the approved vocabulary in `../concept-model.md`.
-The ones that catch people out:
-
-| Say | Never say |
-|---|---|
-| Projects (the screen) | the ledger |
-| task | item |
-| acceptance criteria | `done_when` |
-| definition of done | gate |
-| decision, settled, decide | ruling, verdict, delta, proposal sheet, review form |
-| evidence, evidence missing | anchor, dangling anchor |
-| my time, agent time | attention, agent-wall |
-| estimate, remaining estimate | bucket XS–XL, midpoint, remaining effort |
-| unplanned | discovered, added later |
-| fixing earlier work | rework link, `fixes:` |
-| unconfirmed | marked guess, `est_by: agent` |
-| finished work not yet confirmed | gate-audit |
-| needs planning · no milestone | planning-wanted · task-without-milestone |
-| recent activity | momentum |
-| inbox item | unruled capture |
-| refresh from the repository | re-grounding |
-| tracked / partly tracked / not tracked | full / partial / none |
-| "direction not reviewed since 2026-06-02" | stale, needs review |
-| blocked, blocked by | waiting on |
-
-Never on any surface at all: locus, capped focus, engaged time, block, day window, the 05:00
-boundary, fact table, `stats.jsonl`, derived, writer, corrector, applier, channel, registry,
-alias, path window, projection, consolidation, backfill.
-
----
-
-## Glyphs
-
-Only these are installed on the rendering machine. Anything else draws a tofu box, and you
-will not notice unless you look at the PNG.
-
-Available: `‹ › ← → ▸ ▾ ▴ ◂ ▪ ▫ ■ □ ● ○ ↻ ⟳ ⚙ ✓ ✕ ⚠ ⚑ ↗ ≤ — · ⋯ ✱`
-
-Missing: `⛭ ⭯ ⮜ ⟨`, and every emoji with a variation selector (`⚙️` renders as a colour
-emoji rather than a glyph in the interface's ink). Inline SVG is fine if you need a shape that is not here.
+Check another theme by adding `class="theme-contrast"` or
+`class="theme-light"` to `<body>` and rendering again. Include a label,
+shape or border for each state so the reader can distinguish them without
+colour. Show hover and keyboard focus explicitly in separate examples.
+Use local fonts and inline SVG. Check that the installed fonts include
+every glyph the page uses.

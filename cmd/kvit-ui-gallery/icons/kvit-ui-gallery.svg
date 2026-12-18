@@ -3,15 +3,9 @@
      only, with no text glyphs, so it draws the same without fonts at every
      size.
 
-     The rounded dark square is what every Kvit application shares. The mark
-     inside it is the gallery's own: three of the controls the gallery shows,
-     a switch turned on, a ticked check box and a slider. It is neither the
-     "K" of Kvit Notes, the three bars of Kvit Cash nor the two lines of Kvit
-     Works, since they sit beside each other on a taskbar; at 16 px it still
-     reads as a pill and a square above a line with a dot on it. The
-     applications each take one colour; the gallery, which shows all the
-     design values, takes three, the dark theme's Accent, Success and Warning
-     tokens (kvit-ui/tokens), and the white Kvit Notes gives its upright bar.
+     A switch, a checked box and a slider show three gallery controls.
+     Their colours are Accent, Success and Warning from the dark theme in
+     kvitui/tokens.
 
      go run ./tools/appicon draws the gallery's PNGs and kvit-ui-gallery.ico
      from this file. -->

@@ -453,9 +453,7 @@
   --space-wide: 10px;
   --space-loose: 12px;
 
-  /* kvit-hub's older type names, on the merged scale. New work
-   * uses the seven roles above; these keep the existing mockups
-   * rendering until Wave 3 moves them over. */
+  /* Aliases for older mockups. Use the seven roles above in new ones. */
   --type-micro: 10px;  /* was baseSize - 6 */
   --type-small: 11px;  /* was baseSize - 5 */
   --type-secondary: 11px;  /* was baseSize - 4 */

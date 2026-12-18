@@ -75,7 +75,7 @@ type sourceIndex struct {
 	// as "ui/shell.railTile".
 	types map[string]string
 	// funcs are where each function and method is declared, by its name
-	// and its receiver's type, as "WorksShell.toggleInbox", which a method
+	// and its receiver's type, as "Window.toggleSidebar", which a method
 	// value's handler, whose wrapper Go writes without a file, is found by.
 	funcs map[string][]funcAt
 	read  map[string]bool // the folders read
@@ -289,7 +289,7 @@ func receiverName(e ast.Expr) string {
 }
 
 // funcNamed is where a function is declared, found by the name Go gives it
-// at run time, such as "github.com/kvit-s/kvit-works/ui/window.(*WorksShell).toggleInbox":
+// at run time, such as "example.com/ledger/ui/window.(*Window).toggleSidebar":
 // the folder whose path ends the package's, the receiver's type and the
 // name. It is false when the index does not have it.
 func (ix *sourceIndex) funcNamed(runtimeName string) (funcAt, bool) {

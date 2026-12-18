@@ -27,12 +27,12 @@ import (
 // In a headless session (tests) it is unison's own dialog, drawn on the
 // headless screen, so a test never opens a window on the desktop.
 type FileDialog struct {
-	// Title is what the dialog says it is for, such as "Open a Kvit Cash
+	// Title is what the dialog says it is for, such as "Open a Ledger
 	// workspace".
 	Title string
 	// NameFilters are the filters the reader chooses among, the first in
 	// force when the dialog opens. Each is a name with its patterns in
-	// parentheses, "Kvit Cash workspace (*.sqlite)", or patterns alone,
+	// parentheses, "Ledger workspace (*.sqlite)", or patterns alone,
 	// "*.csv *.tsv". "*" matches every file.
 	// None offers every file.
 	NameFilters []string
@@ -187,7 +187,7 @@ func (d FileDialog) zenityArgs() []string {
 }
 
 // kdialogArgs are kdialog's arguments for the dialog. kdialog takes the
-// filters as KDE writes them, one to a line, "*.sqlite|Kvit Cash workspace
+// filters as KDE writes them, one to a line, "*.sqlite|Ledger workspace
 // (*.sqlite)", and with several files chosen writes one to a line.
 func (d FileDialog) kdialogArgs() []string {
 	var args []string

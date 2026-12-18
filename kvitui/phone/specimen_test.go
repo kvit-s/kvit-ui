@@ -3,8 +3,8 @@ package phone_test
 import "github.com/kvit-s/kvit-ui/kvitui/phone"
 
 // specimen is a page with every part kvit-ui's stylesheet draws: rows with
-// each mark, a notice, segments, a reply in Markdown as kvit-notes' export
-// draws it, a fold, the question card with its options and field for words,
+// each mark, a notice, segments, a reply in Markdown, a fold,
+// the question card with its options and field for words,
 // pictures to add, the buttons, and the message box.
 const specimen = `{{define "content"}}{{with .Data}}
 <nav class="segments" aria-label="Views">
@@ -25,28 +25,28 @@ const specimen = `{{define "content"}}{{with .Data}}
   </li>
   {{- end}}
 </ul>
-<p class="notice warned">The coordinator on z2win did not answer</p>
-<h2 class="section">Agent conversation</h2>
+<p class="notice warned">The build server did not respond</p>
+<h2 class="section">Map preview</h2>
 <article class="turn reply">
-  <h3 class="turn-head">Turn 14 · Claude Code</h3>
+  <h3 class="turn-head">Preview build</h3>
   <details class="fold" data-key="steps">
-    <summary>Read 4 files, ran 2 commands</summary>
-    <p class="hint">go test ./phone</p>
+    <summary>Build details</summary>
+    <p class="hint">go test ./maps</p>
   </details>
   <div class="md">
-    <p>The phone pages now come from <code>kvit-ui/phone</code>. Three things are left:</p>
-    <ol><li>Kvit Works switches to the package.</li><li>kvit-hub serves its pages at port 8443.</li><li>The settings section.</li></ol>
-    <pre><code>srv.Render(w, r, today, phone.Page{Title: "Today"})</code></pre>
-    <blockquote><p>Every colour is a design value.</p></blockquote>
+    <p>The new map is ready in <code>preview</code>. Check these details before publishing it.</p>
+    <ol><li>Station labels</li><li>Route colours</li><li>Walking distances</li></ol>
+    <pre><code>drawMap(routes, stations)</code></pre>
+    <blockquote><p>Label every route with its number.</p></blockquote>
   </div>
 </article>
 <form class="compose" method="post" action="/answer" data-question="14.1" data-draft="answer">
   <fieldset>
-    <legend><span class="chip">Next</span>Kvit Works is next. Start it now?</legend>
-    <label class="option"><input type="radio" name="answer" value="start" checked>
-      <span><strong>Start the switch</strong><span class="option-note">A track in kvit-works with the brief.</span></span></label>
-    <label class="option"><input type="radio" name="answer" value="wait">
-      <span><strong>Wait for kvit-hub</strong><span class="option-note">Its pages first, then Kvit Works.</span></span></label>
+    <legend><span class="chip">Next</span>Which map should appear first?</legend>
+    <label class="option"><input type="radio" name="answer" value="centre" checked>
+      <span><strong>City centre</strong><span class="option-note">Show stops within walking distance.</span></span></label>
+    <label class="option"><input type="radio" name="answer" value="network">
+      <span><strong>Full network</strong><span class="option-note">Include the suburban routes.</span></span></label>
     <textarea name="words" rows="2" placeholder="Answer in words" data-draft-field="words"></textarea>
   </fieldset>
   <label class="pictures"><span>Add pictures</span><input type="file" name="pictures" accept="image/*" multiple></label>
@@ -73,10 +73,10 @@ func specimenPage() phone.Page {
 		Tabs: []phone.Tab{{Label: "Waiting", Link: "/waiting", Count: 3}, {Label: "Today", Link: "/", Current: true},
 			{Label: "Projects", Link: "/projects"}},
 		Data: struct{ Rows []specimenRow }{[]specimenRow{
-			{"/c/1", "question", "Phone pages in kvit-ui", "kvit-ui · track phone-pages", "Kvit Works is next. Start it now?", "Asks", "2 min"},
-			{"/c/2", "running", "Board layout", "kvit-hub · main", "", "Running", "now"},
-			{"/c/3", "finished", "Release 0.1.9", "kvit-works · main", "", "Finished", "1 h"},
-			{"/c/4", "failed", "Cross builds", "kvit-notes · track macos", "go vet failed", "Failed", "3 h"},
-			{"/c/5", "question read", "Plan for December", "kvit-hub · track planning", "", "Read", "1 d"},
+			{"/c/1", "question", "Map layout", "Atlas · preview", "Which map should appear first?", "Asks", "2 min"},
+			{"/c/2", "running", "Board layout", "Planner · main", "", "Running", "now"},
+			{"/c/3", "finished", "Release 0.1.9", "Ledger · main", "", "Finished", "1 h"},
+			{"/c/4", "failed", "Build for macOS", "Atlas · macOS", "go vet failed", "Failed", "3 h"},
+			{"/c/5", "question read", "Plan for December", "Planner · calendar", "", "Read", "1 d"},
 		}}}
 }

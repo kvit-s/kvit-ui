@@ -86,7 +86,7 @@ func TestAMenuBarPlacesTheStandardCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ui.AppName = "Kvit Cash"
+	ui.AppName = "Ledger"
 	c := newBarCommands()
 	b := c.bar(ui)
 	if got, want := titles(b), []string{"File", "Edit", "View", "Statement", "Tools", "Help"}; !slices.Equal(got, want) {
@@ -98,18 +98,18 @@ func TestAMenuBarPlacesTheStandardCommands(t *testing.T) {
 		"Edit":  {"Undo", "-", "Cut", "-", "Find"},
 		"View":  {"Sidebar"},
 		"Tools": {"Settings"},
-		"Help":  {"Kvit Cash help"},
+		"Help":  {"Ledger help"},
 	} {
 		if !slices.Equal(s[menu], want) {
 			t.Errorf("the Windows form's %s menu is %v, want %v", menu, s[menu], want)
 		}
 	}
 	ui.SetForm(kvitui.FormMac)
-	if got, want := titles(b), []string{"Kvit Cash", "File", "Edit", "View", "Statement", "Window", "Help"}; !slices.Equal(got, want) {
+	if got, want := titles(b), []string{"Ledger", "File", "Edit", "View", "Statement", "Window", "Help"}; !slices.Equal(got, want) {
 		t.Errorf("the macOS form's menus are %v, want %v", got, want)
 	}
 	s = shape(ui, b)
-	if app := s["Kvit Cash"]; len(app) < 4 || app[0] != "About Kvit Cash" || app[2] != "Settings…" || app[len(app)-1] != "Quit Kvit Cash" {
+	if app := s["Ledger"]; len(app) < 4 || app[0] != "About Ledger" || app[2] != "Settings…" || app[len(app)-1] != "Quit Ledger" {
 		t.Errorf("the macOS form's app menu is %v", app)
 	}
 	if got := s["View"]; !slices.Equal(got, []string{"Hide Sidebar"}) {

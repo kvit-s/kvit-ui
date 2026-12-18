@@ -27,7 +27,7 @@ type Pane struct {
 	// reader is closing the record rather than the furniture it arrived in.
 	CloseLabel string
 	// Closable draws the close control; true unless set, and off for a pane
-	// the reader cannot dismiss (kvit-cash).
+	// the reader cannot dismiss.
 	Closable bool
 	// OnClose runs when the close control is pressed.
 	OnClose func()
