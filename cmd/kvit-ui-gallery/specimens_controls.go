@@ -23,7 +23,7 @@ func tabExplanations(ui *kvitui.UI) unison.Paneler {
 	changes.Selected = true
 	changes.Explanation = "What this version changed."
 	source := kvitui.NewTab(ui, "Source")
-	source.Explanation = "The file’s own text."
+	source.Explanation = "The file as plain text."
 	history := kvitui.NewTab(ui, "History")
 	history.Explanation = "Every version and who wrote it."
 	return kvitui.Row(ui, kvitui.Px(0), changes, source, history)

@@ -72,7 +72,15 @@ actually running. When an action's target depends on what is selected, the
 target is named ("Ship main to this PC"). When a list has checkboxes, read
 the action's label with only one of its rows ticked: "them" then seems to
 mean the whole list, and "selected files" says what the action takes. Two
-things that share a name are told apart wherever they appear.
+things that share a name are told apart wherever they appear. No label,
+hint or tooltip is built as "X's own": the owner knows no desktop app that
+uses the phrase, and it leaves the reader asking whose and what. The thing
+is named instead, as a default, a protocol or plain text: "The program's
+own" became "GitHub Copilot's default", and "Copilot's own" became "Copilot
+SDK protocol". An app's `uitest.CheckRules` test reports the phrase where the
+source gives it to a kvit-ui component's words, explanation or hint, and
+`uitest.Labels` reports it on each screen a test opens, however the words
+reached the component.
 
 **6. Leave it out.** The first edit to consider is removing the words. An
 empty section, a notice the user can neither act on nor needs, a second line
@@ -134,6 +142,9 @@ screen reader hears.
 | "Open urgent item in {project}", "1 need attention" (reader) | "Open what waits in {project}", "1 needs you" | "urgent item" and "attention" are invented words |
 | "Working" in one place and "Running" in another, for one state (reader) | "Running" | one word for one state |
 | "Conversation transcript" as the name of each message (reader) | "Message" | one name used for many things |
+| "The program's own" (grey hint of an empty Model box) | "GitHub Copilot's default", naming the program that chooses the model | "own" without its noun leaves the reader asking whose and what |
+| "Copilot's own" (a choice of the Interface drop-down) | "Copilot SDK protocol", beside the other choice, "Agent Client Protocol (ACP)" | "own" without its noun leaves the reader asking whose and what |
+| "The file's own text." (hover of a file view's Source tab) | "The file as plain text." | "own" without its noun leaves the reader asking whose and what |
 
 ### Buttons and menu lines
 

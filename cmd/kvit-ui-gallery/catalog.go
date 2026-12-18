@@ -140,7 +140,7 @@ var catalog = []entry{
 	{
 		name:    "KvitSidebarItem",
 		group:   "Structure",
-		summary: "One place in the sidebar. The selected item takes a bar down its leading edge as well as a tint, so the selection is not resting on colour. A count is hidden once the sidebar collapses to the rail unless `CountInRail` asks for it, and `CountMax` raises the badge's cap where the place the item points at states the true number. `Add` puts places inside an item, a folder's folders: the item then has a mark before its symbol that opens and closes it, Right and Left open and close it and step in and out, each level stands a loose space further in, and a closed item takes the selected place's bar while that place is inside it. `SetLead` draws a picture of the place's own in place of the symbol: a press on it presses the item, a screen reader hears the label alone, and the label stays where it is, so names with a picture and names with a symbol line up.",
+		summary: "One place in the sidebar. The selected item takes a bar down its leading edge as well as a tint, so the selection is not resting on colour. A count is hidden once the sidebar collapses to the rail unless `CountInRail` asks for it, and `CountMax` raises the badge's cap where the place the item points at states the true number. `Add` puts places inside an item, a folder's folders: the item then has a mark before its symbol that opens and closes it, Right and Left open and close it and step in and out, each level stands a loose space further in, and a closed item takes the selected place's bar while that place is inside it. `SetLead` draws a picture of the place instead of the symbol: a press on it presses the item, a screen reader hears the label alone, and the label stays where it is, so names with a picture and names with a symbol line up.",
 		specimens: []specimen{
 			{caption: "Selected, hovered and counted", build: sidebarItemStates},
 			{caption: "The rail, with and without its counts", build: sidebarItemRail},
@@ -174,13 +174,13 @@ var catalog = []entry{
 	{
 		name:    "KvitStatusBar",
 		group:   "Structure",
-		summary: "The strip along the bottom: what is happening on the left, standing facts on the right. Facts come in three shapes — plain strings, named groups whose facts open what they name, and whole controls at the end. What the bar has no room for goes into a menu behind a control saying how many there are, rather than being cut off the end of the list. `GroupsFirst` puts the groups before the activity, for a bar whose left end is the list of what is waiting. A fact may carry the application's own mark in place of its symbol (`StatusFact.Mark`).",
+		summary: "The strip along the bottom: what is happening on the left, standing facts on the right. Facts come in three shapes — plain strings, named groups whose facts open what they name, and whole controls at the end. What the bar has no room for goes into a menu behind a control saying how many there are, rather than being cut off the end of the list. `GroupsFirst` puts the groups before the activity, for a bar whose left end is the list of what is waiting. A fact may have a mark the application draws in place of its symbol (`StatusFact.Mark`).",
 		specimens: []specimen{
 			{caption: "Working, with two facts", build: statusBarWorking},
 			{caption: "Grouped facts that open what they name", build: statusBarGroups},
 			{caption: "Narrow: what does not fit is in the menu, not gone", build: statusBarNarrow},
 			{caption: "Groups first, for a bar whose left end is the work", build: statusBarGroupsFirst},
-			{caption: "Facts with the application's own marks", build: statusBarMarks},
+			{caption: "Facts with marks the application draws", build: statusBarMarks},
 		},
 	},
 	{
@@ -196,7 +196,7 @@ var catalog = []entry{
 	{
 		name:    "KvitHistory",
 		group:   "Structure",
-		summary: "The reader's own way back through the places they went in a window. The app says which moves are steps; Back, at the top leading corner, is disabled with nowhere to go, and answers Alt+Left on Windows and Linux and Cmd-[ on a Mac.",
+		summary: "The reader's way back through the places they went in a window. The app says which moves are steps; Back, at the top leading corner, is disabled with nowhere to go, and answers Alt+Left on Windows and Linux and Cmd-[ on a Mac.",
 		specimens: []specimen{
 			{caption: "Back beside three places", build: historyBack},
 		},
@@ -204,7 +204,7 @@ var catalog = []entry{
 	{
 		name:    "KvitSectionHeading",
 		group:   "Content",
-		summary: "A group heading: a filled bar with a disclosure chevron, the name, what the group holds, the count with the word for what was counted, and the one action that applies to every row under it. A count that is not a number goes in `CountText` and is drawn beside the name as written, or in `CountParts` where its parts have inks of their own, such as `AddedText` and `RemovedText` for the lines of a diff; `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip, with `ActionExplanation` saying in a sentence what running it does. An action that cannot be taken now stays in place, drawn disabled, with `ActionUnavailableReason` saying why on its tooltip and to a screen reader; a press on it does nothing, and the heading still opens and closes. A collapsible heading joins the tab order and opens on Return, Enter or Space; the hoisted action is a control of its own, so running it never also collapses the group. `SetLead` draws a picture of the group's own after the chevron and before the name: a press on it presses the heading, and a screen reader hears the name alone.",
+		summary: "A group heading: a filled bar with a disclosure chevron, the name, what the group holds, the count with the word for what was counted, and the one action that applies to every row under it. A count that is not a number goes in `CountText` and is drawn beside the name as written, or in `CountParts` where its parts have inks of their own, such as `AddedText` and `RemovedText` for the lines of a diff; `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip, with `ActionExplanation` saying in a sentence what running it does. An action that cannot be taken now stays in place, drawn disabled, with `ActionUnavailableReason` saying why on its tooltip and to a screen reader; a press on it does nothing, and the heading still opens and closes. A collapsible heading joins the tab order and opens on Return, Enter or Space; the hoisted action is a control of its own, so running it never also collapses the group. `SetLead` draws a picture of the group after the chevron and before the name: a press on it presses the heading, and a screen reader hears the name alone.",
 		specimens: []specimen{
 			{caption: "Collapsible, counted, with an action", build: sectionHeadingForms},
 			{caption: "A picture before the name: an SVG and a PNG", build: sectionHeadingPictures},
@@ -218,7 +218,7 @@ var catalog = []entry{
 	{
 		name:    "KvitRow",
 		group:   "Content",
-		summary: "A list row at one of four heights, chosen by what the row carries rather than by how many rows a view wants to fit. Hover and keyboard focus are separate marks, because they are different rows. A row that does something when it is pressed says so first: the hover tint, the press and the chevron at its trailing edge all follow `Interactive`. A row that needs another size says so with `Height`, `FitContent`, `FitRoom`, `FitAtLeastForm` and `Margins`, and places its parts through the `Leading`, `Title`, `Subtitle` and `Trailing` slots, a layout of its own in `Arrange`, or a `Place` function. `Bar`, `Radius`, `RingAtEdge`, `RingHalfIn`, `RingOnAnyFocus`, `RingKeptOnPress`, `FocusRequestEndsOnBlur`, `NoHoverTint` and `NoHoverTintDisabled` change its marks. `HoverWhole` keeps it hovered over its own words, `HoverYields` gives up the hover over a part with a hover of its own, and `OnHover` reports the change; `PressOn`, `AnyButton` and `NoFocusOnPress` say what a press does, `NoShiftActivate` leaves Return, Enter and Space pressed with Shift to what the row sits in, and `OnDoubleClick`, `OnPress`, `OnDrag`, `OnRelease`, `OnKeyDown`, `OnKey`, `OnFocus` and `OnBlur` are hooks for a list's own behaviour. `Description`, `Level`, `Expandable` and `Expanded` go to screen readers, for a tree's rows.",
+		summary: "A list row at one of four heights, chosen by what the row carries rather than by how many rows a view wants to fit. Hover and keyboard focus are separate marks, because they are different rows. A row that does something when it is pressed says so first: the hover tint, the press and the chevron at its trailing edge all follow `Interactive`. A row that needs another size says so with `Height`, `FitContent`, `FitRoom`, `FitAtLeastForm` and `Margins`, and places its parts through the `Leading`, `Title`, `Subtitle` and `Trailing` slots, a layout of its own in `Arrange`, or a `Place` function. `Bar`, `Radius`, `RingAtEdge`, `RingHalfIn`, `RingOnAnyFocus`, `RingKeptOnPress`, `FocusRequestEndsOnBlur`, `NoHoverTint` and `NoHoverTintDisabled` change its marks. `HoverWhole` keeps it hovered over its own words, `HoverYields` gives up the hover over a part with a hover of its own, and `OnHover` reports the change; `PressOn`, `AnyButton` and `NoFocusOnPress` say what a press does, `NoShiftActivate` leaves Return, Enter and Space pressed with Shift to what the row sits in, and `OnDoubleClick`, `OnPress`, `OnDrag`, `OnRelease`, `OnKeyDown`, `OnKey`, `OnFocus` and `OnBlur` are hooks for what a list does beyond this. `Description`, `Level`, `Expandable` and `Expanded` go to screen readers, for a tree's rows.",
 		specimens: []specimen{
 			{caption: "Pressable and static", build: rowPressableAndStatic},
 			{caption: "Opened from the keyboard, without opening it twice", build: rowFromTheKeyboard},
@@ -306,7 +306,7 @@ var catalog = []entry{
 	{
 		name:    "KvitBadge",
 		group:   "Marks",
-		summary: "A count attached to something else. Caps rather than growing wide, and hides at zero — a badge showing nought says look here about nothing. The number is drawn and announced with the reader's own digit grouping, and the noun beside it comes from the caller in two slots, a singular and a plural.",
+		summary: "A count attached to something else. Caps rather than growing wide, and hides at zero — a badge showing nought says look here about nothing. The number is drawn and announced with the reader's digit grouping, and the noun beside it comes from the caller in two slots, a singular and a plural.",
 		specimens: []specimen{
 			{caption: "Counts, capped, and hidden at zero", build: badgeCounts},
 			{caption: "What the count counts", build: badgeNouns},
@@ -331,7 +331,7 @@ var catalog = []entry{
 	{
 		name:    "KvitSignal",
 		group:   "Marks",
-		summary: "A mark saying what state something is in and how many things are in it, for a list where one row may have several of each. The number is drawn only past one, because a column of marks all reading `1` says nothing the mark did not already say. The colour is the caller’s, since which states exist is an application’s own question; the shape and the hollow form are the second channel, so states told apart by hue alone are not.",
+		summary: "A mark saying what state something is in and how many things are in it, for a list where one row may have several of each. The number is drawn only past one, because a column of marks all reading `1` says nothing the mark did not already say. The colour is the caller’s, since which states exist is for each application to decide; the shape and the hollow form are the second channel, so states told apart by hue alone are not.",
 		specimens: []specimen{
 			{caption: "One of each, and several of one", build: signalCounts},
 			{caption: "Beside the words it marks", build: signalBesideWords},
@@ -408,7 +408,7 @@ var catalog = []entry{
 		name:    "KvitTextArea",
 		looks:   true,
 		group:   "Controls",
-		summary: "Several lines of text, typed or read. KvitField's outline and error rule in the field form, no ground at all in the plain one, which is for a document filling a pane. `Underlay` draws behind the words in the text's own coordinates, so a wash over a marked passage does not mean replacing the background. `Fit` makes the area ask for exactly the size of its text (`FitText`, or `FitTextAtLeastOffered` for unwrapped text that should fill the width offered), where it otherwise asks for three rows.",
+		summary: "Several lines of text, typed or read. KvitField's outline and error rule in the field form, no ground at all in the plain one, which is for a document filling a pane. `Underlay` draws behind the words in the text's coordinates, so a wash over a marked passage does not mean replacing the background. `Fit` makes the area ask for exactly the size of its text (`FitText`, or `FitTextAtLeastOffered` for unwrapped text that should fill the width offered), where it otherwise asks for three rows.",
 		specimens: []specimen{
 			{caption: "Resting, filled, monospace and in error", build: textAreaStates},
 			{caption: "Plain: a document filling a pane, with no ground of its own", build: textAreaPlain},
@@ -471,7 +471,7 @@ var catalog = []entry{
 		summary: "A main window's menus, built from its commands, with each platform's standard menus in its standard order: File, Edit, View, the app's menus, Tools and Help drawn in the window on Windows and Linux, with access keys, Alt and F10; the app menu, File, Edit, View, the app's menus, Window and Help in the system's bar on a Mac. Standard commands go to their places by themselves.",
 		specimens: []specimen{
 			{caption: "A window's command surfaces: the menu bar and a toolbar", build: menuBarWindow},
-			{caption: "The View menu: the window's own parts first, then the standard lines", build: menuBarOpened},
+			{caption: "The View menu: the parts of the window first, then the standard lines", build: menuBarOpened},
 		},
 	},
 	{
@@ -569,7 +569,7 @@ var catalog = []entry{
 	{
 		name:    "KvitPopover",
 		group:   "Feedback",
-		summary: "A small surface anchored to a control holding something to act on. Takes focus, closes on Escape and on a click outside — which is what separates it from a hover card. `OpenModal` shows it over a scrim, so nothing behind can be used until it closes; `ModalPress` says whether the press outside that closes it stops there or goes on to what is behind. `OnEscape` and `OnPressOutside` run in place of closing, `PressOutsideIgnored` makes a press outside do nothing, `MayClose` holds it open while work cannot be stopped, `FirstFocus` says what takes the keyboard, and `NoFocusBack` leaves the focus alone when it closes. A `Mover` lets the reader drag any popup's panel by a band along its top, ending the drag at a second press with `AnyPressEnds`, and `DialogButtonOrder` puts a surface's own buttons in the order the platform reads them.",
+		summary: "A small surface anchored to a control holding something to act on. Takes focus, closes on Escape and on a click outside — which is what separates it from a hover card. `OpenModal` shows it over a scrim, so nothing behind can be used until it closes; `ModalPress` says whether the press outside that closes it stops there or goes on to what is behind. `OnEscape` and `OnPressOutside` run in place of closing, `PressOutsideIgnored` makes a press outside do nothing, `MayClose` holds it open while work cannot be stopped, `FirstFocus` says what takes the keyboard, and `NoFocusBack` leaves the focus alone when it closes. A `Mover` lets the reader drag any popup's panel by a band along its top, ending the drag at a second press with `AnyPressEnds`, and `DialogButtonOrder` puts a surface's buttons in the order the platform reads them.",
 		specimens: []specimen{
 			{caption: "Open, holding a form", build: popoverWithForm},
 			{caption: "Opened modal from a button, moved by its title, with its buttons in the form's order", build: popoverModalMoved},
@@ -767,7 +767,7 @@ var catalog = []entry{
 	{
 		name:    "KvitMenuItem",
 		group:   "Flow",
-		summary: "One line of a menu, carrying its shortcut on the right — which is how a menu teaches a faster route to a reader who keeps using it. A line made from a `Command` takes its words, key and state from it. A switch keeps its name and a tick on Windows and Linux and swaps its words on a Mac; one of a set of options has a bullet on Windows and Linux and a tick on a Mac. `Picture` draws a picture of the line's own in the symbol's column, fitted inside it with its shape kept, in place of `Symbol`, and one of a set of options draws its picture or symbol until it is chosen, when its bullet or tick takes the column; the system's own menu on a Mac draws no symbols and no pictures.",
+		summary: "One line of a menu, carrying its shortcut on the right — which is how a menu teaches a faster route to a reader who keeps using it. A line made from a `Command` takes its words, key and state from it. A switch keeps its name and a tick on Windows and Linux and swaps its words on a Mac; one of a set of options has a bullet on Windows and Linux and a tick on a Mac. `Picture` draws a picture for the line in the symbol's column, fitted inside it with its shape kept, in place of `Symbol`, and one of a set of options draws its picture or symbol until it is chosen, when its bullet or tick takes the column; the system's menu on a Mac draws no symbols and no pictures.",
 		specimens: []specimen{
 			{caption: "Ordinary, disabled and destructive", build: menuItemForms},
 			{caption: "A picture in the symbol's column: an SVG, a PNG and a wide PNG, beside a symbol, and on a set of options", build: menuItemPictures},

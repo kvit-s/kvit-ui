@@ -347,3 +347,47 @@ func f(ui *kvitui.UI) {
 		}
 	}
 }
+
+// The wording check finds "X's own" in each kind of words a person reads: a
+// field's hint, a choice, a tab's explanation, a button's words and a menu
+// line's explanation, with either apostrophe. It passes the phrase in a log
+// line and in an error, which the programmer reads, "of its own", which
+// names its noun, and a possessive followed by another word that starts
+// with "own".
+func TestTheWordingCheckFindsPossessiveOwn(t *testing.T) {
+	src := `package x
+func f(ui *kvitui.UI) {
+	model := kvitui.NewField(ui)
+	model.Placeholder = "The program's own"
+	_ = kvitui.NewSelect(ui, "Interface", kvitui.Option{Label: "Copilot's own"})
+	source := kvitui.NewTab(ui, "Source")
+	source.Explanation = "The file’s own text."
+	_ = kvitui.NewButton(ui, "Use the app's own key")
+	_ = kvitui.MenuItem{Text: "Reset colours", Explanation: "Back to the theme's own colours."}
+	log.Printf("the app's own settings at %s", path)
+	_ = fmt.Errorf("read the file's own header: %w", err)
+	_ = kvitui.NewLabel(ui, "Corners of its own")
+	_ = kvitui.NewLabel(ui, "Each project's owner")
+}`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := uitest.WordingViolations(fset, f)
+	want := []string{
+		`x.go:4:22: "X's own" in words a person reads`,
+		`x.go:5:61: "X's own" in words a person reads`,
+		`x.go:7:23: "X's own" in words a person reads`,
+		`x.go:8:27: "X's own" in words a person reads`,
+		`x.go:9:58: "X's own" in words a person reads`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("found %d of the %d planted wordings:\n%s", len(got), len(want), strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(got[i], w) {
+			t.Errorf("finding %d is %q, want it to start %q", i, got[i], w)
+		}
+	}
+}

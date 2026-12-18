@@ -77,7 +77,7 @@ func wordSet(words string) map[string]bool {
 func Labels(w *kvitui.Window) []Problem {
 	c := &labelCheck{ui: w.UI(), form: w.UI().Form(), window: w, primaries: map[*unison.Panel]int{},
 		tabRows: map[*unison.Panel]int{}, helpButtons: map[*unison.Panel]int{}, settingRegions: map[*unison.Panel]bool{},
-		commitButtons: map[*unison.Panel][]string{}}
+		commitButtons: map[*unison.Panel][]string{}, possessive: map[string]bool{}}
 	c.walk(w.Content(), w.Content(), false)
 	for region, words := range c.commitButtons {
 		if c.settingRegions[region] {
@@ -117,11 +117,13 @@ func Labels(w *kvitui.Window) []Problem {
 				c.caseOf("menu title", c.ui.CommandCase(title), true)
 			}
 			c.menu("menu "+quote(title), c.ui.MenuLines(m.Items, false), false, 0)
+			c.forget(c.possessives(m))
 		}
 		c.hasEdit = hasEdit
 	}
 	for _, m := range w.ShownMenus() {
 		c.menu("menu "+quote(m.Title), m.Items, m.Context, 0)
+		c.forget(c.possessives(m))
 	}
 	// KEY-15: on the Windows form every control with words has an access
 	// key, and no two enabled controls share one the app chose; kvit-ui
@@ -163,6 +165,9 @@ type labelCheck struct {
 	clipboardButtons []string
 	hasEdit          bool
 	menuVerbed       bool // reading a submenu whose title starts with a verb
+	// possessive are the words of the components around the one being read
+	// that are reported already for saying "X's own".
+	possessive map[string]bool
 }
 
 func (c *labelCheck) add(rule, where, what string) {
@@ -278,8 +283,18 @@ func (c *labelCheck) walk(p *unison.Panel, region *unison.Panel, inDialog bool) 
 			c.add("CMD-18", "status bar", "a status bar inside a dialog")
 		}
 	}
+	reported := c.possessives(p.Self)
 	for _, child := range p.Children() {
 		c.walk(child, region, inDialog)
+	}
+	c.forget(reported)
+}
+
+// forget lets words reported for saying "X's own" be reported again, where
+// another part of the screen says them.
+func (c *labelCheck) forget(words []string) {
+	for _, w := range words {
+		delete(c.possessive, w)
 	}
 }
 

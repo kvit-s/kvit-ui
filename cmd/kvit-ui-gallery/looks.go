@@ -30,7 +30,7 @@ type lookColumn struct {
 }
 
 var lookColumns = []lookColumn{
-	{kvitui.LookKvit, kvitui.FormWindows, "Kvit's own look"},
+	{kvitui.LookKvit, kvitui.FormWindows, "Kvit look"},
 	{kvitui.LookWindows, kvitui.FormWindows, "Windows look"},
 	{kvitui.LookMac, kvitui.FormMac, "macOS look"},
 }

@@ -215,16 +215,19 @@ Speak to the reader as you; never call them the user; say you can, not the app l
 
 ### WRD-15
 
-Use plain words in the reader's terms: what they want to do, not the technology behind it. One clear word where one will do (lock, not lock down; because, not since), short product names without trademarks or versions, accurate statements; no jargon or abbreviation without a definition where the reader first meets it, no abbreviations that look alike or in text that will be translated, no idioms, slang, jokes or exclamations such as Oops. Short fragments are fine where they read naturally.
+Use plain words in the reader's terms: what they want to do, not the technology behind it. One clear word where one will do (lock, not lock down; because, not since), short product names without trademarks or versions, accurate statements; no jargon or abbreviation without a definition where the reader first meets it, no abbreviations that look alike or in text that will be translated, no idioms, slang, jokes or exclamations such as Oops. No label, hint or tooltip is built as "X's own" (The program's own), which leaves the reader asking whose and what: name the thing (GitHub Copilot's default). Short fragments are fine where they read naturally.
 
 - **Sources** (49 records, 8 on Microsoft's checklist):
   - Apple: [inclusion](https://developer.apple.com/design/human-interface-guidelines/inclusion) 2, 5, 6, 7; [writing](https://developer.apple.com/design/human-interface-guidelines/writing) 19, 5, 3, 1
   - Windows 7: [text-style-tone](https://learn.microsoft.com/en-us/windows/win32/uxguide/text-style-tone) 20, 1, 4, 5, 12, 13, 14, 15, 16, 32, 34, 35, 8\*, 9, 10; [text-ui](https://learn.microsoft.com/en-us/windows/win32/uxguide/text-ui) 23; [how-to-design-desktop-ux](https://learn.microsoft.com/en-us/windows/win32/uxguide/how-to-design-desktop-ux) 15\*, 17\*; [mess-error](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-error) 62, 64, 55\*, 65; [exper-first-exper](https://learn.microsoft.com/en-us/windows/win32/uxguide/exper-first-exper) 17\*; [win-property-win](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-property-win) 60\*; [top-violations](https://learn.microsoft.com/en-us/windows/win32/uxguide/top-violations) 85\*, 13\*; [mess-notif](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-notif) 52, 51; [exper-printing](https://learn.microsoft.com/en-us/windows/win32/uxguide/exper-printing) 44; [win-dialog-box](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-dialog-box) 195; [ctrl-tooltips-and-infotips](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-tooltips-and-infotips) 37
   - Fluent: [ui-controls-dialogs-and-flyouts-dialogs](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/dialogs) 8; [style-writing-style](https://learn.microsoft.com/en-us/windows/apps/design/style/writing-style) 1, 4, 8, 12, 13, 14, 21, 28, 30
+- **Other sources** (for "X's own"; not records in extracted.jsonl):
+  - The owner's critique of Kvit Works' settings, 2026-12-17: the phrase leaves the reader asking who owns what, and the owner knows no desktop app that uses it.
 - **Enforce:**
-  - Test, Go source: Flag "Oops", "Whoops", "!" at the end of a label or title.
+  - Test, Go source: Flag "Oops", "Whoops", "!" at the end of a label or title; "X's own" in the words of a kvit-ui component.
+  - Test, one screen: Fail "X's own" in a component's words, when the app's source writes it.
   - Review: Jargon, technology words and tone.
-- **kvit-ui now:** partly. `uitest.CheckRules` flags "Oops" in a string (`uitest/wording.go`); "Whoops" and a label ending in "!" are not flagged.
+- **kvit-ui now:** partly. `uitest.CheckRules` flags "Oops" in a string and "X's own" in a component's words (`uitest/wording.go`), and `uitest.Labels` fails "X's own" on a screen, however the words reached the component, and passes the reader's data (`uitest/ownwords.go`); "Whoops" and a label ending in "!" are not flagged.
 
 ### WRD-16
 

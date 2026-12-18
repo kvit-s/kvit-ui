@@ -294,7 +294,7 @@ func (g *gallery) menuBar() *kvitui.MenuBar {
 // lookLabel is a look's name in the Look menu.
 func lookLabel(l kvitui.Look) string {
 	if l == kvitui.LookKvit {
-		return "Kvit's own look"
+		return "Kvit look"
 	}
 	return l.String() + " look"
 }

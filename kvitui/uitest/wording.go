@@ -13,6 +13,9 @@ var (
 	oops      = regexp.MustCompile(`(?i)\boops\b`)
 	tap       = regexp.MustCompile(`(?i)\btap(ped|ping|s)?\b`)
 	clickHere = regexp.MustCompile(`(?i)\bclick here\b`)
+	// possessiveOwn is "X's own", as in "The program's own" or "The file's
+	// own text.", which leaves the reader asking whose and what.
+	possessiveOwn = regexp.MustCompile(`(?i)\w['’]s\s+own\b`)
 	// typedShortcut is a key written into words: "Ctrl+Alt+N", "Cmd+S", a
 	// modifier ending a string another is joined to, as in "Alt+" +
 	// letter, a Mac key symbol, or a function key or one of the keys named
@@ -153,7 +156,10 @@ var (
 // UI.ShortcutText, is written in the form's way (WRD-24); a key binding
 // written with mod.Control or mod.Command, which is right on one system
 // only, where kvitui.Keys with ModPrimary is right on both (KEY-3); and a
-// button's words starting with a sign typed for a symbol (CMD-22).
+// button's words starting with a sign typed for a symbol (CMD-22); and "X's
+// own" in a command's words, an explanation or other words a person reads,
+// as in "The program's own", which the kvit-ui skill's wording.md forbids
+// because it leaves the reader asking whose and what.
 //
 // A command's words are the words of a menu line, a command, a button, a
 // menu button, a choice button and an icon button: given to its
@@ -197,6 +203,13 @@ func wordingViolations(fset *token.FileSet, f *ast.File, h *holders) []string {
 		s, err := strconv.Unquote(lit.Value)
 		return s, err == nil
 	}
+	// own is read only in the words a person reads, since a log line or an
+	// error wrapped for a log may say "the app's own" to the programmer.
+	own := func(part *ast.BasicLit, s string) {
+		if possessiveOwn.MatchString(s) {
+			flag(part, ownWhat+" (WRD-15)")
+		}
+	}
 	label := func(e ast.Expr) {
 		if s, ok := words(e); ok && (strings.HasPrefix(s, "+ ") || strings.HasPrefix(s, "- ")) {
 			flag(e, "a sign typed before a command's words; give the button its symbol instead")
@@ -212,20 +225,31 @@ func wordingViolations(fset *token.FileSet, f *ast.File, h *holders) []string {
 			if typedShortcut.MatchString(s) {
 				flag(part, "a shortcut typed into a command's words; give it as a menu line's or command's shortcut, which kvit-ui writes in the form's way (WRD-24)")
 			}
+			own(part, s)
 		}
 	}
 	explanation := func(e ast.Expr) {
 		for _, part := range wordParts(e) {
-			if s, ok := words(part); ok && typedShortcut.MatchString(s) {
+			s, ok := words(part)
+			if !ok {
+				continue
+			}
+			if typedShortcut.MatchString(s) {
 				flag(part, "a shortcut typed into an explanation; write another command's key with UI.ShortcutText, and leave an access key out, since the Windows form underlines its letter (WRD-24)")
 			}
+			own(part, s)
 		}
 	}
 	shown := func(e ast.Expr) {
 		for _, part := range wordParts(e) {
-			if s, ok := words(part); ok && typedShortcut.MatchString(s) {
+			s, ok := words(part)
+			if !ok {
+				continue
+			}
+			if typedShortcut.MatchString(s) {
 				flag(part, "a shortcut typed into words a person reads; write it with UI.ShortcutText, which writes it in the form's way, or give it to the command it runs (WRD-24)")
 			}
+			own(part, s)
 		}
 	}
 	// field reads what is written into a field of a value holding the
