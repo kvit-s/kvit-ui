@@ -103,7 +103,7 @@ Capitalise each kind of text in the platform's style, and give every label of on
   - Test, one screen: On a headless run with each platform form, compare every name with the converted form.
   - Test, all screens of an app: Every label of one kind (menu item, button, tab, column heading, tooltip) across all screens of an app follows the form's style.
   - Test, Go source: Fail a label built from user data (a label string assembled with a variable) passed to a component that converts case.
-- **kvit-ui now:** partly. `TitleCase` converts a sentence-case label on the macOS form, with `TitleCaseKept` for exceptions (`wording.go`); Button, MenuItem, menu titles, Tab, Segmented, table column headings, Dialog's buttons and the settings window's title go through `UI.CommandCase`, and `uitest.Labels` compares buttons, menu titles and lines, tabs and segments with their converted form in each form (`uitest/labels.go`). The check does not read table column headings, other window titles are not converted (`window.go`), and nothing flags a label built from the reader's data.
+- **kvit-ui now:** partly. `TitleCase` converts a sentence-case label on the macOS form, with `TitleCaseKept` for exceptions (`wording.go`), and `Verbatim` on a Button or MenuItem leaves a name the reader gave as written; Button, MenuItem, menu titles, Tab, Segmented, table column headings, Dialog's buttons and the settings window's title go through `UI.CommandCase`, and `uitest.Labels` compares buttons, menu titles and lines, tabs and segments with their converted form in each form (`uitest/labels.go`). The check does not read table column headings, other window titles are not converted (`window.go`), and nothing flags a label built from the reader's data.
 
 ### WRD-7
 
@@ -725,7 +725,7 @@ Show text on a button when a word or two says more than a symbol; use a symbol f
 - **Enforce:**
   - Test, one screen: Fail a Button whose words are one or two characters, or only punctuation (B, I, <>, +); those are IconButtons with a Label.
   - Test, Go source: Flag a Button text starting with "+ " or "- ".
-- **kvit-ui now:** enforces it. The catalogue has bold, italic, underline, strikethrough, code and heading (`icons/catalog_gen.go`); `uitest.Labels` fails a button of one or two characters or punctuation, and `uitest.CheckRules` a button's words starting "+ " or "- " (`uitest/labels.go`, `uitest/wording.go`).
+- **kvit-ui now:** enforces it. The catalogue has bold, italic, underline, strikethrough, code and heading (`icons/catalog_gen.go`); `uitest.Labels` fails a button of one or two characters or punctuation, unless it is `Verbatim` and its words are a name the reader gave, and `uitest.CheckRules` a button's words starting "+ " or "- " (`uitest/labels.go`, `uitest/wording.go`).
 
 ### CMD-23
 
@@ -979,7 +979,7 @@ On Windows and Linux every interactive control has an access key: Alt and a lett
 - **Enforce:**
   - Component: The `&` marker of MenuItem (`AccessText`, `menu.go:57-74`) is shared by Button, Check, Switch, RadioGroup options, Disclosure, ChipButton and a visible field or list label; the window routes Alt+letter to the control (controls already ignore keys with Alt, `control.go:153-156`); Dialog's Cancel and close button take none; platform reads the always-underline setting on Windows.
   - Test, one screen: On Windows and Linux, in each window: every eligible control has an access key, access keys are unique among enabled controls, and Link, Tab, IconButton, Cancel and Close have none.
-- **kvit-ui now:** partly. Every Button, Check, Switch, radio option, Disclosure and FormRow label has an access key on the Windows form, chosen with "&" or given the first free letter, unique in the window, underlined while Alt is held, and Alt with it operates the control; menu lines get one each; OK, Cancel, Close, links, tabs and symbol buttons take none (`accesskey.go`, `menu.go`); `uitest.Labels` fails a control left without a letter and two controls sharing a chosen key (`uitest/labels.go`). Where Windows' "Underline access keys" setting is on, `UI.UnderlineAccessKeys` underlines them at all times, on controls and the menu bar's titles (`platform/keyboard_windows.go`, `accesskey.go`, `menubar.go`). A ChipButton has no access key.
+- **kvit-ui now:** partly. Every Button, Check, Switch, radio option, Disclosure and FormRow label has an access key on the Windows form, chosen with "&" or given the first free letter, unique in the window, underlined while Alt is held, and Alt with it operates the control; menu lines get one each; OK, Cancel, Close, links, tabs and symbol buttons take none, and a `Verbatim` button or menu line, which says a name the reader gave, only a letter the app chose (`accesskey.go`, `menu.go`); `uitest.Labels` fails a control left without a letter and two controls sharing a chosen key (`uitest/labels.go`). Where Windows' "Underline access keys" setting is on, `UI.UnderlineAccessKeys` underlines them at all times, on controls and the menu bar's titles (`platform/keyboard_windows.go`, `accesskey.go`, `menubar.go`). A ChipButton has no access key.
 
 ## Pointer
 

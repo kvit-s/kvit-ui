@@ -185,10 +185,11 @@ func (u *UI) ShowMenu(anchor unison.Paneler, title string, items []MenuItem) (cl
 // returns the function that closes it. A menu with no room below opens
 // above, and one with no room to the right is pulled back inside the window.
 func (u *UI) ShowMenuAt(owner unison.Paneler, part geom.Rect, title string, items []MenuItem) (closeMenu func()) {
-	return u.showMenuAt(owner, part, title, items, false)
+	return u.showMenuAt(owner, part, u.CommandCase(title), items, false)
 }
 
-// showMenuAt opens a menu, a context menu when context is set.
+// showMenuAt opens a menu, a context menu when context is set. title is
+// what a screen reader calls it, in the form's case already.
 func (u *UI) showMenuAt(owner unison.Paneler, part geom.Rect, title string, items []MenuItem, context bool) func() {
 	var focus *unison.Panel
 	if w := owner.AsPanel().Window(); w != nil {
@@ -196,9 +197,9 @@ func (u *UI) showMenuAt(owner unison.Paneler, part geom.Rect, title string, item
 	}
 	items = u.menuLines(items, context, focus)
 	if runtime.GOOS == "darwin" || u.windowOf(owner) == nil {
-		return u.nativeMenuAt(owner, part, u.CommandCase(title), items)
+		return u.nativeMenuAt(owner, part, title, items)
 	}
-	m := newMenu(u, u.CommandCase(title), items)
+	m := newMenu(u, title, items)
 	m.context = context
 	m.open(owner, part)
 	return m.close
@@ -1375,7 +1376,7 @@ func (u *UI) SetContextMenu(p unison.Paneler, menu func(where geom.Point) (title
 		if len(items) == 0 {
 			return false
 		}
-		u.showMenuAt(panel, geom.NewRect(where.X, where.Y, 0, 0), title, items, true)
+		u.showMenuAt(panel, geom.NewRect(where.X, where.Y, 0, 0), u.CommandCase(title), items, true)
 		return true
 	})
 }

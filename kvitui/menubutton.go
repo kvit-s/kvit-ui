@@ -33,7 +33,10 @@ func NewMenuButton(ui *UI, label string, items ...MenuItem) *MenuButton {
 	return b
 }
 
-func (b *MenuButton) openMenu() { b.ui.ShowMenu(b, b.label(), b.Items) }
+// openMenu opens the menu, which a screen reader calls by the button's words.
+func (b *MenuButton) openMenu() {
+	b.ui.showMenuAt(b, b.ContentRect(true), plainWords(b.label()), b.Items, false)
+}
 
 // ProvideAccessibility describes the button as one that opens a menu.
 func (b *MenuButton) ProvideAccessibility(bl *unison.AccessibilityBuilder) {

@@ -110,9 +110,9 @@ func aroundOwn(words string) string {
 // componentWords calls do with each text of a component that the wording
 // check's tables name, and with those of the choices, menu lines, commands
 // and columns it holds. A panel it holds is left out, since the walk over
-// the screen comes to it, and so are the words of a menu line marked
-// Verbatim, which are the reader's. outer are the types v is embedded in,
-// whose tables may name a field of v's.
+// the screen comes to it, and so are the words of a button or a menu line
+// marked Verbatim, which are the reader's. outer are the types v is embedded
+// in, whose tables may name a field of v's.
 func componentWords(v reflect.Value, outer []string, do func(typeName, field, words string)) {
 	for v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface {
 		if v.IsNil() {
@@ -129,7 +129,7 @@ func componentWords(v reflect.Value, outer []string, do func(typeName, field, wo
 		names = append(slices.Clone(outer), t.Name())
 	}
 	verbatim := false
-	if t == reflect.TypeFor[kvitui.MenuItem]() {
+	if t == reflect.TypeFor[kvitui.MenuItem]() || t == reflect.TypeFor[kvitui.Button]() {
 		verbatim = v.FieldByName("Verbatim").Bool()
 	}
 	for i := range t.NumField() {

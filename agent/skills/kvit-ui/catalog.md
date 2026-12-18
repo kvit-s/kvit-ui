@@ -1980,7 +1980,7 @@ func beforeAfterForms(ui *kvitui.UI) unison.Paneler {
 
 ### KvitButton
 
-A button with words on it, in three forms. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can be any of the three. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too.
+A button with words on it, in three forms. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can be any of the three. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too. `Verbatim` is for a button whose words are a name the reader gave: it keeps them as written on a Mac too, and takes no access key of kvit-ui's choosing.
 
 ```go
 func NewButton(ui *UI, label string) *Button
@@ -1991,6 +1991,7 @@ func NewCommandButton(ui *UI, c *Command) *Button
 |---|---|---|
 | `Command` | `*Command` | Command, when set, is what the button runs: its words, symbol, explanation, whether it can act and whether it is on all come from the command, read each time the button is drawn. |
 | `Text` | `string` | Text is what the button says, in sentence case: kvit-ui writes it in title case on the macOS form (WRD-6). |
+| `Verbatim` | `bool` | Verbatim leaves Text as written on both forms, for a button naming the reader's own thing, such as a recent search or a label they made; pass such words through PlainMenuText too. |
 | `Asks` | `bool` | Asks marks a button that asks for more before acting, such as one opening a dialog: "…" is added to its words (WRD-4). |
 | `Form` | `ButtonForm` | Form is ordinary, primary or quiet. |
 | `Danger` | `bool` | Danger draws the button in the danger colour. |
@@ -2069,6 +2070,23 @@ func buttonExplanations(ui *kvitui.UI) unison.Paneler {
     archive.Danger = true
     archive.Explanation = "The branch has work that has not been pushed."
     return kvitui.Row(ui, kvitui.SizeSpace, pull, push, archive)
+}
+```
+
+*Names the reader gave, kept as written*
+
+```go
+func buttonVerbatim(ui *kvitui.UI) unison.Paneler {
+    // The columns a card can move to, named by the reader. Verbatim keeps
+    // each name as they typed it, where the Mac's title case would make the
+    // first two look the same, and PlainMenuText keeps the "&" of the last.
+    var columns []unison.Paneler
+    for _, name := range []string{"in review", "In Review", "R&D"} {
+        b := kvitui.NewButton(ui, kvitui.PlainMenuText(name))
+        b.Verbatim = true
+        columns = append(columns, b)
+    }
+    return kvitui.Row(ui, kvitui.SizeSpace, columns...)
 }
 ```
 

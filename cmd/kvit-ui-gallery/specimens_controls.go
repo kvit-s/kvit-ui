@@ -62,6 +62,19 @@ func buttonChecked(ui *kvitui.UI) unison.Paneler {
 	return kvitui.Row(ui, kvitui.SizeSpace, on, off)
 }
 
+func buttonVerbatim(ui *kvitui.UI) unison.Paneler {
+	// The columns a card can move to, named by the reader. Verbatim keeps
+	// each name as they typed it, where the Mac's title case would make the
+	// first two look the same, and PlainMenuText keeps the "&" of the last.
+	var columns []unison.Paneler
+	for _, name := range []string{"in review", "In Review", "R&D"} {
+		b := kvitui.NewButton(ui, kvitui.PlainMenuText(name))
+		b.Verbatim = true
+		columns = append(columns, b)
+	}
+	return kvitui.Row(ui, kvitui.SizeSpace, columns...)
+}
+
 func buttonExplanations(ui *kvitui.UI) unison.Paneler {
 	// The reason a control is in the state it is in often lives somewhere the
 	// reader cannot see. A disabled button with nothing to say about itself

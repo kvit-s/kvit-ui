@@ -26,9 +26,11 @@ type Screen struct {
 	Form kvitui.Form
 	// Commands are the screen's commands.
 	Commands []CommandFact
-	// Names are the words of its buttons, symbol buttons and menu lines.
+	// Names are the words of its buttons, symbol buttons and menu lines,
+	// without the Verbatim ones, which say a name the reader gave.
 	Names []NameUse
-	// Symbols are the symbols its controls draw and what each is called.
+	// Symbols are the symbols its controls draw and what each is called,
+	// without those of Verbatim buttons and lines.
 	Symbols []NameUse
 	// OffSurface are the names of the commands it runs that are on no menu
 	// bar or toolbar (CMD-1).
@@ -123,7 +125,7 @@ func Collect(name string, w *kvitui.Window) Screen {
 			}
 		case *kvitui.Button:
 			addCmd(v.Command)
-			if !v.Busy {
+			if !v.Busy && !v.Verbatim {
 				s.Names = append(s.Names, NameUse{Name: v.Words(), Where: "button"})
 				if sym := v.Symbol; sym != "" {
 					s.Symbols = append(s.Symbols, NameUse{Key: sym, Name: v.Words(), Where: "button"})

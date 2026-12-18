@@ -49,6 +49,14 @@ type Button struct {
 	// Text is what the button says, in sentence case: kvit-ui writes it in
 	// title case on the macOS form (WRD-6).
 	Text string
+	// Verbatim leaves Text as written on both forms, for a button naming the
+	// reader's own thing, such as a recent search or a label they made; pass
+	// such words through PlainMenuText too. A name's "&" that has not been
+	// through PlainMenuText is read as the marker of an access key. The
+	// Windows form gives such a button an access key only where the app chose
+	// one with "&", so that the names a reader gave take no letters from the
+	// app's own buttons; Tab reaches it.
+	Verbatim bool
 	// Asks marks a button that asks for more before acting, such as one
 	// opening a dialog: "…" is added to its words (WRD-4).
 	Asks bool
@@ -153,22 +161,25 @@ func (b *Button) sync() {
 	}
 }
 
-// label is the button's words at rest, in the form's case, with the
-// ellipsis of a button that asks, and the access-key marker where the app
-// wrote one.
+// label is the button's words at rest, in the form's case or as written for
+// a Verbatim button, with the ellipsis of a button that asks, and the
+// access-key marker where the app wrote one.
 func (b *Button) label() string {
-	if c := b.Command; c != nil {
-		return c.Label(b.ui)
-	}
 	t := b.Text
-	if b.Asks {
+	if b.Command != nil {
+		t = b.Command.name(b.ui)
+	} else if b.Asks {
 		t = asking(t)
+	}
+	if b.Verbatim {
+		return t
 	}
 	return b.ui.CommandCase(t)
 }
 
-// Words are what the button says now: its words in the form's case with the
-// ellipsis of a button that asks, or its busy words.
+// Words are what the button says now: its words in the form's case, or as
+// written for a Verbatim button, with the ellipsis of a button that asks, or
+// its busy words.
 func (b *Button) Words() string {
 	if b.Busy {
 		if b.BusyText != "" {
@@ -183,12 +194,15 @@ func (b *Button) Words() string {
 }
 
 // accessWords are the button's words for its access key: none while busy,
-// or for OK, Cancel and Close, which Enter and Escape press.
+// for OK, Cancel and Close, which Enter and Escape press, or for a Verbatim
+// button whose letter the app did not choose.
 func (b *Button) accessWords() string {
-	if b.Busy || noAccessKey[plainWords(b.label())] {
+	words := b.label()
+	plain, key, _ := AccessText(words)
+	if b.Busy || noAccessKey[plain] || (b.Verbatim && key == 0) {
 		return ""
 	}
-	return b.label()
+	return words
 }
 
 // accessPress presses the button, as its access key does.

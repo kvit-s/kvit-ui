@@ -18,8 +18,9 @@ import (
 // words, "&Import"; a control without one gets the first free letter of its
 // words, the first letters of the words first. OK, Cancel and Close take
 // none (Enter and Escape serve them), nor do links, tabs, symbol buttons,
-// toolbar items and static text. The macOS form has no access keys, and
-// draws the words without the marker.
+// toolbar items and static text, nor a Verbatim button, which names the
+// reader's own thing, unless the app chose its letter. The macOS form has no
+// access keys, and draws the words without the marker.
 
 // accessKeyed is a control with words an access key can operate.
 type accessKeyed interface {

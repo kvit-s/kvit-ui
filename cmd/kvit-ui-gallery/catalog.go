@@ -365,12 +365,13 @@ var catalog = []entry{
 		name:    "KvitButton",
 		looks:   true,
 		group:   "Controls",
-		summary: "A button with words on it, in three forms. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can be any of the three. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too.",
+		summary: "A button with words on it, in three forms. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can be any of the three. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too. `Verbatim` is for a button whose words are a name the reader gave: it keeps them as written on a Mac too, and takes no access key of kvit-ui's choosing.",
 		specimens: []specimen{
 			{caption: "Text, icon plus text, and busy text in every form", build: buttonForms},
 			{caption: "Destructive and disabled", build: buttonDanger},
 			{caption: "A button that stays on, beside the same button off", build: buttonChecked},
 			{caption: "Why a button cannot be pressed", build: buttonExplanations},
+			{caption: "Names the reader gave, kept as written", build: buttonVerbatim},
 		},
 	},
 	{

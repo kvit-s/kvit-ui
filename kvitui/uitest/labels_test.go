@@ -71,6 +71,99 @@ func TestTheLabelChecksFindWhatIsPlanted(t *testing.T) {
 	}
 }
 
+// A Verbatim button's words are a name the reader gave, so they are not
+// checked as a command's, on a page or in a dialog, where two names may
+// differ only in their capitals. What is not about the words still is: a
+// disabled button that does not say why, two primary buttons in one region
+// and an explanation that repeats the words.
+func TestTheLabelChecksLeaveAVerbatimButtonsWordsAlone(t *testing.T) {
+	names := []string{"in review", "In Review", "QA", "#docs", "+ later", "Paste", "Help", "Apply", "Cancel",
+		"a list of things to look at before the summer trip", "waiting:", "Sam's own note"}
+	build := func(ui *kvitui.UI, verbatim bool) *unison.Panel {
+		var buttons []unison.Paneler
+		for _, name := range names {
+			b := kvitui.NewButton(ui, kvitui.PlainMenuText(name))
+			b.Verbatim = verbatim
+			buttons = append(buttons, b)
+		}
+		return kvitui.Column(ui, kvitui.SizeSpace, buttons...)
+	}
+	appSource(t, `package app
+
+var example = "Sam's own note"
+`)
+	for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
+		for _, verbatim := range []bool{true, false} {
+			s := uitest.Open(t, uitest.Options{Form: form}, func(ui *kvitui.UI) unison.Paneler { return build(ui, verbatim) })
+			var problems []uitest.Problem
+			s.Do(func() {
+				// An Edit menu, beside which a Paste button is a second place
+				// for one command.
+				s.Window.SetMenuBar(kvitui.NewMenuBar(s.UI).Add(&kvitui.Command{Std: kvitui.StdUndo, Run: func() {}}))
+				problems = uitest.Labels(s.Window)
+			})
+			screen := s.Collect("names")
+			if verbatim {
+				if len(problems) > 0 {
+					t.Errorf("on the %s form names the reader gave were reported: %v", form, problems)
+				}
+				if found(uitest.App(screen), "CON-1", "in review") {
+					t.Errorf("on the %s form two of the reader's names were reported as one command", form)
+				}
+			} else {
+				// The same words on ordinary buttons break the rules.
+				for _, want := range [][2]string{{"WRD-1", `"#`}, {"CMD-22", "QA"}, {"WRD-2", "11 words"}, {"WRD-15", "Sam's own"},
+					{"WIN-23", "Apply"}, {"HLP-6", "Help"}, {"CMD-21", "Paste"}} {
+					if !found(problems, want[0], want[1]) {
+						t.Errorf("on the %s form the checks missed %s on %s: %v", form, want[0], want[1], problems)
+					}
+				}
+				if form == kvitui.FormWindows && (!found(problems, "WRD-6", "In Review") || !found(uitest.App(screen), "CON-1", "in review")) {
+					t.Errorf("the checks missed the capitals of In Review: %v", problems)
+				}
+			}
+			if verbatim {
+				s.Do(func() {
+					d := kvitui.NewDialog(s.UI, "Card details", build(s.UI, true))
+					d.ConfirmText = "Save"
+					d.Open(s.Window)
+				})
+				s.Sync()
+				s.Do(func() { problems = uitest.Labels(s.Window) })
+				if len(problems) > 0 {
+					t.Errorf("on the %s form names in a dialog were reported: %v", form, problems)
+				}
+			}
+			// One headless screen runs at a time.
+			s.Screen.Stop()
+		}
+	}
+
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		var buttons []unison.Paneler
+		for _, name := range []string{"in review", "done", "to do"} {
+			b := kvitui.NewButton(ui, name)
+			b.Verbatim = true
+			buttons = append(buttons, b)
+		}
+		disabled, first, second := buttons[0].(*kvitui.Button), buttons[1].(*kvitui.Button), buttons[2].(*kvitui.Button)
+		disabled.SetEnabled(false)
+		first.Form, second.Form = kvitui.ButtonPrimary, kvitui.ButtonPrimary
+		second.Explanation = "To do."
+		return kvitui.Column(ui, kvitui.SizeSpace, buttons...)
+	})
+	var problems []uitest.Problem
+	s.Do(func() { problems = uitest.Labels(s.Window) })
+	for _, want := range [][2]string{{"CTL-8", "in review"}, {"CTL-1", "2 primary buttons"}, {"WRD-13", "to do"}} {
+		if !found(problems, want[0], want[1]) {
+			t.Errorf("the checks missed %s on %s: %v", want[0], want[1], problems)
+		}
+	}
+	if len(problems) != 3 {
+		t.Errorf("found %d problems, want 3: %v", len(problems), problems)
+	}
+}
+
 // On the macOS form a button's words are in title case and a symbol
 // button's name in sentence case, as Apple writes a tooltip, so a button and
 // a symbol button for one command are not one command written two ways.

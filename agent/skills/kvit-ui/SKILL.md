@@ -241,10 +241,14 @@ window and dialog titles included. kvit-ui turns menu items, menu titles,
 buttons, tabs, segments and column headings into title case on macOS
 (`TitleCase`); never write title case yourself, and never mix the two in one
 menu. A name kept lower case on purpose goes in `kvitui.TitleCaseKept`. A
-line naming the reader's own thing is `Verbatim`. (WRD-6)
+Button or MenuItem whose words are a name the reader gave, such as a label, a
+recent search or a file, sets `Verbatim`, which leaves the name as written on
+both systems, and takes the name through `PlainMenuText`. (WRD-6)
 
 - "Quick Capture…" beside "Quick capture note…" in one menu → every item in
   sentence case
+- A button for the reader's column "in review" reading "In Review" on macOS →
+  `Verbatim`
 
 **7. Confirming buttons name the action; never Confirm.** The button that
 carries out a dialog says what it does, so always set Dialog's ConfirmText;
@@ -412,7 +416,8 @@ window, underlines it while Alt is held (always, where Windows'
 the control. To choose the letter, put "&" before it ("&Import") in a
 Button, Check, Switch, radio option, FormRow label or MenuItem; macOS draws
 the words without it. OK, Cancel, Close, links, tabs and symbol buttons take
-none. Text that comes from the reader's data goes through `PlainMenuText`.
+none, and neither does a `Verbatim` button or line unless you choose its
+letter. Text that comes from the reader's data goes through `PlainMenuText`.
 Never write an access key in a tooltip or Explanation ("Alt+F"): the
 underline shows it, and the macOS form has none. (KEY-15)
 

@@ -365,6 +365,8 @@ func (c *labelCheck) caseOf(where, words string, titled bool) {
 	}
 }
 
+// button checks a button: its words, unless they are the reader's, whether it
+// is one of several primary ones in its region, and its explanation.
 func (c *labelCheck) button(b *kvitui.Button, region *unison.Panel, inDialog bool) {
 	words := b.Words()
 	where := "button " + quote(words)
@@ -378,6 +380,25 @@ func (c *labelCheck) button(b *kvitui.Button, region *unison.Panel, inDialog boo
 	if b.Form == kvitui.ButtonPrimary && b.Enabled() {
 		c.primaries[region]++
 	}
+	if !b.Verbatim {
+		c.buttonWords(b, where, words, region, inDialog)
+	}
+	explanation := b.Explanation
+	if explanation == "" && b.Command != nil {
+		explanation = b.Command.Explanation
+	}
+	if explanation != "" && strings.EqualFold(strings.TrimSuffix(explanation, "."), strings.TrimSuffix(words, "…")) {
+		c.add("WRD-13", where, "its explanation repeats its words")
+	}
+	if !b.Enabled() && explanation == "" {
+		c.add("CTL-8", where, "disabled without an explanation saying why")
+	}
+}
+
+// buttonWords checks the words of a button as the words of a command the app
+// wrote. A Verbatim button's are a name the reader gave, which may say what
+// it likes and be as short or as long as it likes.
+func (c *labelCheck) buttonWords(b *kvitui.Button, where, words string, region *unison.Panel, inDialog bool) {
 	switch strings.ToLower(strings.TrimSuffix(words, "…")) {
 	case "help", "troubleshoot":
 		c.add("HLP-6", where, "a generic help button; give the place a HelpLink to its own topic")
@@ -414,16 +435,6 @@ func (c *labelCheck) button(b *kvitui.Button, region *unison.Panel, inDialog boo
 		c.command(where, words, !std && !toggle)
 	} else {
 		c.caseOf(where, words, true)
-	}
-	explanation := b.Explanation
-	if explanation == "" && b.Command != nil {
-		explanation = b.Command.Explanation
-	}
-	if explanation != "" && strings.EqualFold(strings.TrimSuffix(explanation, "."), strings.TrimSuffix(words, "…")) {
-		c.add("WRD-13", where, "its explanation repeats its words")
-	}
-	if !b.Enabled() && explanation == "" {
-		c.add("CTL-8", where, "disabled without an explanation saying why")
 	}
 	switch strings.ToLower(strings.TrimSuffix(words, "…")) {
 	case "cut", "copy", "paste":
