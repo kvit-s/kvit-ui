@@ -475,6 +475,24 @@ func (c *Cell) disclose() {
 	}
 }
 
+// disclosesAt reports whether the pointer resting on a point of the cell
+// shows something: the same parts disclose shows something for.
+func (c *Cell) disclosesAt(where geom.Point) bool {
+	parts := c.stamps.draw(nil, c.ContentRect(false), c.Kind, c.Value, c.look())
+	switch c.Kind {
+	case CellMarks:
+		for i, r := range parts.marks {
+			if where.In(r) {
+				return c.Value.Marks[i].Label != ""
+			}
+		}
+		return false
+	case CellMoney:
+		return c.Value.FullText != ""
+	}
+	return disclosed(c.Kind, c.Value, parts) != ""
+}
+
 // ProvideAccessibility reads the cell as its whole value. A Marks cell is a
 // group of its marks, each named on its own, so a reader is told where one
 // state ends and the next begins; a Check cell leaves its name to the box,

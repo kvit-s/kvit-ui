@@ -81,6 +81,7 @@ kerning, emoji sequences or right-to-left ordering.
 - **Anything pressable embeds `control`** (`control.go`): hover and press, activation by pointer, keys and a screen reader's press, and the focus
   ring, drawn by the window outside the control. Focus counts as keyboard
   focus only when a key moved it or `Focus()` asked for it; the focus unison gives the first control when a window becomes active does not.
+- **A tooltip over a whole panel** (`Tooltip.Whole`) gives way to the parts inside that answer for themselves (`answersForItself` in `tooltip.go`). A component that embeds `control` but is pressed only when the app says so, as a `ListRow` is, answers `takesPress`, and one that shows a tooltip for its parts with `partTip` answers `disclosesAt`.
 - **Fields drive children through a `syncing` layout,** which copies the fields into child panels before every size question and layout.
 - **unison's layout rules:** a panel with a layout ignores its sizer, so a fixed size must be a layout (`Width`, `Sized`, `Height`, `AtLeast`); and a flex layout told to fill stretches a child past its maximum size, so a child that must keep its width says so (`Left`, or the wrappers above).
   A flex layout also gives a hidden child its room and its gap, so an optional part is taken out of the children (`showOnly`) rather than hidden.

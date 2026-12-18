@@ -175,6 +175,24 @@ func tooltipOnAnyPanel(ui *kvitui.UI) unison.Paneler {
 	return kvitui.FullWidth(kvitui.At(ui, kvitui.Px(60), kvitui.Px(30), kvitui.Px(70), changed))
 }
 
+func tooltipOverAWholeCard(ui *kvitui.UI) unison.Paneler {
+	name := kvitui.NewLabel(ui, "Harlow depot")
+	name.Role = kvitui.RoleStrong
+	when := kvitui.NewLabel(ui, "Last statement 17 March 2026")
+	when.Role, when.Ink = kvitui.RoleSmall, kvitui.InkTextMuted
+	stale := kvitui.NewChip(ui, "Stale")
+	stale.Explanation = "Nothing was imported for 40 days."
+	card := kvitui.NewCard(ui, name, when, kvitui.Left(stale))
+	tip := kvitui.AddTooltip(ui, card, func() string { return "Counted from the last statement" })
+	// Over the card's words as well as the gaps between them. The chip has a
+	// tooltip of its own, which shows there instead.
+	tip.Whole = true
+	// Shown here for good, as in the example above.
+	tip.Focus, tip.FocusAtOnce, tip.Stays = kvitui.TipFocusTold, true, true
+	tip.SetFocused(true)
+	return kvitui.Left(kvitui.Width(ui, kvitui.Px(240), card))
+}
+
 func tooltipSetOnAControl(ui *kvitui.UI) unison.Paneler {
 	wrap := kvitui.NewCheck(ui, "Wrap long lines")
 	wrap.SetTooltip(func() string { return "Lines wider than the pane continue on the next line" })

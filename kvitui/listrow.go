@@ -335,6 +335,8 @@ func (r *ListRow) initListRow(ui *UI, content ...unison.Paneler) {
 
 func (r *ListRow) opens() bool { return r.Interactive && !r.NoOpensMark }
 
+func (r *ListRow) takesPress() bool { return r.Interactive }
+
 // mouseDown presses the row: the left button, or any with AnyButton. It
 // gives the row the focus, unless NoFocusOnPress, and activates it at once
 // where PressOn says so.

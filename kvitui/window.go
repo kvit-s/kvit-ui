@@ -66,6 +66,7 @@ type Window struct {
 	scrim                         *scrim          // behind the topmost modal popup
 	spillHosts                    []*unison.Panel // the panels drawing what their components draw past their boxes
 	busy                          int             // the calls of Busy not yet ended
+	tips                          wholeTips       // the tooltips shown anywhere over their panels
 }
 
 // NewWindow returns a shell window, the design width wide and 960 design
@@ -265,7 +266,7 @@ func (w *Window) setRail(hovered, focused bool) {
 
 // watchPointer follows the pointer over the whole window, since unison
 // tells only the innermost panel under the pointer that it has arrived, and
-// the rail is full of panels.
+// the rail is full of panels, as is whatever has a tooltip with Whole.
 func (w *Window) watchPointer() {
 	uw := w.Window
 	over := func(where geom.Point) {
@@ -274,6 +275,7 @@ func (w *Window) watchPointer() {
 			in = where.In(w.panel.FrameRect())
 		}
 		w.setRail(in, w.railFocused)
+		w.pointerAtForTips(where, true)
 	}
 	enter, move, exit := uw.MouseEnterCallback, uw.MouseMoveCallback, uw.MouseExitCallback
 	uw.MouseEnterCallback = func(where geom.Point, mods mod.Modifiers) bool {
@@ -286,6 +288,7 @@ func (w *Window) watchPointer() {
 	}
 	uw.MouseExitCallback = func() bool {
 		w.setRail(false, w.railFocused)
+		w.pointerAtForTips(geom.Point{}, false)
 		return exit != nil && exit()
 	}
 }

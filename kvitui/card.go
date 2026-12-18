@@ -84,6 +84,8 @@ func (c *Card) initCard(ui *UI, content ...unison.Paneler) {
 
 func (c *Card) opens() bool { return c.Interactive && !c.NoOpensMark }
 
+func (c *Card) takesPress() bool { return c.Interactive }
+
 // opensStrip is where the chevron sits: the top corner, on the card's first
 // line rather than halfway down, since a card is as tall as its content and
 // a mark in the middle belongs to whatever it happens to be beside.

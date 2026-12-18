@@ -81,6 +81,9 @@ func NewChip(ui *UI, word string) *Chip {
 	return c
 }
 
+// TooltipWords are what the chip's tooltip says: its Explanation, "" for none.
+func (c *Chip) TooltipWords() string { return c.Explanation }
+
 func (c *Chip) ink(tk tokens.Tokens) palette.Color {
 	tone := c.Tone.color(tk)
 	switch {

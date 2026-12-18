@@ -354,6 +354,9 @@ func (f *Field) endPadding() float32 {
 	return float32(f.ui.Interface.SpaceNear())
 }
 
+// takesPress says the field is a control, disabled or not.
+func (f *Field) takesPress() bool { return true }
+
 // pointed notes the pointer coming over the field or leaving it, and draws
 // the field again where a system look shows it.
 func (f *Field) pointed(over bool) {

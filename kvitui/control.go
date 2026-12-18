@@ -344,6 +344,11 @@ func (c *control) Focus() {
 // from the keyboard, which is when its focus ring shows.
 func (c *control) KeyboardFocus() bool { return c.keyboardFocus && c.Focused() }
 
+// takesPress reports whether a press on the control is its own, rather than
+// what holds it: always, but for the components that are pressed only when
+// the application says so, which answer for themselves.
+func (c *control) takesPress() bool { return true }
+
 // Hovered reports whether the pointer is over the control.
 func (c *control) Hovered() bool { return c.hovered }
 

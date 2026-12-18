@@ -1639,6 +1639,8 @@ func NewChip(ui *UI, word string) *Chip
 | `Symbol` | `string` | Symbol is an optional meaning name before the word. |
 | `Explanation` | `string` | Explanation says in a sentence what the word means and what to do about it: the tooltip and the accessible description. |
 
+Methods: `TooltipWords`.
+
 *Every tone, tinted and filled*
 
 ```go
@@ -3087,7 +3089,7 @@ func phoneSettingsSetUp(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTooltip
 
-A short label next to a control after a pause. Never the only place a control's meaning lives — a control explained only by its tooltip is unusable on a keyboard, a screen reader and a touch screen. `SetTooltip` gives any control a tooltip or other words for the one it has. `AddTooltip` puts one on any panel and returns a `Tooltip`, whose fields say how it learns of the keyboard (`Focus`, `Keyboard`, `FocusAtOnce`), whether it stays while the pointer rests (`Stays`), and whether the caller reports the pointer itself (`HoverTold`).
+A short label next to a control after a pause. Never the only place a control's meaning lives — a control explained only by its tooltip is unusable on a keyboard, a screen reader and a touch screen. `SetTooltip` gives any control a tooltip or other words for the one it has. `AddTooltip` puts one on any panel and returns a `Tooltip`, whose fields say how it learns of the keyboard (`Focus`, `Keyboard`, `FocusAtOnce`), whether it stays while the pointer rests (`Stays`), and whether the caller reports the pointer itself (`HoverTold`). On a row, a card or any panel that holds labels, set `Whole`: the tooltip then shows with the pointer anywhere over the panel and what is inside it, and not over a control there or a part with a tooltip of its own, such as a mark, a chip with an explanation or a label cut short. Without `Whole` it shows only over the gaps between the labels.
 
 ```go
 func (u *UI) ShowTooltip(anchor unison.Paneler, words string) (hide func())
@@ -3118,6 +3120,28 @@ func tooltipOnAnyPanel(ui *kvitui.UI) unison.Paneler {
     tip.Focus, tip.FocusAtOnce, tip.Stays = kvitui.TipFocusTold, true, true
     tip.SetFocused(true)
     return kvitui.FullWidth(kvitui.At(ui, kvitui.Px(60), kvitui.Px(30), kvitui.Px(70), changed))
+}
+```
+
+*Anywhere over a panel full of words, with `Whole`*
+
+```go
+func tooltipOverAWholeCard(ui *kvitui.UI) unison.Paneler {
+    name := kvitui.NewLabel(ui, "Harlow depot")
+    name.Role = kvitui.RoleStrong
+    when := kvitui.NewLabel(ui, "Last statement 17 March 2026")
+    when.Role, when.Ink = kvitui.RoleSmall, kvitui.InkTextMuted
+    stale := kvitui.NewChip(ui, "Stale")
+    stale.Explanation = "Nothing was imported for 40 days."
+    card := kvitui.NewCard(ui, name, when, kvitui.Left(stale))
+    tip := kvitui.AddTooltip(ui, card, func() string { return "Counted from the last statement" })
+    // Over the card's words as well as the gaps between them. The chip has a
+    // tooltip of its own, which shows there instead.
+    tip.Whole = true
+    // Shown here for good, as in the example above.
+    tip.Focus, tip.FocusAtOnce, tip.Stays = kvitui.TipFocusTold, true, true
+    tip.SetFocused(true)
+    return kvitui.Left(kvitui.Width(ui, kvitui.Px(240), card))
 }
 ```
 

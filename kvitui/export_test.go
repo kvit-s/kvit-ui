@@ -58,3 +58,14 @@ func NativeBarTitles(b *MenuBar, w *Window) []string {
 	}
 	return titles
 }
+
+// WholeTipsTold are the tooltips with Whole that the window last told the
+// pointer is on their panels.
+func (w *Window) WholeTipsTold() (tips []*Tooltip) {
+	for _, p := range w.tips.told {
+		if t := p.Value(); t != nil {
+			tips = append(tips, t)
+		}
+	}
+	return tips
+}

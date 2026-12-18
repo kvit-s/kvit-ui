@@ -1120,6 +1120,9 @@ func newTableOpens(t *Table) *tableOpens {
 	return o
 }
 
+// disclosesAt reports whether the strip shows its word under the pointer.
+func (o *tableOpens) disclosesAt(geom.Point) bool { return o.t.OpensLabel != "" }
+
 func (o *tableOpens) draw(gc *unison.Canvas, _ geom.Rect) {
 	t, ui := o.t, o.t.ui
 	tk, m := ui.Theme.Tokens(), ui.Interface

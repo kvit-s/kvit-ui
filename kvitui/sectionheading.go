@@ -188,6 +188,8 @@ func (h *SectionHeading) SetLead(p unison.Paneler) {
 // Lead is the panel SetLead gave, nil for none.
 func (h *SectionHeading) Lead() unison.Paneler { return h.lead }
 
+func (h *SectionHeading) takesPress() bool { return h.Collapsible }
+
 func (h *SectionHeading) toggle() {
 	if !h.Collapsible {
 		return

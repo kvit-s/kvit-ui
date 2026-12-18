@@ -1,11 +1,14 @@
 package kvitui
 
 import (
+	"slices"
 	"time"
+	"weak"
 
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/mod"
+	"github.com/richardwilkes/unison/enums/role"
 )
 
 // Tooltip is a tooltip on any panel, given with AddTooltip: shown beside the
@@ -32,10 +35,26 @@ type Tooltip struct {
 	// takes to read, at least three seconds, and when a button goes down on
 	// the panel.
 	Stays bool
+	// Whole shows the tooltip while the pointer rests anywhere over the panel,
+	// the panels inside it included, for a row, a card or any other panel
+	// whose content covers it: unison tells only the innermost panel under the
+	// pointer that the pointer arrived, so without Whole a panel full of
+	// labels shows its tooltip only over the gaps between them. The tooltip
+	// stays up as the pointer moves from one part inside the panel to the
+	// next.
+	//
+	// It is not shown over a part inside the panel that has words of its own
+	// (TooltipWordsOf answers them) or the hover card of an amount, nor over a
+	// control, whose press is not the panel's, and it shows again once the
+	// pointer is back on the rest. A row, a card or a section heading that
+	// cannot be pressed is not counted as a control. What is inside the panel
+	// may be replaced at any time. The words of the parts inside are asked as
+	// the pointer moves over them.
+	Whole bool
 	// HoverTold leaves it to the caller to say, with SetHovered, whether the
-	// pointer is on the panel, and the panel's own pointer callbacks are not
-	// used for it: for a panel that counts the pointer on anything inside it
-	// as on itself, as a ListRow with HoverWhole does, from its OnHover.
+	// pointer is on the panel, and neither the panel's own pointer callbacks
+	// nor Whole is used for it: for a panel with a rule of its own for what
+	// counts as the pointer being on it.
 	HoverTold bool
 
 	ui               *UI
@@ -80,7 +99,7 @@ func AddTooltip(ui *UI, owner unison.Paneler, words func() string) *Tooltip {
 		if enter != nil {
 			enter(where, mods)
 		}
-		if !t.HoverTold {
+		if !t.HoverTold && !t.Whole {
 			t.hovered = true
 			t.update(true)
 		}
@@ -90,7 +109,7 @@ func AddTooltip(ui *UI, owner unison.Paneler, words func() string) *Tooltip {
 		if exit != nil {
 			exit()
 		}
-		if !t.HoverTold {
+		if !t.HoverTold && !t.Whole {
 			t.hovered = false
 			t.update(false)
 		}
@@ -132,13 +151,20 @@ func AddTooltip(ui *UI, owner unison.Paneler, words func() string) *Tooltip {
 // data, for TooltipWordsOf.
 const addedTipKey = "kvitui.addedTip"
 
+// addedTip is the tooltip AddTooltip gave a panel, nil for none.
+func addedTip(p *unison.Panel) *Tooltip {
+	t, _ := p.ClientData()[addedTipKey].(*Tooltip)
+	return t
+}
+
 // TooltipWordsOf are the words a panel's tooltip shows now, "" for none: a
-// tooltip added with AddTooltip, a Kvit control's own, or the whole text of
-// a label cut short. It is for a test that lists what a person reads on
-// hover, as uitest's word table does.
+// tooltip added with AddTooltip, a Kvit control's own, a chip's explanation,
+// or the whole text of a label cut short. It is for a test that lists what a
+// person reads on hover, as uitest's word table does. A tooltip with Whole
+// asks it which parts inside its panel answer for themselves.
 func TooltipWordsOf(p unison.Paneler) string {
 	panel := p.AsPanel()
-	if t, ok := panel.ClientData()[addedTipKey].(*Tooltip); ok {
+	if t := addedTip(panel); t != nil {
 		return t.Words()
 	}
 	switch c := panel.Self.(type) {
@@ -236,4 +262,119 @@ func (t *Tooltip) Hide() {
 		t.hide()
 		t.hide = nil
 	}
+}
+
+// wholeTips follows the pointer over a window for the tooltips with Whole.
+type wholeTips struct {
+	at      geom.Point // where the pointer was last, in root coordinates
+	inside  bool       // the pointer is in the window
+	pending bool       // a look at where the pointer is waits for the event to end
+	// told are the tooltips told that the pointer is on their panels, held
+	// weakly, so a window never keeps a dropped panel alive.
+	told []weak.Pointer[Tooltip]
+}
+
+// pointerAtForTips notes where the pointer is, in root coordinates, and tells
+// the tooltips with Whole once the event is over: unison reports the pointer
+// as gone and back each time it crosses from one panel to the next, so a
+// tooltip told at once would close and open again.
+func (w *Window) pointerAtForTips(where geom.Point, inside bool) {
+	w.tips.at, w.tips.inside = where, inside
+	if w.tips.pending {
+		return
+	}
+	w.tips.pending = true
+	unison.InvokeTask(func() {
+		w.tips.pending = false
+		if w.ui.windows[w.Window] == w { // still open
+			w.tellWholeTips()
+		}
+	})
+}
+
+// tellWholeTips tells each tooltip with Whole whether the pointer is on its
+// panel, where that changed.
+func (w *Window) tellWholeTips() {
+	var over []weak.Pointer[Tooltip]
+	if w.tips.inside {
+		for _, t := range w.wholeTipsAt(w.tips.at) {
+			over = append(over, weak.Make(t))
+		}
+	}
+	told := w.tips.told
+	w.tips.told = over
+	for _, p := range told {
+		if t := p.Value(); t != nil && !slices.Contains(over, p) {
+			t.SetHovered(false)
+		}
+	}
+	for _, p := range over {
+		if t := p.Value(); t != nil && !slices.Contains(told, p) {
+			t.SetHovered(true)
+		}
+	}
+}
+
+// wholeTipsAt are the tooltips with Whole on the panels under a root point,
+// innermost first, as far out as the first panel that answers for itself. The
+// panels are asked only where a panel they sit in has such a tooltip.
+func (w *Window) wholeTipsAt(where geom.Point) (over []*Tooltip) {
+	q := w.underTooltips(where)
+	for p := q; p != nil; p = p.Parent() {
+		t := addedTip(p)
+		if t == nil || !t.Whole || t.HoverTold {
+			continue
+		}
+		for ; q != p; q = q.Parent() {
+			if answersForItself(q, where) {
+				return over
+			}
+		}
+		over = append(over, t)
+	}
+	return over
+}
+
+// underTooltips is the innermost panel under a root point, looking past the
+// tooltips shown there. The tooltip of a row as wide as its surface lies over
+// the row's trailing half (PlaceBeside). If it counted as covering the row, it
+// would go each time the pointer moved onto it and show again half a second
+// later.
+func (w *Window) underTooltips(where geom.Point) *unison.Panel {
+	content := w.Content()
+	at := content.PointFromRoot(where)
+	for _, child := range content.Children() {
+		if !child.Hidden && child.Accessibility.Role != role.Tooltip && at.In(child.FrameRect()) {
+			return child.PanelAt(child.PointFromRoot(where))
+		}
+	}
+	return content
+}
+
+// answersForItself reports whether a part inside a panel whose tooltip has
+// Whole keeps that tooltip away while the pointer is at a root point over it:
+// it is a control, or has words or a hover card of its own there.
+func answersForItself(p *unison.Panel, where geom.Point) bool {
+	switch c := p.Self.(type) {
+	case interface{ takesPress() bool }:
+		if c.takesPress() {
+			return true
+		}
+	case interface{ disclosesAt(where geom.Point) bool }:
+		if c.disclosesAt(p.PointFromRoot(where)) {
+			return true
+		}
+	case *Label:
+		// One whose text can be selected has the keyboard once it is pressed,
+		// and is words all the same.
+	case *unison.ScrollBar:
+		return true
+	default:
+		// A control that is not built on Kvit's own, such as a table's body
+		// or a widget of unison's.
+		if p.Focusable() {
+			return true
+		}
+	}
+	return p.Tooltip != nil || TooltipWordsOf(p) != ""
 }

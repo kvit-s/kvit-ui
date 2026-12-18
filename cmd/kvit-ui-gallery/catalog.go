@@ -560,10 +560,11 @@ var catalog = []entry{
 	{
 		name:    "KvitTooltip",
 		group:   "Feedback",
-		summary: "A short label next to a control after a pause. Never the only place a control's meaning lives — a control explained only by its tooltip is unusable on a keyboard, a screen reader and a touch screen. `SetTooltip` gives any control a tooltip or other words for the one it has. `AddTooltip` puts one on any panel and returns a `Tooltip`, whose fields say how it learns of the keyboard (`Focus`, `Keyboard`, `FocusAtOnce`), whether it stays while the pointer rests (`Stays`), and whether the caller reports the pointer itself (`HoverTold`).",
+		summary: "A short label next to a control after a pause. Never the only place a control's meaning lives — a control explained only by its tooltip is unusable on a keyboard, a screen reader and a touch screen. `SetTooltip` gives any control a tooltip or other words for the one it has. `AddTooltip` puts one on any panel and returns a `Tooltip`, whose fields say how it learns of the keyboard (`Focus`, `Keyboard`, `FocusAtOnce`), whether it stays while the pointer rests (`Stays`), and whether the caller reports the pointer itself (`HoverTold`). On a row, a card or any panel that holds labels, set `Whole`: the tooltip then shows with the pointer anywhere over the panel and what is inside it, and not over a control there or a part with a tooltip of its own, such as a mark, a chip with an explanation or a label cut short. Without `Whole` it shows only over the gaps between the labels.",
 		specimens: []specimen{
 			{caption: "On a button", build: tooltipOnButton},
 			{caption: "On any panel, with `AddTooltip`", build: tooltipOnAnyPanel},
+			{caption: "Anywhere over a panel full of words, with `Whole`", build: tooltipOverAWholeCard},
 			{caption: "Given to a control that has none, or in place of its own, with `SetTooltip`", build: tooltipSetOnAControl},
 		},
 	},
