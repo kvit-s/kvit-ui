@@ -46,3 +46,15 @@ func SetRedrawScheduler(after func(task func(), wait time.Duration)) (restore fu
 
 // BusyPointer is the pointer Window.Busy shows.
 func BusyPointer() *unison.Cursor { return busyArrow() }
+
+// NativeBarTitles are the titles of the menus, after the app menu, that the
+// bar puts in the system's menu bar on a Mac, read from unison's own menu bar
+// here, which is built by the same code.
+func NativeBarTitles(b *MenuBar, w *Window) []string {
+	b.installNative(w)
+	var titles []string
+	for i := 1; i < b.ui.nativeBar.Count(); i++ {
+		titles = append(titles, b.ui.nativeBar.ItemAtIndex(i).Title())
+	}
+	return titles
+}

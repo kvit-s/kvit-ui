@@ -7,16 +7,17 @@ import (
 
 // An app writes every label once, in sentence case, which is the Windows
 // form for all text, and kvit-ui turns the labels the macOS form writes in
-// title case into title case there: menu titles and lines, buttons, tabs,
-// segments and column headings (WRD-6, decided Q-3). Tooltips, field labels
-// and messages stay in sentence case on both forms.
+// title case into title case there: a menu bar's titles, menu lines, buttons,
+// tabs, segments and column headings (WRD-6, decided Q-3). Tooltips, field
+// labels and messages stay in sentence case on both forms.
 
 // TitleCaseKept lists words title case leaves as they are written, by their
 // lower-case spelling: a name written lower case on purpose. An app adds its
 // own; a word already holding a capital, such as iCloud, macOS or PDF, is
 // kept as written without being listed.
 var TitleCaseKept = map[string]bool{
-	"kvit-ui": true,
+	"kvit-ui":    true,
+	"kvit-coder": true,
 }
 
 // titleSmallWords are the words Apple's title case leaves lower case unless

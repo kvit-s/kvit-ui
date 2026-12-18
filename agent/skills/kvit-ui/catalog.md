@@ -2470,7 +2470,7 @@ func NewSelect(ui *UI, label string, options ...Option) *Select
 
 | Field | Type | |
 |---|---|---|
-| `Label` | `string` | Label names the choice for a screen reader. |
+| `Label` | `string` | Label names the choice, and the list that opens, for a screen reader, as written on both forms. |
 | `Options` | `[]Option` | Options are the choices. |
 | `Commands` | `[]MenuItem` | Commands are lines drawn after the options, below a separator, that run something rather than choose a value, such as "Add agent…" at the end of a list of agents, for the reader whose option is not there. |
 | `Current` | `string` | Current is the Value of the chosen option. |

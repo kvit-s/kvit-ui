@@ -21,6 +21,8 @@ func TestTitleCase(t *testing.T) {
 		"&save":              "&Save",
 		"Built-in themes":    "Built-In Themes",
 		"Quit kvit-ui":       "Quit kvit-ui",
+		"kvit-coder":         "kvit-coder",
+		"Update &kvit-coder": "Update &kvit-coder",
 		"Search the web":     "Search the Web",
 		"A walk in the park": "A Walk in the Park",
 		"Copy ui.json":       "Copy ui.json",

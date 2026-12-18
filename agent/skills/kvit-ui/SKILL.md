@@ -233,13 +233,16 @@ which adds "…" on macOS only. (WRD-4)
 
 **6. Write sentence case.** Write every label once, in sentence case:
 "Select all", "Don't save". That is the Windows and Linux form for all text,
-window and dialog titles included. kvit-ui turns menu items, menu titles,
-buttons, tabs, segments and column headings into title case on macOS
+window and dialog titles included. kvit-ui turns menu items, a menu bar's
+titles, buttons, tabs, segments and column headings into title case on macOS
 (`TitleCase`); never write title case yourself, and never mix the two in one
 menu. A name kept lower case on purpose goes in `kvitui.TitleCaseKept`. A
 Button or MenuItem whose words are a name the reader gave, such as a label, a
 recent search or a file, sets `Verbatim`, which leaves the name as written on
-both systems, and takes the name through `PlainMenuText`. (WRD-6)
+both systems, and takes the name through `PlainMenuText`. The title given to
+`ShowMenu`, `ShowMenuAt` or `SetContextMenu`, and a Select's `Label`, are not
+drawn in the menu; a screen reader is told them as written, so a name in one
+needs neither. (WRD-6)
 
 - "Quick Capture…" beside "Quick capture note…" in one menu → every item in
   sentence case

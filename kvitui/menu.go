@@ -175,6 +175,10 @@ var menuIDs = 0x40000000
 // explanations as tooltips, and the arrow keys, Home, End, Return and
 // Escape. On macOS it is the system's own menu, which draws only
 // the words, the tick and the shortcut.
+//
+// title is what a screen reader calls the menu. It is not drawn, and it stays
+// as written on both forms, so it can be, or have in it, a name the reader
+// gave; an "&" in it is an ampersand.
 func (u *UI) ShowMenu(anchor unison.Paneler, title string, items []MenuItem) (closeMenu func()) {
 	return u.ShowMenuAt(anchor, anchor.AsPanel().ContentRect(true), title, items)
 }
@@ -184,12 +188,13 @@ func (u *UI) ShowMenu(anchor unison.Paneler, title string, items []MenuItem) (cl
 // column of a table's header or the point a right-click landed on, and
 // returns the function that closes it. A menu with no room below opens
 // above, and one with no room to the right is pulled back inside the window.
+// title is as ShowMenu's.
 func (u *UI) ShowMenuAt(owner unison.Paneler, part geom.Rect, title string, items []MenuItem) (closeMenu func()) {
-	return u.showMenuAt(owner, part, u.CommandCase(title), items, false)
+	return u.showMenuAt(owner, part, title, items, false)
 }
 
 // showMenuAt opens a menu, a context menu when context is set. title is
-// what a screen reader calls it, in the form's case already.
+// what a screen reader calls it, which no form draws, so it is told as given.
 func (u *UI) showMenuAt(owner unison.Paneler, part geom.Rect, title string, items []MenuItem, context bool) func() {
 	var focus *unison.Panel
 	if w := owner.AsPanel().Window(); w != nil {
@@ -1368,7 +1373,8 @@ type contextOpener func(where geom.Point) bool
 // the pointer on a right-click on the panel or anything inside it, and on the
 // Menu key or Shift+F10 while the keyboard is in it, under the panel holding
 // the focus, or where that panel's ContextMenuAnchor says. menu is given the
-// point in the panel's coordinates; no items opens nothing.
+// point in the panel's coordinates; no items opens nothing. title is as
+// ShowMenu's.
 func (u *UI) SetContextMenu(p unison.Paneler, menu func(where geom.Point) (title string, items []MenuItem)) {
 	panel := p.AsPanel()
 	panel.ClientData()[contextMenuKey] = contextOpener(func(where geom.Point) bool {
@@ -1376,7 +1382,7 @@ func (u *UI) SetContextMenu(p unison.Paneler, menu func(where geom.Point) (title
 		if len(items) == 0 {
 			return false
 		}
-		u.showMenuAt(panel, geom.NewRect(where.X, where.Y, 0, 0), u.CommandCase(title), items, true)
+		u.showMenuAt(panel, geom.NewRect(where.X, where.Y, 0, 0), title, items, true)
 		return true
 	})
 }

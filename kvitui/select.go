@@ -38,7 +38,8 @@ import (
 // they say, and compact selects read as a column of buttons.
 type Select struct {
 	control
-	// Label names the choice for a screen reader.
+	// Label names the choice, and the list that opens, for a screen reader, as
+	// written on both forms.
 	Label string
 	// Options are the choices.
 	Options []Option

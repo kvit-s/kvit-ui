@@ -136,3 +136,31 @@ func TestAVerbatimButtonTakesNoLetterFromTheOthers(t *testing.T) {
 		t.Error("Tab does not reach the button naming the reader's own thing")
 	}
 }
+
+// The name of a Kvit program written in lower case on purpose stays so where
+// the macOS form writes title case, as in a choice of programs; the words
+// beside it are still in title case (WRD-6).
+func TestAProgramsLowerCaseNameIsKeptInAChoice(t *testing.T) {
+	var programs *kvitui.Segmented
+	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		programs = kvitui.NewSegmented(ui, "Rules for", kvitui.Option{Value: "all", Label: "Every agent"},
+			kvitui.Option{Value: "kvit-coder", Label: "kvit-coder"})
+		programs.Current = "all"
+		return []unison.Paneler{programs}
+	})
+	screen.Do(func() { ui.SetForm(kvitui.FormMac) })
+	screen.Sync()
+	drawn := drawnLines(screen, w)
+	var told []string
+	for _, n := range screen.AccessibilityTree(w.Window).Nodes {
+		told = append(told, n.Name)
+	}
+	for _, want := range []string{"Every Agent", "kvit-coder"} {
+		if !slices.Contains(drawn, want) {
+			t.Errorf("%q is not drawn; the lines drawn are %q", want, drawn)
+		}
+		if !slices.Contains(told, want) {
+			t.Errorf("a screen reader is not told %q; it is told %q", want, told)
+		}
+	}
+}

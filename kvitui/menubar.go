@@ -448,12 +448,23 @@ func (b *MenuBar) macWindowLines() []MenuItem {
 // form on a Mac.
 func (b *MenuBar) isNative() bool { return runtime.GOOS == "darwin" && b.ui.form == FormMac }
 
+// barTitle is a menu's title as the bar shows it, without its access-key
+// marker, and where the access key is in it: in title case on the macOS form,
+// but for the app menu's, which is the app's name (WRD-6).
+func (u *UI) barTitle(m BarMenu) (words string, at int) {
+	words, _, at = AccessText(m.Title)
+	if m.std != MenuApp {
+		words = u.CommandCase(words)
+	}
+	return words, at
+}
+
 // titleLayouts are the titles as drawn, without their access-key markers.
 func (b *MenuBar) titleLayouts() []*text.Layout {
 	ui, t := b.ui, b.ui.Theme.Tokens()
 	var out []*text.Layout
 	for _, m := range b.layout() {
-		words, _, at := AccessText(m.Title)
+		words, at := ui.barTitle(m)
 		weight := text.Regular
 		if m.std == MenuApp {
 			weight = text.Bold
@@ -560,7 +571,7 @@ func (b *MenuBar) openMenu(i int, first bool) {
 	// The lines are made now, as the menu opens, so lines that a function
 	// gives are as they are at this moment.
 	items := b.ui.menuLines(b.linesOf(menus[i]), false, focus)
-	title, _, _ := AccessText(menus[i].Title)
+	title, _ := b.ui.barTitle(menus[i])
 	mn := newMenu(b.ui, title, items)
 	mn.previous = b.previous
 	mn.onSide = func(dir int) {
@@ -748,7 +759,7 @@ func (b *MenuBar) ProvideAccessibility(bl *unison.AccessibilityBuilder) {
 		box := boxes[i]
 		id := bl.AddVirtualChild(i, func(v *accessibility.Node) {
 			v.Role = role.MenuItem
-			v.Name, _, _ = AccessText(m.Title)
+			v.Name, _ = b.ui.barTitle(m)
 			v.Bounds = box
 			v.Focusable = true
 			v.Expandable, v.Expanded = true, b.openAt == i
@@ -886,8 +897,8 @@ func (u *UI) syncNativeBar() {
 			bar.InsertMenu(-1, win)
 			continue
 		}
-		title, _, _ := AccessText(m.Title)
-		bar.InsertMenu(-1, nativeMenuOf(f, FormMac, u.CommandCase(title), lines))
+		title, _ := u.barTitle(m)
+		bar.InsertMenu(-1, nativeMenuOf(f, FormMac, title, lines))
 	}
 	u.nativeShown = keys
 }
