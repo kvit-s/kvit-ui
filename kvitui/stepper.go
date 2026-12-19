@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
+	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/align"
@@ -15,6 +16,12 @@ import (
 // column count, a number of days. It is for a small whole-number range a
 // reader adjusts by one or two, which is where a slider is wrong: a slider
 // makes a precise value hard to hit and does not say what the value is.
+//
+// In a system look it is drawn as the system draws its own: on Windows a
+// number box's frame with the number and the up and down buttons in it, and
+// on the Mac the number with the two halves of one small button after it, up
+// above down. The number is not typed in any look, so the frame on Windows
+// has a button's outline rather than the line that marks a text field.
 type Stepper struct {
 	unison.Panel
 	ui *UI
@@ -40,7 +47,8 @@ type Stepper struct {
 
 	minus, plus *IconButton
 	figure      *Figure
-	room        *fixedSize // holds the number's width
+	room        *fixedSize    // holds the number's width
+	holder      *unison.Panel // the panel it is the layout of
 }
 
 // NewInterfaceSizeStepper returns the stepper an app's settings show the
@@ -69,38 +77,167 @@ func NewStepper(ui *UI, label string, from, to int) *Stepper {
 	s.minus.OnClick = func() { s.apply(s.Value - s.Step) }
 	s.plus.OnClick = func() { s.apply(s.Value + s.Step) }
 	s.figure = NewFigure(ui, "", "")
-	// A fixed width, so what is beside it does not shuffle sideways each time
-	// the number gains or loses a digit.
+	// One width for every number of the range, so what is beside it does not
+	// shuffle sideways each time the number gains or loses a digit. sync sets
+	// it.
 	width := Width(ui, Px(34), s.figure)
-	s.room = width.Layout().(*fixedSize)
+	s.room, s.holder = width.Layout().(*fixedSize), width
 	for _, p := range []unison.Paneler{s.minus, width, s.plus} {
 		p.AsPanel().SetLayoutData(&unison.FlexLayoutData{VAlign: align.Middle})
 		s.AddChild(p)
 	}
-	s.SetLayout(syncing{Layout: &spaced{FlexLayout: unison.FlexLayout{Columns: 3, VAlign: align.Middle}, ui: ui, gap: SizeSpaceSnug, horizontal: true}, sync: s.sync})
+	own := &spaced{FlexLayout: unison.FlexLayout{Columns: 3, VAlign: align.Middle}, ui: ui, gap: SizeSpaceSnug, horizontal: true}
+	s.SetLayout(syncing{Layout: stepperLayout{Layout: own, s: s}, sync: s.sync})
+	s.DrawCallback = s.drawLook
+	for _, b := range []*IconButton{s.minus, s.plus} {
+		draw := b.DrawCallback
+		b.DrawCallback = func(gc *unison.Canvas, dirty geom.Rect) {
+			if l, ok := ui.systemLook(); ok {
+				f := b.FrameRect()
+				box := l.bezel(s.lookBox(l))
+				box.X, box.Y = box.X-f.X, box.Y-f.Y
+				ground := l.stepGround(b.Enabled(), b.pressed, b.hovered)
+				ground = b.fade.to(ui, b.AsPanel(), b.grounding(false), ground)
+				l.drawStep(painterFor(gc, ui), b.ContentRect(false), box, ground, b.Symbol, b.Enabled(), b.pressed)
+				return
+			}
+			draw(gc, dirty)
+		}
+		b.ringRadius = func() float32 {
+			if l, ok := ui.systemLook(); ok {
+				return l.px(l.m.Radius)
+			}
+			return float32(ui.Interface.RadiusControl())
+		}
+	}
 	return s
+}
+
+// stepperLayout lays a stepper out in Kvit's own look with the layout it
+// holds, the minus, the number and the plus in a row, and in a system look
+// as the system lays out its own.
+type stepperLayout struct {
+	unison.Layout
+	s *Stepper
+}
+
+// LayoutSizes implements unison.Layout.
+func (o stepperLayout) LayoutSizes(target *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	if l, ok := o.s.ui.systemLook(); ok {
+		size := o.s.lookSize(l)
+		return size, size, size
+	}
+	return o.Layout.LayoutSizes(target, hint)
+}
+
+// PerformLayout implements unison.Layout.
+func (o stepperLayout) PerformLayout(target *unison.Panel) {
+	s := o.s
+	l, ok := s.ui.systemLook()
+	if !ok {
+		o.Layout.PerformLayout(target)
+		return
+	}
+	m := l.m
+	size, number := s.lookSize(l), preferred(s.figure)
+	r := target.ContentRect(false)
+	r.Y += (r.Height - size.Height) / 2
+	w, h, gap := l.px(m.StepWidth), l.px(m.StepHeight), l.px(m.StepGap)
+	x := r.X + size.Width
+	place := func(x float32) {
+		s.holder.SetFrameRect(geom.NewRect(x, r.Y+(size.Height-number.Height)/2, number.Width, number.Height))
+	}
+	if m.StepStacked {
+		// The number ends beside the buttons, however many digits it has.
+		box := s.lookBox(l)
+		s.plus.SetFrameRect(geom.NewRect(box.X, box.Y, w, h))
+		s.minus.SetFrameRect(geom.NewRect(box.X, box.Y+h, w, l.bezel(box).Height-h))
+		place(box.X - gap - number.Width)
+		return
+	}
+	y := r.Y + (size.Height-h)/2
+	s.minus.SetFrameRect(geom.NewRect(x-gap-w, y, w, h))
+	s.plus.SetFrameRect(geom.NewRect(x-2*(gap+w), y, w, h))
+	place(r.X + l.px(m.FieldPaddingLeft))
+}
+
+// lookSize is the stepper's size in a system look: the number's room, with
+// the space a text field leaves round its text and the two buttons on
+// Windows, and with the one small button after it on the Mac.
+func (s *Stepper) lookSize(l systemLook) geom.Size {
+	m := l.m
+	room, w, gap := float32(s.room.w(s.ui.Interface)), l.px(m.StepWidth), l.px(m.StepGap)
+	if m.StepStacked {
+		return geom.NewSize(room+gap+w, l.px(m.ControlHeight))
+	}
+	return geom.NewSize(l.px(m.FieldPaddingLeft)+room+l.px(m.FieldPaddingRight)+2*(gap+w), l.px(m.ControlHeight))
+}
+
+// lookBox is the part of the stepper drawn as a control in a system look:
+// all of it on Windows, and the button after the number on the Mac.
+func (s *Stepper) lookBox(l systemLook) geom.Rect {
+	size, r := s.lookSize(l), s.ContentRect(false)
+	box := geom.NewRect(r.X, r.Y+(r.Height-size.Height)/2, size.Width, size.Height)
+	if w := l.px(l.m.StepWidth); l.m.StepStacked {
+		box.X, box.Width = box.Right()-w, w
+	}
+	return box
+}
+
+// drawLook draws the ground and outline the number and the buttons are in,
+// in a system look; Kvit's own look draws none.
+func (s *Stepper) drawLook(gc *unison.Canvas, _ geom.Rect) {
+	if l, ok := s.ui.systemLook(); ok {
+		l.drawFace(painterFor(gc, s.ui), s.lookBox(l), l.px(l.m.Radius), l.controlFace(true, false, false))
+	}
 }
 
 func (s *Stepper) sync() {
 	if s.Follow != nil {
 		s.Value = s.Follow()
 	}
-	s.figure.Value, s.figure.Unit = s.shown(s.Value)
-	s.room.w = Px(34)
-	if s.Shown != nil {
-		widest := float32(0)
-		for v := s.From; v <= s.To && v-s.From < maxShownWidths; v++ {
-			s.figure.Value, s.figure.Unit = s.Shown(v)
-			widest = max(widest, preferred(s.figure).Width)
-		}
-		s.figure.Value, s.figure.Unit = s.shown(s.Value)
-		room := int(math.Ceil(float64(widest)))
-		s.room.w = func(m *tokens.Interface) int { return max(m.Px(34), room) }
+	parts := []unison.Paneler{s.minus, s.holder, s.plus}
+	s.minus.Symbol, s.plus.Symbol = "minus", "plus"
+	if _, inLook := s.ui.lookMetrics(); inLook {
+		// The systems draw arrows, the up one first, which is also the order
+		// Tab takes them in.
+		parts = []unison.Paneler{s.holder, s.plus, s.minus}
+		s.minus.Symbol, s.plus.Symbol = "chevron-down", "chevron-up"
 	}
+	showOnly(s.AsPanel(), parts...)
+	s.figure.Value, s.figure.Unit = s.shown(s.Value)
+	// Digits are all one width, so the widest number is at an end of the
+	// range, or is a value outside it.
+	values := []int{s.From, s.To, s.Value}
+	if s.Shown != nil {
+		for v := s.From; v <= s.To && v-s.From < maxShownWidths; v++ {
+			values = append(values, v)
+		}
+	}
+	s.roomFor(values)
 	what := lowerFirst(s.Label)
 	s.minus.Label, s.plus.Label = "Decrease "+what, "Increase "+what
 	s.minus.SetEnabled(s.Value > s.From)
 	s.plus.SetEnabled(s.Value < s.To)
+}
+
+// roomFor makes the number's room as wide as the widest of the values needs.
+// It is no narrower than the 34 pixels a short number has, except on the Mac, where the number ends beside the buttons and a wider room would
+// show as a space before it.
+func (s *Stepper) roomFor(values []int) {
+	widest := float32(0)
+	for _, v := range values {
+		s.figure.Value, s.figure.Unit = s.shown(v)
+		widest = max(widest, preferred(s.figure).Width)
+	}
+	s.figure.Value, s.figure.Unit = s.shown(s.Value)
+	room := int(math.Ceil(float64(widest)))
+	s.room.w = func(m *tokens.Interface) int {
+		if l, ok := s.ui.lookMetrics(); ok && l.StepStacked {
+			return room
+		}
+		return max(m.Px(34), room)
+	}
 }
 
 // maxShownWidths is how many values a stepper with Shown measures to find

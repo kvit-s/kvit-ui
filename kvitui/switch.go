@@ -43,6 +43,9 @@ type Switch struct {
 	track  *unison.Panel
 	knob   float32 // where the knob is drawn, 0 off to 1 on
 	moving bool
+	// place, tall and wide are where the knob is and its size in a system
+	// look, on their way there.
+	place, tall, wide glide
 }
 
 // NewSwitch returns a switch that is off.
@@ -86,10 +89,11 @@ func (s *Switch) target() float32 {
 func (s *Switch) asCheck() bool { return s.SmallScope && s.ui.form == FormMac }
 
 // slide moves the knob to the state over 120 ms, easing out, or at once when
-// motion is reduced or the switch is drawn as a checkbox.
+// motion is reduced or the switch is drawn as a checkbox. In a system look
+// drawLookTrack moves it, as the look does.
 func (s *Switch) slide() {
 	scale := s.ui.Theme.MotionScale()
-	if scale == 0 || s.Window() == nil || s.asCheck() {
+	if _, ok := s.systemLook(); ok || scale == 0 || s.Window() == nil || s.asCheck() {
 		s.knob = s.target()
 		s.MarkForRedraw()
 		return
@@ -353,10 +357,15 @@ func (s *Switch) drawLookTrack(p painter, l systemLook) {
 	case s.hovered:
 		kh, kw = l.px(m.KnobHover), l.px(m.KnobHover)
 	}
+	at := s.target()
+	if k, ok := s.ui.lookMotion(); ok {
+		at = s.place.to(s.ui, s.AsPanel(), at, k.Knob)
+		kh, kw = s.tall.to(s.ui, s.AsPanel(), kh, k.KnobSize), s.wide.to(s.ui, s.AsPanel(), kw, k.KnobSize)
+	}
 	// The knob keeps as far from the track's end as from its top and
 	// bottom, wherever it is.
 	inset := (r.Height - kh) / 2
-	x := r.X + inset + s.knob*(r.Width-kw-2*inset)
+	x := r.X + inset + at*(r.Width-kw-2*inset)
 	k := geom.NewRect(x, r.Y+inset, kw, kh)
 	if shadow := c.KnobShadow; shadow.Shown() {
 		if !enabled {

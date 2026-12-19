@@ -39,7 +39,7 @@ func (d *Dialog) design(pixels float32) int {
 // dialog is and the height it needs at that width, in the middle, or with its
 // top-left corner where MoveTo or the reader put it, kept inside.
 func (d *Dialog) place(bounds geom.Rect, _ geom.Size) geom.Rect {
-	w := float32(d.ui.Interface.Px(420))
+	w := d.width()
 	least, pref, _ := d.Sizes(geom.NewSize(w, 0))
 	// No taller than the window leaves room for, a view margin clear of its
 	// top and bottom: the content scrolls instead (LAY-3).
@@ -67,6 +67,9 @@ func keepInside(box, bounds geom.Rect) geom.Rect {
 func (d *Dialog) titleRow() geom.Rect {
 	m := d.ui.Interface
 	r := d.ContentRect(true)
+	if l, ok := d.ui.systemLook(); ok {
+		return geom.NewRect(r.X, r.Y, r.Width, l.px(l.m.DialogPadding+l.m.DialogTitleGap)+preferred(d.title).Height)
+	}
 	return geom.NewRect(r.X, r.Y, r.Width, float32(2*m.ViewMargin()+m.ControlHeight()))
 }
 

@@ -93,3 +93,45 @@ func PointerOn(p *unison.Panel, where geom.Point, inside bool) bool {
 	}
 	return false
 }
+
+// pressTaker is a component that says whether it is a control, so that a press
+// on it is its own rather than what holds it. It says so disabled or not, and a
+// press on a disabled one goes to what holds it.
+type pressTaker interface{ takesPress() bool }
+
+// pointedAt reports whether a row or a card that can be pressed is drawn as
+// the one under the pointer, given what an OnPointer listener is. In a system
+// look it is while the pointer is on it or on anything it holds, as the
+// system's is. In Kvit's own look it is not while the pointer is on a part
+// with a press of its own, such as a button: a press there does not press the
+// row, and the two share the colour that says they are under the pointer, so
+// the button's could not be seen on the row's.
+func (u *UI) pointedAt(p *unison.Panel, where geom.Point, inside bool) bool {
+	if !PointerOn(p, where, inside) {
+		return false
+	}
+	if u.look != LookKvit {
+		return true
+	}
+	content := p.Window().Content()
+	for q := content.PanelAt(content.PointFromRoot(where)); q != nil && q != p; q = q.Parent() {
+		switch part := q.Self.(type) {
+		case *Field:
+			// A press on its message is not the field's: the editor inside it,
+			// a unison field, takes the presses.
+		case pressTaker:
+			if part.takesPress() && q.Enabled() {
+				return false
+			}
+		case *Label:
+			if part.Selectable {
+				return false
+			}
+		case *unison.Field, *tableBody, *Tree:
+			if q.Enabled() {
+				return false
+			}
+		}
+	}
+	return true
+}

@@ -491,6 +491,11 @@ func (b *MenuBar) titleBoxes() []geom.Rect {
 	r := b.ContentRect(false)
 	pad := float32(m.Space())
 	x := r.X + float32(m.SpaceNear())
+	if l, ok := b.ui.lookMetrics(); ok {
+		// Each title's box is its ground and the space round it.
+		pad = float32(m.Px(l.MenuBarPadding) + m.Px(l.MenuBarInsetX))
+		x = r.X
+	}
 	var out []geom.Rect
 	for _, l := range b.titleLayouts() {
 		w, _ := l.Size()
@@ -519,6 +524,9 @@ func (b *MenuBar) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 		w = max(w, box.Right())
 	}
 	h := float32(m.RowHeightCompact())
+	if l, ok := b.ui.lookMetrics(); ok {
+		h = float32(m.Px(l.MenuBarHeight))
+	}
 	return geom.NewSize(w, h), geom.NewSize(w, h), geom.NewSize(unison.DefaultMaxSize, h)
 }
 
@@ -526,12 +534,21 @@ func (b *MenuBar) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, t, m := b.ui, b.ui.Theme.Tokens(), b.ui.Interface
 	p := painterFor(gc, ui)
 	r := b.ContentRect(false)
-	p.fill(r, t.WindowBackground)
-	p.fill(geom.NewRect(r.X, r.Bottom()-float32(m.Hairline()), r.Width, float32(m.Hairline())), t.Border)
+	look, inLook := ui.systemLook()
+	if inLook {
+		p.fill(r, t.PanelBackground)
+	} else {
+		p.fill(r, t.WindowBackground)
+	}
+	if !ui.layered() {
+		ui.drawRule(p, geom.NewRect(r.X, r.Bottom()-float32(m.Hairline()), r.Width, float32(m.Hairline())))
+	}
 	boxes := b.titleBoxes()
 	for i, l := range b.titleLayouts() {
 		box := boxes[i]
 		switch {
+		case inLook:
+			b.drawLookTitle(p, look, i)
 		case i == b.openAt:
 			p.fill(box, t.SelectionTint)
 		case i == b.lit:
@@ -539,6 +556,27 @@ func (b *MenuBar) draw(gc *unison.Canvas, _ geom.Rect) {
 		}
 		w, h := l.Size()
 		l.Draw(gc, box.X+(box.Width-w)/2, box.Y+(box.Height-h)/2)
+	}
+}
+
+// titleGround is the part of a title's box a system look marks.
+func (b *MenuBar) titleGround(l systemLook, i int) geom.Rect {
+	return b.titleBoxes()[i].Inset(geom.NewSymmetricInsets(l.px(l.m.MenuBarInsetX), l.px(l.m.MenuBarInsetY)))
+}
+
+// drawLookTitle draws the ground of the title at index i in a system look
+// while its menu is open or it is lit, and Windows' focus ring round it while
+// the keyboard is on it.
+func (b *MenuBar) drawLookTitle(p painter, l systemLook, i int) {
+	ground, radius := b.titleGround(l, i), l.px(l.m.MenuLineRadius)
+	switch {
+	case i == b.openAt:
+		p.roundTint(ground, radius, l.c.SubtlePressed.Color, float32(l.c.SubtlePressed.Share))
+	case i == b.lit:
+		p.roundTint(ground, radius, l.c.SubtleHover.Color, float32(l.c.SubtleHover.Share))
+		if b.active && l.m.FocusInner > 0 {
+			l.drawRing(p.gc, ground, radius)
+		}
 	}
 }
 
@@ -586,8 +624,14 @@ func (b *MenuBar) openMenu(i int, first bool) {
 	}
 	b.open, b.openAt, b.lit = mn, i, i
 	box := b.titleBoxes()[i]
+	if l, ok := b.ui.systemLook(); ok {
+		// Level with the ground of its title.
+		ground := b.titleGround(l, i)
+		box.X, box.Width = ground.X, ground.Width
+	}
 	mn.open(b, geom.NewRect(box.X, box.Y, box.Width, box.Height))
 	if first {
+		mn.ringLit(true)
 		mn.light(mn.step(-1, 1))
 	}
 	b.MarkForRedraw()

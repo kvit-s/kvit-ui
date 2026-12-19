@@ -16,6 +16,12 @@ type Panel struct {
 	// edge. A panel between two others usually wants one on the side it
 	// abuts and none anywhere else.
 	RuleTop, RuleBottom, RuleLeft, RuleRight bool
+	// joined is set by the Window for its header and its sidebar: in a look
+	// that draws the main content as a layer, the layer's outline is the line
+	// between them and it. above, when set, reports whether the panel lies
+	// over the content instead, as an open rail does.
+	joined bool
+	above  func() bool
 }
 
 // NewPanel returns a panel with no rules.
@@ -29,28 +35,39 @@ func NewPanel(ui *UI) *Panel {
 
 // draw fills the panel's ground, under its children.
 func (p *Panel) draw(gc *unison.Canvas, _ geom.Rect) {
-	painterFor(gc, p.ui).fill(p.ContentRect(true), p.ui.Theme.Tokens().PanelBackground)
+	t := p.ui.Theme.Tokens()
+	ground := t.PanelBackground
+	if p.over() {
+		ground = t.PopupBackground
+	}
+	painterFor(gc, p.ui).fill(p.ContentRect(true), ground)
 }
+
+// over reports whether the panel is drawn as something lying over the window's
+// content, in a look with layers.
+func (p *Panel) over() bool { return p.above != nil && p.ui.layered() && p.above() }
 
 // drawRules draws the rules over the panel's children. They are the panel's
 // own edges and the content sits inside them, but anything opaque a child
 // draws at an edge would otherwise paint the rule out. For example, a
 // sidebar's scroll bar can cover the border along the scrolling list.
 func (p *Panel) drawRules(gc *unison.Canvas, _ geom.Rect) {
-	t := p.ui.Theme.Tokens()
+	if p.joined && p.ui.layered() && !p.over() {
+		return
+	}
 	pt := painterFor(gc, p.ui)
 	b := p.ContentRect(true)
 	h := float32(p.ui.Interface.Hairline())
 	if p.RuleTop {
-		pt.fill(geom.NewRect(b.X, b.Y, b.Width, h), t.Border)
+		p.ui.drawRule(pt, geom.NewRect(b.X, b.Y, b.Width, h))
 	}
 	if p.RuleBottom {
-		pt.fill(geom.NewRect(b.X, b.Bottom()-h, b.Width, h), t.Border)
+		p.ui.drawRule(pt, geom.NewRect(b.X, b.Bottom()-h, b.Width, h))
 	}
 	if p.RuleLeft {
-		pt.fill(geom.NewRect(b.X, b.Y, h, b.Height), t.Border)
+		p.ui.drawRule(pt, geom.NewRect(b.X, b.Y, h, b.Height))
 	}
 	if p.RuleRight {
-		pt.fill(geom.NewRect(b.Right()-h, b.Y, h, b.Height), t.Border)
+		p.ui.drawRule(pt, geom.NewRect(b.Right()-h, b.Y, h, b.Height))
 	}
 }

@@ -79,8 +79,8 @@ func (c *ConfirmInPlace) sync() {
 	}
 }
 
-// grow opens or closes the strip over 140 ms, easing out, or at once when
-// motion is reduced.
+// grow opens or closes the strip over 140 ms, easing out, or as a system look
+// does, or at once when motion is reduced.
 func (c *ConfirmInPlace) grow() {
 	target := func() float32 {
 		if c.Shown {
@@ -88,8 +88,7 @@ func (c *ConfirmInPlace) grow() {
 		}
 		return 0
 	}
-	scale := c.ui.Theme.MotionScale()
-	if scale == 0 || c.Window() == nil {
+	if c.ui.Theme.MotionScale() == 0 || c.Window() == nil {
 		c.open = target()
 		return
 	}
@@ -97,14 +96,14 @@ func (c *ConfirmInPlace) grow() {
 		return
 	}
 	c.moving = true
-	from, start, to := c.open, time.Now(), target()
+	from, start, to := c.open, c.ui.now(), target()
 	var step func()
 	step = func() {
 		if t := target(); t != to {
-			from, start, to = c.open, time.Now(), t
+			from, start, to = c.open, c.ui.now(), t
 		}
-		s := min(1, float64(time.Since(start))/(140*scale*float64(time.Millisecond)))
-		c.open = from + (to-from)*float32(1-math.Pow(1-s, 3))
+		s := c.ui.course(140*time.Millisecond, fold(c.Shown))(c.ui.now().Sub(start))
+		c.open = from + (to-from)*float32(s)
 		if s >= 1 {
 			c.open, c.moving = to, false
 		}
@@ -163,13 +162,19 @@ func (c *ConfirmInPlace) draw(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	radius := float32(m.RadiusControl())
-	p.roundTint(r, radius, t.Success, 0.12)
-	p.outline(r, radius, float32(m.Hairline()), t.Success)
+	tone := t.Success
+	if l, ok := ui.systemLook(); ok {
+		l.drawNotice(p, r, ToneSuccess)
+		tone = l.messageInk(ToneSuccess)
+	} else {
+		p.roundTint(r, radius, tone, 0.12)
+		p.outline(r, radius, float32(m.Hairline()), tone)
+	}
 	full := float32(m.RowHeightSlim() + m.Space())
 	x := r.X + float32(m.SpaceLoose())
 	s := float32(m.IconSizeSmall())
 	if g, ok := icons.Glyph("success"); ok {
-		drawGlyph(gc, ui, g, s, t.Success, geom.NewRect(x, r.Y+(full-s)/2, s, s))
+		drawGlyph(gc, ui, g, s, tone, geom.NewRect(x, r.Y+(full-s)/2, s, s))
 	}
 	x += s + float32(m.Space())
 	right := c.undo.FrameRect().X

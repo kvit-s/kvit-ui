@@ -218,7 +218,7 @@ func (p regionPadding) Draw(*unison.Canvas, geom.Rect) {}
 type regionLayout struct{ r *Region }
 
 func (l regionLayout) strips() (right, bottom float32) {
-	w := float32(l.r.ui.Interface.SpaceWide())
+	w := l.r.ui.scrollStrip()
 	if l.r.Horizontal {
 		return w, w
 	}

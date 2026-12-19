@@ -1,7 +1,6 @@
 package kvitui
 
 import (
-	"math"
 	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui/text"
@@ -84,13 +83,12 @@ func (p *Pane) SetOpen(open bool) {
 	if open {
 		target = 1
 	}
-	scale := p.ui.Theme.MotionScale()
 	relayout := func() {
 		if parent := p.Parent(); parent != nil {
 			parent.MarkForLayoutAndRedraw()
 		}
 	}
-	if scale == 0 || p.Window() == nil {
+	if p.ui.Theme.MotionScale() == 0 || p.Window() == nil {
 		p.shown = target
 		relayout()
 		return
@@ -99,7 +97,7 @@ func (p *Pane) SetOpen(open bool) {
 		return
 	}
 	p.moving = true
-	from, start := p.shown, time.Now()
+	from, start := p.shown, p.ui.now()
 	var step func()
 	step = func() {
 		to := float32(0)
@@ -107,10 +105,10 @@ func (p *Pane) SetOpen(open bool) {
 			to = 1
 		}
 		if to != target {
-			target, from, start = to, p.shown, time.Now()
+			target, from, start = to, p.shown, p.ui.now()
 		}
-		t := min(1, float64(time.Since(start))/(160*scale*float64(time.Millisecond)))
-		p.shown = from + (target-from)*float32(1-math.Pow(1-t, 3))
+		t := p.ui.course(160*time.Millisecond, way(p.open))(p.ui.now().Sub(start))
+		p.shown = from + (target-from)*float32(t)
 		if t >= 1 {
 			p.shown, p.moving = target, false
 		}
@@ -129,7 +127,7 @@ func (p *Pane) drawPane(gc *unison.Canvas, r geom.Rect) {
 	ui, t, m := p.ui, p.ui.Theme.Tokens(), p.ui.Interface
 	b := p.ContentRect(true)
 	pt := painterFor(gc, ui)
-	pt.fill(geom.NewRect(b.X, b.Y+p.head(), b.Width, float32(m.Hairline())), t.Border)
+	ui.drawRule(pt, geom.NewRect(b.X, b.Y+p.head(), b.Width, float32(m.Hairline())))
 	left := b.X + float32(m.ViewMargin())
 	right := b.Right() - float32(m.SpaceNear())
 	if p.Closable {

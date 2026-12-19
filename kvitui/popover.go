@@ -2,6 +2,7 @@ package kvitui
 
 import (
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/align"
@@ -93,19 +94,44 @@ func NewPopover(ui *UI, title string, content ...unison.Paneler) *Popover {
 		}
 		p.AddChild(c)
 	}
-	p.SetBorder(Padding(ui, SizeSpaceLoose))
+	p.SetBorder(surfacePadding{ui, SizeSpaceLoose})
 	p.SetLayout(col)
 	p.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) { drawSurface(gc, ui, p.ContentRect(true)) }
 	return p
 }
 
-// drawSurface is DrawSurface with a card's corners.
+// float implements floats.
+func (p *Popover) float(l systemLook) surface { return l.popoverSurface() }
+
+// passage implements moves.
+func (p *Popover) passage(m tokens.LookMotion) tokens.SurfaceMotion { return m.Flyout }
+
+// drawSurface is DrawSurface with a popover's corners.
 func drawSurface(gc *unison.Canvas, ui *UI, r geom.Rect) { DrawSurface(gc, ui, r, nil) }
 
 // DrawSurface draws the ground a floating surface stands on: the popup
 // colour with a strong hairline edge, its corners rounded by radius. A nil
-// radius is a card's corners, which is what a Popover draws.
+// radius is the corners a Popover draws: a card's in Kvit's own look, and in
+// a system look the system's, whose fainter outline it has too. The shadow
+// the system draws under such a surface is the window's to draw, for the
+// library's own popups only.
 func DrawSurface(gc *unison.Canvas, ui *UI, r geom.Rect, radius Measure) {
+	l, ok := ui.systemLook()
+	if !ok {
+		drawCard(gc, ui, r, radius)
+		return
+	}
+	s := l.popoverSurface()
+	if radius != nil {
+		s.radius = float32(radius.Of(ui))
+	}
+	l.drawSurface(gc, r, s)
+}
+
+// drawCard draws the ground of a floating surface in Kvit's own look: the
+// popup colour with a strong hairline edge and a card's corners, or corners
+// rounded by radius.
+func drawCard(gc *unison.Canvas, ui *UI, r geom.Rect, radius Measure) {
 	t, m := ui.Theme.Tokens(), ui.Interface
 	p := painterFor(gc, ui)
 	round := float32(m.RadiusCard())

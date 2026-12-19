@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/mod"
@@ -320,6 +321,12 @@ func (c *control) fire() {
 	}
 }
 
+// grounding is the state the colour of the control's ground follows from, on
+// being whether it is one that is on.
+func (c *control) grounding(on bool) grounding {
+	return grounding{enabled: c.Enabled(), pressed: c.pressed, hovered: c.hovered, on: on}
+}
+
 // Focus gives the control the keyboard focus, with its ring, as a Tab to it
 // would. A control not in a window yet takes it once it is. A member of a
 // group that is one stop in the Tab order, such as an unchosen tab, takes it
@@ -422,63 +429,72 @@ func (u *UI) watchWindow(w *unison.Window) {
 		if previous != nil {
 			previous(gc, rect)
 		}
-		// CurrentFocus rather than Focus, which hands the focus to the first
-		// control it finds when nothing holds it.
-		focus := w.CurrentFocus()
-		if focus == nil {
-			return
+		if kvit := u.windows[w]; kvit == nil || !kvit.drawsRing() {
+			u.drawFocusRing(gc, w)
 		}
-		r, ok := focus.Self.(ringed)
-		if !ok {
-			// A unison widget a Kvit component is built around names the
-			// component in its client data.
-			if r, ok = focus.ClientData()[ringOwnerKey].(ringed); !ok {
-				return
-			}
-		}
-		p, radius, show := r.focusRing()
-		if !show {
-			return
-		}
-		m := u.Interface
-		width := float32(m.FocusRingWidth())
-		look, inLook := u.systemLook()
-		if inLook {
-			// How far the ring reaches past the control, which the clip
-			// below grows by.
-			width = look.ringReach()
-		}
-		own := p.ContentRect(true)
-		box := content.RectFromRoot(p.RectToRoot(own))
-		// How far past the panel a box of the component's own reaches, which
-		// the containers' clip grows by as well as the ring's width.
-		past := float32(0)
-		if b, ok := r.(ringBoxed); ok {
-			if part, ok := b.ringBox(); ok {
-				past = max(0, own.X-part.X, own.Y-part.Y, part.Right()-own.Right(), part.Bottom()-own.Bottom())
-				box = content.RectFromRoot(p.RectToRoot(part))
-			}
-		}
-		ring := box.Inset(geom.NewUniformInsets(-width / 2))
-		// Clip to what the control's containers show, grown by the ring.
-		clip := box.Inset(geom.NewUniformInsets(-2 * width))
-		for a := p.Parent(); a != nil; a = a.Parent() {
-			clip = clip.Intersect(content.RectFromRoot(a.RectToRoot(a.ContentRect(false))).Inset(geom.NewUniformInsets(-width - past)))
-		}
-		if clip.Empty() {
-			return
-		}
-		gc.Save()
-		gc.ClipRect(clip, pathop.Intersect, false)
-		if inLook {
-			look.drawRing(gc, box, radius)
-		} else {
-			paint := Color(u.Theme.Tokens().FocusRing).Paint(gc, ring, paintstyle.Stroke)
-			paint.SetStrokeWidth(width)
-			gc.DrawRoundedRect(ring, geom.NewSize(radius+width/2, radius+width/2), paint)
-		}
-		gc.Restore()
 	}
+}
+
+// drawFocusRing draws the ring around the control that has the focus, in the
+// coordinates of the window's content.
+func (u *UI) drawFocusRing(gc *unison.Canvas, w *unison.Window) {
+	content := w.Content()
+	// CurrentFocus rather than Focus, which hands the focus to the first
+	// control it finds when nothing holds it.
+	focus := w.CurrentFocus()
+	if focus == nil {
+		return
+	}
+	r, ok := focus.Self.(ringed)
+	if !ok {
+		// A unison widget a Kvit component is built around names the
+		// component in its client data.
+		if r, ok = focus.ClientData()[ringOwnerKey].(ringed); !ok {
+			return
+		}
+	}
+	p, radius, show := r.focusRing()
+	if !show {
+		return
+	}
+	m := u.Interface
+	width := float32(m.FocusRingWidth())
+	look, inLook := u.systemLook()
+	if inLook {
+		// How far the ring reaches past the control, which the clip
+		// below grows by.
+		width = look.ringReach()
+	}
+	own := p.ContentRect(true)
+	box := content.RectFromRoot(p.RectToRoot(own))
+	// How far past the panel a box of the component's own reaches, which
+	// the containers' clip grows by as well as the ring's width.
+	past := float32(0)
+	if b, ok := r.(ringBoxed); ok {
+		if part, ok := b.ringBox(); ok {
+			past = max(0, own.X-part.X, own.Y-part.Y, part.Right()-own.Right(), part.Bottom()-own.Bottom())
+			box = content.RectFromRoot(p.RectToRoot(part))
+		}
+	}
+	ring := box.Inset(geom.NewUniformInsets(-width / 2))
+	// Clip to what the control's containers show, grown by the ring.
+	clip := box.Inset(geom.NewUniformInsets(-2 * width))
+	for a := p.Parent(); a != nil; a = a.Parent() {
+		clip = clip.Intersect(content.RectFromRoot(a.RectToRoot(a.ContentRect(false))).Inset(geom.NewUniformInsets(-width - past)))
+	}
+	if clip.Empty() {
+		return
+	}
+	gc.Save()
+	gc.ClipRect(clip, pathop.Intersect, false)
+	if inLook {
+		look.drawRing(gc, box, radius)
+	} else {
+		paint := Color(u.Theme.Tokens().FocusRing).Paint(gc, ring, paintstyle.Stroke)
+		paint.SetStrokeWidth(width)
+		gc.DrawRoundedRect(ring, geom.NewSize(radius+width/2, radius+width/2), paint)
+	}
+	gc.Restore()
 }
 
 // joinLines joins the non-empty parts, one to a line.
@@ -497,8 +513,9 @@ func joinLines(parts ...string) string {
 }
 
 // newTooltip is the Kvit tooltip: the label, and the explanation on a line
-// of its own after it, in the small role on the popup ground. unison shows a
-// panel's tooltip on pointer hover after a delay.
+// of its own after it, in the small role on the popup ground; in a system
+// look with the system's padding, corners and outline. unison shows a panel's
+// tooltip on pointer hover after a delay.
 func newTooltip(ui *UI, label, explanation string) *unison.Panel {
 	t := ui.Theme.Tokens()
 	m := ui.Interface
@@ -510,21 +527,50 @@ func newTooltip(ui *UI, label, explanation string) *unison.Panel {
 		body += explanation
 	}
 	l := ui.Fonts.Layout([]text.Span{{Text: body, Style: ui.Type(RoleSmall, text.Regular, t.TextPrimary)}},
-		text.Options{MaxWidth: float32(m.Px(280))})
-	pad := float32(m.SpaceNear())
+		text.Options{MaxWidth: tooltipWidth(ui)})
+	pad := geom.NewUniformInsets(float32(m.SpaceNear()))
+	look, inLook := ui.systemLook()
+	if inLook {
+		pad = look.edges(look.m.TipPadding)
+	}
 	w, h := l.Size()
-	p := unison.NewPanel()
+	p := &tooltipPanel{}
+	p.Self = p
 	// Named by its words, as the tooltip it is, for a screen reader that
 	// reads what appears.
 	p.Accessibility.Role, p.Accessibility.Name = role.Tooltip, body
-	size := geom.NewSize(w+2*pad, h+2*pad)
+	size := geom.NewSize(w+pad.Width(), h+pad.Height())
 	p.SetSizer(func(geom.Size) (geom.Size, geom.Size, geom.Size) { return size, size, size })
 	p.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
-		pt := painterFor(gc, ui)
 		b := p.ContentRect(false)
-		pt.round(b, float32(m.RadiusControl()), t.PopupBackground)
-		pt.outline(b, float32(m.RadiusControl()), float32(m.Hairline()), t.BorderStrong)
-		l.Draw(gc, pad, pad)
+		if inLook {
+			look.drawSurface(gc, b, p.float(look))
+		} else {
+			pt := painterFor(gc, ui)
+			pt.round(b, float32(m.RadiusControl()), t.PopupBackground)
+			pt.outline(b, float32(m.RadiusControl()), float32(m.Hairline()), t.BorderStrong)
+		}
+		l.Draw(gc, pad.Left, pad.Top)
 	}
-	return p
+	return p.AsPanel()
+}
+
+// tooltipPanel is the panel of a tooltip.
+type tooltipPanel struct{ unison.Panel }
+
+// float implements floats.
+func (p *tooltipPanel) float(l systemLook) surface {
+	return surface{radius: l.px(l.m.TipRadius), elevation: tokens.ElevationTip}
+}
+
+// passage implements moves.
+func (p *tooltipPanel) passage(m tokens.LookMotion) tokens.SurfaceMotion { return m.Tip }
+
+// tooltipWidth is the widest the words of a tooltip are drawn before they
+// wrap.
+func tooltipWidth(ui *UI) float32 {
+	if l, ok := ui.lookMetrics(); ok {
+		return float32(ui.Interface.Px(l.TipWidth))
+	}
+	return float32(ui.Interface.Px(280))
 }

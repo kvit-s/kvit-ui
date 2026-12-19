@@ -3,6 +3,7 @@ package kvitui
 import (
 	"strings"
 
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
@@ -144,6 +145,10 @@ func (l *Label) style() text.Style {
 	if ink == nil {
 		ink = InkTextPrimary
 	}
+	own := l.ui.wordInk(l.AsPanel(), ink.Of(l.ui))
+	if l.lit() {
+		_, own = l.ui.selectedText(own)
+	}
 	weight := l.Weight
 	if weight == 0 {
 		weight = text.Regular
@@ -154,14 +159,14 @@ func (l *Label) style() text.Style {
 	}
 	var st text.Style
 	if l.Mono {
-		st = l.ui.Mono(size, ink.Of(l.ui))
+		st = l.ui.Mono(size, own)
 		if l.WeightedMono {
 			st.Weight = weight
 		}
 	} else if l.Size != nil {
-		st = l.ui.Chrome(size, weight, ink.Of(l.ui))
+		st = l.ui.Chrome(size, weight, own)
 	} else {
-		st = l.ui.Type(l.Role, weight, ink.Of(l.ui))
+		st = l.ui.Type(l.Role, weight, own)
 	}
 	st.Tabular = l.Tabular
 	st.Italic = st.Italic || l.Italic
@@ -267,6 +272,10 @@ func (l *Label) sizes(hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
 		geom.NewSize(unison.DefaultMaxSize, h+in.Height())
 }
 
+// lit reports whether the words are drawn selected, as those of a selectable
+// label are, whole, while it has the keyboard.
+func (l *Label) lit() bool { return l.Selectable && l.Focused() }
+
 func (l *Label) draw(gc *unison.Canvas, _ geom.Rect) {
 	if l.EmptyTakesNoRoom && l.Text == "" {
 		return
@@ -286,9 +295,9 @@ func (l *Label) draw(gc *unison.Canvas, _ geom.Rect) {
 	if l.Top && l.Wrap {
 		y = b.Y
 	}
-	if l.Selectable && l.Focused() {
-		// Selected whole, in the colour of selected text.
-		painterFor(gc, l.ui).fill(geom.NewRect(b.X, y, min(w, b.Width), h), l.ui.Theme.Tokens().SelectionActiveTint)
+	if l.lit() {
+		ground, _ := l.ui.selectedText(palette.Color{})
+		painterFor(gc, l.ui).fill(geom.NewRect(b.X, y, min(w, b.Width), h), ground)
 	}
 	if lay != nil {
 		lay.Draw(gc, b.X, y)

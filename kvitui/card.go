@@ -1,6 +1,8 @@
 package kvitui
 
 import (
+	"weak"
+
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
@@ -40,6 +42,11 @@ type Card struct {
 	Padding Measure
 	// OnActivate runs when a pressable card is pressed.
 	OnActivate func()
+
+	// over says the card is drawn as the one under the pointer, as pointedAt
+	// decides, and watched is the window the pointer is followed in.
+	over    bool
+	watched *unison.Window
 }
 
 // NewCard returns a card holding content, stacked top to bottom.
@@ -63,7 +70,12 @@ func (c *Card) initCard(ui *UI, content ...unison.Paneler) {
 	c.MouseUpCallback = func(where geom.Point, button int, mods mod.Modifiers) bool {
 		return c.Interactive && up(where, button, mods)
 	}
-	c.ringRadius = func() float32 { return float32(ui.Interface.RadiusCard()) }
+	c.ringRadius = func() float32 {
+		if l, ok := ui.systemLook(); ok {
+			return l.px(l.m.CardRadius)
+		}
+		return float32(ui.Interface.RadiusCard())
+	}
 	for _, p := range content {
 		if p.AsPanel().LayoutData() == nil {
 			p.AsPanel().SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, HGrab: true})
@@ -71,7 +83,10 @@ func (c *Card) initCard(ui *UI, content ...unison.Paneler) {
 		c.AddChild(p)
 	}
 	c.SetBorder(cardInsets{c})
-	c.SetLayout(syncing{Layout: &unison.FlexLayout{Columns: 1}, sync: func() { c.SetFocusable(c.Interactive) }})
+	c.SetLayout(syncing{Layout: &unison.FlexLayout{Columns: 1}, sync: func() {
+		c.SetFocusable(c.Interactive)
+		c.watchPointer()
+	}})
 	c.DrawCallback = c.draw
 	c.tip = func() string {
 		if c.opens() {
@@ -80,6 +95,29 @@ func (c *Card) initCard(ui *UI, content ...unison.Paneler) {
 		return ""
 	}
 	c.tipArea = c.opensStrip
+}
+
+// watchPointer follows the pointer over the card and what it holds, since
+// unison tells only the innermost panel under the pointer that it has arrived:
+// the card's tint would be lost over its words.
+func (c *Card) watchPointer() {
+	w := c.Window()
+	if !c.Interactive || w == nil || w == c.watched {
+		return
+	}
+	c.watched = w
+	// The window keeps the listener, which must not keep the card.
+	card := weak.Make(c)
+	c.ui.OnPointer(w, c.AsPanel(), func(where geom.Point, inside bool) {
+		c := card.Value()
+		if c == nil {
+			return
+		}
+		if over := c.ui.pointedAt(c.AsPanel(), where, inside); over != c.over {
+			c.over = over
+			c.MarkForRedraw()
+		}
+	})
 }
 
 func (c *Card) opens() bool { return c.Interactive && !c.NoOpensMark }
@@ -117,23 +155,28 @@ func (c *Card) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, t, m := c.ui, c.ui.Theme.Tokens(), c.ui.Interface
 	p := painterFor(gc, ui)
 	r := c.ContentRect(true)
-	radius := float32(m.RadiusCard())
-	ground := t.ListBackground
-	switch {
-	case c.Selected:
-		ground = t.SelectionTint
-	case c.Interactive && c.hovered:
-		ground = t.HoverTint
+	hovered := c.over
+	if l, ok := ui.systemLook(); ok {
+		l.drawCardFace(p, r, choice{chosen: c.Selected, enabled: c.Interactive && c.Enabled(), pressed: c.pressed, hovered: hovered})
+	} else {
+		radius := float32(m.RadiusCard())
+		ground := t.ListBackground
+		switch {
+		case c.Selected:
+			ground = t.SelectionTint
+		case c.Interactive && hovered:
+			ground = t.HoverTint
+		}
+		p.round(r, radius, ground)
+		edge := t.Border
+		if c.Interactive {
+			edge = t.BorderStrong
+		}
+		p.outline(r, radius, float32(m.Hairline()), edge)
 	}
-	p.round(r, radius, ground)
-	edge := t.Border
-	if c.Interactive {
-		edge = t.BorderStrong
-	}
-	p.outline(r, radius, float32(m.Hairline()), edge)
 	if c.opens() {
 		ink := t.TextFaint
-		if c.hovered {
+		if hovered {
 			ink = t.TextSecondary
 		}
 		if g, ok := icons.Glyph("chevron-right"); ok {

@@ -10,7 +10,9 @@ import (
 	"unicode"
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -196,6 +198,12 @@ func (u *UI) ShowMenuAt(owner unison.Paneler, part geom.Rect, title string, item
 // showMenuAt opens a menu, a context menu when context is set. title is
 // what a screen reader calls it, which no form draws, so it is told as given.
 func (u *UI) showMenuAt(owner unison.Paneler, part geom.Rect, title string, items []MenuItem, context bool) func() {
+	return u.openMenuAt(owner, part, title, items, context, false)
+}
+
+// openMenuAt is showMenuAt, and opens the menu as a list of options to choose
+// from when list is set, as a select does.
+func (u *UI) openMenuAt(owner unison.Paneler, part geom.Rect, title string, items []MenuItem, context, list bool) func() {
 	var focus *unison.Panel
 	if w := owner.AsPanel().Window(); w != nil {
 		focus = w.CurrentFocus()
@@ -205,7 +213,10 @@ func (u *UI) showMenuAt(owner unison.Paneler, part geom.Rect, title string, item
 		return u.nativeMenuAt(owner, part, title, items)
 	}
 	m := newMenu(u, title, items)
-	m.context = context
+	m.context, m.list = context, list
+	if list {
+		m.ownerWidth = func() float32 { return part.Width }
+	}
 	m.open(owner, part)
 	return m.close
 }
@@ -452,6 +463,10 @@ type menu struct {
 	tip      partTip
 	parent   *menu // the menu this one opened from, for a submenu
 	context  bool  // a context menu, which marks its default line
+	list     bool  // a select's options, which a system look draws as its own list
+	// ownerWidth is the width of the select whose options the menu lists.
+	ownerWidth func() float32
+	keyed      bool // the lit line was lit by a key, which Windows' look rings
 	// onSide, when set, is asked to open the menu beside this one, -1 for
 	// the one before and 1 for the one after, on Left at the top level and
 	// Right on a line without a submenu, as a menu bar's menus do.
@@ -552,22 +567,44 @@ func newMenu(ui *UI, title string, items []MenuItem) *menu {
 	return m
 }
 
-// frame is the width of the edge and the padding inside it.
+// frame is the width of the edge and the padding inside it, above the first
+// line and below the last.
 func (m *menu) frame() float32 {
 	i := m.ui.Interface
+	if l, ok := m.shape(); ok {
+		return float32(i.Hairline()) + l.edge
+	}
 	return float32(i.Hairline() + i.SpaceSnug())
 }
 
+// frameSide is the same at the sides. In a system look the lines reach the
+// outline, and the ground of the lit one keeps away from it instead.
+func (m *menu) frameSide() float32 {
+	if _, ok := m.ui.lookMetrics(); ok {
+		return float32(m.ui.Interface.Hairline())
+	}
+	return m.frame()
+}
+
 func (m *menu) lineHeight(it MenuItem) float32 {
+	if l, ok := m.shape(); ok {
+		if it.Separator {
+			return l.px(l.m.MenuRule)
+		}
+		return l.line
+	}
 	if it.Separator {
 		return float32(m.ui.Interface.Hairline())
 	}
 	return float32(m.ui.Interface.RowHeightSlim())
 }
 
+// plainLine is the height of a line that is not a separator.
+func (m *menu) plainLine() float32 { return m.lineHeight(MenuItem{}) }
+
 // words lays out a line's words, cut short to width when width is above 0.
 func (m *menu) words(it MenuItem, width float32) *text.Layout {
-	ui, t := m.ui, m.ui.Theme.Tokens()
+	t := m.ui.Theme.Tokens()
 	ink := t.TextPrimary
 	switch {
 	case it.Disabled:
@@ -575,6 +612,12 @@ func (m *menu) words(it MenuItem, width float32) *text.Layout {
 	case it.Danger:
 		ink = t.Danger
 	}
+	return m.wordsIn(it, width, ink)
+}
+
+// wordsIn is words in a colour.
+func (m *menu) wordsIn(it MenuItem, width float32, ink palette.Color) *text.Layout {
+	ui := m.ui
 	weight := text.Regular
 	if it.Default && !ui.Mac() {
 		weight = text.Bold
@@ -595,12 +638,16 @@ func (m *menu) words(it MenuItem, width float32) *text.Layout {
 }
 
 func (m *menu) shortcut(it MenuItem) *text.Layout {
+	return m.shortcutIn(it, RoleSmall, m.ui.Theme.Tokens().TextFaint)
+}
+
+// shortcutIn is the line's shortcut in a type role and a colour, or nil.
+func (m *menu) shortcutIn(it MenuItem, role TypeRole, ink palette.Color) *text.Layout {
 	words := m.ui.shortcutWords(it)
 	if words == "" {
 		return nil
 	}
-	ui := m.ui
-	return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Type(RoleSmall, text.Regular, ui.Theme.Tokens().TextFaint)}}, text.Options{})
+	return m.ui.Fonts.Layout([]text.Span{{Text: words, Style: m.ui.Type(role, text.Regular, ink)}}, text.Options{})
 }
 
 // fullH is the height of every line inside the frame.
@@ -612,10 +659,10 @@ func (m *menu) fullH() float32 {
 	return h
 }
 
-// maxInsideH is the tallest the lines may stand inside the frame: 15 slim
-// rows, read at layout and draw time so it follows the interface size.
+// maxInsideH is the tallest the lines may stand inside the frame: 15 lines,
+// read at layout and draw time so it follows the interface size.
 func (m *menu) maxInsideH() float32 {
-	return float32(menuMaxLines) * float32(m.ui.Interface.RowHeightSlim())
+	return float32(menuMaxLines) * m.plainLine()
 }
 
 // viewH is the height the lines are shown in: all of them up to the
@@ -680,7 +727,7 @@ func (m *menu) reveal(i int) {
 // viewRect is where the lines show, inside the frame.
 func (m *menu) viewRect() geom.Rect {
 	r := m.ContentRect(false)
-	return geom.NewRect(r.X+m.frame(), r.Y+m.frame(), r.Width-2*m.frame(), m.viewH())
+	return geom.NewRect(r.X+m.frameSide(), r.Y+m.frame(), r.Width-2*m.frameSide(), m.viewH())
 }
 
 // stripRect is the handle's strip at the view's right edge, kept while the
@@ -769,8 +816,13 @@ func (m *menu) initialScroll(view float32) {
 func (m *menu) travelFor(view float32) float32 { return max(0, m.fullH()-view) }
 
 // sizes: 200 design pixels wide, or wider for a long line, and as tall as its
-// lines up to the maximum of 15 slim rows.
+// lines up to the maximum of 15 of them. A system look has a least width of
+// its own.
 func (m *menu) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	if l, ok := m.shape(); ok {
+		size := m.lookSize(l)
+		return size, size, size
+	}
 	i := m.ui.Interface
 	w := float32(i.Px(200)) - 2*m.frame()
 	h := float32(0)
@@ -802,7 +854,7 @@ func (m *menu) lineBox(i int) geom.Rect {
 	for j := range i {
 		y += m.lineHeight(m.items[j])
 	}
-	return geom.NewRect(r.X+m.frame(), y, r.Width-2*m.frame(), m.lineHeight(m.items[i]))
+	return geom.NewRect(r.X+m.frameSide(), y, r.Width-2*m.frameSide(), m.lineHeight(m.items[i]))
 }
 
 // lineAt is the line that can be chosen under a point, or -1: the scrolled
@@ -837,6 +889,15 @@ func (m *menu) light(i int) {
 	m.tip.tooltip(i, m.items[i].Explanation, func() geom.Rect { return m.lineBox(i) })
 }
 
+// ringLit says whether a key lit the line that is lit, which Windows' look
+// shows with the focus ring.
+func (m *menu) ringLit(on bool) {
+	if on != m.keyed {
+		m.keyed = on
+		m.MarkForRedraw()
+	}
+}
+
 // hover lights the line under the pointer, and after a moment's rest opens
 // its submenu, or closes the submenu of another line: the pause lets the
 // pointer cross a neighbouring line on its way into a submenu.
@@ -844,6 +905,7 @@ func (m *menu) hover(i int) {
 	if i < 0 && m.sub != nil {
 		return
 	}
+	m.ringLit(false)
 	m.light(i)
 	m.hoverGen++
 	gen := m.hoverGen
@@ -866,6 +928,7 @@ func (m *menu) openSub(i int, first bool) {
 	if m.sub != nil {
 		if m.subLine == i {
 			if first {
+				m.sub.ringLit(true)
 				m.sub.light(m.sub.step(-1, 1))
 				m.sub.reveal(m.sub.lit)
 			}
@@ -891,9 +954,10 @@ func (m *menu) openSub(i int, first bool) {
 			// while that fits, or on the other side where there is no room.
 			// At most the maximum height, and never taller than the window.
 			a, o := line(), outer()
-			x, y := o.Right(), a.Y-sub.frame()
+			over := m.ui.lookPx(func(l tokens.LookMetrics) int { return l.SubmenuOverlap })
+			x, y := o.Right()-over, a.Y-sub.frame()
 			if x+size.Width > bounds.Right() {
-				x = max(bounds.X, o.X-size.Width)
+				x = max(bounds.X, o.X+over-size.Width)
 			}
 			h := min(size.Height, bounds.Height)
 			view := max(0, h-2*sub.frame())
@@ -911,6 +975,7 @@ func (m *menu) openSub(i int, first bool) {
 			return geom.NewRect(x, y, size.Width, h)
 		}})
 	if first {
+		sub.ringLit(true)
 		sub.light(sub.step(-1, 1))
 		sub.reveal(sub.lit)
 	}
@@ -1015,6 +1080,11 @@ func (m *menu) open(owner unison.Paneler, part geom.Rect) {
 			if x+size.Width > bounds.Right() {
 				x = max(bounds.X, bounds.Right()-size.Width)
 			}
+			if !m.context && !a.Empty() && m.onSide == nil {
+				// A control's menu stands off it in a system look.
+				off := m.ui.lookPx(func(l tokens.LookMetrics) int { return l.MenuOffset })
+				a = a.Inset(geom.NewVerticalInsets(-off))
+			}
 			roomBelow := max(0, bounds.Bottom()-a.Bottom())
 			roomAbove := max(0, a.Y-bounds.Y)
 			var y, h float32
@@ -1103,6 +1173,10 @@ func (m *menu) step(from, by int) int {
 }
 
 func (m *menu) keyDown(key unison.KeyCode, _ mod.Modifiers, _ bool) bool {
+	switch key {
+	case unison.KeyDown, unison.KeyUp, unison.KeyHome, unison.KeyEnd:
+		m.ringLit(true)
+	}
 	switch key {
 	case unison.KeyDown:
 		m.light(m.step(max(-1, m.lit), 1))
@@ -1195,6 +1269,10 @@ func (m *menu) accessKey(key unison.KeyCode) bool {
 }
 
 func (m *menu) draw(gc *unison.Canvas, _ geom.Rect) {
+	if l, ok := m.shape(); ok {
+		m.drawLook(gc, l)
+		return
+	}
 	ui, t, i := m.ui, m.ui.Theme.Tokens(), m.ui.Interface
 	p := painterFor(gc, ui)
 	r := m.ContentRect(false)
@@ -1269,8 +1347,13 @@ func (m *menu) draw(gc *unison.Canvas, _ geom.Rect) {
 		l.Draw(gc, x, box.Y+(box.Height-h)/2)
 	}
 	gc.Restore()
-	// The handle, drawn only while the lines do not fit, in the scroll bar's
-	// colours.
+	m.drawHandle(p)
+}
+
+// drawHandle draws the handle, only while the lines do not fit, in the
+// scroll bar's colours.
+func (m *menu) drawHandle(p painter) {
+	t := m.ui.Theme.Tokens()
 	if m.travel() > 0 {
 		thumb := m.thumbRect()
 		if !thumb.Empty() {

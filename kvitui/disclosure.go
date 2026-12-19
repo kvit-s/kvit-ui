@@ -1,7 +1,6 @@
 package kvitui
 
 import (
-	"math"
 	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
@@ -105,14 +104,13 @@ func closeGroup(p *unison.Panel, d *Disclosure) {
 }
 
 // animate moves the drawn openness towards the state over 140 ms, easing
-// out; with motion reduced it arrives at once.
+// out, or as a system look does; with motion reduced it arrives at once.
 func (d *Disclosure) animate() {
 	target := float32(0)
 	if d.expanded {
 		target = 1
 	}
-	scale := d.ui.Theme.MotionScale()
-	if scale == 0 || d.Window() == nil {
+	if d.ui.Theme.MotionScale() == 0 || d.Window() == nil {
 		d.open = target
 		d.MarkForLayoutAndRedraw()
 		d.relayoutWindow()
@@ -122,7 +120,7 @@ func (d *Disclosure) animate() {
 		return
 	}
 	d.moving = true
-	from, start := d.open, time.Now()
+	from, start := d.open, d.ui.now()
 	var step func()
 	step = func() {
 		to := float32(0)
@@ -130,10 +128,10 @@ func (d *Disclosure) animate() {
 			to = 1
 		}
 		if to != target {
-			target, from, start = to, d.open, time.Now()
+			target, from, start = to, d.open, d.ui.now()
 		}
-		t := min(1, float64(time.Since(start))/(140*scale*float64(time.Millisecond)))
-		d.open = from + (target-from)*float32(1-math.Pow(1-t, 3))
+		t := d.ui.course(140*time.Millisecond, fold(d.expanded))(d.ui.now().Sub(start))
+		d.open = from + (target-from)*float32(t)
 		if t >= 1 {
 			d.open, d.moving = target, false
 		}

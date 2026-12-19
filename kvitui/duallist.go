@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -131,6 +132,7 @@ type dualSide struct {
 	chosen  bool
 	cursor  int
 	hovered int
+	look    focusLook // whether the keyboard brought the focus, for a system look's ring
 	scrollY float32
 	ease    wheelScroll
 	jump    typeSelect // jumping to a row by typing its name
@@ -156,6 +158,7 @@ func newDualSide(d *DualList, chosen bool) *dualSide {
 		if button != unison.ButtonLeft {
 			return false
 		}
+		s.look.keyboard = false
 		if i := s.rowAt(where); i >= 0 {
 			s.cursor = i
 			// A press on an available item shows it; a press on a chosen one
@@ -181,7 +184,10 @@ func newDualSide(d *DualList, chosen bool) *dualSide {
 		}
 		return true
 	}
-	s.GainedFocusCallback = s.MarkForRedraw
+	s.GainedFocusCallback = func() {
+		s.look.gained(d.ui)
+		s.MarkForRedraw()
+	}
 	s.LostFocusCallback = s.MarkForRedraw
 	return s
 }
@@ -193,7 +199,12 @@ func (s *dualSide) items() []Option {
 	return s.d.Available
 }
 
-func (s *dualSide) rowHeight() float32 { return float32(s.d.ui.Interface.RowHeightSlim()) }
+func (s *dualSide) rowHeight() float32 {
+	if h := s.d.ui.lookPx(func(l tokens.LookMetrics) int { return l.Row }); h > 0 {
+		return h
+	}
+	return float32(s.d.ui.Interface.RowHeightSlim())
+}
 
 func (s *dualSide) clamp() {
 	n := len(s.items())
@@ -241,6 +252,7 @@ func (s *dualSide) keyDown(key unison.KeyCode, _ mod.Modifiers, _ bool) bool {
 	if n == 0 {
 		return false
 	}
+	s.look.keyboard = true
 	switch key {
 	case unison.KeyUp:
 		s.cursor = max(0, s.cursor-1)
@@ -278,9 +290,18 @@ func (s *dualSide) draw(gc *unison.Canvas, _ geom.Rect) {
 	t, m := ui.Theme.Tokens(), ui.Interface
 	p := painterFor(gc, ui)
 	b := s.ContentRect(false)
-	p.fill(b, t.PanelBackground)
+	if l, ok := ui.systemLook(); ok {
+		l.drawCardFace(p, b, choice{})
+	} else {
+		p.fill(b, t.PanelBackground)
+	}
 	rowH := s.rowHeight()
 	near := float32(m.SpaceNear())
+	start, end := near, near
+	look, inLook := ui.systemLook()
+	if inLook {
+		start, end = look.px(look.m.RowStart), look.px(look.m.RowEnd)
+	}
 	for i, o := range s.items() {
 		y := b.Y + float32(i)*rowH - s.scrollY
 		if y+rowH < b.Y {
@@ -291,28 +312,42 @@ func (s *dualSide) draw(gc *unison.Canvas, _ geom.Rect) {
 		}
 		box := geom.NewRect(b.X, y, b.Width, rowH)
 		current := i == s.cursor
+		number, ink := t.TextFaint, t.TextPrimary
+		st := rowState{selected: current, hovered: i == s.hovered, held: s.Focused()}
+		if inLook {
+			look.drawRow(p, look.rowGround(box), st)
+			if words := look.rowWords(st); words.Shown() {
+				number, ink = look.solid(words), look.solid(words)
+			}
+		}
 		switch {
+		case inLook:
 		case current:
 			p.fill(box, t.FocusTint)
 		case i == s.hovered:
 			p.fill(box, t.HoverTint)
 		}
-		x := box.X + near
+		x := box.X + start
 		if s.chosen {
-			st := ui.Type(RoleCaption, text.Regular, t.TextFaint)
+			st := ui.Type(RoleCaption, text.Regular, number)
 			st.Tabular = true
 			l := ui.Fonts.Layout([]text.Span{{Text: strconv.Itoa(i + 1), Style: st}}, text.Options{})
 			w, h := l.Size()
 			l.Draw(gc, x, y+(rowH-h)/2)
 			x += w + near
 		}
-		l := ui.Fonts.Layout([]text.Span{{Text: o.Label, Style: ui.Type(RoleBody, text.Regular, t.TextPrimary)}},
-			text.Options{MaxWidth: max(1, box.Right()-near-x), Elide: true})
+		l := ui.Fonts.Layout([]text.Span{{Text: o.Label, Style: ui.Type(RoleBody, text.Regular, ink)}},
+			text.Options{MaxWidth: max(1, box.Right()-end-x), Elide: true})
 		_, h := l.Size()
 		l.Draw(gc, x, y+(rowH-h)/2)
 		// The cursor's row is outlined as well as tinted, as a list row
-		// under a list's own cursor is.
-		if current {
+		// under a list's own cursor is. In a system look the ring shows while
+		// the keyboard is in the list.
+		if inLook {
+			if current && s.Focused() && s.look.keyboard {
+				look.drawRowRing(p, box, look.rowGround(box), st, true)
+			}
+		} else if current {
 			w := float32(m.FocusRingWidth())
 			ring := box.Inset(geom.NewUniformInsets(w + w/2))
 			paint := Color(t.FocusRing).Paint(gc, ring, paintstyle.Stroke)
@@ -320,6 +355,9 @@ func (s *dualSide) draw(gc *unison.Canvas, _ geom.Rect) {
 			radius := float32(m.RadiusControl())
 			gc.DrawRoundedRect(ring, geom.NewSize(radius, radius), paint)
 		}
+	}
+	if inLook {
+		return // outlined with its ground
 	}
 	// The panel's rule on all four sides.
 	hair := float32(m.Hairline())

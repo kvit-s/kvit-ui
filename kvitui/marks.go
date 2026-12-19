@@ -44,6 +44,26 @@ func (t Tone) color(tk tokens.Tokens) palette.Color {
 	return tk.TextMuted
 }
 
+// words is the colour of words in the tone. A system look has a shade of its
+// accent for words, which is the colour of its links.
+func (t Tone) words(ui *UI) palette.Color {
+	tk := ui.Theme.Tokens()
+	if t == ToneAccent && ui.Look() != LookKvit {
+		return tk.Link
+	}
+	return t.color(tk)
+}
+
+// labelOn is the colour of words on a fill: the theme's own for its accent,
+// which the Mac look keeps white, and otherwise whichever of near-black and
+// white contrasts more with the fill.
+func (u *UI) labelOn(fill palette.Color) palette.Color {
+	if t := u.Theme.Tokens(); fill.Equal(t.Accent) {
+		return t.OnAccent
+	}
+	return tokens.LabelOn(fill)
+}
+
 // Chip is a small labelled mark: what kind of thing this is, what state it is
 // in, one word about it. Every tone has a second channel besides its hue: the
 // outline is drawn in the tone as well as the ground tinted with it, and a
@@ -88,11 +108,11 @@ func (c *Chip) ink(tk tokens.Tokens) palette.Color {
 	tone := c.Tone.color(tk)
 	switch {
 	case c.Strong:
-		return tokens.LabelOn(tone)
+		return c.ui.labelOn(tone)
 	case c.Tone == ToneNeutral:
 		return tk.TextSecondary
 	}
-	return tone
+	return c.Tone.words(c.ui)
 }
 
 func (c *Chip) label() *text.Layout {
@@ -121,6 +141,7 @@ func (c *Chip) draw(gc *unison.Canvas, _ geom.Rect) {
 	p := painterFor(gc, ui)
 	r := c.ContentRect(false)
 	radius := float32(m.RadiusChip())
+	ui.chipGround(p, c.AsPanel(), r, radius)
 	tone := c.Tone.color(tk)
 	switch {
 	case c.Strong:
@@ -245,6 +266,7 @@ func (t *Tag) draw(gc *unison.Canvas, _ geom.Rect) {
 	p := painterFor(gc, t.ui)
 	r := t.ContentRect(false)
 	radius := float32(m.RadiusPill())
+	t.ui.chipGround(p, t.AsPanel(), r, radius)
 	edge := tk.Border
 	if t.Tinted {
 		p.roundTint(r, radius, t.Tint, 0.22)
@@ -302,7 +324,11 @@ func NewSlug(ui *UI, id string) *Slug {
 
 func (s *Slug) layout(width float32) *text.Layout {
 	ui := s.ui
-	return ui.Fonts.Layout([]text.Span{{Text: s.Text, Style: ui.Mono(ui.Size(RoleSmall), ui.Theme.Tokens().TextSecondary)}},
+	ink := ui.Theme.Tokens().TextSecondary
+	if !s.Ground {
+		ink = ui.wordInk(s.AsPanel(), ink)
+	}
+	return ui.Fonts.Layout([]text.Span{{Text: s.Text, Style: ui.Mono(ui.Size(RoleSmall), ink)}},
 		text.Options{MaxWidth: width, Elide: width > 0, ElideMiddle: true})
 }
 
@@ -427,7 +453,7 @@ func NewDot(ui *UI) *Dot {
 		if ink == nil {
 			ink = InkTextMuted
 		}
-		drawShape(gc, ui, d.ContentRect(false), d.Shape, d.Hollow, ink.Of(ui))
+		drawShape(gc, ui, d.ContentRect(false), d.Shape, d.Hollow, ui.markInk(d.AsPanel(), ink.Of(ui)))
 	}
 	return d
 }
@@ -479,10 +505,11 @@ func NewSignal(ui *UI, label string) *Signal {
 }
 
 func (s *Signal) ink() palette.Color {
-	if s.Ink == nil {
-		return InkAccent.Of(s.ui)
+	own := s.Ink
+	if own == nil {
+		own = InkAccent
 	}
-	return s.Ink.Of(s.ui)
+	return s.ui.markInk(s.AsPanel(), own.Of(s.ui))
 }
 
 func (s *Signal) digits() *text.Layout {
@@ -497,7 +524,7 @@ func (s *Signal) digits() *text.Layout {
 	}
 	c := s.ink()
 	if !s.Hollow {
-		c = tokens.LabelOn(c)
+		c = ui.labelOn(c)
 	}
 	st := ui.Type(RoleCaption, text.Bold, c)
 	st.Tabular = true

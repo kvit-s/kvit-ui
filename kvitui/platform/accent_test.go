@@ -3,7 +3,7 @@ package platform
 import "testing"
 
 // Windows' accent palette is read as the two shades WinUI fills controls
-// with. These are the bytes of a PC whose accent is orange, #DA3B01: the
+// with, the two it sets links in and the one it draws selected text on. These are the bytes of a PC whose accent is orange, #DA3B01: the
 // darker #C53201 fills controls on light, and the lighter #FE7E34 on dark.
 // A value too short to hold the palette says nothing.
 func TestWindowsAccentPaletteIsReadAsWinUIsShades(t *testing.T) {
@@ -14,6 +14,9 @@ func TestWindowsAccentPaletteIsReadAsWinUIsShades(t *testing.T) {
 	a := accentFromPalette(b)
 	if !a.Known || a.Light != (RGB{0xC5, 0x32, 0x01}) || a.Dark != (RGB{0xFE, 0x7E, 0x34}) {
 		t.Errorf("read %+v, want #C53201 on light and #FE7E34 on dark", a)
+	}
+	if !a.Shades || a.LightWords != (RGB{0x93, 0x1E, 0x01}) || a.DarkWords != (RGB{0xFE, 0xB1, 0x6C}) || a.Lit != (RGB{0xDA, 0x3B, 0x01}) {
+		t.Errorf("read %+v, want links in #931E01 on light and #FEB16C on dark, and selected text on #DA3B01", a)
 	}
 	if accentFromPalette(b[:20]).Known {
 		t.Error("a palette cut short was read as an accent")

@@ -894,7 +894,7 @@ Tab moves through controls in reading order; inside a group (radio group, tabs, 
 - **Enforce:**
   - Component: Tab, Segmented and SidebarItem get roving focus with arrow keys, as RadioGroup has; on Windows and Linux RadioGroup stops at its ends and moves without choosing on Ctrl+arrow; the tab row answers to Ctrl+Tab and Ctrl+Shift+Tab on every system, and Ctrl+Page Up/Down on Windows and Linux; Table gets Shift+arrow, Ctrl+arrow and Ctrl+Space; Table, Tree, DualList and Select get prefix type-select.
   - Test, one screen: Tab order matches top-to-bottom, leading-to-trailing order of the controls, Help links after the commit buttons.
-- **kvit-ui now:** enforces it. A row of tabs, a segmented control, a radio group and the sidebar are each one stop with the arrows inside; a row of tabs goes round at its ends, and a radio group stops at its ends on the Windows form, where Ctrl and an arrow move without choosing and Space chooses; Ctrl+Tab and Ctrl+Shift+Tab choose tabs on both forms; typing the start of a name jumps in Table, Tree, DualList and Select (`roving.go`, `tab.go`, `segmented.go`, `sidebar.go`, `radiogroup.go`, `windowkeys.go`, `typeselect.go`); in a Table, Shift+arrow extends the selection from the anchor, and on the Windows form Ctrl+arrow moves the keyboard without selecting and Ctrl+Space adds the row to the selection or takes it out (`tablebody.go`). `uitest.Labels` reads the Tab stops in the order Tab visits them and fails a step back up a column or back along a row, a help link after the buttons excepted, comparing each stop where it is seen and leaving out one scrolled out of sight (`uitest/labels.go`).
+- **kvit-ui now:** enforces it. A row of tabs, a segmented control, a radio group, a settings window's panes and the sidebar are each one stop with the arrows inside, and a press on any member gives it the keyboard, so the arrows go on from there; a row of tabs goes round at its ends, and a radio group stops at its ends on the Windows form, where Ctrl and an arrow move without choosing and Space chooses; Ctrl+Tab and Ctrl+Shift+Tab choose tabs on both forms; typing the start of a name jumps in Table, Tree, DualList and Select (`roving.go`, `tab.go`, `segmented.go`, `sidebar.go`, `radiogroup.go`, `windowkeys.go`, `typeselect.go`); in a Table, Shift+arrow extends the selection from the anchor, and on the Windows form Ctrl+arrow moves the keyboard without selecting and Ctrl+Space adds the row to the selection or takes it out (`tablebody.go`). `uitest.Labels` reads the Tab stops in the order Tab visits them and fails a step back up a column or back along a row, a help link after the buttons excepted, comparing each stop where it is seen and leaving out one scrolled out of sight (`uitest/labels.go`).
 
 ### KEY-10
 
@@ -2123,7 +2123,7 @@ Animate only to tell the reader something, briefly, without ever blocking input,
 - **Enforce:**
   - Component: Theme reduced motion (exists).
   - Review.
-- **kvit-ui now:** enforces it. Reduced motion is honoured (`window.go:243-252`, `confirminplace.go:84-95`, `progress.go:89-93`).
+- **kvit-ui now:** enforces it. With reduced motion on, every movement is over as it starts (`motion.go`, `window.go`, `confirminplace.go`, `progress.go`). In a system look popups come and go as the system moves them, and take the pointer and the keys from the moment they are shown (`passing.go`; `TestADialogTakesAPressWhileItComesIn`).
 
 ### FDB-7
 

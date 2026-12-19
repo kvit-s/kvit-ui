@@ -17,12 +17,18 @@ import (
 // It is unison's scroll bar, so dragging, clicking the track and what a
 // screen reader is told are unison's, drawn in the Kvit colours: the panel
 // ground, and a handle in the border colour that turns the strong border
-// colour under the pointer or while dragged.
+// colour under the pointer or while dragged. In a system look it is drawn as
+// the system's (scrolllook.go), the strip as wide as the system's bar.
 func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 	b := unison.NewScrollBar(horizontal)
 	b.ThumbIndent = 0
 	var hovered, dragging bool
+	look := &scrollLook{ui: ui, bar: b, horizontal: horizontal}
 	fit := func() {
+		if l, ok := ui.lookMetrics(); ok {
+			look.fit(l)
+			return
+		}
 		m := ui.Interface
 		b.MinimumThickness = float32(m.SpaceWide())
 		// A handle sized in proportion to 250,000 rows is a fraction of a
@@ -40,6 +46,11 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 		if b.Extent() >= b.Max()*0.999 {
 			return
 		}
+		if l, ok := ui.systemLook(); ok {
+			look.dragging = dragging
+			look.draw(gc, l)
+			return
+		}
 		t := ui.Theme.Tokens()
 		p := painterFor(gc, ui)
 		p.fill(b.ContentRect(true), t.PanelBackground)
@@ -54,6 +65,7 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 		p.round(thumb, min(thumb.Width, thumb.Height)/2, ink)
 	}
 	track := func(where geom.Point) {
+		look.track(where, true)
 		if over := where.In(b.Thumb()); over != hovered {
 			hovered = over
 			b.MarkForRedraw()
@@ -69,6 +81,7 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 	}
 	b.MouseExitCallback = func() bool {
 		hovered = false
+		look.track(geom.Point{}, false)
 		b.MarkForRedraw()
 		return b.DefaultMouseExit()
 	}
@@ -76,11 +89,23 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 		if b.Extent() >= b.Max()*0.999 {
 			return false
 		}
+		if look.press(where) {
+			return true
+		}
 		dragging = true
 		return b.DefaultMouseDown(where, button, clicks, mods)
 	}
+	b.MouseDragCallback = func(where geom.Point, button int, mods mod.Modifiers) bool {
+		if look.held != 0 {
+			// An arrow is held: the pointer may leave it and come back, and
+			// the handle stays where it is.
+			look.track(where, true)
+			return true
+		}
+		return b.DefaultMouseDrag(where, button, mods)
+	}
 	b.MouseUpCallback = func(where geom.Point, button int, mods mod.Modifiers) bool {
-		dragging = false
+		dragging, look.dragging, look.held = false, false, 0
 		track(where)
 		return b.DefaultMouseUp(where, button, mods)
 	}
@@ -88,13 +113,22 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 }
 
 // scrollBarInset keeps the handle a tight space in from both long edges of
-// its strip.
+// its strip, and in a system look clear of the arrows at its ends.
 type scrollBarInset struct {
 	ui         *UI
 	horizontal bool
 }
 
 func (s scrollBarInset) Insets() geom.Insets {
+	if _, ok := s.ui.lookMetrics(); ok {
+		// The handle is drawn narrower than the strip, and grabbed anywhere
+		// across it.
+		room := s.ui.scrollArrowRoom()
+		if s.horizontal {
+			return geom.Insets{Left: room, Right: room}
+		}
+		return geom.Insets{Top: room, Bottom: room}
+	}
 	w := float32(s.ui.Interface.SpaceTight())
 	if s.horizontal {
 		return geom.Insets{Top: w, Bottom: w}

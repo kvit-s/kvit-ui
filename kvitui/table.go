@@ -8,6 +8,7 @@ import (
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -251,7 +252,7 @@ type columnPlace struct {
 // places are the shown columns, left to right.
 func (t *Table) places() []columnPlace {
 	var out []columnPlace
-	x := float32(0)
+	x := t.lead()
 	for _, c := range t.Order {
 		w := t.width(c)
 		if w <= 0 {
@@ -273,14 +274,45 @@ func (t *Table) placeOf(column int) (columnPlace, bool) {
 }
 
 func (t *Table) contentWidth() float32 {
-	w := float32(0)
+	w := t.lead()
 	for _, c := range t.Order {
 		w += t.width(c)
+	}
+	if l, ok := t.ui.lookMetrics(); ok {
+		w += float32(t.ui.Interface.Px(l.RowInsetX))
 	}
 	return w
 }
 
-func (t *Table) rowHeight() float32 { return float32(t.ui.Interface.RowHeightSlim()) }
+// lead is the space before the first column in a system look, which with the
+// cell's own is the space the look leaves before what a row shows, so the
+// words stand inside the ground of a selected row.
+func (t *Table) lead() float32 {
+	m := t.ui.Interface
+	if l, ok := t.ui.lookMetrics(); ok {
+		return float32(m.Px(l.RowStart) - m.SpaceNear())
+	}
+	return 0
+}
+
+// tableRowHeight is the height of a table's rows: the system's in a system
+// look.
+func tableRowHeight(ui *UI) float32 {
+	if h := ui.lookPx(func(l tokens.LookMetrics) int { return l.TableRow }); h > 0 {
+		return h
+	}
+	return float32(ui.Interface.RowHeightSlim())
+}
+
+func (t *Table) rowHeight() float32 { return tableRowHeight(t.ui) }
+
+// headHeight is the height of the row of column titles.
+func (t *Table) headHeight() float32 {
+	if h := t.ui.lookPx(func(l tokens.LookMetrics) int { return l.TableHead }); h > 0 {
+		return h
+	}
+	return float32(t.ui.Interface.RowHeightSlim())
+}
 
 // travel is how far the rows can scroll, across and down.
 func (t *Table) travel() (x, y float32) {
@@ -345,17 +377,22 @@ type tableLayout struct{ t *Table }
 
 func (l tableLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	m := l.t.ui.Interface
-	return geom.NewSize(float32(m.Px(120)), float32(m.RowHeightSlim()*3)), geom.NewSize(float32(m.Px(600)), float32(m.Px(400))),
+	return geom.NewSize(float32(m.Px(120)), l.t.headHeight()+2*l.t.rowHeight()), geom.NewSize(float32(m.Px(600)), float32(m.Px(400))),
 		geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)
 }
 
 func (l tableLayout) PerformLayout(target *unison.Panel) {
 	t, m := l.t, l.t.ui.Interface
 	b := target.ContentRect(false)
-	head, strip := float32(m.RowHeightSlim()), float32(m.SpaceWide())
+	head, strip := t.headHeight(), t.ui.scrollStrip()
 	opens := float32(0)
 	if t.RowsOpen {
 		opens = float32(m.IconSizeSmall() + 2*m.SpaceNear())
+		if l, ok := t.ui.lookMetrics(); ok {
+			// The chevron ends where the system ends what a row shows, inside
+			// the ground of a marked row.
+			opens = float32(m.SpaceNear() + m.IconSizeSmall() + m.Px(l.RowEnd))
+		}
 	}
 	t.header.SetFrameRect(geom.NewRect(b.X, b.Y, b.Width, head))
 	body := geom.NewRect(b.X, b.Y+head, max(0, b.Width-strip-opens), max(0, b.Height-head-strip))
@@ -439,8 +476,8 @@ func (t *Table) reveal(row, column int) {
 	}
 	if p, ok := t.placeOf(column); ok {
 		switch {
-		case p.x < x:
-			x = p.x
+		case p.x-t.lead() < x:
+			x = p.x - t.lead()
 		case p.x+p.width > x+b.Width:
 			x = p.x + p.width - b.Width
 		}
@@ -744,12 +781,12 @@ func (h *tableHeader) buttonBox(p columnPlace) geom.Rect {
 	return geom.NewRect(b.Right()-float32(m.SpaceTight())-s, b.Y+(b.Height-s)/2, s, s)
 }
 
-// checkBox is where a Check column's box is.
+// checkBox is where a Check column's box is: above the boxes of the rows.
 func (h *tableHeader) checkBox(p columnPlace) geom.Rect {
 	m := h.t.ui.Interface
 	b := h.columnBox(p)
 	size := preferred(h.t.stamps.check)
-	return geom.NewRect(b.X+float32(m.SpaceTight()), b.Y+(b.Height-float32(m.ControlHeight()))/2, size.Width, float32(m.ControlHeight()))
+	return geom.NewRect(b.X+float32(m.SpaceNear()), b.Y+(b.Height-float32(m.ControlHeight()))/2, size.Width, float32(m.ControlHeight()))
 }
 
 // showsButton reports whether a column's menu button is drawn: under the
@@ -768,7 +805,10 @@ func (h *tableHeader) draw(gc *unison.Canvas, _ geom.Rect) {
 	tk, m := ui.Theme.Tokens(), ui.Interface
 	p := painterFor(gc, ui)
 	r := h.ContentRect(false)
-	p.fill(r, tk.PanelBackground)
+	look, inLook := ui.systemLook()
+	if !inLook {
+		p.fill(r, tk.PanelBackground)
+	}
 	cols := t.columns()
 	for _, pl := range t.places() {
 		b := h.columnBox(pl)
@@ -778,6 +818,9 @@ func (h *tableHeader) draw(gc *unison.Canvas, _ geom.Rect) {
 		gc.Save()
 		gc.ClipRect(b, pathop.Intersect, false)
 		col := cols[pl.column]
+		if inLook {
+			h.drawLookColumn(p, look, pl, b)
+		}
 		if col.Kind == CellCheck {
 			c := t.stamps.check
 			c.Checked, c.Partial = t.HeaderChecked, t.HeaderPartial
@@ -792,13 +835,17 @@ func (h *tableHeader) draw(gc *unison.Canvas, _ geom.Rect) {
 			}
 			sorted := t.SortColumn == pl.column
 			if sorted {
-				s := float32(m.IconSizeSmall())
+				s, sortInk := float32(m.IconSizeSmall()), tk.Accent
 				name := "sort-ascending"
 				if !t.SortAscending {
 					name = "sort-descending"
 				}
+				if inLook {
+					s, sortInk = look.px(look.m.HeadArrow), tk.TextSecondary
+					name = look.sortArrow(t.SortAscending)
+				}
 				if g, ok := icons.Glyph(name); ok {
-					drawGlyph(gc, ui, g, s, tk.Accent, geom.NewRect(right-s, b.Y+(b.Height-s)/2, s, s))
+					drawGlyph(gc, ui, g, s, sortInk, geom.NewRect(right-s, b.Y+(b.Height-s)/2, s, s))
 				}
 				right -= s
 			}
@@ -809,13 +856,19 @@ func (h *tableHeader) draw(gc *unison.Canvas, _ geom.Rect) {
 				// the third.
 				ink = tk.TextPrimary
 			}
+			weight := text.Regular
+			if sorted && ui.look == LookMac {
+				weight = text.Semibold
+			}
 			x := b.X + float32(m.SpaceNear())
-			l := ui.Fonts.Layout([]text.Span{{Text: ui.CommandCase(col.Title), Style: ui.Type(RoleSmall, text.Regular, ink)}},
+			l := ui.Fonts.Layout([]text.Span{{Text: ui.CommandCase(col.Title), Style: ui.Type(RoleSmall, weight, ink)}},
 				text.Options{MaxWidth: max(1, right-float32(m.SpaceTight())-x), Elide: true})
 			_, lh := l.Size()
 			l.Draw(gc, x, b.Y+(b.Height-lh)/2)
 		}
-		if h.cursorOn(pl.column) {
+		if inLook && h.cursorOn(pl.column) {
+			look.drawRing(gc, b.Inset(geom.NewUniformInsets(look.ringReach()+float32(m.Hairline()))), look.px(look.m.RowRadius))
+		} else if h.cursorOn(pl.column) {
 			w := float32(m.FocusRingWidth())
 			ring := b.Inset(geom.NewUniformInsets(w + w/2))
 			paint := Color(tk.FocusRing).Paint(gc, ring, paintstyle.Stroke)
@@ -826,7 +879,12 @@ func (h *tableHeader) draw(gc *unison.Canvas, _ geom.Rect) {
 		gc.Restore()
 	}
 	hair := float32(m.Hairline())
-	p.fill(geom.NewRect(r.X, r.Bottom()-hair, r.Width, hair), tk.BorderStrong)
+	line := geom.NewRect(r.X, r.Bottom()-hair, r.Width, hair)
+	if inLook {
+		p.fillTint(line, look.c.Divider.Color, float32(look.c.Divider.Share))
+		return
+	}
+	p.fill(line, tk.BorderStrong)
 }
 
 func (h *tableHeader) pointerAt(where geom.Point) {
@@ -1131,8 +1189,17 @@ func (o *tableOpens) draw(gc *unison.Canvas, _ geom.Rect) {
 	if !ok {
 		return
 	}
+	look, inLook := ui.systemLook()
+	if inLook {
+		// The ground of a marked row goes on under the strip.
+		t.drawRowGrounds(painterFor(gc, ui), look, o.AsPanel())
+	}
 	rowH := t.rowHeight()
 	s := float32(m.IconSizeSmall())
+	x := r.X + float32(math.Round(float64(r.Width-s)/2))
+	if inLook {
+		x = r.X + float32(m.SpaceNear())
+	}
 	rows := t.RowCount()
 	for row := int(t.scrollY / rowH); row < rows; row++ {
 		y := r.Y + float32(row)*rowH - t.scrollY
@@ -1143,7 +1210,12 @@ func (o *tableOpens) draw(gc *unison.Canvas, _ geom.Rect) {
 		if row == t.hoveredRow {
 			ink = tk.TextSecondary
 		}
-		drawGlyph(gc, ui, g, s, ink, geom.NewRect(r.X+float32(math.Round(float64(r.Width-s)/2)), y+float32(math.Round(float64(rowH-s)/2)), s, s))
+		if inLook {
+			if words := look.rowWords(t.rowState(row)); words.Shown() {
+				ink = look.solid(words)
+			}
+		}
+		drawGlyph(gc, ui, g, s, ink, geom.NewRect(x, y+float32(math.Round(float64(rowH-s)/2)), s, s))
 	}
 }
 

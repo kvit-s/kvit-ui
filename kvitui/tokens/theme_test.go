@@ -173,50 +173,59 @@ func TestDarkAndSepiaKeepContrast(t *testing.T) {
 	}
 }
 
-// Every foreground/background pair that appears together on screen, in every
-// theme, against WCAG 2.1 AA: 4.5:1 for text, 3:1 for a control's boundary or
+// tokenPair is a colour drawn on another, and the least contrast between them.
+type tokenPair struct {
+	name   string
+	fg, bg func(tokens.Tokens) palette.Color
+	floor  float64
+}
+
+// tokenPairs are every foreground/background pair that appears together on
+// screen, against WCAG 2.1 AA: 4.5:1 for text, 3:1 for a control's boundary or
 // state mark. Border is absent on purpose: it is decorative.
-func TestEveryTokenPairMeetsItsFloor(t *testing.T) {
-	type pair struct {
-		name   string
-		fg, bg func(tokens.Tokens) palette.Color
-		floor  float64
-	}
-	pairs := []pair{
-		{"onAccent on accent", func(k tokens.Tokens) palette.Color { return k.OnAccent }, func(k tokens.Tokens) palette.Color { return k.Accent }, 4.5},
-		{"warning on window", func(k tokens.Tokens) palette.Color { return k.Warning }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
-		{"success on window", func(k tokens.Tokens) palette.Color { return k.Success }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
-		{"textFaint on window", func(k tokens.Tokens) palette.Color { return k.TextFaint }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
-		{"codeComment on code panel", func(k tokens.Tokens) palette.Color { return k.CodeComment }, func(k tokens.Tokens) palette.Color { return k.CodePanelBackground }, 4.5},
-		{"codeString on code panel", func(k tokens.Tokens) palette.Color { return k.CodeString }, func(k tokens.Tokens) palette.Color { return k.CodePanelBackground }, 4.5},
-		{"codeType on code panel", func(k tokens.Tokens) palette.Color { return k.CodeType }, func(k tokens.Tokens) palette.Color { return k.CodePanelBackground }, 4.5},
-		{"bannerText on banner", func(k tokens.Tokens) palette.Color { return k.BannerText }, func(k tokens.Tokens) palette.Color { return k.BannerBackground }, 4.5},
-		{"textPrimary on the current match", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.SearchCurrentBackground }, 4.5},
-		{"textPrimary on active selection", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.SelectionActiveTint }, 4.5},
-		{"textPrimary on changed text", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.ChangedTextBackground }, 4.5},
-		{"textPrimary on an added line", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.AddedTextBackground }, 4.5},
-		{"textPrimary on a removed line", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.RemovedTextBackground }, 4.5},
-		// A collapsible heading's count stands on the hover tint under the pointer.
-		{"addedText on window", func(k tokens.Tokens) palette.Color { return k.AddedText }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
-		{"addedText on panel", func(k tokens.Tokens) palette.Color { return k.AddedText }, func(k tokens.Tokens) palette.Color { return k.PanelBackground }, 4.5},
-		{"addedText on list", func(k tokens.Tokens) palette.Color { return k.AddedText }, func(k tokens.Tokens) palette.Color { return k.ListBackground }, 4.5},
-		{"addedText on hover", func(k tokens.Tokens) palette.Color { return k.AddedText }, func(k tokens.Tokens) palette.Color { return k.HoverTint }, 4.5},
-		{"removedText on window", func(k tokens.Tokens) palette.Color { return k.RemovedText }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
-		{"removedText on panel", func(k tokens.Tokens) palette.Color { return k.RemovedText }, func(k tokens.Tokens) palette.Color { return k.PanelBackground }, 4.5},
-		{"removedText on list", func(k tokens.Tokens) palette.Color { return k.RemovedText }, func(k tokens.Tokens) palette.Color { return k.ListBackground }, 4.5},
-		{"removedText on hover", func(k tokens.Tokens) palette.Color { return k.RemovedText }, func(k tokens.Tokens) palette.Color { return k.HoverTint }, 4.5},
-		{"borderStrong on window", func(k tokens.Tokens) palette.Color { return k.BorderStrong }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 3},
-		{"mutedGlyph on panel", func(k tokens.Tokens) palette.Color { return k.MutedGlyph }, func(k tokens.Tokens) palette.Color { return k.PanelBackground }, 3},
-		{"quoteBar on window", func(k tokens.Tokens) palette.Color { return k.QuoteBar }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 3},
-		{"marker on window", func(k tokens.Tokens) palette.Color { return k.Marker }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 3},
-	}
-	for _, id := range tokens.BuiltInThemes() {
-		tk := tokens.TokensFor(id)
-		for _, p := range pairs {
-			if r := palette.ContrastRatio(p.fg(tk), p.bg(tk)); r < p.floor {
-				t.Errorf("%s: %s is only %.2f:1 (need %.1f:1)", id, p.name, r, p.floor)
-			}
+var tokenPairs = []tokenPair{
+	{"onAccent on accent", func(k tokens.Tokens) palette.Color { return k.OnAccent }, func(k tokens.Tokens) palette.Color { return k.Accent }, 4.5},
+	{"warning on window", func(k tokens.Tokens) palette.Color { return k.Warning }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
+	{"success on window", func(k tokens.Tokens) palette.Color { return k.Success }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
+	{"textFaint on window", func(k tokens.Tokens) palette.Color { return k.TextFaint }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
+	{"codeComment on code panel", func(k tokens.Tokens) palette.Color { return k.CodeComment }, func(k tokens.Tokens) palette.Color { return k.CodePanelBackground }, 4.5},
+	{"codeString on code panel", func(k tokens.Tokens) palette.Color { return k.CodeString }, func(k tokens.Tokens) palette.Color { return k.CodePanelBackground }, 4.5},
+	{"codeType on code panel", func(k tokens.Tokens) palette.Color { return k.CodeType }, func(k tokens.Tokens) palette.Color { return k.CodePanelBackground }, 4.5},
+	{"bannerText on banner", func(k tokens.Tokens) palette.Color { return k.BannerText }, func(k tokens.Tokens) palette.Color { return k.BannerBackground }, 4.5},
+	{"textPrimary on the current match", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.SearchCurrentBackground }, 4.5},
+	{"textPrimary on active selection", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.SelectionActiveTint }, 4.5},
+	{"textPrimary on changed text", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.ChangedTextBackground }, 4.5},
+	{"textPrimary on an added line", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.AddedTextBackground }, 4.5},
+	{"textPrimary on a removed line", func(k tokens.Tokens) palette.Color { return k.TextPrimary }, func(k tokens.Tokens) palette.Color { return k.RemovedTextBackground }, 4.5},
+	// A collapsible heading's count stands on the hover tint under the pointer.
+	{"addedText on window", func(k tokens.Tokens) palette.Color { return k.AddedText }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
+	{"addedText on panel", func(k tokens.Tokens) palette.Color { return k.AddedText }, func(k tokens.Tokens) palette.Color { return k.PanelBackground }, 4.5},
+	{"addedText on list", func(k tokens.Tokens) palette.Color { return k.AddedText }, func(k tokens.Tokens) palette.Color { return k.ListBackground }, 4.5},
+	{"addedText on hover", func(k tokens.Tokens) palette.Color { return k.AddedText }, func(k tokens.Tokens) palette.Color { return k.HoverTint }, 4.5},
+	{"removedText on window", func(k tokens.Tokens) palette.Color { return k.RemovedText }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 4.5},
+	{"removedText on panel", func(k tokens.Tokens) palette.Color { return k.RemovedText }, func(k tokens.Tokens) palette.Color { return k.PanelBackground }, 4.5},
+	{"removedText on list", func(k tokens.Tokens) palette.Color { return k.RemovedText }, func(k tokens.Tokens) palette.Color { return k.ListBackground }, 4.5},
+	{"removedText on hover", func(k tokens.Tokens) palette.Color { return k.RemovedText }, func(k tokens.Tokens) palette.Color { return k.HoverTint }, 4.5},
+	{"borderStrong on window", func(k tokens.Tokens) palette.Color { return k.BorderStrong }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 3},
+	{"mutedGlyph on panel", func(k tokens.Tokens) palette.Color { return k.MutedGlyph }, func(k tokens.Tokens) palette.Color { return k.PanelBackground }, 3},
+	{"quoteBar on window", func(k tokens.Tokens) palette.Color { return k.QuoteBar }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 3},
+	{"marker on window", func(k tokens.Tokens) palette.Color { return k.Marker }, func(k tokens.Tokens) palette.Color { return k.WindowBackground }, 3},
+}
+
+// checkPairs holds a theme's colours to the pairs' least contrasts.
+func checkPairs(t *testing.T, where string, tk tokens.Tokens, pairs []tokenPair) {
+	t.Helper()
+	for _, p := range pairs {
+		if r := palette.ContrastRatio(p.fg(tk), p.bg(tk)); r < p.floor {
+			t.Errorf("%s: %s is only %.2f:1 (need %.1f:1)", where, p.name, r, p.floor)
 		}
+	}
+}
+
+// Every pair of colours drawn together meets its floor, in every theme.
+func TestEveryTokenPairMeetsItsFloor(t *testing.T) {
+	for _, id := range tokens.BuiltInThemes() {
+		checkPairs(t, id, tokens.TokensFor(id), tokenPairs)
 	}
 }
 

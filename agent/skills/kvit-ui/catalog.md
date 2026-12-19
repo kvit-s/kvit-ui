@@ -230,7 +230,7 @@ func NewIconButton(ui *UI, symbol, label string) *IconButton
 | `Checkable` | `bool` | Checkable makes a press toggle Checked. |
 | `Checked` | `bool` | Checked draws the button as on: an accent edge as well as a tint, so the state does not rest on colour alone. |
 | `TooltipEnabled` | `bool` | TooltipEnabled shows the tooltip; true unless turned off by a control that already shows the label in a surface of its own. |
-| `Size` | `Measure` | Size is the button's square side; a control's height unless set. |
+| `Size` | `Measure` | Size is the button's square side; a control's height unless set, and in a system look the side the system gives such a button. |
 | `OnClick` | `func()` | OnClick runs when the button is pressed. |
 
 Methods: `Focus`, `Hovered`, `KeyboardFocus`, `Name`, `Pressed`, `SetTooltip`, `TooltipWords`.
@@ -1257,7 +1257,7 @@ func sectionHeadingUnavailable(ui *kvitui.UI) unison.Paneler {
 
 ### KvitRow
 
-A list row at one of four heights, chosen by what the row carries rather than by how many rows a view wants to fit. Hover and keyboard focus are separate marks, because they are different rows. A row that does something when it is pressed says so first: the hover tint, the press and the chevron at its trailing edge all follow `Interactive`. A row that needs another size says so with `Height`, `FitContent`, `FitRoom`, `FitAtLeastForm` and `Margins`, and places its parts through the `Leading`, `Title`, `Subtitle` and `Trailing` slots, a layout of its own in `Arrange`, or a `Place` function. `Bar`, `Radius`, `RingAtEdge`, `RingHalfIn`, `RingOnAnyFocus`, `RingKeptOnPress`, `FocusRequestEndsOnBlur`, `NoHoverTint` and `NoHoverTintDisabled` change its marks. `HoverWhole` keeps it hovered over its own words, `HoverYields` gives up the hover over a part with a hover of its own, and `OnHover` reports the change; `PressOn`, `AnyButton` and `NoFocusOnPress` say what a press does, `NoShiftActivate` leaves Return, Enter and Space pressed with Shift to what the row sits in, and `OnDoubleClick`, `OnPress`, `OnDrag`, `OnRelease`, `OnKeyDown`, `OnKey`, `OnFocus` and `OnBlur` are hooks for what a list does beyond this. `Description`, `Level`, `Expandable` and `Expanded` go to screen readers, for a tree's rows.
+A list row at one of four heights, chosen by what the row carries rather than by how many rows a view wants to fit. Hover and keyboard focus are separate marks, because they are different rows. A row that does something when it is pressed says so first: the hover tint, the press and the chevron at its trailing edge all follow `Interactive`. A row that needs another size says so with `Height`, `FitContent`, `FitRoom`, `FitAtLeastForm` and `Margins`, and places its parts through the `Leading`, `Title`, `Subtitle` and `Trailing` slots, a layout of its own in `Arrange`, or a `Place` function. `Bar`, `Radius`, `RingAtEdge`, `RingHalfIn`, `RingOnAnyFocus`, `RingKeptOnPress`, `FocusRequestEndsOnBlur`, `NoHoverTint` and `NoHoverTintDisabled` change its marks. The hover tint covers its words, and goes while the pointer is on a button or another part with a press of its own. `HoverWhole` makes `Hovered` and `OnHover`, which reports a change, count the pointer on anything inside it, and `HoverYields` gives up the hover over a part with a hover of its own; `PressOn`, `AnyButton` and `NoFocusOnPress` say what a press does, `NoShiftActivate` leaves Return, Enter and Space pressed with Shift to what the row sits in, and `OnDoubleClick`, `OnPress`, `OnDrag`, `OnRelease`, `OnKeyDown`, `OnKey`, `OnFocus` and `OnBlur` are hooks for what a list does beyond this. `Description`, `Level`, `Expandable` and `Expanded` go to screen readers, for a tree's rows.
 
 *Pressable and static*
 
@@ -2949,9 +2949,10 @@ func formRows(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSettingRow
 
-One setting: its name and one short line at the leading side, the control at the trailing edge, applying at once with no OK or Apply. A switch says On or Off beside it on Windows and Linux. On those systems the settings page ends with `NewAboutSection`, and Settings is the last item of the sidebar, at its foot.
+One setting: its name and one short line at the leading side, the control at the trailing edge, applying at once with no OK or Apply. A switch says On or Off beside it on Windows and Linux. On those systems the settings page ends with `NewAboutSection`, and Settings is the last item of the sidebar, at its foot. `NewLookSetting` is the row for choosing between Kvit's look and the system's, and `NewInterfaceSizeStepper` is the stepper for the interface size. Both save what is chosen.
 
 ```go
+func NewLookSetting(ui *UI) (*SettingRow, bool)
 func NewSettingRow(ui *UI, label, description string, control unison.Paneler) *SettingRow
 ```
 
@@ -2987,6 +2988,21 @@ func settingsAbout(ui *kvitui.UI) unison.Paneler {
         Name: "Ledger", Version: "2.4.1", Details: []string{"Build 2026-10-24"},
         Links: []kvitui.AboutLink{{Text: "Report a problem"}, {Text: "Third-party notices"}, {Text: "Terms of use"}},
     }))
+}
+```
+
+*The app's look, from `NewLookSetting`*
+
+```go
+func settingLook(ui *kvitui.UI) unison.Paneler {
+    // The row works here: choosing a look draws the whole app in it and saves
+    // it for the next start. Linux has no look of its own, so an app leaves
+    // the row out there.
+    row, ok := kvitui.NewLookSetting(ui)
+    if !ok {
+        return kvitui.NewLabel(ui, "Linux has no look of its own to choose, so an app leaves this row out.")
+    }
+    return kvitui.Width(ui, kvitui.Px(520), kvitui.Column(ui, kvitui.Px(0), kvitui.FullWidth(row)))
 }
 ```
 
@@ -3763,7 +3779,7 @@ func NewTrend(ui *UI, points ...float64) *Trend
 | `Label` | `string` | Label and Unit say what the line is. |
 | `Unit` | `string` | Label and Unit say what the line is. |
 | `Gridlines` | `int` | Gridlines is how many horizontal lines, at least two; 3 unless set. |
-| `Second` | `[]float64` | Second is an optional second series, dashed, in SecondInk (the second categorical colour unless set), named SecondLabel. |
+| `Second` | `[]float64` | Second is an optional second series, dashed, in SecondInk (UI.InkBesideAccent unless set), named SecondLabel. |
 | `SecondInk` | `Ink` |  |
 | `SecondLabel` | `string` |  |
 | `Overlay` | `func(gc *unison.Canvas, plot geom.Rect)` | Overlay draws over the plot after the lines, given the plot's box, so an annotation lines up with the same arithmetic the lines use. |

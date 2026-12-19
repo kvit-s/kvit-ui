@@ -53,6 +53,13 @@ func NewSettingsPanes(ui *UI, panes ...SettingsPane) *SettingsPanes {
 	s.row = unison.NewPanel()
 	s.rule = NewDivider(ui)
 	s.SetLayout(syncing{Layout: settingsPanesLayout{s}, sync: s.sync})
+	s.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
+		// A system's settings are on the ground of its windows' furniture
+		// throughout.
+		if _, ok := ui.systemLook(); ok {
+			painterFor(gc, ui).fill(s.ContentRect(true), ui.Theme.Tokens().PanelBackground)
+		}
+	}
 	s.sync()
 	return s
 }
@@ -170,19 +177,23 @@ func (s *SettingsPanes) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 
 // settingsPaneButton is one pane's button: its symbol over its name, the
 // pane shown marked by a tinted ground, the accent on its symbol and its
-// name in bold, so the mark does not rest on colour alone. The row is one
+// name in bold, so the mark does not rest on colour alone. The Mac look marks
+// it as a Mac's settings window does, by a grey ground and the accent on its
+// symbol, and the Windows look by the pill of a chosen tab. The row is one
 // stop in the Tab order, and Left and Right show the pane before or after
 // (KEY-9).
 type settingsPaneButton struct {
 	control
 	s    *SettingsPanes
 	pane int
+	mark glide // the width of the accent mark under it, in Windows' look
 }
 
 func newSettingsPaneButton(s *SettingsPanes, pane int) *settingsPaneButton {
 	b := &settingsPaneButton{s: s, pane: pane}
 	b.Self = b
 	b.initControl(s.ui, func() { s.Show(b.pane) }, unison.KeySpace, unison.KeyReturn)
+	b.rove(b.oneStop)
 	keys := b.KeyDownCallback
 	b.KeyDownCallback = func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool {
 		if mods&mod.NonSticky == 0 {
@@ -199,7 +210,18 @@ func newSettingsPaneButton(s *SettingsPanes, pane int) *settingsPaneButton {
 	}
 	b.SetSizer(b.sizes)
 	b.DrawCallback = b.draw
+	b.ringRadius = func() float32 {
+		if l, ok := s.ui.systemLook(); ok {
+			return l.px(l.m.Radius)
+		}
+		return float32(s.ui.Interface.RadiusControl())
+	}
 	return b
+}
+
+// state is what the button is marked for in a system look.
+func (b *settingsPaneButton) state() choice {
+	return choice{chosen: b.shown(), enabled: b.Enabled(), pressed: b.pressed, hovered: b.hovered}
 }
 
 func (b *settingsPaneButton) shown() bool { return b.pane == b.s.Current }
@@ -210,6 +232,9 @@ func (b *settingsPaneButton) name() *text.Layout {
 	if b.shown() {
 		weight, ink = text.Bold, tk.TextPrimary
 	}
+	if l, ok := ui.systemLook(); ok {
+		weight, ink = text.Regular, l.choiceInk(b.state())
+	}
 	words := ""
 	if b.pane < len(b.s.Panes) {
 		words = ui.CommandCase(b.s.Panes[b.pane].Name)
@@ -217,8 +242,13 @@ func (b *settingsPaneButton) name() *text.Layout {
 	return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Type(RoleSmall, weight, ink)}}, text.Options{})
 }
 
+// oneStop makes the panes' buttons one stop in the Tab order.
+func (b *settingsPaneButton) oneStop() {
+	oneStop(siblings[*settingsPaneButton](b.AsPanel()), (*settingsPaneButton).shown)
+}
+
 func (b *settingsPaneButton) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
-	oneStop(siblings[*settingsPaneButton](b.AsPanel()), func(o *settingsPaneButton) bool { return o.shown() })
+	b.oneStop()
 	m := b.ui.Interface
 	nw, nh := b.name().Size()
 	pad := float32(m.SpaceNear())
@@ -233,7 +263,12 @@ func (b *settingsPaneButton) draw(gc *unison.Canvas, _ geom.Rect) {
 	p := painterFor(gc, ui)
 	r := b.ContentRect(false)
 	radius := float32(m.RadiusControl())
+	l, inLook := ui.systemLook()
 	switch {
+	case inLook:
+		st := b.state()
+		st.mark = l.grown(&b.mark, b.AsPanel(), st.chosen)
+		l.drawChoice(p, r, st, true)
 	case b.shown():
 		p.round(r, radius, tk.SelectionTint)
 	case b.hovered:
@@ -243,6 +278,12 @@ func (b *settingsPaneButton) draw(gc *unison.Canvas, _ geom.Rect) {
 	ink := tk.TextSecondary
 	if b.shown() {
 		ink = tk.Accent
+	}
+	if inLook {
+		ink = l.choiceInk(b.state())
+		if b.shown() && l.c.Lit.Shown() && !l.c.OnLit.Shown() {
+			ink = l.solid(l.c.Accent)
+		}
 	}
 	if b.pane < len(b.s.Panes) {
 		if g, ok := icons.Glyph(b.s.Panes[b.pane].Symbol); ok {
@@ -366,6 +407,7 @@ func (s *SettingsWindow) Open() error {
 		return err
 	}
 	s.window = w
+	w.settings = true
 	w.SetBody(s.Panes)
 	w.AddCommands(&Command{Std: StdClose, Run: s.Close})
 	willClose := w.WillCloseCallback
@@ -381,6 +423,15 @@ func (s *SettingsWindow) Open() error {
 		size := s.contentSize()
 		return size, size
 	}
+	// A setting changed in the window can change its own sizes, as the
+	// interface size and the look do, and the window is then fitted to its
+	// pane again and kept on the screen.
+	s.ui.OnChangedWhile(func() bool { return s.window == w }, func() {
+		if w.ContentRect().Size != s.contentSize() {
+			s.fit()
+			w.FitToScreen()
+		}
+	})
 	s.place()
 	w.ToFront()
 	// The keyboard starts on the pane shown, as unison starts it on the

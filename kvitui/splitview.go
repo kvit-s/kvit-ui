@@ -253,9 +253,9 @@ func (h *splitHandle) draw(gc *unison.Canvas, _ geom.Rect) {
 	t, m := h.ui.Theme.Tokens(), h.ui.Interface
 	r := h.ContentRect(false)
 	active := h.hovered || h.pressed || h.KeyboardFocus()
-	w, ink := float32(m.Hairline()), t.Border
+	w := float32(m.Hairline())
 	if active {
-		w, ink = float32(m.SpaceTight()), t.Accent
+		w = float32(m.SpaceTight())
 	}
 	var rule geom.Rect
 	if h.s.Vertical {
@@ -263,7 +263,11 @@ func (h *splitHandle) draw(gc *unison.Canvas, _ geom.Rect) {
 	} else {
 		rule = geom.NewRect(r.X+float32(math.Round(float64(r.Width-w)/2)), r.Y, w, r.Height)
 	}
-	painterFor(gc, h.ui).fill(rule, ink)
+	if p := painterFor(gc, h.ui); active {
+		p.fill(rule, t.Accent)
+	} else {
+		h.ui.drawRule(p, rule)
+	}
 }
 
 // ProvideAccessibility describes the handle as a separator a reader can move,

@@ -153,8 +153,10 @@ are the three severities.
 
 **Charts.** Three ramps, per theme, all checked by `kvitui/palette/palette_test.go`
 against that theme's surfaces and against every hue that already means
-something. `kvitui.InkCategorical(i)` for series identity, the sequential
-ramp for magnitude, the diverging ramp for distance from a reference. Never a
+something. `kvitui.InkCategorical(i)` for series identity, and
+`ui.InkBesideAccent()` for one drawn beside a series in the accent, which in a
+system look is whatever the desktop is set to; the sequential ramp for
+magnitude, the diverging ramp for distance from a reference. Never a
 meaning colour for a chart series: a bar in `Danger` says "stalled" to anyone
 who has read the conventions, whatever the key claims.
 
@@ -505,7 +507,10 @@ Apply. On Windows a setting that applies at once is a switch, not a
 checkbox; on macOS only one of large scope is, so set the Switch's
 `SmallScope` on one that governs a single thing and it is drawn as a
 checkbox there. Each setting is a `SettingRow`: its label, a one-line description
-where needed, and the control. A form's field is a `FormRow`, its label
+where needed, and the control. `NewInterfaceSizeStepper` is the control for the
+interface size, and `NewLookSetting` the row that lets a person choose between
+Kvit's look and the system's; it returns false on Linux, where the row is left
+out. Both save the choice. A form's field is a `FormRow`, its label
 above the field on Windows and beside it on macOS, with `Required` for an
 asterisk. (WIN-16, WIN-23, CTL-2, WRD-22, LAY-6)
 

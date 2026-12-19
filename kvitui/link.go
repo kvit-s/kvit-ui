@@ -4,6 +4,7 @@ import (
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -37,6 +38,9 @@ type Link struct {
 	URL string
 
 	lead unison.Paneler // drawn in place of the symbol (SetLead)
+	// place says the link is a place of a breadcrumb, which a system look
+	// writes as plain words that answer the pointer.
+	place bool
 }
 
 // NewLink returns a link in the body role.
@@ -73,15 +77,51 @@ func (l *Link) active() bool { return l.Enabled() && (l.hovered || l.KeyboardFoc
 
 // ink is the colour of the words and the symbol: the link colour, the accent
 // while hovered or focused, and the disabled ink when it cannot be followed.
+// In a system look a link keeps its colour under the pointer, since the accent
+// itself can be too faint to read there, and its underline says it is lit.
 func (l *Link) ink() palette.Color {
 	t := l.ui.Theme.Tokens()
+	if l.plain() {
+		return l.placeInk(t)
+	}
 	switch {
 	case !l.Enabled():
 		return t.TextDisabled
-	case l.active():
-		return t.Accent
+	case l.active() && l.ui.Look() == LookKvit:
+		return l.ui.wordInk(l.AsPanel(), t.Accent)
 	}
-	return t.Link
+	return l.ui.wordInk(l.AsPanel(), t.Link)
+}
+
+// plain reports whether the link is drawn as a place of a breadcrumb in a
+// system look.
+func (l *Link) plain() bool { return l.place && l.ui.Look() != LookKvit }
+
+// placeInk is the colour of a place of a breadcrumb in a system look: on
+// Windows the text colour, fainter under the pointer and fainter again while
+// pressed, and on the Mac the secondary colour until the pointer is on it.
+func (l *Link) placeInk(t tokens.Tokens) palette.Color {
+	mac := l.ui.Look() == LookMac
+	switch {
+	case !l.Enabled():
+		return t.TextDisabled
+	case mac && !l.hovered, !mac && l.hovered && !l.pressed:
+		return t.TextSecondary
+	case !mac && l.pressed:
+		return t.TextMuted
+	}
+	return t.TextPrimary
+}
+
+// focusRing is the ring round a place of a breadcrumb in a system look, which
+// is not underlined when the keyboard is on it; any other link has none.
+func (l *Link) focusRing() (*unison.Panel, float32, bool) {
+	p, radius, show := l.control.focusRing()
+	if l.plain() {
+		radius = l.ui.lookPx(func(m tokens.LookMetrics) int { return m.Radius })
+		show = l.KeyboardFocus()
+	}
+	return p, radius, show
 }
 
 func (l *Link) symbolWidth() float32 {
@@ -97,7 +137,7 @@ func (l *Link) symbolWidth() float32 {
 
 func (l *Link) layout(width float32) *text.Layout {
 	st := l.ui.Type(l.Role, text.Regular, l.ink())
-	st.Underline = l.active()
+	st.Underline = l.active() && !l.plain()
 	return l.ui.Fonts.Layout([]text.Span{{Text: l.Text, Style: st}}, text.Options{MaxWidth: width, Elide: width > 0})
 }
 

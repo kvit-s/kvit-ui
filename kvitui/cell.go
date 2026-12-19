@@ -161,6 +161,8 @@ type cellLook struct {
 	// leads draws the text in the link colour: the row's name, which the
 	// reader presses to open the row.
 	leads bool
+	// row is what the row the cell is in is marked for in a system look.
+	row rowState
 }
 
 // cellParts are where the parts of a drawn cell are, in the coordinates it
@@ -178,6 +180,7 @@ type cellParts struct {
 // elsewhere.
 type cellStamps struct {
 	ui     *UI
+	row    *stampRow // holds the stamps, so they take the colours of the row
 	figure *Figure
 	chip   *Chip
 	slug   *Slug
@@ -186,9 +189,12 @@ type cellStamps struct {
 }
 
 func newCellStamps(ui *UI) *cellStamps {
-	s := &cellStamps{ui: ui, figure: NewFigure(ui, "", ""), chip: NewChip(ui, ""), slug: NewSlug(ui, ""),
+	s := &cellStamps{ui: ui, row: newStampRow(), figure: NewFigure(ui, "", ""), chip: NewChip(ui, ""), slug: NewSlug(ui, ""),
 		dot: NewDot(ui), check: NewCheck(ui, "")}
 	s.slug.Ground = false
+	for _, p := range []unison.Paneler{s.figure, s.chip, s.slug, s.dot} {
+		s.row.AddChild(p)
+	}
 	return s
 }
 
@@ -213,11 +219,16 @@ func preferred(p unison.Paneler) geom.Size {
 func (s *cellStamps) cellText(kind CellKind, v CellValue, look cellLook, width float32) *text.Layout {
 	ui, t := s.ui, s.ui.Theme.Tokens()
 	ink := t.TextSecondary
+	l, inLook := ui.systemLook()
 	switch {
+	case inLook && l.rowWords(look.row).Shown():
+		ink = l.solid(l.rowWords(look.row))
 	case kind == CellDate:
 	case look.leads:
 		ink = t.Link
-	case look.selected:
+	case look.selected, inLook:
+		// Both systems set a list's words in the colour of ordinary text,
+		// selected or not.
 		ink = t.TextPrimary
 	}
 	st := ui.Type(RoleBody, text.Regular, ink)
@@ -232,6 +243,7 @@ func (s *cellStamps) draw(gc *unison.Canvas, box geom.Rect, kind CellKind, v Cel
 	near := float32(m.SpaceNear())
 	c := geom.NewRect(box.X+near, box.Y, max(0, box.Width-2*near), box.Height)
 	var parts cellParts
+	s.row.state = look.row
 	middle := func(size geom.Size, x float32) geom.Rect {
 		return geom.NewRect(x, c.Y+(c.Height-size.Height)/2, size.Width, size.Height)
 	}
@@ -395,7 +407,7 @@ type cellLayout struct{ c *Cell }
 
 func (l cellLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	c, m := l.c, l.c.ui.Interface
-	h := float32(m.RowHeightSlim())
+	h := tableRowHeight(c.ui)
 	w := c.natural() + 2*float32(m.SpaceNear())
 	return geom.NewSize(0, h), geom.NewSize(w, h), geom.NewSize(unison.DefaultMaxSize, h)
 }
@@ -431,7 +443,13 @@ func (c *Cell) natural() float32 {
 	return w
 }
 
-func (c *Cell) look() cellLook { return cellLook{selected: c.Selected, leads: c.Leads} }
+func (c *Cell) look() cellLook {
+	look := cellLook{selected: c.Selected, leads: c.Leads}
+	if c.ui.look != LookKvit {
+		look.row, _ = stateOfRow(c.AsPanel())
+	}
+	return look
+}
 
 func (c *Cell) draw(gc *unison.Canvas, _ geom.Rect) {
 	if c.Kind == CellCheck {

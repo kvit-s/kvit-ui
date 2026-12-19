@@ -219,7 +219,7 @@ func (s *Select) open() {
 			s.MarkForRedraw()
 		}()
 	}
-	s.ui.ShowMenu(s, s.Label, items)
+	s.ui.openMenuAt(s, s.ContentRect(true), s.Label, items, false, true)
 }
 
 // commandLines are the Commands as the list shows them: after a separator,

@@ -63,6 +63,7 @@ type segment struct {
 	control
 	s      *Segmented
 	option Option
+	mark   glide // the width of the accent mark under it, in Windows' look
 }
 
 // NewSegmented returns a choice of options, the first chosen.
@@ -73,6 +74,7 @@ func NewSegmented(ui *UI, label string, options ...Option) *Segmented {
 		seg := &segment{s: s, option: o}
 		seg.Self = seg
 		seg.initControl(ui, func() { s.Choose(seg.option.Value) }, unison.KeySpace)
+		seg.rove(s.oneStop)
 		// The strip is one stop in the Tab order; the arrow keys choose the
 		// segment before or after (KEY-9).
 		keys := seg.KeyDownCallback
@@ -149,11 +151,15 @@ func (s *Segmented) Options() []Option {
 // Choose makes the option with a value the chosen one.
 func (s *Segmented) Choose(value string) {
 	s.Current = value
+	s.oneStop()
 	s.MarkForRedraw()
 	if s.OnChoose != nil {
 		s.OnChoose(value)
 	}
 }
+
+// oneStop makes the strip one stop in the Tab order.
+func (s *Segmented) oneStop() { oneStop(s.segments, (*segment).chosen) }
 
 func (g *segment) label() *text.Layout {
 	ui, t := g.ui, g.ui.Theme.Tokens()
@@ -175,7 +181,7 @@ func (g *segment) label() *text.Layout {
 func (g *segment) chosen() bool { return g.option.Value == g.s.Current }
 
 func (g *segment) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
-	oneStop(g.s.segments, (*segment).chosen)
+	g.s.oneStop()
 	m := g.ui.Interface
 	w, _ := g.label().Size()
 	h := float32(m.TabHeight() - 2*m.Hairline())
@@ -213,33 +219,14 @@ func (g *segment) draw(gc *unison.Canvas, _ geom.Rect) {
 func (g *segment) drawLook(gc *unison.Canvas, l systemLook, r geom.Rect) {
 	p := painterFor(gc, g.ui)
 	radius := l.px(l.m.Radius)
-	c := l.c
 	box := r
+	mark := l.grown(&g.mark, g.AsPanel(), g.chosen())
 	if g.chosen() {
 		l.drawFace(p, r, radius, l.controlFace(g.Enabled(), false, g.hovered))
 		box = l.bezel(r)
-		if w, h := l.px(l.m.SegmentPillWidth), l.px(l.m.SegmentPillHeight); w > 0 && h > 0 {
-			pill := c.Accent
-			switch {
-			case g.pressed:
-				pill = c.AccentPressed
-			case g.hovered:
-				pill = c.AccentHover
-			}
-			mark := geom.NewRect(box.X+(box.Width-w)/2, box.Bottom()-h, w, h)
-			p.roundTint(mark, h/2, pill.Color, float32(pill.Share))
-		}
-	} else {
-		var ground tokens.Tint
-		switch {
-		case g.pressed:
-			ground = c.SubtlePressed
-		case g.hovered:
-			ground = c.SubtleHover
-		}
-		if ground.Shown() {
-			p.roundTint(r, radius, ground.Color, float32(ground.Share))
-		}
+		l.drawUnderMark(p, box, g.pressed, g.hovered, mark)
+	} else if ground := l.subtle(true, g.pressed, g.hovered); ground.Shown() {
+		p.roundTint(r, radius, ground.Color, float32(ground.Share))
 	}
 	words := g.label()
 	w, h := words.Size()

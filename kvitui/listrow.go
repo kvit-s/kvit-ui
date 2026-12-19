@@ -1,10 +1,12 @@
 package kvitui
 
 import (
+	"slices"
 	"weak"
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -49,7 +51,8 @@ type ListRow struct {
 	// a cursor with the arrow keys rather than the focus.
 	Current bool
 	// Rule draws a hairline under the row; true unless turned off. A sub
-	// line and a compact row never draw one.
+	// line and a compact row never draw one, and nor does any row in a
+	// system look: neither system draws a line between a list's rows.
 	Rule bool
 	// Label is what a screen reader says for the row. A row made of several
 	// separate texts reads as a jumble without it.
@@ -109,10 +112,11 @@ type ListRow struct {
 	Leading, Title, Subtitle, Trailing unison.Paneler
 
 	// Bar draws an accent bar this wide down the row's left edge while it is
-	// Selected; nil draws none.
+	// Selected; nil draws none. A system look marks a selected row its own
+	// way, and draws no bar.
 	Bar Measure
 	// Radius rounds the hover, selection and cursor tints and the ring; nil
-	// leaves them square.
+	// leaves them square. A system look has corners of its own.
 	Radius Measure
 	// RingAtEdge draws the ring just inside the row's edge, where it is
 	// otherwise a ring's width further in.
@@ -144,12 +148,14 @@ type ListRow struct {
 	NoHoverTintDisabled bool
 
 	// HoverWhole keeps the row hovered while the pointer is on anything
-	// inside it. unison tells only the innermost panel that the pointer
-	// arrived, so a row full of labels otherwise loses its tint over its own
-	// words.
+	// inside it, for Hovered and OnHover. unison tells only the innermost
+	// panel that the pointer arrived, so a row full of labels is otherwise
+	// not hovered over its own words. The row's tint is kept over its words
+	// either way. With this set it is kept over a button in the row too,
+	// unless HoverYields says otherwise.
 	HoverWhole bool
-	// HoverYields, with HoverWhole, leaves the row unhovered while the
-	// pointer is on a part with a hover of its own: the innermost panel under
+	// HoverYields, with HoverWhole, leaves the row unhovered, and untinted,
+	// while the pointer is on a part with a hover of its own: the innermost panel under
 	// the pointer, or a panel between it and the row, that has a
 	// MouseEnterCallback or a MouseExitCallback, as a button, a link and a
 	// mark with a tooltip have. The row itself is not counted. Plain words
@@ -210,7 +216,10 @@ type ListRow struct {
 	Expandable, Expanded bool
 
 	hoverSaid, hoverPending bool
-	watched                 *unison.Window // the window whose pointer the row follows for HoverWhole
+	// over says the row is drawn as the one under the pointer, as pointedAt
+	// decides.
+	over    bool
+	watched *unison.Window // the window whose pointer the row follows for HoverWhole
 }
 
 // RowPress is when a press activates a list row.
@@ -402,16 +411,16 @@ func (r *ListRow) mouseUp(where geom.Point, _ int, _ mod.Modifiers) bool {
 	return true
 }
 
-// watchPointer follows the pointer over the row's whole window while
-// HoverWhole is set, since unison tells only the innermost panel under the
-// pointer that it has arrived.
+// watchPointer follows the pointer over the row's whole window while the row
+// can be pressed or HoverWhole is set, since unison tells only the innermost
+// panel under the pointer that it has arrived.
 func (r *ListRow) watchPointer() { r.watchPointerIn(r.Window()) }
 
 // watchPointerIn registers the row with w's pointer watch, once per window.
 // It takes the window rather than reading the row's own, so a test can
 // register a row that is in no window.
 func (r *ListRow) watchPointerIn(w *unison.Window) {
-	if !r.HoverWhole || w == nil || w == r.watched {
+	if !r.HoverWhole && !r.Interactive || w == nil || w == r.watched {
 		return
 	}
 	r.watched = w
@@ -419,7 +428,14 @@ func (r *ListRow) watchPointerIn(w *unison.Window) {
 	row := weak.Make(r)
 	r.ui.OnPointer(w, r.AsPanel(), func(where geom.Point, inside bool) {
 		r := row.Value()
-		if r == nil || !r.HoverWhole {
+		if r == nil {
+			return
+		}
+		if over := r.ui.pointedAt(r.AsPanel(), where, inside); over != r.over {
+			r.over = over
+			r.MarkForRedraw()
+		}
+		if !r.HoverWhole {
 			return
 		}
 		over := PointerOn(r.AsPanel(), where, inside)
@@ -614,6 +630,9 @@ func (r *ListRow) formHeight() float32 {
 	case RowCompact:
 		return float32(m.RowHeightCompact())
 	}
+	if h := r.ui.lookPx(func(l tokens.LookMetrics) int { return l.Row }); h > 0 {
+		return h
+	}
 	return float32(m.RowHeightSlim())
 }
 
@@ -627,6 +646,16 @@ func (b listRowMargins) Draw(*unison.Canvas, geom.Rect) {}
 
 func (r *ListRow) contentInsets() geom.Insets {
 	m := r.ui.Interface
+	if l, ok := r.ui.lookMetrics(); ok && r.Margins == nil {
+		in := geom.Insets{Left: float32(m.Px(l.RowStart)), Right: float32(m.Px(l.RowEnd))}
+		if r.Form == RowSub {
+			in.Left += float32(m.Px(24))
+		}
+		if r.opens() {
+			in.Right += float32(m.IconSizeSmall() + m.SpaceNear())
+		}
+		return in
+	}
 	in := geom.Insets{Left: float32(m.SpaceTight()), Right: float32(m.SpaceTight())}
 	if r.Form == RowSub {
 		in.Left = float32(m.Px(34))
@@ -646,6 +675,11 @@ func (r *ListRow) opensStrip() geom.Rect {
 	m := r.ui.Interface
 	b := r.ContentRect(true)
 	w := float32(m.IconSizeSmall() + 2*m.SpaceTight())
+	if l, ok := r.ui.lookMetrics(); ok && r.Margins == nil {
+		// The chevron ends where the row's content does on a row that opens
+		// nothing.
+		return geom.NewRect(b.Right()-float32(m.Px(l.RowEnd)-m.SpaceTight())-w, b.Y, w, b.Height)
+	}
 	return geom.NewRect(b.Right()-w, b.Y, w, b.Height)
 }
 
@@ -667,6 +701,11 @@ func (l listRowLayout) LayoutSizes(target *unison.Panel, hint geom.Size) (minSiz
 			width = max(0, width-in.Width())
 		}
 		h = r.fitted(r.contentHeight(width) + in.Height())
+	}
+	if !fits && r.Height == nil && r.Form == RowSlim && r.Place == nil && !arranged && r.ui.look != LookKvit {
+		// The Mac's row is no taller than a line of text, and a row holding
+		// a control, such as a select, has to be.
+		h = max(h, r.contentHeight(0)+in.Height())
 	}
 	switch {
 	case r.Place != nil:
@@ -702,6 +741,10 @@ func (l listRowLayout) PerformLayout(target *unison.Panel) {
 func (r *ListRow) drawGround(gc *unison.Canvas, _ geom.Rect) {
 	t, m := r.ui.Theme.Tokens(), r.ui.Interface
 	p := painterFor(gc, r.ui)
+	if l, ok := r.ui.systemLook(); ok {
+		l.drawRow(p, r.lookGround(l), r.rowState())
+		return
+	}
 	b := r.ContentRect(true)
 	fill := p.fill
 	if r.Radius != nil {
@@ -713,7 +756,7 @@ func (r *ListRow) drawGround(gc *unison.Canvas, _ geom.Rect) {
 		fill(b, t.SelectionTint)
 	case r.Current:
 		fill(b, t.FocusTint)
-	case r.Interactive && r.hovered && !r.NoHoverTint && (r.Enabled() || !r.NoHoverTintDisabled):
+	case r.tinted():
 		fill(b, t.HoverTint)
 	}
 	// The rule belongs to the row rather than to the list, so a group that
@@ -724,22 +767,114 @@ func (r *ListRow) drawGround(gc *unison.Canvas, _ geom.Rect) {
 	}
 }
 
+// tinted reports whether the row is drawn as one under the pointer, which only
+// a row that can be pressed is.
+func (r *ListRow) tinted() bool {
+	over := r.over
+	if r.HoverWhole {
+		over = r.hovered // which HoverYields may have given up
+	}
+	return r.Interactive && over && !r.NoHoverTint && (r.Enabled() || !r.NoHoverTintDisabled)
+}
+
+// lookGround is the part of the row its ground is drawn in in a system look.
+// A row with margins of its own is laid out to its edges, and its ground goes
+// to them.
+func (r *ListRow) lookGround(l systemLook) geom.Rect {
+	ground := l.rowGround(r.ContentRect(true))
+	if r.Margins != nil {
+		b := r.ContentRect(true)
+		ground.X, ground.Width = b.X, b.Width
+	}
+	return ground
+}
+
+// rowState is what the row is marked for in a system look. A list that moves a
+// cursor of its own marks the row it is on as a selected row of a list that
+// holds the keyboard on the Mac, and as one under the pointer, with the ring,
+// on Windows.
+func (r *ListRow) rowState() rowState {
+	chosen := r.marked()
+	st := rowState{
+		selected: chosen,
+		hovered:  r.tinted() || r.Current,
+		pressed:  r.Interactive && r.pressed,
+	}
+	if chosen {
+		st.held = r.Current || keyboardIn(r.AsPanel())
+		st.above, st.below = r.beside(-1), r.beside(1)
+	}
+	return st
+}
+
+// marked reports whether a system look draws the row as a selected one.
+func (r *ListRow) marked() bool { return r.Selected || r.Current && r.ui.look == LookMac }
+
+// beside reports whether the row above (-1) or below (1) is marked too and
+// touches this one, so that the two are drawn as one ground.
+func (r *ListRow) beside(by int) bool {
+	if r.Parent() == nil {
+		return false
+	}
+	rows := r.Parent().Children()
+	i := slices.Index(rows, r.AsPanel()) + by
+	if i < 0 || i >= len(rows) || rows[i].Hidden {
+		return false
+	}
+	upper, lower := rows[i], r.AsPanel()
+	if by > 0 {
+		upper, lower = lower, upper
+	}
+	if lower.FrameRect().Y > upper.FrameRect().Bottom() {
+		return false
+	}
+	row, ok := rows[i].Self.(interface{ marked() bool })
+	return ok && row.marked()
+}
+
+// onlyMarked reports whether the row is marked and no other row of its list
+// is.
+func (r *ListRow) onlyMarked() bool {
+	if !r.marked() {
+		return false
+	}
+	if r.Parent() == nil {
+		return true
+	}
+	return !slices.ContainsFunc(r.Parent().Children(), func(p *unison.Panel) bool {
+		row, ok := p.Self.(interface{ marked() bool })
+		return ok && p != r.AsPanel() && row.marked()
+	})
+}
+
 // drawMarks draws, over the content, the chevron of a row that opens
 // something and the ring of the row the keyboard is on.
 func (r *ListRow) drawMarks(gc *unison.Canvas, _ geom.Rect) {
 	t, m := r.ui.Theme.Tokens(), r.ui.Interface
 	b := r.ContentRect(true)
 	onIt := r.Current || r.KeyboardFocus()
+	look, inLook := r.ui.systemLook()
 	if r.opens() {
 		ink := t.TextFaint
 		if onIt {
 			ink = t.TextSecondary
+		}
+		if inLook {
+			if words := look.rowWords(r.rowState()); words.Shown() {
+				ink = look.solid(words)
+			}
 		}
 		if g, ok := icons.Glyph("chevron-right"); ok {
 			s := float32(m.IconSizeSmall())
 			strip := r.opensStrip()
 			drawGlyph(gc, r.ui, g, s, ink, geom.NewRect(strip.X+(strip.Width-s)/2, strip.Y+(strip.Height-s)/2, s, s))
 		}
+	}
+	if inLook {
+		if onIt || (r.RingOnAnyFocus && r.Focused()) {
+			look.drawRowRing(painterFor(gc, r.ui), b, r.lookGround(look), r.rowState(), r.onlyMarked())
+		}
+		return
 	}
 	if r.Bar != nil && r.Selected {
 		bar := geom.NewRect(b.X, b.Y, float32(r.Bar.Of(r.ui)), b.Height)

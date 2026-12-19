@@ -12,14 +12,36 @@ import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 )
 
-// colorGroups are the token groups as the Tokens struct lists them, with the
-// number of fields in each.
-var colorGroups = []struct {
+// colorGroups are the groups the Tokens struct lists its colours in, each with
+// the first colour of it. A group goes on to the first colour of the next.
+var colorGroups = []struct{ name, first string }{
+	{"Surfaces", "WindowBackground"}, {"Text", "TextPrimary"}, {"Lines and glyphs", "Border"},
+	{"Interactive tints", "HoverTint"}, {"Accent and meaning", "Accent"}, {"Inline styling", "Marker"},
+	{"Code", "CodeKeyword"}, {"Callout", "CalloutTip"}, {"Dashboard", "AxisAttention"},
+}
+
+// swatch is one colour of a theme, with its name.
+type swatch struct {
 	name  string
-	count int
-}{
-	{"Surfaces", 8}, {"Text", 7}, {"Lines and glyphs", 4}, {"Interactive tints", 7},
-	{"Accent and meaning", 6}, {"Inline styling", 9}, {"Code", 5}, {"Callout", 1}, {"Dashboard", 9},
+	color palette.Color
+}
+
+// colorsByGroup are a theme's colours in the groups of colorGroups.
+func colorsByGroup(t tokens.Tokens) [][]swatch {
+	groups := make([][]swatch, len(colorGroups))
+	v, at := reflect.ValueOf(t), 0
+	for i := range v.NumField() {
+		c, ok := v.Field(i).Interface().(palette.Color)
+		if !ok {
+			continue // a chart ramp
+		}
+		name := v.Type().Field(i).Name
+		if at+1 < len(colorGroups) && name == colorGroups[at+1].first {
+			at++
+		}
+		groups[at] = append(groups[at], swatch{name, c})
+	}
+	return groups
 }
 
 // drawFoundations draws the foundations page, the design values themselves,
@@ -53,31 +75,22 @@ func drawFoundations(p painter, x, y, width float32) float32 {
 
 	// Colours, group by group, in the order the Tokens struct lists them.
 	heading("Colours", "Each theme's tokens. Border is decorative and deliberately below 3:1; BorderStrong marks where a control is.")
-	v := reflect.ValueOf(t)
-	typ := v.Type()
-	colorType := reflect.TypeOf(palette.Color{})
-	field := 0
 	sw, sh := float32(m.Px(28)), float32(m.Px(20))
 	cell := float32(m.Px(176))
-	for _, g := range colorGroups {
-		_, h := p.text(span(g.name, ui.Type(kvitui.RoleCaption, text.Semibold, muted)), x, y, width)
+	for i, group := range colorsByGroup(t) {
+		_, h := p.text(span(colorGroups[i].name, ui.Type(kvitui.RoleCaption, text.Semibold, muted)), x, y, width)
 		y += h + float32(m.SpaceSnug())
 		cx, rowH := x, float32(0)
-		for n := 0; n < g.count; field++ {
-			if typ.Field(field).Type != colorType {
-				continue
-			}
-			n++
-			c := v.Field(field).Interface().(palette.Color)
+		for _, s := range group {
 			if cx+cell > x+width {
 				cx, y = x, y+rowH+float32(m.SpaceNear())
 				rowH = 0
 			}
 			r := geom.NewRect(cx, y, sw, sh)
-			p.round(r, float32(m.RadiusChip()), c)
+			p.round(r, float32(m.RadiusChip()), s.color)
 			p.outline(r, float32(m.RadiusChip()), float32(m.Hairline()), t.Border)
-			_, h1 := p.text(span(typ.Field(field).Name, ui.Type(kvitui.RoleCaption, text.Regular, primary)), cx+sw+float32(m.SpaceNear()), y, 0)
-			_, h2 := p.text(span(c.Hex(), ui.Mono(ui.Size(kvitui.RoleCaption), muted)), cx+sw+float32(m.SpaceNear()), y+h1, 0)
+			_, h1 := p.text(span(s.name, ui.Type(kvitui.RoleCaption, text.Regular, primary)), cx+sw+float32(m.SpaceNear()), y, 0)
+			_, h2 := p.text(span(s.color.Hex(), ui.Mono(ui.Size(kvitui.RoleCaption), muted)), cx+sw+float32(m.SpaceNear()), y+h1, 0)
 			rowH = max(rowH, sh, h1+h2)
 			cx += cell
 		}

@@ -212,9 +212,15 @@ To try the components themselves, run the gallery app:
 ## System looks
 
 The same controls in kvit-ui's own look, in Windows 11's and in macOS's. An app
-chooses with `+"`ui.SetLook`"+`. The text fields, check boxes and radio buttons have
-these looks too. The other components so far keep kvit-ui's own look, in the
-system's font.
+chooses with `+"`ui.SetLook`"+`, and can let people choose with a settings row,
+`+"`NewLookSetting`"+`. The text fields, check boxes, radio
+buttons, sliders, steppers, progress bars, progress rings, menus, menu bars,
+tooltips, popovers, hover cards, lists, tables, trees, sidebars, tabs, toolbars,
+buttons with only a symbol, headers, status bars, breadcrumbs, scroll bars,
+dialogs, toasts, notices and cards have these looks too, and in the light and
+dark themes so do the window's backgrounds. The other components, such as
+chips, badges and charts, keep kvit-ui's shapes, in the system's font and accent
+colour.
 
 %s
 `, pictureTag("pictures/", "looks", "The same controls in three looks"))

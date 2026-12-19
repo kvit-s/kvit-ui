@@ -25,6 +25,17 @@ func settingRows(ui *kvitui.UI) unison.Paneler {
 		kvitui.FullWidth(kvitui.NewSettingRow(ui, "Interface size", "Every part of the window grows with it.", size))))
 }
 
+func settingLook(ui *kvitui.UI) unison.Paneler {
+	// The row works here: choosing a look draws the whole app in it and saves
+	// it for the next start. Linux has no look of its own, so an app leaves
+	// the row out there.
+	row, ok := kvitui.NewLookSetting(ui)
+	if !ok {
+		return kvitui.NewLabel(ui, "Linux has no look of its own to choose, so an app leaves this row out.")
+	}
+	return kvitui.Width(ui, kvitui.Px(520), kvitui.Column(ui, kvitui.Px(0), kvitui.FullWidth(row)))
+}
+
 func settingsAbout(ui *kvitui.UI) unison.Paneler {
 	// On Windows and Linux the settings page ends with About; on a Mac About
 	// is in the app menu, which opens the same section in a window.

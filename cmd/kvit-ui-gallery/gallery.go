@@ -273,7 +273,7 @@ func (g *gallery) menuBar() *kvitui.MenuBar {
 		looks = append(looks, kvitui.MenuItem{Radio: true, Command: &kvitui.Command{
 			Name:    lookLabel(l),
 			Checked: func() bool { return ui.Look() == l },
-			Run:     func() { ui.SetLook(l) },
+			Run:     func() { drawIn(ui, l) },
 		}})
 	}
 	size := ui.Interface
@@ -289,6 +289,13 @@ func (g *gallery) menuBar() *kvitui.MenuBar {
 			kvitui.MenuItem{Text: "&Theme", Items: themes},
 			kvitui.MenuItem{Text: "&Form", Items: forms},
 			kvitui.MenuItem{Text: "&Look", Items: looks})
+}
+
+// drawIn draws the gallery in a look, in place of one chosen on the setting
+// row's page, which would win over it.
+func drawIn(ui *kvitui.UI, l kvitui.Look) {
+	ui.SetLook(l)
+	ui.SetLookChoice(kvitui.LookNotChosen)
 }
 
 // lookLabel is a look's name in the Look menu.

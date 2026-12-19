@@ -3,6 +3,7 @@ package kvitui
 import (
 	"slices"
 
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/mod"
@@ -74,9 +75,11 @@ func (u *UI) windowOf(p unison.Paneler) *Window {
 // that takes it away again. Popups shown later are above those shown before.
 func (w *Window) Show(p *Popup) (hide func()) {
 	w.popups = append(w.popups, p)
+	w.arrive(p)
 	w.rebuild()
 	return func() {
 		if i := slices.Index(w.popups, p); i >= 0 {
+			w.leave(p)
 			w.popups = slices.Delete(w.popups, i, i+1)
 			w.rebuild()
 		}
@@ -94,6 +97,12 @@ func (w *Window) top() *Popup {
 	return w.popups[len(w.popups)-1]
 }
 
+// scrimInk and scrimShade are how strongly the window behind a modal popup is
+// shaded in Kvit's own look: with the colour of its words where those are
+// darker than its ground, and with black where they are lighter, since they
+// would lighten the window there.
+const scrimInk, scrimShade = 0.18, 0.28
+
 // scrim is the layer behind a modal popup: it draws a faint shade over the
 // window and takes every press, so nothing behind can be used until the
 // popup is answered.
@@ -109,7 +118,16 @@ func newScrim(ui *UI) *scrim {
 	s.MouseUpCallback = func(geom.Point, int, mod.Modifiers) bool { return true }
 	s.MouseWheelCallback = func(geom.Point, geom.Point, mod.Modifiers) bool { return true }
 	s.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
-		painterFor(gc, ui).roundTint(s.ContentRect(true), 0, ui.Theme.Tokens().TextPrimary, 0.18)
+		if l, ok := ui.systemLook(); ok {
+			l.drawShade(gc, s.ContentRect(true))
+			return
+		}
+		t := ui.Theme.Tokens()
+		shade, share := t.TextPrimary, float32(scrimInk)
+		if palette.RelativeLuminance(shade) > palette.RelativeLuminance(t.WindowBackground) {
+			shade, share = palette.Shade, scrimShade
+		}
+		painterFor(gc, ui).roundTint(s.ContentRect(true), 0, shade, share)
 	}
 	s.Accessibility.Role = role.None
 	return s
@@ -241,9 +259,13 @@ func (w *Window) popupTab(key unison.KeyCode, mods mod.Modifiers) bool {
 // no longer finds the popup.
 func (w *Window) popupPress(where geom.Point) bool {
 	if n := len(w.popups); n > 0 {
-		w.popups = slices.DeleteFunc(w.popups, func(p *Popup) bool {
-			return p.Passive && where.In(p.Panel.AsPanel().FrameRect())
-		})
+		covers := func(p *Popup) bool { return p.Passive && where.In(p.Panel.AsPanel().FrameRect()) }
+		for _, p := range w.popups {
+			if covers(p) {
+				w.leave(p)
+			}
+		}
+		w.popups = slices.DeleteFunc(w.popups, covers)
 		if len(w.popups) != n {
 			w.rebuild()
 		}

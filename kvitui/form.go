@@ -48,6 +48,8 @@ func (u *UI) SetForm(f Form) {
 		return
 	}
 	u.form = f
+	// With IgnoreDesktop the system's look goes with the form.
+	u.applyLook()
 	u.changed()
 }
 

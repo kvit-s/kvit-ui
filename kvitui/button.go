@@ -94,8 +94,13 @@ type Button struct {
 	// ChoiceButton's choice is: the corners there are square and the
 	// outline open, and the part draws the line between them.
 	fusedRight bool
+	// tool says the button is on a toolbar, where a system look has a size, a
+	// symbol and on Windows a text style of its own for it.
+	tool bool
 	// warnedBusy is set once a busy button without BusyText was warned about.
 	warnedBusy bool
+	// fade is the button's ground in a system look as it changes.
+	fade fade
 }
 
 // NewButton returns an ordinary button.
@@ -245,6 +250,9 @@ func (b *Button) foreground(t tokens.Tokens) palette.Color {
 func (b *Button) layout() *text.Layout {
 	ui := b.ui
 	st := ui.controlWords(b.foreground(ui.Theme.Tokens()))
+	if b.tool && ui.Look() == LookWindows {
+		st = ui.Type(RoleCaption, text.Regular, b.foreground(ui.Theme.Tokens())) // AppBarButtonLabelFontSize
+	}
 	return ui.Fonts.Layout(ui.accessSpans(b.AsPanel(), b.Words(), st), text.Options{})
 }
 
@@ -292,6 +300,9 @@ func (b *Button) arrowInk() palette.Color {
 // and the words.
 func (b *Button) iconSize() (size, gap float32) {
 	if s, ok := b.ui.systemLook(); ok {
+		if b.tool {
+			return s.px(s.m.SymbolSize), s.px(s.m.IconGap)
+		}
 		return s.px(s.m.IconSize), s.px(s.m.IconGap)
 	}
 	m := b.ui.Interface
@@ -301,11 +312,14 @@ func (b *Button) iconSize() (size, gap float32) {
 func (b *Button) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	m := b.ui.Interface
 	w, h, _ := b.content()
-	pad := float32(m.SpaceLoose())
+	pad, tall := float32(m.SpaceLoose()), b.ui.controlHeight()
 	if s, ok := b.ui.systemLook(); ok {
 		pad = s.px(s.m.ButtonPadding)
+		if b.tool {
+			pad, tall = s.px(s.m.ToolPadding), s.px(s.m.ToolHeight)
+		}
 	}
-	size := geom.NewSize(w+2*pad, max(b.ui.controlHeight(), h))
+	size := geom.NewSize(w+2*pad, max(tall, h))
 	return size, size, size
 }
 
@@ -428,7 +442,12 @@ func (b *Button) draw(gc *unison.Canvas, _ geom.Rect) {
 	r := b.ContentRect(false)
 	if s, ok := ui.systemLook(); ok {
 		radius := s.px(s.m.Radius)
-		s.drawFace(p, b.shape(r, radius), radius, b.lookFace(s, b.pressed, b.hovered))
+		f := b.lookFace(s, b.pressed, b.hovered)
+		// Windows changes the ground of a split button at once.
+		if !b.fusedRight {
+			f.fill = b.fade.to(ui, b.AsPanel(), b.grounding(b.Checked), f.fill)
+		}
+		s.drawFace(p, b.shape(r, radius), radius, f)
 		b.drawContent(gc, s.bezel(r))
 		return
 	}
@@ -469,7 +488,18 @@ func (b *Button) drawContent(gc *unison.Canvas, r geom.Rect) {
 // onAccent reports whether the button is filled with the accent in a system
 // look: a primary button, and one that is on, as Windows draws a toggle
 // button that is on.
-func (b *Button) onAccent() bool { return b.Form == ButtonPrimary || b.Checked }
+func (b *Button) onAccent() bool { return b.Form == ButtonPrimary || (b.Checked && !b.litTool()) }
+
+// litTool reports whether the button is on and on a toolbar of the Mac's,
+// which marks it by a grey ground, since no button there has a colour of its
+// own.
+func (b *Button) litTool() bool {
+	if !b.tool || !b.Checked {
+		return false
+	}
+	l, ok := b.ui.systemLook()
+	return ok && l.c.Lit.Shown()
+}
 
 // lookFill is the button's ground in a system look, or a tint that draws
 // nothing: the accent for a primary button, the system's red for a primary
@@ -478,6 +508,8 @@ func (b *Button) onAccent() bool { return b.Form == ButtonPrimary || b.Checked }
 func (b *Button) lookFill(s systemLook, pressed, hovered bool) tokens.Tint {
 	c := s.c
 	switch {
+	case b.litTool():
+		return c.Lit
 	case b.onAccent() && !b.Enabled():
 		return c.AccentDisabled
 	case b.onAccent() && b.Danger && pressed:
@@ -520,7 +552,7 @@ func (b *Button) lookFace(s systemLook, pressed, hovered bool) face {
 	c := s.c
 	f := face{fill: b.lookFill(s, pressed, hovered)}
 	switch {
-	case b.Form == ButtonFlat && !b.Checked:
+	case b.Form == ButtonFlat && (!b.Checked || b.tool):
 	case !b.Enabled():
 		if !b.onAccent() {
 			f.stroke = c.Stroke
@@ -561,6 +593,8 @@ func (b *Button) lookForeground(s systemLook) palette.Color {
 	switch {
 	case !b.Enabled():
 		return t.TextDisabled
+	case b.litTool():
+		return s.litInk()
 	case b.Danger:
 		return s.solid(s.c.Critical)
 	case b.pressed && s.look == LookWindows:

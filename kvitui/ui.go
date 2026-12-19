@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
@@ -57,8 +58,16 @@ type UI struct {
 	keyTurn bool
 	// form is the system whose conventions the windows follow; see Form.
 	form Form
-	// look is how the components are drawn; see Look.
-	look Look
+	// look is how the components are drawn; see Look. appLook is the look
+	// the app set, and lookChoice the one the reader chose, which wins over
+	// it (wantedLook).
+	look       Look
+	appLook    Look
+	lookChoice LookChoice
+	// ignoreDesktop is set for an interface made with Options.IgnoreDesktop.
+	ignoreDesktop bool
+	// clock, when set by a test, is the time the movements go by.
+	clock func() time.Time
 	// tipsSeen are the tips closed this run, without a settings file.
 	tipsSeen map[string]bool
 	// nativeBar is the system's menu bar on a Mac, made once for the app,
@@ -80,9 +89,10 @@ type Options struct {
 	// IgnoreDesktop leaves the desktop's appearance and locale out, so
 	// "system" is light, motion is on, numbers are written as under the C
 	// locale, with no digit grouping, the form is the Windows form on
-	// every system, and a system look keeps the system's default blue
-	// rather than the desktop's accent. Screenshots and tests want the same
-	// result on every machine.
+	// every system, a system look keeps the system's default blue rather
+	// than the desktop's accent, and the look NewLookSetting offers beside
+	// Kvit's own is the one that goes with the form. Screenshots and tests
+	// want the same result on every machine.
 	IgnoreDesktop bool
 	// Detached makes an interface for drawing off the screen, such as the
 	// pages of a printout or a PDF, which keep a theme and type of their own
@@ -134,6 +144,8 @@ func New(opt Options) (*UI, error) {
 		Appearance: platform.NewAppearance(),
 		form:       SystemForm(),
 		detached:   opt.Detached,
+
+		ignoreDesktop: opt.IgnoreDesktop,
 		// Read from the system below unless the desktop is ignored.
 		FullKeyboardAccess: true,
 	}
@@ -158,6 +170,7 @@ func New(opt Options) (*UI, error) {
 		u.Theme.SetSettings(u.Settings)
 		u.Interface.SetSettings(u.Settings)
 		u.Typography.SetSettings(u.Settings)
+		u.readLookChoice()
 	}
 	u.Theme.OnChanged(u.changed)
 	u.Interface.OnChanged(u.changed)

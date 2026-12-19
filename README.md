@@ -73,15 +73,24 @@ Components have kvit-ui's own look unless you ask for the system's:
 ui.SetLook(kvitui.SystemLook())
 ```
 
+`kvitui.NewLookSetting(ui)` makes a settings row that lets people choose between
+the two on Windows and macOS. Their choice is saved, and the app uses it instead
+of yours from then on.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/pictures/dark-looks.png">
   <img src="docs/gallery/pictures/light-looks.png" alt="The same dialog, buttons, lists and switches in kvit-ui's own look, the Windows look and the macOS look">
 </picture>
 
 The dialog's buttons change order on a Mac in either look. So far buttons,
-fields, drop-down lists, segmented controls, switches, check boxes and radio
-buttons have a system look. The other components keep kvit-ui's, in the system's
-font.
+fields, drop-down lists, segmented controls, switches, check boxes, radio
+buttons, sliders, steppers, progress bars, progress rings, menus, menu bars,
+tooltips, popovers, hover cards, lists, tables, trees, sidebars, tabs, toolbars,
+buttons with only a symbol, headers, status bars, breadcrumbs, scroll bars,
+dialogs, toasts, notices and cards have a system look, and in the light and dark
+themes so do the window's backgrounds. Dialogs, menus, switches and the rest open
+and move as the system's do, unless reduced motion is on. The other components, such as chips,
+badges and charts, keep kvit-ui's shapes, in the system's font and accent colour.
 
 ## A first program
 

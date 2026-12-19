@@ -40,7 +40,7 @@ func main() {
 	theme := flag.String("theme", "", "light, dark, sepia, highContrast or system (default: the saved choice)")
 	size := flag.Int("interface-size", 0, "the interface size in pixels, 10 to 24 (default: the saved choice)")
 	form := flag.String("form", "", "windows or mac: whose conventions to follow (default: the system's; Linux takes windows)")
-	look := flag.String("look", "", "kvit, windows or mac: how the components are drawn (default: Kvit's own look)")
+	look := flag.String("look", "", "kvit, windows or mac: how the components are drawn (default: the look chosen on the setting row's page, or Kvit's own)")
 	shots := flag.String("shots", "", "write the screenshot set into this directory and exit")
 	looksDir := flag.String("looks", "", "write the pictures comparing Kvit's own look with the system looks into this directory and exit")
 	publishDir := flag.String("publish", "", "write the gallery shown on GitHub into this directory and exit, replacing its pictures ("+publishPath+" in a checkout)")
@@ -119,7 +119,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "unknown look %q: kvit, windows or mac\n", *look)
 			os.Exit(2)
 		}
-		ui.SetLook(l)
+		drawIn(ui, l)
 	}
 	unison.Start(
 		unison.ThemeChangedCallback(ui.Appearance.Refresh),

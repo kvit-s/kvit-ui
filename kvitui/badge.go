@@ -81,17 +81,18 @@ func (b *Badge) Phrase() string {
 }
 
 func (b *Badge) tone(t tokens.Tokens) palette.Color {
+	own := t.Accent
 	switch b.Tone {
 	case BadgeDanger:
-		return t.Danger
+		own = t.Danger
 	case BadgeNeutral:
-		return t.TextMuted
+		own = t.TextMuted
 	}
-	return t.Accent
+	return b.ui.markInk(b.AsPanel(), own)
 }
 
 func (b *Badge) layout() *text.Layout {
-	st := b.ui.Type(RoleCaption, text.Regular, tokens.LabelOn(b.tone(b.ui.Theme.Tokens())))
+	st := b.ui.Type(RoleCaption, text.Regular, b.ui.labelOn(b.tone(b.ui.Theme.Tokens())))
 	st.Tabular = true
 	return b.ui.Fonts.Layout([]text.Span{{Text: b.Text(), Style: st}}, text.Options{})
 }

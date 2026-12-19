@@ -424,7 +424,8 @@ func (f *Field) style() {
 	f.edit.EditableInk, f.edit.BackgroundInk, f.edit.ErrorInk = unison.Transparent, unison.Transparent, unison.Transparent
 	f.edit.OnEditableInk = Color(t.TextPrimary)
 	f.edit.OnBackgroundInk = Color(t.TextDisabled)
-	f.edit.SelectionInk, f.edit.OnSelectionInk = Color(t.SelectionActiveTint), Color(t.TextPrimary)
+	lit, words := ui.selectedText(t.TextPrimary)
+	f.edit.SelectionInk, f.edit.OnSelectionInk = Color(lit), Color(words)
 }
 
 func (f *Field) draw(gc *unison.Canvas, dirty geom.Rect) {
@@ -552,7 +553,8 @@ func (f *Field) height() float32 {
 
 // drawLook draws the field's ground and outline in a system look: the
 // control fill, its pointer-over fill under the pointer, and the input fill
-// while the field holds the caret. Windows
+// while the field holds the caret. The Mac's field has the input fill
+// throughout, at half strength when it cannot be used. Windows
 // outlines the field faintly and draws the line a reader finds it by along
 // its bottom, two pixels of the accent while it holds the caret; the Mac
 // outlines it all round, and the window draws the focus ring. An error turns
@@ -561,11 +563,14 @@ func (f *Field) drawLook(p painter, s systemLook, box geom.Rect) {
 	c := s.c
 	radius := f.radius()
 	enabled, focused, failed := f.edit.Enabled(), f.edit.Focused(), f.Error != ""
+	mac := s.m.FieldFocusEdge == 0
 	fill := c.Fill
 	switch {
+	case mac && !enabled:
+		fill = c.FillInput.At(0.5)
 	case !enabled:
 		fill = c.FillDisabled
-	case focused:
+	case mac || focused:
 		fill = c.FillInput
 	case f.hovered:
 		fill = c.FillHover
@@ -574,7 +579,7 @@ func (f *Field) drawLook(p painter, s systemLook, box geom.Rect) {
 		p.roundTint(box, radius, fill.Color, float32(fill.Share))
 	}
 	hairline := float32(f.ui.Interface.Hairline())
-	if s.m.FieldFocusEdge == 0 {
+	if mac {
 		stroke := c.StrongStroke
 		switch {
 		case failed:

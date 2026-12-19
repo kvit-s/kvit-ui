@@ -33,6 +33,35 @@ func InkCategorical(i int) Ink {
 	return func(t tokens.Tokens) palette.Color { return t.Categorical(i) }
 }
 
+// besideAccent is how far apart, as palette.DeltaE, a series in the accent and
+// one in a chart colour have to be in a system look. The theme's own accent is
+// at least this far from the second chart colour in every theme.
+const besideAccent = 20
+
+// InkBesideAccent is the chart colour for a series drawn beside one in the
+// accent. It is the second one, as InkCategorical(1) is, except in a system look
+// whose accent is close to that: an orange desktop's is, and the two lines
+// would look alike. It is then the first of those after it that can be told
+// from the accent, or the farthest from it where none can.
+func (u *UI) InkBesideAccent() Ink {
+	return func(t tokens.Tokens) palette.Color {
+		best := t.Categorical(1)
+		if _, system := u.systemLook(); !system {
+			return best
+		}
+		for i := range t.CategoricalRamp {
+			c := t.Categorical(i + 1)
+			if palette.DeltaE(c, t.Accent) >= besideAccent {
+				return c
+			}
+			if palette.DeltaE(c, t.Accent) > palette.DeltaE(best, t.Accent) {
+				best = c
+			}
+		}
+		return best
+	}
+}
+
 // Caption is words in the caption role in a colour, as spans for the text
 // layer, for drawing text over a chart.
 func Caption(ui *UI, words string, ink Ink) []text.Span {
@@ -103,7 +132,7 @@ func (b *Bar) draw(gc *unison.Canvas, _ geom.Rect) {
 	p := painterFor(gc, ui)
 	r := b.ContentRect(false)
 	radius := float32(m.RadiusBar())
-	p.round(r, radius, t.ChipBackground)
+	ui.drawEmptyBar(p, r, radius)
 	if !b.Measured {
 		// An absence drawn as an absence: a tick at the origin.
 		p.round(geom.NewRect(r.X, r.Y, float32(m.SpaceTight()), r.Height), radius, t.TextFaint)
@@ -210,11 +239,11 @@ func (s *StackedBar) scale() float64 {
 }
 
 func (s *StackedBar) draw(gc *unison.Canvas, _ geom.Rect) {
-	ui, t, m := s.ui, s.ui.Theme.Tokens(), s.ui.Interface
+	ui, m := s.ui, s.ui.Interface
 	p := painterFor(gc, ui)
 	r := s.ContentRect(false)
 	radius := float32(m.RadiusBar())
-	p.round(r, radius, t.ChipBackground)
+	ui.drawEmptyBar(p, r, radius)
 	scale := s.scale()
 	if scale <= 0 {
 		return
@@ -430,7 +459,7 @@ func (g *Gauge) draw(gc *unison.Canvas, _ geom.Rect) {
 	p := painterFor(gc, ui)
 	r := g.ContentRect(false)
 	radius := float32(m.RadiusBar())
-	p.round(r, radius, t.ChipBackground)
+	ui.drawEmptyBar(p, r, radius)
 	if !g.Measured {
 		p.round(geom.NewRect(r.X, r.Y, float32(m.SpaceTight()), r.Height), radius, t.TextFaint)
 		return
@@ -759,8 +788,8 @@ type Trend struct {
 	Label, Unit string
 	// Gridlines is how many horizontal lines, at least two; 3 unless set.
 	Gridlines int
-	// Second is an optional second series, dashed, in SecondInk (the
-	// second categorical colour unless set), named SecondLabel.
+	// Second is an optional second series, dashed, in SecondInk
+	// (UI.InkBesideAccent unless set), named SecondLabel.
 	Second      []float64
 	SecondInk   Ink
 	SecondLabel string
@@ -903,7 +932,7 @@ func (t *Trend) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	secondInk := t.SecondInk
 	if secondInk == nil {
-		secondInk = InkCategorical(1)
+		secondInk = ui.InkBesideAccent()
 	}
 	ink := t.Ink
 	if ink == nil {

@@ -1,7 +1,9 @@
 package kvitui
 
 import (
+	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/enums/mod"
 )
 
 // A group of controls that acts as one, a row of tabs, a segmented control,
@@ -92,18 +94,58 @@ func RoveStep[T unison.Paneler](members []T, from T, key unison.KeyCode, vertica
 	return none, true
 }
 
-// oneStop makes the chosen member of a group, or the first when none is
-// chosen, the group's one stop in the Tab order. A member holding the
-// keyboard, which the arrows moved to, keeps it.
+// oneStop makes one member of a group the group's one stop in the Tab order:
+// the member holding the keyboard, which the arrows or a press moved to, or
+// with the keyboard elsewhere the chosen member, or the first when none is
+// chosen.
 func oneStop[T unison.Paneler](members []T, chosen func(T) bool) {
-	stop := 0
+	stop, found := 0, false
 	for i, m := range members {
-		if chosen(m) {
+		if holdsKeyboard(m.AsPanel()) {
 			stop = i
 			break
 		}
+		if !found && chosen(m) {
+			stop, found = i, true
+		}
 	}
 	for i, m := range members {
-		m.AsPanel().SetFocusable(i == stop || m.AsPanel().Focused())
+		m.AsPanel().SetFocusable(i == stop)
+	}
+}
+
+// holdsKeyboard reports whether a panel has its window's keyboard focus,
+// which it keeps while another window is in front.
+func holdsKeyboard(p *unison.Panel) bool {
+	w := p.Window()
+	return w != nil && p.Is(w.CurrentFocus())
+}
+
+// rove makes the control a member of a group that is one stop in the Tab
+// order; stop is the group's oneStop. Only the stop can take the keyboard, so
+// a press on another member first lets that one take it, and the stop goes
+// where the keyboard goes: to the member it comes to, and back to the chosen
+// one when it leaves the group. Called straight after initControl, whose
+// callbacks it wraps.
+func (c *control) rove(stop func()) {
+	down, gained, lost := c.MouseDownCallback, c.GainedFocusCallback, c.LostFocusCallback
+	c.MouseDownCallback = func(where geom.Point, button, clicks int, mods mod.Modifiers) bool {
+		if button != unison.ButtonLeft || !c.Enabled() {
+			return down(where, button, clicks, mods)
+		}
+		c.SetFocusable(true)
+		used := down(where, button, clicks, mods)
+		// Where what held the keyboard kept it, the stop stays where it was.
+		stop()
+		return used
+	}
+	c.GainedFocusCallback = func() {
+		gained()
+		stop()
+	}
+	c.LostFocusCallback = func() {
+		lost()
+		// The control still holds the keyboard while this runs.
+		unison.InvokeTask(stop)
 	}
 }

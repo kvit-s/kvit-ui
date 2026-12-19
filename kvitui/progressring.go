@@ -26,13 +26,20 @@ import (
 // redraws fall at the same moment and are drawn as one. With motion reduced
 // the quarter stands still at the top right, and still reads as a ring at
 // work.
+//
+// In a system look it is drawn as the system draws its own, in the accent and
+// at the same ten steps a second: on Windows an arc with no circle behind it,
+// which grows to half a turn and shrinks again as it goes round, and on the
+// Mac eight spokes, each fainter than the one before it. Neither is drawn
+// smaller than 20 design pixels across.
 type ProgressRing struct {
 	unison.Panel
 	ui *UI
 	// Name is what a screen reader calls the ring: what is under way.
 	Name string
 	// Diameter is how wide the ring is; 14 design pixels unless set, to sit
-	// beside a line of body or small text.
+	// beside a line of body or small text. A system look draws a ring of
+	// less than 20 at 20.
 	Diameter Measure
 
 	waiting bool // a redraw for the next step is asked for and has not come
@@ -47,6 +54,22 @@ const (
 	ringStroke = 0.15
 	// ringDiameter is the ring's diameter unless set, in design pixels.
 	ringDiameter = 14
+	// arcSteps is the steps in which Windows' arc grows, shrinks and comes
+	// back to where it was: WinUI's loop of two seconds, in which it makes
+	// two and a half turns.
+	arcSteps = 20
+	arcTurns = 2.5
+	// arcPath and arcStroke are the diameter of the circle Windows' arc is
+	// drawn along and the arc's thickness, as shares of the ring's: WinUI
+	// draws a circle of radius 7 with a stroke of 1.5 in a square of 16.
+	arcPath   = 14.0 / 16
+	arcStroke = 1.5 / 16
+	// spokeInner is how far from the middle a spoke of the Mac's ring starts
+	// and spokeWidth how thick it is, as shares of the diameter; it ends at
+	// the ring's edge. spokeLeast is the strength of the faintest spoke.
+	spokeInner = 0.25
+	spokeWidth = 0.1
+	spokeLeast = 0.2
 )
 
 // ringNow is the clock the ring reads its step from, and redrawAfter how a
@@ -73,16 +96,20 @@ func NewProgressRing(ui *UI, name string) *ProgressRing {
 
 // side is the ring's diameter in pixels now.
 func (r *ProgressRing) side() float32 {
-	if r.Diameter == nil {
-		return float32(r.ui.Interface.Px(ringDiameter))
+	d := float32(r.ui.Interface.Px(ringDiameter))
+	if r.Diameter != nil {
+		d = float32(r.Diameter.Of(r.ui))
 	}
-	return float32(r.Diameter.Of(r.ui))
+	if m, ok := r.ui.lookMetrics(); ok {
+		d = max(d, float32(r.ui.Interface.Px(m.RingLeast)))
+	}
+	return d
 }
 
-// ringStepAt is the step the quarter is at: the same for every ring at one
-// moment.
-func ringStepAt(now time.Time) int {
-	return int(now.UnixNano() / int64(ringStep) % ringSteps)
+// ringStepAt is the step a ring that comes back to where it was after a
+// number of steps is at: the same for every ring at one moment.
+func ringStepAt(now time.Time, steps int) int {
+	return int(now.UnixNano() / int64(ringStep) % int64(steps))
 }
 
 func (r *ProgressRing) draw(gc *unison.Canvas, _ geom.Rect) {
@@ -92,9 +119,21 @@ func (r *ProgressRing) draw(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	still := r.ui.Theme.MotionScale() <= 0
+	if l, ok := r.ui.systemLook(); ok {
+		square := geom.NewRect(box.X+(box.Width-d)/2, box.Y+(box.Height-d)/2, d, d)
+		if l.m.RingSpokes > 0 {
+			l.drawSpokes(gc, square, still)
+		} else {
+			l.drawArc(gc, square, still)
+		}
+		if !still {
+			r.nextStep()
+		}
+		return
+	}
 	step := 0
 	if !still {
-		step = ringStepAt(ringNow())
+		step = ringStepAt(ringNow(), ringSteps)
 	}
 	width := max(1, d*ringStroke)
 	// A stroke is drawn centred on its path, so the circle's path runs half
@@ -112,6 +151,53 @@ func (r *ProgressRing) draw(gc *unison.Canvas, _ geom.Rect) {
 	gc.DrawArc(circle, -90+float32(step)*360/ringSteps, 90, quarter, false)
 	if !still {
 		r.nextStep()
+	}
+}
+
+// drawArc draws Windows' progress ring in a square: an arc with round ends
+// that grows from nothing to half a turn and shrinks to nothing again while it
+// goes round, drawn at the middle of each step, where it is never nothing.
+// With motion reduced it stands still at its longest, down the right side.
+func (s systemLook) drawArc(gc *unison.Canvas, square geom.Rect, still bool) {
+	start, sweep := float32(0), float32(180)
+	if !still {
+		share := (float32(ringStepAt(ringNow(), arcSteps)) + 0.5) / arcSteps
+		start, sweep = share*arcTurns*360, share*360
+		if share > 0.5 {
+			// The arc's far end stays and its near end catches up with it.
+			start += (share - 0.5) * 360
+			sweep = (1 - share) * 360
+		}
+	}
+	path := square.Inset(geom.NewUniformInsets(square.Width * (1 - arcPath) / 2))
+	paint := Color(s.c.Accent.Color).SetAlphaIntensity(float32(s.c.Accent.Share)).Paint(gc, square, paintstyle.Stroke)
+	paint.SetStrokeWidth(max(1, square.Width*arcStroke))
+	paint.SetStrokeCap(strokecap.Round)
+	gc.DrawArc(path, start-90, sweep, paint, false)
+}
+
+// drawSpokes draws the Mac's progress ring in a square: spokes with round
+// ends, the strongest one step further round at each step and each of the
+// others fainter the further behind it is. With motion reduced the strongest
+// stands at the top.
+func (s systemLook) drawSpokes(gc *unison.Canvas, square geom.Rect, still bool) {
+	n := s.m.RingSpokes
+	first := 0
+	if !still {
+		first = ringStepAt(ringNow(), n)
+	}
+	d := square.Width
+	width := max(1, d*spokeWidth)
+	p := painterFor(gc, s.ui)
+	// Straight up from the middle, which the canvas is turned round.
+	spoke := geom.NewRect(-width/2, -d/2, width, d/2-d*spokeInner)
+	for i := range n {
+		gc.Save()
+		gc.Translate(geom.NewPoint(square.X+d/2, square.Y+d/2))
+		gc.Rotate(float32(first-i) * 360 / float32(n))
+		share := 1 - (1-spokeLeast)*float32(i)/float32(n-1)
+		p.roundTint(spoke, width/2, s.c.Accent.Color, float32(s.c.Accent.Share)*share)
+		gc.Restore()
 	}
 }
 

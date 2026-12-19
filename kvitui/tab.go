@@ -2,6 +2,7 @@ package kvitui
 
 import (
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -13,7 +14,9 @@ import (
 // selected tab is marked by an underline as well as by colour and weight, so
 // the selection does not rest on colour alone, which is where that rule is
 // most often broken: a coloured tab label looks obviously different to
-// whoever drew it.
+// whoever drew it. In a system look it is drawn as the system's counterpart:
+// an item of Windows' SelectorBar, marked by a short pill under its words, and
+// on the Mac a button of an accessory bar, marked by a grey ground.
 type Tab struct {
 	control
 	// Text names the view, in sentence case: kvit-ui writes it in title
@@ -31,6 +34,8 @@ type Tab struct {
 	Explanation string
 	// OnClick runs when the tab is pressed.
 	OnClick func()
+
+	mark glide // the width of the accent mark under it, in Windows' look
 }
 
 // NewTab returns an unselected tab with no count.
@@ -42,8 +47,10 @@ func NewTab(ui *UI, label string) *Tab {
 			t.OnClick()
 		}
 	}, unison.KeySpace)
-	// The ring surrounds the tab's square ground.
-	t.ringRadius = func() float32 { return 0 }
+	t.rove(t.oneStop)
+	// The ring surrounds the tab's square ground, and in a system look has the
+	// look's corners.
+	t.ringRadius = func() float32 { return ui.lookPx(func(l tokens.LookMetrics) int { return l.Radius }) }
 	// A row of tabs is one stop in the Tab order; Left and Right choose the
 	// tab before or after (KEY-9).
 	keys := t.KeyDownCallback
@@ -74,9 +81,21 @@ func (t *Tab) layouts() (name, count *text.Layout) {
 	if t.Selected {
 		weight, ink = text.Bold, tk.TextPrimary
 	}
+	counted := tk.TextFaint
+	if l, ok := ui.systemLook(); ok {
+		// Windows writes the chosen tab as it writes the others, and the Mac
+		// in semibold.
+		weight, ink, counted = text.Regular, l.choiceInk(t.state()), tk.TextMuted
+		if t.Selected && l.c.Lit.Shown() {
+			weight = text.Semibold
+			if l.c.OnLit.Shown() {
+				counted = ink
+			}
+		}
+	}
 	name = ui.Fonts.Layout([]text.Span{{Text: ui.CommandCase(t.Text), Style: ui.Type(RoleBody, weight, ink)}}, text.Options{})
 	if t.Count >= 0 {
-		st := ui.Type(RoleCaption, text.Regular, tk.TextFaint)
+		st := ui.Type(RoleCaption, text.Regular, counted)
 		st.Tabular = true
 		count = ui.Fonts.Layout([]text.Span{{Text: ui.Number(t.Count), Style: st}}, text.Options{})
 	}
@@ -96,11 +115,33 @@ func (t *Tab) content() (width, height float32, name, count *text.Layout) {
 	return width, height, name, count
 }
 
-func (t *Tab) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
+// state is what the tab is marked for in a system look.
+func (t *Tab) state() choice {
+	return choice{chosen: t.Selected, enabled: t.Enabled(), pressed: t.pressed, hovered: t.hovered}
+}
+
+// ground is the part of the tab its ground is drawn in, in a system look.
+func (t *Tab) ground() geom.Rect {
+	return t.ContentRect(false).Inset(geom.NewSymmetricInsets(t.ui.lookPx(func(l tokens.LookMetrics) int { return l.TabInset }), 0))
+}
+
+// ringBox is the box the focus ring goes round in a system look.
+func (t *Tab) ringBox() (geom.Rect, bool) { return t.ground(), t.ui.Look() != LookKvit }
+
+// oneStop makes the row the tab is in one stop in the Tab order.
+func (t *Tab) oneStop() {
 	oneStop(siblings[*Tab](t.AsPanel()), func(o *Tab) bool { return o.Selected })
+}
+
+func (t *Tab) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	t.oneStop()
 	m := t.ui.Interface
 	w, h, _, _ := t.content()
-	size := geom.NewSize(w+2*float32(m.SpaceLoose()), max(float32(m.TabHeight()), h))
+	pad, tall := float32(m.SpaceLoose()), float32(m.TabHeight())
+	if l, ok := t.ui.lookMetrics(); ok {
+		pad, tall = float32(m.Px(l.TabPadding)), float32(m.Px(l.Tab))
+	}
+	size := geom.NewSize(w+2*pad, max(tall, h))
 	return size, size, size
 }
 
@@ -108,10 +149,17 @@ func (t *Tab) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, tk, m := t.ui, t.ui.Theme.Tokens(), t.ui.Interface
 	p := painterFor(gc, ui)
 	b := t.ContentRect(false)
-	if t.hovered && !t.Selected {
+	l, inLook := ui.systemLook()
+	if inLook {
+		// Only the Mac draws a ground under a tab the pointer is on.
+		st := t.state()
+		st.mark = l.grown(&t.mark, t.AsPanel(), t.Selected)
+		l.drawChoice(p, t.ground(), st, l.c.Lit.Shown())
+	}
+	if !inLook && t.hovered && !t.Selected {
 		p.fill(b, tk.HoverTint)
 	}
-	if t.Selected {
+	if !inLook && t.Selected {
 		// Two design pixels, so it survives the smallest interface size and
 		// does not read as a hairline rule.
 		line := float32(m.SpaceTight())

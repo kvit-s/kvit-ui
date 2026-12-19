@@ -97,15 +97,15 @@ func (c *ChipButton) ink(tk tokens.Tokens) palette.Color {
 	case c.UnavailableReason != "":
 		return tk.TextDisabled
 	case c.chosen():
-		return tokens.LabelOn(tk.Accent)
+		return tk.OnAccent
 	case c.Current:
 		return tk.TextPrimary
 	case c.Strong:
-		return tokens.LabelOn(tone)
+		return c.ui.labelOn(tone)
 	case c.Tone == ToneNeutral:
 		return tk.TextSecondary
 	}
-	return tone
+	return c.Tone.words(c.ui)
 }
 
 func (c *ChipButton) label(width float32) *text.Layout {

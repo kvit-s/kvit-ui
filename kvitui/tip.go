@@ -2,6 +2,7 @@ package kvitui
 
 import (
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/role"
@@ -78,6 +79,12 @@ func NewTip(ui *UI, id, title, words string) *Tip {
 	}
 	return t
 }
+
+// float implements floats.
+func (t *Tip) float(l systemLook) surface { return l.popoverSurface() }
+
+// passage implements moves.
+func (t *Tip) passage(m tokens.LookMotion) tokens.SurfaceMotion { return m.Pointer }
 
 // Seen reports whether the reader has closed the tip before.
 func (t *Tip) Seen() bool { return t.ui.tipSeen(t.ID) }

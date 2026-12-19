@@ -63,7 +63,7 @@ func (i *Icon) draw(gc *unison.Canvas, _ geom.Rect) {
 	if ink == nil {
 		ink = InkTextPrimary
 	}
-	drawGlyph(gc, i.ui, g, s, ink.Of(i.ui), b)
+	drawGlyph(gc, i.ui, g, s, i.ui.wordInk(i.AsPanel(), ink.Of(i.ui)), b)
 }
 
 // drawGlyph draws one symbol centred in r; the em box is square and the

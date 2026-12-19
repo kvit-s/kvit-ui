@@ -59,6 +59,19 @@ func NativeBarTitles(b *MenuBar, w *Window) []string {
 	return titles
 }
 
+// SetClock makes a system look's movements go by the time now gives. A test
+// sets it before it shows anything that moves.
+func SetClock(u *UI, now func() time.Time) { u.clock = now }
+
+// CloseForTest closes a tip as its close button does.
+func (t *Tip) CloseForTest() { t.dismiss() }
+
+// Passing is how many popups are on their way into a window or out of it.
+func Passing(w *Window) int { return len(w.passing) }
+
+// Moving reports whether a section is opening or closing.
+func Moving(d *Disclosure) bool { return d.moving }
+
 // WholeTipsTold are the tooltips with Whole that the window last told the
 // pointer is on their panels.
 func (w *Window) WholeTipsTold() (tips []*Tooltip) {

@@ -39,9 +39,6 @@ type RadioGroup struct {
 	OnChoose func(value string)
 
 	options []*radioOption
-	// keyAt is the option Ctrl and an arrow moved the keyboard to, which is
-	// the group's stop until the keyboard leaves it; -1 for none.
-	keyAt int
 }
 
 type radioOption struct {
@@ -62,12 +59,13 @@ func (g *RadioGroup) Options() []RadioOption {
 
 // NewRadioGroup returns a group of options, none chosen.
 func NewRadioGroup(ui *UI, label string, options ...RadioOption) *RadioGroup {
-	g := &RadioGroup{ui: ui, Label: label, keyAt: -1}
+	g := &RadioGroup{ui: ui, Label: label}
 	g.Self = g
 	for _, o := range options {
 		opt := &radioOption{g: g, option: o}
 		opt.Self = opt
 		opt.initControl(ui, func() { g.Choose(opt.option.Value) }, unison.KeySpace)
+		opt.rove(g.sync)
 		opt.ringRadius = func() float32 { return float32(ui.Interface.Px(16)) / 2 }
 		keys := opt.KeyDownCallback
 		opt.KeyDownCallback = func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool {
@@ -75,21 +73,6 @@ func NewRadioGroup(ui *UI, label string, options ...RadioOption) *RadioGroup {
 				return true
 			}
 			return keys(key, mods, repeat)
-		}
-		lost := opt.LostFocusCallback
-		opt.LostFocusCallback = func() {
-			lost()
-			// Once the keyboard has left the group, Tab comes back to the
-			// chosen option.
-			unison.InvokeTask(func() {
-				for _, o := range g.options {
-					if o.Focused() {
-						return
-					}
-				}
-				g.keyAt = -1
-				g.sync()
-			})
 		}
 		opt.circle = unison.NewPanel()
 		opt.circle.DrawCallback = opt.drawCircle
@@ -104,27 +87,16 @@ func NewRadioGroup(ui *UI, label string, options ...RadioOption) *RadioGroup {
 	return g
 }
 
-// sync makes the chosen option, or the first when none is, the group's one
-// stop in the tab order; while Ctrl and an arrow have the keyboard on
-// another option, that one.
+// sync makes the group one stop in the Tab order: the option the keyboard is
+// on, which Ctrl and an arrow can move to without choosing it, and otherwise
+// the chosen one, or the first when none is.
 func (g *RadioGroup) sync() {
-	stop := 0
-	for i, o := range g.options {
-		if o.option.Value == g.Current {
-			stop = i
-		}
-	}
-	if g.keyAt >= 0 && g.keyAt < len(g.options) {
-		stop = g.keyAt
-	}
-	for i, o := range g.options {
-		o.SetFocusable(i == stop)
-	}
+	oneStop(g.options, func(o *radioOption) bool { return o.option.Value == g.Current })
 }
 
 // Choose makes the option with a value the chosen one.
 func (g *RadioGroup) Choose(value string) {
-	g.Current, g.keyAt = value, -1
+	g.Current = value
 	g.sync()
 	g.MarkForRedraw()
 	if g.OnChoose != nil {
@@ -159,10 +131,7 @@ func (g *RadioGroup) arrow(from *radioOption, key unison.KeyCode, mods mod.Modif
 		}
 		at = (at + by + n) % n
 		if o := g.options[at]; o.Enabled() {
-			if only {
-				g.keyAt = at
-				g.sync()
-			} else {
+			if !only {
 				g.Choose(o.option.Value)
 			}
 			o.Focus()

@@ -21,6 +21,10 @@ import (
 // work is happening, since an unknown total drawn as a bar creeping towards
 // the end is what makes people distrust progress bars. It carries a label
 // saying what is happening: "47%" says how far, and not how far through what.
+//
+// In a system look the bar under the words is the system's: on Windows a fill
+// 3 px thick over a track 1 px thick, and on the Mac a rounded bar 6 px
+// thick. Both fill with the accent.
 type Progress struct {
 	unison.Panel
 	ui *UI
@@ -166,16 +170,24 @@ type progressHold struct {
 }
 
 // held is what stops the work, a problem before a pause, and false while
-// nothing does.
+// nothing does. A system look has its own colours for the two.
 func (p *Progress) held(t tokens.Tokens) (progressHold, bool) {
+	danger, warning := t.Danger, t.Warning
+	if l, ok := p.ui.systemLook(); ok {
+		danger, warning = l.solid(l.c.Critical), l.caution()
+	}
 	switch {
 	case p.Problem != "":
-		return progressHold{p.Problem, "error", t.Danger}, true
+		return progressHold{p.Problem, "error", danger}, true
 	case p.Paused:
-		return progressHold{"Paused", "pause", t.Warning}, true
+		return progressHold{"Paused", "pause", warning}, true
 	}
 	return progressHold{}, false
 }
+
+// progressStillShare is the strength of the fill across the whole bar of work
+// whose total is not known, while its band does not move.
+const progressStillShare = 0.4
 
 // progressHoldShare is the most of the line of words that what stops the
 // work takes, so the label keeps room beside a long problem.
@@ -280,6 +292,10 @@ func (p *Progress) draw(gc *unison.Canvas, _ geom.Rect) {
 		text.Options{MaxWidth: p.labelRoom, Elide: true})
 	l.Draw(gc, r.X, r.Y)
 
+	if look, ok := ui.systemLook(); ok {
+		p.drawLookBar(pt, look, r, hold, held)
+		return
+	}
 	h := float32(m.BarHeight())
 	track := geom.NewRect(r.X, r.Bottom()-h, r.Width, h)
 	radius := float32(m.RadiusBar())
@@ -299,7 +315,7 @@ func (p *Progress) draw(gc *unison.Canvas, _ geom.Rect) {
 		// rather than an empty bar that looks stalled. Work that stands
 		// still takes the same fill in its own colour, and the band stops,
 		// since a bar moves only while work goes on.
-		pt.roundTint(track, radius, ink, 0.4)
+		pt.roundTint(track, radius, ink, progressStillShare)
 	} else {
 		if p.band.IsZero() {
 			p.band = time.Now()
@@ -315,6 +331,103 @@ func (p *Progress) draw(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	p.band = time.Time{}
+}
+
+// drawLookBar draws the bar along the bottom of r in a system look: the track
+// and the fill, or the moving bands of work whose total is not known, in the
+// accent, and in the colour of what holds the work up while something does.
+func (p *Progress) drawLookBar(pt painter, l systemLook, r geom.Rect, hold progressHold, held bool) {
+	c, h := l.c, l.px(l.m.BarHeight)
+	bar := geom.NewRect(r.X, r.Bottom()-h, r.Width, h)
+	ink := c.Accent
+	if held {
+		ink = tokens.Solid(hold.tone)
+	}
+	scale := p.ui.Theme.MotionScale()
+	thin := l.px(l.m.BarTrack) // thinner than the fill on Windows
+	// Windows draws its track only under a fill, and the Mac always.
+	if p.Determinate || thin == h {
+		// On a whole pixel, so a track one pixel thick is drawn on one row.
+		track := geom.NewRect(bar.X, bar.Y+float32(math.Floor(float64(h-thin)/2)), bar.Width, thin)
+		pt.roundTint(track, thin/2, c.BarTrack.Color, float32(c.BarTrack.Share))
+		if c.BarStroke.Shown() {
+			pt.outlineTint(track, thin/2, float32(p.ui.Interface.Hairline()), c.BarStroke)
+		}
+	}
+	fill := func(x, width, share float32) {
+		pt.roundTint(geom.NewRect(bar.X+x, bar.Y, width, h), h/2, ink.Color, float32(ink.Share)*share)
+	}
+	l.inShape(pt.gc, bar, h/2, func() {
+		switch {
+		case p.Determinate:
+			fill(0, p.fill(bar.Width, scale), 1)
+		case held && l.look == LookWindows:
+			// Windows fills the whole bar while the work stands still.
+			fill(0, bar.Width, 1)
+		case scale <= 0 || held:
+			fill(0, bar.Width, progressStillShare)
+		default:
+			if p.band.IsZero() {
+				p.band = time.Now()
+			}
+			for _, b := range l.progressBands(time.Since(p.band)) {
+				fill(b.x*bar.Width, b.width*bar.Width, 1)
+			}
+			p.nextFrame()
+		}
+	})
+	if p.Determinate {
+		p.band = time.Time{}
+	}
+}
+
+// progressBand is a moving band of a bar whose total is not known: where it
+// starts and how wide it is, as shares of the bar's width.
+type progressBand struct{ x, width float32 }
+
+// progressBands are the bands of a bar whose total is not known, a time after
+// they started. Windows sends two across every two seconds, as WinUI's
+// ProgressBar does: one two fifths of the bar wide, and from three quarters
+// of a second on one three fifths wide, each starting and ending slowly. The
+// Mac sends one.
+func (s systemLook) progressBands(since time.Duration) []progressBand {
+	if s.look != LookWindows {
+		const loop = 1200 * time.Millisecond
+		const width = 0.3
+		return []progressBand{{x: -width + float32(since%loop)/float32(loop)*(1+width), width: width}}
+	}
+	const loop = 2 * time.Second
+	at := since % loop
+	band := func(width, from, to float32, start, end time.Duration) progressBand {
+		share := easeInOut(float64(at-start) / float64(end-start))
+		return progressBand{x: from + (to-from)*float32(share), width: width}
+	}
+	return []progressBand{
+		band(0.4, -0.4, 1.2, 0, 1500*time.Millisecond),
+		band(0.6, -0.9, 0.996, 750*time.Millisecond, loop),
+	}
+}
+
+// easeInOut is how far a movement is at a share of its time, starting and
+// ending slowly: WinUI's key spline 0.4, 0, 0.6, 1, the curve whose points
+// are x(u) = 1.2 u (1-u)² + 1.8 u² (1-u) + u³ and y(u) = 3 u² (1-u) + u³.
+func easeInOut(share float64) float64 {
+	if share <= 0 {
+		return 0
+	}
+	if share >= 1 {
+		return 1
+	}
+	lo, hi := 0.0, 1.0
+	for range 24 { // x rises with u, so halving the range finds it
+		u := (lo + hi) / 2
+		if 1.2*u*(1-u)*(1-u)+1.8*u*u*(1-u)+u*u*u < share {
+			lo = u
+		} else {
+			hi = u
+		}
+	}
+	return 3*lo*lo*(1-lo) + lo*lo*lo
 }
 
 // fill is the fill's width now. A new value slides the fill to it over

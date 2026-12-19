@@ -33,6 +33,10 @@ const (
 // only then, so every command stays reachable at any width (CMD-19, CMD-22).
 // The window a toolbar is shown in answers its commands' keys for as long as
 // it is shown there, after the commands added to the window itself.
+//
+// In a system look the bar and its buttons have the sizes of Windows'
+// CommandBar or of the Mac's toolbar, and none of the buttons is in a colour
+// of its own.
 type Toolbar struct {
 	unison.Panel
 	ui *UI
@@ -64,6 +68,7 @@ func NewToolbar(ui *UI, label string) *Toolbar {
 	t := &Toolbar{ui: ui, Label: label, Words: true}
 	t.Self = t
 	t.more = NewIconButton(ui, "more", "More")
+	t.more.tool = true
 	t.more.OnClick = t.openMore
 	OpensPopup(t.more)
 	t.SetLayout(toolbarLayout{t})
@@ -77,6 +82,7 @@ func (t *Toolbar) Add(group ToolGroup, cmds ...*Command) *Toolbar {
 		it.icon = NewCommandIconButton(t.ui, c)
 		it.word = NewCommandButton(t.ui, c)
 		it.word.Form = ButtonFlat
+		it.icon.tool, it.word.tool = true, true
 		t.items = append(t.items, it)
 	}
 	t.rebuild()
@@ -94,6 +100,7 @@ func (t *Toolbar) AddMenu(group ToolGroup, name, symbol string, items ...MenuIte
 	OpensPopup(it.icon)
 	OpensPopup(it.word)
 	it.word.Form = ButtonFlat
+	it.icon.tool, it.word.tool = true, true
 	t.items = append(t.items, it)
 	t.rebuild()
 	return t
@@ -163,11 +170,19 @@ func (t *Toolbar) itemWidth(it *toolItem, words bool) float32 {
 	return p.Width
 }
 
+// gap is the space between two buttons of a group.
+func (t *Toolbar) gap() float32 {
+	if l, ok := t.ui.lookMetrics(); ok {
+		return float32(t.ui.Interface.Px(l.ToolGap))
+	}
+	return float32(t.ui.Interface.SpaceNear())
+}
+
 // arrange works out what fits in a width: whether the words show, and which
 // items go to the More menu, the least important first.
 func (t *Toolbar) arrange(width float32) (words bool, overflow []*toolItem) {
 	m := t.ui.Interface
-	gap, groupGap := float32(m.SpaceNear()), float32(m.SpaceLoose())
+	gap, groupGap := t.gap(), float32(m.SpaceLoose())
 	need := func(shown []*toolItem, words bool, more bool) float32 {
 		total := float32(0)
 		groups := map[ToolGroup]bool{}
@@ -224,11 +239,13 @@ type toolbarLayout struct{ t *Toolbar }
 
 func (l toolbarLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	t, m := l.t, l.t.ui.Interface
-	// As tall as a button, which in the Windows look is taller than Kvit's.
-	h := max(float32(m.ControlHeight()), t.ui.controlHeight())
+	h := float32(m.ControlHeight())
+	if l, ok := t.ui.lookMetrics(); ok {
+		h = float32(m.Px(l.Toolbar))
+	}
 	w := float32(0)
 	for _, it := range t.items {
-		w += t.itemWidth(it, true) + float32(m.SpaceNear())
+		w += t.itemWidth(it, true) + t.gap()
 	}
 	w += float32(2 * m.SpaceLoose())
 	_, more, _ := t.more.Sizes(geom.Size{})
@@ -236,11 +253,11 @@ func (l toolbarLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, pr
 }
 
 func (l toolbarLayout) PerformLayout(target *unison.Panel) {
-	t, m := l.t, l.t.ui.Interface
+	t := l.t
 	r := target.ContentRect(false)
 	words, overflow := t.arrange(r.Width)
 	t.words, t.overflow = words, overflow
-	gap := float32(m.SpaceNear())
+	gap := t.gap()
 	place := func(p unison.Paneler, x, w float32) {
 		_, pref, _ := p.AsPanel().Sizes(geom.Size{})
 		p.AsPanel().SetFrameRect(geom.NewRect(x, r.Y+(r.Height-pref.Height)/2, w, pref.Height))

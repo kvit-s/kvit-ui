@@ -6,6 +6,7 @@ import (
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -87,6 +88,7 @@ type Tree struct {
 	stale    bool      // the rows have to be worked out again
 	current  string    // the key of the node the reader is on
 	hovered  int
+	look     focusLook  // whether the keyboard brought the focus, for a system look's ring
 	jump     typeSelect // jumping to a row by typing its name
 	scrollY  float32
 	ease     wheelScroll
@@ -133,6 +135,7 @@ func NewTree(ui *UI, label string, nodes ...TreeNode) *Tree {
 	t.MouseExitCallback = func() bool { t.hover(-1); return false }
 	t.MouseWheelCallback = func(_, delta geom.Point, _ mod.Modifiers) bool { return t.ease.wheel(delta) }
 	t.GainedFocusCallback = func() {
+		t.look.gained(ui)
 		if t.current == "" && len(t.visible()) > 0 {
 			t.current = t.visible()[0].key
 		}
@@ -155,7 +158,12 @@ func pathKey(path []int) string {
 	return strings.Join(parts, "/")
 }
 
-func (t *Tree) rowHeight() float32 { return float32(t.ui.Interface.RowHeightSlim()) }
+func (t *Tree) rowHeight() float32 {
+	if h := t.ui.lookPx(func(l tokens.LookMetrics) int { return l.TreeRow }); h > 0 {
+		return h
+	}
+	return float32(t.ui.Interface.RowHeightSlim())
+}
 
 // Refresh works out the rows again after the model changed.
 func (t *Tree) Refresh() {
@@ -305,17 +313,43 @@ func (t *Tree) chevron(i int, depth int) geom.Rect {
 	r := t.ContentRect(false)
 	s := float32(m.IconSizeSmall())
 	y := r.Y + float32(i)*t.rowHeight() - t.scrollY
+	if l, ok := t.ui.lookMetrics(); ok {
+		s = float32(m.Px(l.TreeArrow))
+		return geom.NewRect(r.X+float32(m.Px(l.TreeArrowStart)+depth*m.Px(l.TreeStep)), y+(t.rowHeight()-s)/2, s, s)
+	}
 	return geom.NewRect(r.X+float32(m.SpaceSnug()+depth*m.SpaceLoose()), y+(t.rowHeight()-s)/2, s, s)
 }
 
+// onChevron reports whether a point is on a row's open-and-close mark. In a
+// system look it is on it anywhere between the row's level and its words.
+func (t *Tree) onChevron(where geom.Point, i, depth int) bool {
+	m := t.ui.Interface
+	mark := t.chevron(i, depth)
+	if l, ok := t.ui.lookMetrics(); ok {
+		end := t.ContentRect(false).X + t.wordsAt(depth)
+		return where.X < end && where.X >= end-float32(m.Px(l.TreeText-l.RowInsetX))
+	}
+	return where.In(mark.Inset(geom.NewUniformInsets(-float32(m.SpaceTight()))))
+}
+
+// wordsAt is how far in a node's words start, at a depth.
+func (t *Tree) wordsAt(depth int) float32 {
+	m := t.ui.Interface
+	if l, ok := t.ui.lookMetrics(); ok {
+		return float32(m.Px(l.TreeText) + depth*m.Px(l.TreeStep))
+	}
+	return float32(m.Px(24) + depth*m.SpaceLoose())
+}
+
 func (t *Tree) mouseDown(where geom.Point, button, clicks int, _ mod.Modifiers) bool {
+	t.look.keyboard = false
 	t.RequestFocus()
 	i := t.rowAt(where)
 	if button != unison.ButtonLeft || i < 0 {
 		return true
 	}
 	row := t.visible()[i]
-	if row.children > 0 && where.In(t.chevron(i, len(row.path)-1).Inset(geom.NewUniformInsets(-float32(t.ui.Interface.SpaceTight())))) {
+	if row.children > 0 && t.onChevron(where, i, len(row.path)-1) {
 		t.SetExpanded(row.path, !t.expanded[row.key])
 		return true
 	}
@@ -335,6 +369,7 @@ func (t *Tree) keyDown(key unison.KeyCode, _ mod.Modifiers, _ bool) bool {
 	if len(rows) == 0 {
 		return false
 	}
+	t.look.keyboard = true
 	i := t.index(t.current)
 	if i < 0 {
 		t.choose(0)
@@ -383,6 +418,7 @@ func (t *Tree) draw(gc *unison.Canvas, _ geom.Rect) {
 	r := t.ContentRect(false)
 	rows := t.visible()
 	rowH := t.rowHeight()
+	look, inLook := ui.systemLook()
 	for i := int(t.scrollY / rowH); i < len(rows); i++ {
 		y := r.Y + float32(i)*rowH - t.scrollY
 		if y >= r.Bottom() {
@@ -391,7 +427,23 @@ func (t *Tree) draw(gc *unison.Canvas, _ geom.Rect) {
 		row := rows[i]
 		box := geom.NewRect(r.X, y, r.Width, rowH)
 		current := row.key == t.current
+		st := rowState{selected: current, hovered: i == t.hovered, held: t.Focused()}
+		mark, ink := tk.TextMuted, tk.TextSecondary
+		if current {
+			ink = tk.TextPrimary
+		}
+		if inLook {
+			look.drawRow(p, look.rowGround(box), st)
+			mark, ink = tk.TextPrimary, tk.TextPrimary
+			if look.look == LookMac {
+				mark = tk.TextSecondary
+			}
+			if words := look.rowWords(st); words.Shown() {
+				mark, ink = look.solid(words), look.solid(words)
+			}
+		}
 		switch {
+		case inLook:
 		case current:
 			p.fill(box, tk.SelectionTint)
 		case i == t.hovered:
@@ -405,18 +457,20 @@ func (t *Tree) draw(gc *unison.Canvas, _ geom.Rect) {
 			}
 			if g, ok := icons.Glyph(name); ok {
 				c := t.chevron(i, depth)
-				drawGlyph(gc, ui, g, c.Width, tk.TextMuted, c)
+				drawGlyph(gc, ui, g, c.Width, mark, c)
 			}
 		}
-		ink := tk.TextSecondary
-		if current {
-			ink = tk.TextPrimary
+		x, end := r.X+t.wordsAt(depth), float32(m.SpaceNear())
+		if inLook {
+			end = look.px(look.m.RowEnd)
 		}
-		x := r.X + float32(m.Px(24)+depth*m.SpaceLoose())
 		l := ui.Fonts.Layout([]text.Span{{Text: row.label, Style: ui.Type(RoleBody, text.Regular, ink)}},
-			text.Options{MaxWidth: max(1, r.Right()-float32(m.SpaceNear())-x), Elide: true})
+			text.Options{MaxWidth: max(1, r.Right()-end-x), Elide: true})
 		_, h := l.Size()
 		l.Draw(gc, x, y+(rowH-h)/2)
+		if inLook && current && t.Focused() && t.look.keyboard {
+			look.drawRowRing(p, box, look.rowGround(box), st, true)
+		}
 	}
 }
 

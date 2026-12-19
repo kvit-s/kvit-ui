@@ -47,7 +47,7 @@ type shot struct {
 	size  int
 }
 
-// shots are the screenshots taken of every page: the Windows form (also
+// shots are the screenshots taken of every page in Kvit's own look: the Windows form (also
 // Linux's) in every theme at each shot size, and the macOS form once, in the
 // light theme at the default size, since the form changes words, order and
 // keys rather than colours or sizes.
@@ -61,9 +61,8 @@ func shots() []shot {
 	return append(out, shot{kvitui.FormMac, kvitui.LookKvit, tokens.Light, tokens.DefaultInterfaceSize})
 }
 
-// lookShots are the screenshots taken of a page whose component is drawn in
-// the system looks, besides its shots: each system look, in the form of the
-// same system, in every theme at the default size.
+// lookShots are the screenshots taken of every page in the system looks: each
+// look, in the form of the same system, in every theme at the default size.
 func lookShots() []shot {
 	var out []shot
 	for _, l := range []struct {
@@ -78,12 +77,7 @@ func lookShots() []shot {
 }
 
 // pageShots are the screenshots taken of a page.
-func pageShots(page string) []shot {
-	if e, ok := entryNamed(page); ok && e.looks {
-		return append(shots(), lookShots()...)
-	}
-	return shots()
-}
+func pageShots() []shot { return append(shots(), lookShots()...) }
 
 // shotScreenHeight is the height of the headless screen the shots are drawn
 // on, in pixels: a screen rather than anything in a layout, tall enough for
@@ -122,7 +116,7 @@ func writeShots(dir string) ([]string, error) {
 	}
 	var written []string
 	for _, page := range pageNames() {
-		for _, sh := range pageShots(page) {
+		for _, sh := range pageShots() {
 			// Make the window tall enough to show the whole page without
 			// scrolling, then capture it.
 			screen.Do(func() {

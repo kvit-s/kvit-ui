@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 )
@@ -92,7 +93,7 @@ func NewStatusBar(ui *UI, controls ...unison.Paneler) *StatusBar {
 		p := painterFor(gc, ui)
 		r := s.ContentRect(true)
 		p.fill(r, t.FooterBackground)
-		p.fill(geom.NewRect(r.X, r.Y, r.Width, float32(ui.Interface.Hairline())), t.Border)
+		ui.drawRule(p, geom.NewRect(r.X, r.Y, r.Width, float32(ui.Interface.Hairline())))
 	}
 	s.sync()
 	return s
@@ -145,6 +146,34 @@ func (s *StatusBar) sync() {
 	if changed {
 		s.built, s.builtFirst = true, s.GroupsFirst
 		s.rebuild()
+	}
+	s.setRole()
+}
+
+// setRole writes the bar in the type role the look has for one: the caption,
+// and on the Mac its small text, which is larger than its caption.
+func (s *StatusBar) setRole() {
+	role := RoleCaption
+	if s.ui.Look() == LookMac {
+		role = RoleSmall
+	}
+	set := func(p *unison.Panel) {
+		switch part := p.Self.(type) {
+		case *Label:
+			part.Role = role
+		case *Link:
+			part.Role = role
+		}
+	}
+	set(s.activity.AsPanel())
+	set(s.overflow.AsPanel())
+	for _, f := range s.facts {
+		set(f.AsPanel())
+	}
+	for _, g := range s.groups {
+		for _, part := range g.Children() {
+			set(part)
+		}
 	}
 }
 
@@ -303,7 +332,7 @@ func (l statusLayout) overflowWidth() float32 {
 
 func (l statusLayout) height() float32 {
 	s, m := l.s, l.s.ui.Interface
-	h := float32(m.StatusBarHeight())
+	h := float32(s.ui.lookOr(func(l tokens.LookMetrics) int { return l.StatusBar }, SizeStatusBarHeight).Of(s.ui))
 	tight := float32(m.SpaceTight())
 	h = max(h, l.pref(s.controls).Height+tight)
 	for _, g := range s.groups {

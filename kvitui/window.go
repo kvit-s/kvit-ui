@@ -1,7 +1,6 @@
 package kvitui
 
 import (
-	"math"
 	"time"
 
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -64,6 +63,10 @@ type Window struct {
 	easing                        bool
 	popups                        []*Popup        // shown above everything, the last on top
 	scrim                         *scrim          // behind the topmost modal popup
+	passing                       []*passing      // the popups on their way in or out
+	moving                        bool            // the passing popups are being moved
+	held                          []*unison.Panel // what the window draws itself in this frame
+	settings                      bool            // holds an app's settings, all on the ground of a header in a system look
 	spillHosts                    []*unison.Panel // the panels drawing what their components draw past their boxes
 	busy                          int             // the calls of Busy not yet ended
 	tips                          wholeTips       // the tooltips shown anywhere over their panels
@@ -82,6 +85,8 @@ func newWindow(ui *UI, title string, options ...unison.WindowOption) (*Window, e
 	w := &Window{Window: uw, ui: ui, SidebarVisible: true, SidebarExpandsOnHover: true}
 	w.panel = NewPanel(ui)
 	w.panel.RuleRight = true
+	w.panel.joined = true
+	w.panel.above = func() bool { return w.drawnWidth > w.sidebarRest() }
 	w.panel.SetLayout(&unison.FlexLayout{Columns: 1, HAlign: align.Fill, VAlign: align.Fill})
 	w.panel.FocusChangeInHierarchyCallback = func(_, to *unison.Panel) {
 		inside := false
@@ -103,12 +108,17 @@ func newWindow(ui *UI, title string, options ...unison.WindowOption) (*Window, e
 	w.hostSpills(w.stage)
 	content := uw.Content()
 	content.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
-		painterFor(gc, ui).fill(content.ContentRect(true), ui.Theme.Tokens().WindowBackground)
+		w.drawGround(painterFor(gc, ui), content.ContentRect(true))
 		if ui.UnderlineAccessKeys && !w.altHeld {
 			// The controls may have changed since the last frame; the keys
 			// are worked out again once for this one.
 			w.accessCache = nil
 		}
+		w.holdPassing()
+	}
+	content.DrawOverCallback = func(gc *unison.Canvas, _ geom.Rect) {
+		w.drawShadows(gc)
+		w.drawPassing(gc)
 	}
 	content.SetLayout(windowLayout{w})
 	// Where no panel under the pointer sets one, the pointer is the arrow,
@@ -214,6 +224,9 @@ func (w *Window) rebuild() {
 		content.AddChild(w.menuBar)
 	}
 	if w.header != nil {
+		if h, ok := w.header.AsPanel().Self.(*Header); ok {
+			h.joined = true
+		}
 		content.AddChild(w.header)
 	}
 	if w.sidebar != nil {
@@ -316,8 +329,8 @@ func (w *Window) sidebarRest() float32 {
 }
 
 // ease moves the drawn width of the sidebar towards its target over 120 ms,
-// easing out, because a jump reads as a redraw fault rather than as the
-// window adapting. With motion reduced it arrives at once. A target that
+// easing out, or as a system look moves it, because a jump reads as a redraw
+// fault rather than as the window adapting. With motion reduced it arrives at once. A target that
 // changes partway, as when the pointer leaves an opening rail, is followed
 // from wherever the width has got to.
 func (w *Window) ease() {
@@ -330,18 +343,14 @@ func (w *Window) ease() {
 		return
 	}
 	w.easing = true
-	from, start := w.drawnWidth, time.Now()
+	from, start := w.drawnWidth, w.ui.now()
 	var step func()
 	step = func() {
 		if to := w.sidebarTarget(); to != target {
-			target, from, start = to, w.drawnWidth, time.Now()
+			target, from, start = to, w.drawnWidth, w.ui.now()
 		}
-		duration := float64(120*w.ui.Theme.MotionScale()) * float64(time.Millisecond)
-		t := 1.0
-		if duration > 0 {
-			t = min(1, float64(time.Since(start))/duration)
-		}
-		w.drawnWidth = from + (target-from)*float32(1-math.Pow(1-t, 3))
+		t := w.ui.course(120*time.Millisecond, way(target > from))(w.ui.now().Sub(start))
+		w.drawnWidth = from + (target-from)*float32(t)
 		if t >= 1 {
 			w.drawnWidth, w.easing = target, false
 		}
@@ -381,7 +390,7 @@ func (l windowLayout) PerformLayout(target *unison.Panel) {
 		top += p.Height
 	}
 	if w.header != nil {
-		h := float32(m.HeaderHeight())
+		h := float32(w.ui.headerHeight(m))
 		w.header.AsPanel().SetFrameRect(geom.NewRect(r.X, top, r.Width, h))
 		top += h
 	}

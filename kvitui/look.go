@@ -7,6 +7,7 @@ import (
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
+	"github.com/kvit-s/kvit-ui/kvitui/platform"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -24,10 +25,17 @@ import (
 // Kvit's own look is the default, and an app that does not choose draws as
 // it always has. In a system look all text takes the system's font and type
 // ramp, and the button, the text field and the fields built on it, the switch,
-// the check box, the radio button, the select, the segmented control and the
-// menu, split and choice buttons are drawn as the system draws them; every
-// other component keeps Kvit's own shapes and colours, with the system
-// look's focus ring.
+// the check box, the radio button, the select, the segmented control, the
+// menu, split and choice buttons, the slider, the stepper, the progress bar,
+// the progress ring, the menu, the menu bar, the tooltip, the popover, the
+// hint, the hover card, the teaching tip, the rows of a list, a table, a
+// tree, the dual list and the sidebar, the tab, the symbol button, the toolbar,
+// the header, the status bar, the breadcrumb, the panes of a settings window,
+// the scroll bar, the card, the panel, the floating view, the dialog, the toast
+// and the notice are drawn as the system draws them. The window's grounds are
+// the system's too, in the light and the dark theme. Every other component
+// keeps Kvit's own shapes on them, in the system's accent colour and with its
+// focus ring.
 type Look int
 
 const (
@@ -69,13 +77,36 @@ func (u *UI) Look() Look { return u.look }
 
 // SetLook draws the app's windows in a look, and lays them out and draws them
 // again. An app that wants the system's look sets SystemLook(); tests and the
-// gallery set any look on any system.
+// gallery set any look on any system. A look the reader chose in the app's
+// settings (NewLookSetting) wins over it, and the app's is then the one drawn
+// until they have chosen.
 func (u *UI) SetLook(l Look) {
+	u.appLook = l
+	u.applyLook()
+}
+
+// applyLook draws the windows in the look wanted now, where that is another
+// than they are drawn in.
+func (u *UI) applyLook() {
+	l := u.wantedLook()
 	if l == u.look {
 		return
 	}
 	u.look = l
-	u.changed()
+	// The theme takes the look's grounds and its accent, which lays the
+	// windows out and draws them again.
+	surfaces := tokens.WindowsSurfaces
+	switch l {
+	case LookMac:
+		surfaces = tokens.MacSurfaces
+	case LookKvit:
+		u.Theme.SetLook(nil)
+		return
+	}
+	u.Theme.SetLook(func(resolved string, t tokens.Tokens) tokens.Tokens {
+		t = surfaces(resolved, t)
+		return t.WithAccentOf(resolved, u.lookColors(resolved, t))
+	})
 }
 
 // systemLook is a system look's values in the current theme and interface
@@ -86,6 +117,9 @@ type systemLook struct {
 	m    tokens.LookMetrics
 	c    tokens.LookColors
 	t    tokens.Tokens
+	// theme is the theme drawn, the one the desktop asks for where the
+	// reader chose to follow it.
+	theme string
 }
 
 // systemLook returns the system look's values, or false in Kvit's own look.
@@ -96,23 +130,34 @@ func (u *UI) systemLook() (systemLook, bool) {
 	}
 	t := u.Theme.Tokens()
 	resolved := u.Theme.ResolvedTheme()
+	return systemLook{ui: u, look: u.look, m: m, c: u.lookColors(resolved, t), t: t, theme: resolved}, true
+}
+
+// lookColors are the system look's colours in a theme, with the accent the
+// desktop is set to, as the system fills a control with it in that theme
+// (L-4). The high-contrast theme keeps its own colours.
+func (u *UI) lookColors(resolved string, t tokens.Tokens) tokens.LookColors {
 	c := tokens.WindowsColors(resolved, t)
 	if u.look == LookMac {
 		c = tokens.MacColors(resolved, t)
 	}
-	// The accent the desktop is set to, as the system fills a control with
-	// it in this theme (L-4). The high-contrast theme
-	// keeps its own colours.
-	if u.Appearance != nil && resolved != tokens.HighContrast {
-		if a := u.Appearance.Accent(); a.Known {
-			fill := a.Light
-			if resolved == tokens.Dark {
-				fill = a.Dark
-			}
-			c = c.WithAccent(palette.RGB8(fill.R, fill.G, fill.B), u.look == LookWindows)
-		}
+	if u.Appearance == nil || resolved == tokens.HighContrast {
+		return c
 	}
-	return systemLook{ui: u, look: u.look, m: m, c: c, t: t}, true
+	a := u.Appearance.Accent()
+	if !a.Known {
+		return c
+	}
+	colour := func(v platform.RGB) palette.Color { return palette.RGB8(v.R, v.G, v.B) }
+	fill, words := a.Light, a.LightWords
+	if resolved == tokens.Dark {
+		fill, words = a.Dark, a.DarkWords
+	}
+	accent := tokens.LookAccent{Fill: colour(fill)}
+	if a.Shades {
+		accent.Words, accent.Lit = tokens.Solid(colour(words)), tokens.Solid(colour(a.Lit))
+	}
+	return c.WithAccent(accent, u.look == LookWindows)
 }
 
 // lookMetrics returns the system look's sizes, or false in Kvit's own look.
@@ -129,6 +174,26 @@ func (u *UI) lookMetrics() (tokens.LookMetrics, bool) {
 
 // px is a size of the look's, at the current interface size.
 func (s systemLook) px(v int) float32 { return float32(s.ui.Interface.Px(v)) }
+
+// lookPx is one of a system look's sizes, at the current interface size, and
+// nothing in Kvit's own look.
+func (u *UI) lookPx(size func(tokens.LookMetrics) int) float32 {
+	if m, ok := u.lookMetrics(); ok {
+		return float32(u.Interface.Px(size(m)))
+	}
+	return 0
+}
+
+// lookOr is a Measure that is one of the look's sizes in a system look, and
+// own in Kvit's own look.
+func (u *UI) lookOr(size func(tokens.LookMetrics) int, own Measure) Measure {
+	return func(m *tokens.Interface) int {
+		if l, ok := u.lookMetrics(); ok {
+			return m.Px(size(l))
+		}
+		return own(m)
+	}
+}
 
 // ChromeFamily is the font family the interface's text is set in: the one
 // the reader chose, which stays their choice in any look; otherwise the
@@ -405,6 +470,108 @@ func (s systemLook) drawRadio(p painter, r geom.Rect, st boxState) {
 	d := s.px(dot)
 	k := geom.NewRect(r.X+(r.Width-d)/2, r.Y+(r.Height-d)/2, d, d)
 	p.roundTint(k, d/2, mark.Color, float32(mark.Share))
+}
+
+// sliderAccent is the accent in a slider in a state: the track up to the
+// thumb, and the dot in the thumb.
+func (s systemLook) sliderAccent(enabled, pressed, hovered bool) tokens.Tint {
+	switch {
+	case !enabled:
+		return s.c.TrackOnDisabled
+	case pressed:
+		return s.c.AccentPressed
+	case hovered:
+		return s.c.AccentHover
+	}
+	return s.c.Accent
+}
+
+// drawThumb draws a slider's thumb, r being the part of the track it takes: a
+// solid disc with a control's outline. Windows draws a dot of the accent in
+// it, dot wide; the Mac draws a shadow under it, as under a switch's knob.
+func (s systemLook) drawThumb(p painter, r geom.Rect, enabled, pressed, hovered bool, dot float32) {
+	c, m := s.c, s.m
+	hairline := float32(s.ui.Interface.Hairline())
+	disc := r.Inset(geom.NewUniformInsets(-s.px(m.ThumbReach)))
+	radius := disc.Width / 2
+	if shadow := c.KnobShadow; shadow.Shown() {
+		if !enabled {
+			shadow = shadow.At(0.5)
+		}
+		below := disc
+		below.Y += hairline
+		p.roundTint(below, radius, shadow.Color, float32(shadow.Share))
+	}
+	ground := c.Thumb
+	switch {
+	case !enabled:
+		ground = c.ThumbDisabled
+	case pressed:
+		ground = c.ThumbPressed
+	}
+	p.roundTint(disc, radius, ground.Color, float32(ground.Share))
+	if c.Stroke.Shown() {
+		p.outlineTint(disc, radius, hairline, c.Stroke)
+	}
+	if c.StrokeEdge.Shown() {
+		line := geom.NewRect(disc.X, disc.Bottom()-hairline, disc.Width, hairline)
+		if c.EdgeTop {
+			line.Y = disc.Y
+		}
+		s.inShape(p.gc, disc, radius, func() { p.fillTint(line, c.StrokeEdge.Color, float32(c.StrokeEdge.Share)) })
+	}
+	if dot == 0 {
+		return
+	}
+	mark := s.sliderAccent(enabled, pressed, hovered)
+	p.roundTint(geom.NewRect(disc.X+(disc.Width-dot)/2, disc.Y+(disc.Height-dot)/2, dot, dot), dot/2, mark.Color, float32(mark.Share))
+}
+
+// stepGround is the ground of a stepper's up or down button under the pointer
+// and while pressed. The Mac's shows nothing under the pointer.
+func (s systemLook) stepGround(enabled, pressed, hovered bool) tokens.Tint {
+	return s.subtle(enabled, pressed, hovered && !s.m.StepStacked)
+}
+
+// drawStep draws a stepper's up or down button, b being the box of the
+// control it is part of, in the button's own coordinates r: its ground and its
+// arrow. On Windows each button has rounded corners of its own; on the Mac it
+// is half of one button, whose corners and outline it keeps to.
+func (s systemLook) drawStep(p painter, r, b geom.Rect, ground tokens.Tint, symbol string, enabled, pressed bool) {
+	t := s.t
+	ink := t.TextSecondary
+	if s.m.StepStacked {
+		ink = t.TextPrimary
+	}
+	switch {
+	case !enabled:
+		ink = t.TextDisabled
+	case pressed && !s.m.StepStacked:
+		ink = t.TextMuted
+	}
+	if ground.Shown() {
+		radius := s.px(s.m.Radius)
+		if s.m.StepStacked {
+			hairline := float32(s.ui.Interface.Hairline())
+			s.inShape(p.gc, b.Inset(geom.NewUniformInsets(hairline)), radius-hairline, func() {
+				p.fillTint(r, ground.Color, float32(ground.Share))
+			})
+		} else {
+			p.roundTint(r, radius, ground.Color, float32(ground.Share))
+		}
+	}
+	if g, ok := icons.Glyph(symbol); ok {
+		drawGlyph(p.gc, s.ui, g, s.px(s.m.StepGlyph), ink, r)
+	}
+}
+
+// caution is the colour of work that is paused: the system's own, or the
+// theme's warning colour in a look that has none.
+func (s systemLook) caution() palette.Color {
+	if s.c.Caution.Shown() {
+		return s.solid(s.c.Caution)
+	}
+	return s.t.Warning
 }
 
 // aroundWords is the box a focus ring goes round where it takes in a check

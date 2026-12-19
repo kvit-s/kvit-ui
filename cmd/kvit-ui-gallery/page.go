@@ -23,10 +23,44 @@ func buildComponentPage(ui *kvitui.UI, e entry) *unison.Panel {
 			parts = append(parts, kvitui.Column(ui, kvitui.SizeSpaceNear, caption, codeBlock(ui, sourceOf(s.build))))
 			continue
 		}
-		parts = append(parts, kvitui.Column(ui, kvitui.SizeSpaceNear, caption, specimenFrame(ui, s.build(ui)), codeBlock(ui, sourceOf(s.build))))
+		content := s.build(ui)
+		if s.grows {
+			content = grown(ui, content)
+		}
+		parts = append(parts, kvitui.Column(ui, kvitui.SizeSpaceNear, caption, specimenFrame(ui, content), codeBlock(ui, sourceOf(s.build))))
 	}
 	// The region the page is shown in keeps the view margin around it.
 	return kvitui.Column(ui, kvitui.SizeSpaceLoose, parts...)
+}
+
+// grown holds a specimen made at a fixed height, and in a system look gives it
+// the height of what it holds where that is taller.
+func grown(ui *kvitui.UI, content unison.Paneler) *unison.Panel {
+	p := unison.NewPanel()
+	p.SetLayoutData(content.AsPanel().LayoutData())
+	p.SetLayout(grownLayout{ui})
+	p.AddChild(content)
+	return p
+}
+
+type grownLayout struct{ ui *kvitui.UI }
+
+func (l grownLayout) LayoutSizes(target *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	content := target.Children()[0]
+	minSize, prefSize, maxSize = content.Sizes(hint)
+	if l.ui.Look() == kvitui.LookKvit {
+		return minSize, prefSize, maxSize
+	}
+	for _, c := range content.Children() {
+		_, inner, _ := c.Sizes(geom.NewSize(hint.Width, 0))
+		prefSize.Height = max(prefSize.Height, inner.Height)
+	}
+	minSize.Height, maxSize.Height = prefSize.Height, max(maxSize.Height, prefSize.Height)
+	return minSize, prefSize, maxSize
+}
+
+func (l grownLayout) PerformLayout(target *unison.Panel) {
+	target.Children()[0].SetFrameRect(target.ContentRect(false))
 }
 
 // specimenFrame is the box a live specimen sits in: the specimen at its top

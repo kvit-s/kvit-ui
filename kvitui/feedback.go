@@ -32,11 +32,17 @@ func NewHoverCard(ui *UI, content ...unison.Paneler) *HoverCard {
 	for _, p := range content {
 		c.AddChild(p)
 	}
-	c.SetBorder(Padding(ui, SizeSpaceLoose))
+	c.SetBorder(surfacePadding{ui, SizeSpaceLoose})
 	c.SetLayout(&spaced{FlexLayout: unison.FlexLayout{Columns: 1}, ui: ui, gap: SizeSpaceTight})
 	c.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) { drawSurface(gc, ui, c.ContentRect(true)) }
 	return c
 }
+
+// float implements floats.
+func (c *HoverCard) float(l systemLook) surface { return l.popoverSurface() }
+
+// passage implements moves.
+func (c *HoverCard) passage(m tokens.LookMotion) tokens.SurfaceMotion { return m.Tip }
 
 // ProvideAccessibility leaves the card and all it holds out of what a screen
 // reader is told.
@@ -101,7 +107,7 @@ func NewToast(ui *UI, words string) *Toast {
 		}
 	}
 	t.close = NewIconButton(ui, "close", "Dismiss")
-	t.close.Size = Px(20)
+	t.close.Size = ui.lookOr(func(l tokens.LookMetrics) int { return l.SymbolButton }, Px(20))
 	t.close.OnClick = t.dismiss
 	t.AddChild(t.button)
 	t.AddChild(t.close)
@@ -147,6 +153,9 @@ type toastLayout struct{ t *Toast }
 func (l toastLayout) parts() (symbol, words, action, close float32) {
 	t, m := l.t, l.t.ui.Interface
 	symbol = float32(m.IconSizeSmall())
+	if s, ok := t.ui.systemLook(); ok {
+		symbol = s.px(s.m.NoticeSymbol)
+	}
 	words, _ = t.words().Size()
 	if t.Action != "" {
 		_, bp, _ := t.button.Sizes(geom.Size{})
@@ -164,7 +173,11 @@ func (l toastLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, m
 	if a > 0 {
 		width += gap + a + gap + c
 	}
-	size := geom.NewSize(width+2*float32(m.SpaceLoose()), float32(m.RowHeightSlim()+m.Space()))
+	height := float32(m.RowHeightSlim() + m.Space())
+	if k, ok := l.t.ui.systemLook(); ok {
+		height = k.px(k.m.NoticeHeight)
+	}
+	size := geom.NewSize(width+2*float32(m.SpaceLoose()), height)
 	return size, size, size
 }
 
@@ -185,18 +198,30 @@ func (l toastLayout) PerformLayout(target *unison.Panel) {
 	}
 }
 
+// float implements floats.
+func (t *Toast) float(l systemLook) surface { return l.popoverSurface() }
+
+// passage implements moves.
+func (t *Toast) passage(m tokens.LookMotion) tokens.SurfaceMotion { return m.Tip }
+
 func (t *Toast) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, tk, m := t.ui, t.ui.Theme.Tokens(), t.ui.Interface
 	r := t.ContentRect(false)
-	drawSurface(gc, ui, r)
 	tone := messageTone(t.Tone, tk)
-	// The tone stripe down the leading edge, a second channel beside the
-	// symbol's colour, stopping short of the rounded corners.
-	radius := float32(m.RadiusCard())
-	painterFor(gc, ui).round(geom.NewRect(r.X+float32(m.Hairline()), r.Y+radius, float32(m.SpaceTight()), r.Height-2*radius),
-		float32(m.RadiusBar()), tone)
-	x := r.X + float32(m.SpaceLoose())
 	s := float32(m.IconSizeSmall())
+	if l, ok := ui.systemLook(); ok {
+		// No stripe: the symbol's shape says the tone beside its colour.
+		l.drawSurface(gc, r, t.float(l))
+		tone, s = l.messageInk(t.Tone), l.px(l.m.NoticeSymbol)
+	} else {
+		drawCard(gc, ui, r, nil)
+		// The tone stripe down the leading edge, a second channel beside the
+		// symbol's colour, stopping short of the rounded corners.
+		radius := float32(m.RadiusCard())
+		painterFor(gc, ui).round(geom.NewRect(r.X+float32(m.Hairline()), r.Y+radius, float32(m.SpaceTight()), r.Height-2*radius),
+			float32(m.RadiusBar()), tone)
+	}
+	x := r.X + float32(m.SpaceLoose())
 	if g, ok := icons.Glyph(toneSymbol(t.Tone)); ok {
 		drawGlyph(gc, ui, g, s, tone, geom.NewRect(x, r.Y+(r.Height-s)/2, s, s))
 	}
@@ -268,6 +293,15 @@ func NewNotice(ui *UI, condition string) *Notice {
 	n.SetLayout(syncing{Layout: noticeLayout{n}, sync: func() {
 		n.text.Text, n.detail.Text = n.Text, n.Detail
 		n.detail.Hidden = n.Detail == ""
+		// Windows sets a notice's title in semibold over a message of the same
+		// size, both in the text colour.
+		n.text.Role, n.detail.Role, n.detail.Ink = RoleBody, RoleSmall, InkTextMuted
+		if ui.look == LookWindows {
+			n.detail.Role, n.detail.Ink = RoleBody, InkTextPrimary
+		}
+		if ui.look != LookKvit && n.Detail != "" {
+			n.text.Role = RoleStrong
+		}
 		n.button.Text, n.button.Explanation = n.Action, n.ActionHint
 		n.button.Hidden = n.Action == ""
 		n.close.Hidden = !n.Dismissible
@@ -283,6 +317,13 @@ func (l noticeLayout) arrange(r geom.Rect, set bool) float32 {
 	n, m := l.n, l.n.ui.Interface
 	gap := float32(m.Space())
 	left, right := r.X+float32(m.SpaceLoose()), r.Right()-float32(m.SpaceNear())
+	least, edges := float32(m.RowHeightSlim()+m.Space()), float32(m.Space())
+	textLeft := left + float32(m.IconSizeSmall()) + gap
+	if s, ok := n.ui.systemLook(); ok {
+		left = r.X + s.px(s.m.NoticePadding)
+		textLeft = left + s.px(s.m.NoticeSymbol+s.m.NoticeGap)
+		least, edges = s.px(s.m.NoticeHeight), 2*s.px(s.m.NoticeEdge)
+	}
 	var controls []unison.Paneler
 	if !n.button.Hidden {
 		controls = append(controls, n.button)
@@ -299,7 +340,6 @@ func (l noticeLayout) arrange(r geom.Rect, set bool) float32 {
 		boxes = append([]geom.Rect{geom.NewRect(x, 0, p.Width, p.Height)}, boxes...)
 		x -= gap
 	}
-	textLeft := left + float32(m.IconSizeSmall()) + gap
 	width := max(0, x-textLeft)
 	_, tp, _ := n.text.Sizes(geom.NewSize(width, 0))
 	h := tp.Height
@@ -309,7 +349,7 @@ func (l noticeLayout) arrange(r geom.Rect, set bool) float32 {
 		dh = dp.Height
 		h += float32(m.SpaceTight()) + dh
 	}
-	height := max(float32(m.RowHeightSlim()+m.Space()), h+float32(m.Space()))
+	height := max(least, h+edges)
 	if set {
 		top := r.Y + (height-h)/2
 		n.text.SetFrameRect(geom.NewRect(textLeft, top, width, tp.Height))
@@ -338,16 +378,21 @@ func (n *Notice) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, tk, m := n.ui, n.ui.Theme.Tokens(), n.ui.Interface
 	p := painterFor(gc, ui)
 	r := n.ContentRect(false)
-	radius := float32(m.RadiusControl())
 	tone := messageTone(n.Tone, tk)
-	p.roundTint(r, radius, tone, 0.12)
-	p.outline(r, radius, float32(m.Hairline()), tone)
-	s := float32(m.IconSizeSmall())
+	s, left := float32(m.IconSizeSmall()), float32(m.SpaceLoose())
+	if l, ok := ui.systemLook(); ok {
+		l.drawNotice(p, r, n.Tone)
+		tone, s, left = l.messageInk(n.Tone), l.px(l.m.NoticeSymbol), l.px(l.m.NoticePadding)
+	} else {
+		radius := float32(m.RadiusControl())
+		p.roundTint(r, radius, tone, 0.12)
+		p.outline(r, radius, float32(m.Hairline()), tone)
+	}
 	if g, ok := icons.Glyph(toneSymbol(n.Tone)); ok {
 		// At the top, level with the first line, rather than the middle of a
 		// notice several lines tall.
 		top := n.text.FrameRect().Y + (n.text.FrameRect().Height-s)/2
-		drawGlyph(gc, ui, g, s, tone, geom.NewRect(r.X+float32(m.SpaceLoose()), top, s, s))
+		drawGlyph(gc, ui, g, s, tone, geom.NewRect(r.X+left, top, s, s))
 	}
 }
 

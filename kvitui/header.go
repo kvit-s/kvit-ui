@@ -2,6 +2,7 @@ package kvitui
 
 import (
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -31,7 +32,7 @@ func NewHeader(ui *UI, wordmark string, navigation unison.Paneler, actions ...un
 	h.RuleBottom = true
 	h.SetBorder(sides{ui, SizeViewMargin})
 	row := &spaced{FlexLayout: unison.FlexLayout{VAlign: align.Middle}, ui: ui, gap: SizeColumnGap, horizontal: true}
-	h.SetLayout(AtLeast(ui, SizeHeaderHeight, row))
+	h.SetLayout(AtLeast(ui, ui.headerHeight, row))
 	if wordmark != "" {
 		mark := NewLabel(ui, wordmark)
 		mark.Role, mark.Weight = RoleHeadline, text.Bold
@@ -63,6 +64,14 @@ func NewHeader(ui *UI, wordmark string, navigation unison.Paneler, actions ...un
 	h.AddChild(h.actions)
 	row.Columns = len(h.Children())
 	return h
+}
+
+// headerHeight is the height of a window's header.
+func (u *UI) headerHeight(m *tokens.Interface) int {
+	if l, ok := u.lookMetrics(); ok {
+		return m.Px(l.Header)
+	}
+	return m.HeaderHeight()
 }
 
 // ProvideAccessibility announces the header as a group, whatever navigation

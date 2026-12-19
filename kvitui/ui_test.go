@@ -132,8 +132,8 @@ func TestADetachedInterfaceLeavesTheWindowsAlone(t *testing.T) {
 	if pages.Fonts != ui.Fonts {
 		t.Error("the detached interface read the PC's fonts again rather than taking the windows'")
 	}
-	if pages.Theme.ResolvedTheme() != tokens.Light || !reflect.DeepEqual(pages.Theme.Tokens(), tokens.TokensFor(tokens.Light)) {
-		t.Error("the detached interface's tokens are not the light theme's")
+	if pages.Theme.ResolvedTheme() != tokens.Light || !reflect.DeepEqual(pages.Theme.Tokens(), lightIn(kvitui.LookWindows)) {
+		t.Error("the detached interface's tokens are not the light theme's in the Windows look")
 	}
 	if ui.Theme.ResolvedTheme() != tokens.Dark {
 		t.Error("the windows' interface is no longer in the dark theme")

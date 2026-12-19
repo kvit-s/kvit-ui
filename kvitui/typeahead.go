@@ -58,6 +58,7 @@ type TypeAhead struct {
 	trailing unison.Paneler
 	cursor   int  // the list's cursor
 	shut     bool // closed until the reader types again
+	above    bool // the list is over the field, where there is no room below
 	setting  bool // the application is setting the text
 	list     *typeAheadList
 	hide     func()
@@ -218,7 +219,8 @@ func (a *TypeAhead) update() {
 func (a *TypeAhead) placeList(bounds geom.Rect, size geom.Size) geom.Rect {
 	f := partIn(a, a.edit.FrameRect())
 	gap := float32(a.ui.Interface.Space())
-	if f.Bottom()+size.Height+gap <= bounds.Bottom() {
+	a.above = f.Bottom()+size.Height+gap > bounds.Bottom()
+	if !a.above {
 		return geom.NewRect(f.X, f.Bottom(), f.Width, size.Height)
 	}
 	return geom.NewRect(f.X, f.Y-size.Height, f.Width, size.Height)
@@ -339,7 +341,42 @@ func (l *typeAheadList) rows() int {
 	return n
 }
 
-func (l *typeAheadList) rowHeight() float32 { return float32(l.a.ui.Interface.RowHeightSlim()) }
+func (l *typeAheadList) rowHeight() float32 {
+	if m, ok := l.a.ui.lookMetrics(); ok {
+		return float32(l.a.ui.Interface.Px(m.ListLine))
+	}
+	return float32(l.a.ui.Interface.RowHeightSlim())
+}
+
+// frame is the space between the list's edge and its rows: above the first
+// and below the last, and at the sides.
+func (l *typeAheadList) frame() (edge, side float32) {
+	i := l.a.ui.Interface
+	if m, ok := l.a.ui.lookMetrics(); ok {
+		// The rows reach the outline in a system look, and the ground of a
+		// marked one keeps away from it instead.
+		return float32(i.Hairline() + i.Px(m.ListEdge)), float32(i.Hairline())
+	}
+	return float32(i.SpaceSnug()), float32(i.SpaceSnug())
+}
+
+// rowsRect is where the rows show.
+func (l *typeAheadList) rowsRect() geom.Rect {
+	edge, side := l.frame()
+	return l.ContentRect(false).Inset(geom.NewSymmetricInsets(side, edge))
+}
+
+// float implements floats: the list hangs from its field, so the corners it
+// has there are square.
+func (l *typeAheadList) float(look systemLook) surface {
+	s := look.popoverSurface()
+	s.radius = look.px(look.m.MenuRadius)
+	s.joined = joinedTop
+	if l.a.above {
+		s.joined = joinedBottom
+	}
+	return s
+}
 
 // view is the height the matches are shown in: all of them up to 200 design
 // pixels, scrolling past that.
@@ -378,12 +415,16 @@ func (l *typeAheadList) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) 
 		extra = l.rowHeight()
 	}
 	h := min(matches+extra+float32(m.Space()), float32(m.Px(240)))
+	if _, ok := l.a.ui.lookMetrics(); ok {
+		edge, _ := l.frame()
+		h = matches + extra + 2*edge
+	}
 	size := geom.NewSize(float32(m.Px(220)), h)
 	return size, size, size
 }
 
 func (l *typeAheadList) rowAt(where geom.Point) int {
-	r := l.ContentRect(false).Inset(geom.NewUniformInsets(float32(l.a.ui.Interface.SpaceSnug())))
+	r := l.rowsRect()
 	if !where.In(r) {
 		return -1
 	}
@@ -408,24 +449,38 @@ func (l *typeAheadList) draw(gc *unison.Canvas, _ geom.Rect) {
 	t, m := ui.Theme.Tokens(), ui.Interface
 	p := painterFor(gc, ui)
 	b := l.ContentRect(false)
-	drawSurface(gc, ui, b)
-	r := b.Inset(geom.NewUniformInsets(float32(m.SpaceSnug())))
+	look, inLook := ui.systemLook()
+	if inLook {
+		look.drawSurface(gc, b, l.float(look))
+	} else {
+		drawSurface(gc, ui, b)
+	}
+	r := l.rowsRect()
 	gc.Save()
 	gc.ClipRect(r, pathop.Intersect, false)
 	rowH := l.rowHeight()
 	near := float32(m.SpaceNear())
+	if inLook {
+		// The words start where an option's do in a select's list.
+		near = look.px(look.m.ListLineInsetX + look.m.MenuPadding)
+	}
 	matches := a.Matches()
 	gc.Save()
 	gc.ClipRect(geom.NewRect(r.X, r.Y, r.Width, l.view()), pathop.Intersect, false)
 	for i, s := range matches {
 		box := geom.NewRect(r.X, r.Y+float32(i)*rowH-l.scrollY, r.Width, rowH)
+		ink := t.TextPrimary
 		switch {
+		case inLook:
+			if look.drawListRow(p, box, i == a.cursor, i == l.hovered) {
+				ink = look.solid(look.c.OnMenuLit)
+			}
 		case i == a.cursor:
 			p.fill(box, t.FocusTint)
 		case i == l.hovered:
 			p.fill(box, t.HoverTint)
 		}
-		lay := ui.Fonts.Layout([]text.Span{{Text: s.words(), Style: ui.Type(RoleBody, text.Regular, t.TextPrimary)}},
+		lay := ui.Fonts.Layout([]text.Span{{Text: s.words(), Style: ui.Type(RoleBody, text.Regular, ink)}},
 			text.Options{MaxWidth: max(1, box.Width-2*near), Elide: true})
 		_, h := lay.Size()
 		lay.Draw(gc, box.X+near, box.Y+(rowH-h)/2)
@@ -435,14 +490,21 @@ func (l *typeAheadList) draw(gc *unison.Canvas, _ geom.Rect) {
 		// The row says what it will make, in quotes: a row reading "Create"
 		// under a list of matches does not say which of them it means.
 		box := geom.NewRect(r.X, r.Y+l.view(), r.Width, rowH)
-		if l.hovered == len(matches) {
+		ink := t.Accent
+		switch {
+		case inLook:
+			ink = look.solid(look.c.Accent)
+			if look.drawListRow(p, box, false, l.hovered == len(matches)) {
+				ink = look.solid(look.c.OnMenuLit)
+			}
+		case l.hovered == len(matches):
 			p.fill(box, t.HoverTint)
 		}
 		s := float32(m.IconSizeSmall())
 		if g, ok := icons.Glyph("plus"); ok {
-			drawGlyph(gc, ui, g, s, t.Accent, geom.NewRect(box.X+near, box.Y+(rowH-s)/2, s, s))
+			drawGlyph(gc, ui, g, s, ink, geom.NewRect(box.X+near, box.Y+(rowH-s)/2, s, s))
 		}
-		lay := ui.Fonts.Layout([]text.Span{{Text: "Create \"" + strings.TrimSpace(a.Text()) + "\"", Style: ui.Type(RoleBody, text.Regular, t.Accent)}},
+		lay := ui.Fonts.Layout([]text.Span{{Text: "Create \"" + strings.TrimSpace(a.Text()) + "\"", Style: ui.Type(RoleBody, text.Regular, ink)}},
 			text.Options{MaxWidth: max(1, box.Width-3*near-s), Elide: true})
 		_, h := lay.Size()
 		lay.Draw(gc, box.X+2*near+s, box.Y+(rowH-h)/2)

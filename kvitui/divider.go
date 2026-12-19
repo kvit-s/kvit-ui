@@ -27,7 +27,7 @@ func NewDivider(ui *UI) *Divider {
 	d.Self = d
 	d.SetSizer(d.sizes)
 	d.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
-		painterFor(gc, ui).fill(d.rule(d.ContentRect(false)), ui.Theme.Tokens().Border)
+		ui.drawRule(painterFor(gc, ui), d.rule(d.ContentRect(false)))
 	}
 	return d
 }

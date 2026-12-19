@@ -55,7 +55,8 @@ type IconButton struct {
 	// TooltipEnabled shows the tooltip; true unless turned off by a control
 	// that already shows the label in a surface of its own.
 	TooltipEnabled bool
-	// Size is the button's square side; a control's height unless set.
+	// Size is the button's square side; a control's height unless set, and in
+	// a system look the side the system gives such a button.
 	Size Measure
 	// OnClick runs when the button is pressed.
 	OnClick func()
@@ -65,6 +66,11 @@ type IconButton struct {
 	// down-arrow, its left corners square, and the line between the two
 	// along its left edge. nil for an icon button of its own.
 	fusedTo *Button
+	// tool says the button is on a toolbar, where a system look has a size of
+	// its own for it.
+	tool bool
+	// fade is the button's ground in a system look as it changes.
+	fade fade
 }
 
 // NewIconButton returns a quiet icon button.
@@ -89,9 +95,18 @@ func NewIconButton(ui *UI, symbol, label string) *IconButton {
 			s = float32(b.Size.Of(ui))
 		}
 		size := geom.NewSize(s, s)
+		if own, ok := b.symbolButtonSize(); ok && b.Size == nil {
+			size = own
+		}
 		return size, size, size
 	})
 	b.DrawCallback = b.draw
+	b.ringRadius = func() float32 {
+		if l, ok := ui.systemLook(); ok {
+			return l.px(l.m.Radius)
+		}
+		return float32(ui.Interface.RadiusControl())
+	}
 	b.tip = func() string {
 		if !b.TooltipEnabled || b.Name() == "" {
 			return ""
@@ -182,6 +197,10 @@ func (b *IconButton) draw(gc *unison.Canvas, _ geom.Rect) {
 	m := ui.Interface
 	p := painterFor(gc, ui)
 	r := b.ContentRect(false)
+	if l, ok := ui.systemLook(); ok {
+		b.drawLook(p, l, r)
+		return
+	}
 	radius := float32(m.RadiusControl())
 	if b.Enabled() {
 		switch {

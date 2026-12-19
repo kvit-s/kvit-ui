@@ -356,7 +356,7 @@ func (w *Window) underTooltips(where geom.Point) *unison.Panel {
 // it is a control, or has words or a hover card of its own there.
 func answersForItself(p *unison.Panel, where geom.Point) bool {
 	switch c := p.Self.(type) {
-	case interface{ takesPress() bool }:
+	case pressTaker:
 		if c.takesPress() {
 			return true
 		}

@@ -91,9 +91,7 @@ func publish(dir string) error {
 		return saveSmallPNG(filepath.Join(pictures, pictureFile(theme, name)), img)
 	}
 	for _, theme := range tokens.BuiltInThemes() {
-		img, err := windowPicture(screen, ui, theme, newSampleWindow, func() geom.Size {
-			return geom.NewSize(sampleWidth, sampleHeight)
-		})
+		img, err := samplePicture(screen, ui, theme, lookColumns[0])
 		if err != nil {
 			return err
 		}
@@ -141,7 +139,7 @@ func componentPicture(screen *unison.HeadlessScreen, ui *kvitui.UI, theme string
 		return nil, fmt.Errorf("no component %q in the catalogue", c.name)
 	}
 	var page *unison.Panel
-	return windowPicture(screen, ui, theme, func(ui *kvitui.UI) (*kvitui.Window, error) {
+	return windowPicture(screen, ui, theme, lookColumns[0], func(ui *kvitui.UI) (*kvitui.Window, error) {
 		w, err := kvitui.NewWindow(ui, e.name)
 		if err != nil {
 			return nil, err
@@ -172,19 +170,26 @@ func outline(img *image.NRGBA, line unison.Color) {
 	}
 }
 
-// windowPicture opens a window, gives it the size asked for, and captures
-// it once what it opens when shown, such as a menu, is open. A window is
+// samplePicture draws the sample app's window in a theme and a look.
+func samplePicture(screen *unison.HeadlessScreen, ui *kvitui.UI, theme string, col lookColumn) (*image.NRGBA, error) {
+	return windowPicture(screen, ui, theme, col, newSampleWindow, func() geom.Size {
+		return geom.NewSize(sampleWidth, sampleHeight)
+	})
+}
+
+// windowPicture opens a window in a theme and a look, gives it the size asked
+// for, and captures it once what it opens when shown, such as a menu, is open. A window is
 // never smaller than its floor, so the picture is cut down to the size asked
 // for.
-func windowPicture(screen *unison.HeadlessScreen, ui *kvitui.UI, theme string,
+func windowPicture(screen *unison.HeadlessScreen, ui *kvitui.UI, theme string, col lookColumn,
 	open func(ui *kvitui.UI) (*kvitui.Window, error), size func() geom.Size) (*image.NRGBA, error) {
 	var w *kvitui.Window
 	var err error
 	var asked geom.Size
 	screen.Do(func() {
 		ui.Theme.SetThemeID(theme)
-		ui.SetForm(kvitui.FormWindows)
-		ui.SetLook(kvitui.LookKvit)
+		ui.SetForm(col.form)
+		ui.SetLook(col.look)
 		if w, err = open(ui); err != nil {
 			return
 		}
@@ -211,7 +216,8 @@ func windowPicture(screen *unison.HeadlessScreen, ui *kvitui.UI, theme string,
 	img := screen.CaptureWindow(w.Window)
 	screen.Do(w.Dispose)
 	screen.Sync()
-	return img.SubImage(image.Rect(0, 0, int(asked.Width*publishScale), int(asked.Height*publishScale))).(*image.NRGBA), nil
+	asked = asked.Mul(screen.Scale())
+	return img.SubImage(image.Rect(0, 0, int(asked.Width), int(asked.Height))).(*image.NRGBA), nil
 }
 
 // saveSmallPNG writes a picture compressed as far as PNG goes: its colours
@@ -265,5 +271,5 @@ func lookDialog(ui *kvitui.UI) (unison.Paneler, func()) {
 	save := kvitui.NewDialog(ui, "Save changes?")
 	save.Detail = "Your changes are lost if you don't save them."
 	save.ConfirmText, save.OtherText = "Save", "Don't save"
-	return kvitui.Width(ui, kvitui.Px(300), save), func() {}
+	return kvitui.Width(ui, kvitui.Px(352), save), func() {}
 }

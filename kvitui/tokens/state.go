@@ -75,6 +75,7 @@ type Theme struct {
 	accentOverride       string
 	highlightOverride    string
 	tokens               Tokens
+	look                 func(resolved string, t Tokens) Tokens
 	changed              signal
 	motionChanged        signal
 }
@@ -170,8 +171,19 @@ func (t *Theme) SetThemeID(id string) {
 func (t *Theme) ResolvedTheme() string { return t.resolved }
 
 // Tokens returns the effective colours: the resolved table with the
-// overrides applied.
+// overrides applied, and a system look's colours (SetLook).
 func (t *Theme) Tokens() Tokens { return t.tokens }
+
+// SetLook draws the theme with a system look's colours in place of some of its
+// own: look is given the resolved theme and its colours, the reader's own
+// accent and highlight among them, and returns the colours to draw with, as
+// WindowsSurfaces and Tokens.WithAccentOf do. It is asked again whenever the
+// theme or what the desktop says changes. nil, the default, draws the theme's
+// own colours.
+func (t *Theme) SetLook(look func(resolved string, t Tokens) Tokens) {
+	t.look = look
+	t.refresh()
+}
 
 // ReducedMotionSetting is "on", "off" or "system".
 func (t *Theme) ReducedMotionSetting() string { return t.reducedMotionSetting }
@@ -273,6 +285,11 @@ func (t *Theme) refresh() {
 	}
 	if t.highlightOverride != "" {
 		t.tokens.HighlightBackground = palette.Hex(t.highlightOverride)
+	}
+	// A system look's accent is the desktop's, so it comes after the reader's
+	// own (L-4 in docs/system-look-plan.md).
+	if t.look != nil {
+		t.tokens = t.look(t.resolved, t.tokens)
 	}
 	t.changed.emit()
 }

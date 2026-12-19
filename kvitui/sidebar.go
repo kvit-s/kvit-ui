@@ -4,7 +4,9 @@ import (
 	"slices"
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -43,6 +45,12 @@ type Sidebar struct {
 	shown   []*SidebarItem    // the items shown, the foot's after the places'
 	scrollY float32
 	ease    wheelScroll
+
+	// mark is the item with Windows' accent mark, and from the one the mark is
+	// on its way from, nil while it is in its place; far and near are how far
+	// the edge it goes to and the other one have come.
+	mark, from *SidebarItem
+	far, near  glide
 }
 
 // NewSidebar returns an expanded sidebar holding items, top to bottom.
@@ -69,6 +77,8 @@ func NewSidebar(ui *UI, items ...unison.Paneler) *Sidebar {
 	s.AddChild(s.bar)
 	s.AddChild(s.places)
 	s.SetLayout(syncing{Layout: sidebarLayout{s}, sync: s.sync})
+	s.DrawCallback = func(*unison.Canvas, geom.Rect) { s.followMark() }
+	s.DrawOverCallback = s.drawMoving
 	return s
 }
 
@@ -296,7 +306,7 @@ func (l sidebarLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, pr
 		prefSize.Width = float32(m.RailWidth())
 	}
 	// It can be as short as its foot and one row, scrolling the rest.
-	minSize = geom.NewSize(min(float32(m.RailWidth()), prefSize.Width), foot+min(places.Height, float32(m.RowHeightSlim())))
+	minSize = geom.NewSize(min(float32(m.RailWidth()), prefSize.Width), foot+min(places.Height, sidebarRowHeight(l.s.ui)))
 	return minSize, prefSize, geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)
 }
 
@@ -320,7 +330,7 @@ func (l sidebarLayout) PerformLayout(target *unison.Panel) {
 	// The bar is there only while something is out of sight, and never in
 	// the rail, which has no room for it.
 	travel := s.travel()
-	width := float32(s.ui.Interface.SpaceWide())
+	width := s.ui.scrollStrip()
 	s.bar.Hidden = travel <= 0 || s.Collapsed
 	s.bar.SetFrameRect(geom.NewRect(view.Right()-width, view.Y, width, view.Height))
 	s.bar.SetRange(s.scrollY, view.Height, view.Height+travel)
@@ -357,13 +367,17 @@ func NewSidebarHeading(ui *UI, label string) *SidebarHeading {
 	h.Self = h
 	h.SetSizer(func(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 		m := ui.Interface
-		height := float32(m.RowHeightSlim())
+		height := sidebarRowHeight(ui)
 		return geom.NewSize(float32(m.RailWidth()), height), geom.NewSize(float32(m.SidebarWidth()), height),
 			geom.NewSize(unison.DefaultMaxSize, height)
 	})
 	h.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
 		m := ui.Interface
 		r := h.ContentRect(false)
+		if l, ok := ui.systemLook(); ok {
+			h.drawLook(gc, l, r)
+			return
+		}
 		// The words start where the places' symbols do.
 		left := r.X + float32(m.SpaceLoose())
 		if h.inTree {
@@ -460,6 +474,11 @@ func (it *SidebarItem) group() []*SidebarItem {
 	return siblings[*SidebarItem](it.AsPanel())
 }
 
+// oneStop makes the group one stop in the Tab order.
+func (it *SidebarItem) oneStop() {
+	oneStop(it.group(), func(o *SidebarItem) bool { return o.Selected })
+}
+
 // NewSidebarCommand returns an item that runs a command, named and drawn by
 // it: the settings command at the foot of the sidebar is one (WIN-16).
 func NewSidebarCommand(ui *UI, c *Command) *SidebarItem {
@@ -484,7 +503,8 @@ func NewSidebarItem(ui *UI, label, symbol string) *SidebarItem {
 			it.OnClick()
 		}
 	}, unison.KeySpace, unison.KeyReturn, unison.KeyNumPadEnter)
-	it.ringRadius = func() float32 { return 0 }
+	it.rove(it.oneStop)
+	it.ringRadius = func() float32 { return ui.lookPx(func(l tokens.LookMetrics) int { return l.RowRadius }) }
 	// The items are one stop in the Tab order; Up and Down move the keyboard
 	// among them without opening one, and Space or Enter opens it (KEY-9).
 	keys := it.KeyDownCallback
@@ -513,11 +533,6 @@ func NewSidebarItem(ui *UI, label, symbol string) *SidebarItem {
 		}
 		if button == unison.ButtonLeft && clicks == 2 && it.opens() && it.Enabled() {
 			it.toggle()
-		}
-		// Only the group's one stop takes the keyboard until another member
-		// is pressed, which then has to be able to.
-		if button == unison.ButtonLeft && it.Enabled() {
-			it.SetFocusable(true)
 		}
 		return down(where, button, clicks, mods)
 	}
@@ -645,9 +660,13 @@ func (it *SidebarItem) toggle() {
 }
 
 // onMark reports whether a point is on the open-and-close mark: anywhere
-// before the symbol.
+// before the symbol, or in the Windows look, which has the mark at the end of
+// the row, anywhere in that part of it.
 func (it *SidebarItem) onMark(where geom.Point) bool {
 	r := it.ContentRect(false)
+	if m, ok := it.ui.lookMetrics(); ok && m.SidebarArrowLast {
+		return it.opens() && where.In(r) && where.X >= it.markBox(r).X
+	}
 	return it.opens() && where.In(r) && where.X < it.symbolBox(r).X
 }
 
@@ -693,7 +712,7 @@ func (it *SidebarItem) holdsSelected() bool {
 // sync hands the count to the badge while it is to be drawn, and none
 // otherwise.
 func (it *SidebarItem) sync() {
-	oneStop(it.group(), func(o *SidebarItem) bool { return o.Selected })
+	it.oneStop()
 	b := it.badge
 	b.Count = 0
 	if it.Count > 0 && (!it.Collapsed || it.CountInRail) {
@@ -707,14 +726,30 @@ func (it *SidebarItem) badgeRight() float32 {
 	if it.Collapsed {
 		return float32(it.ui.Interface.SpaceTight())
 	}
+	if m, ok := it.ui.lookMetrics(); ok {
+		if m.SidebarArrowLast && it.opens() {
+			// Before the mark at the end of the row.
+			return float32(it.ui.Interface.Px(m.RowInsetX) + it.ui.Interface.Px(m.SidebarArrowRoom))
+		}
+		return float32(it.ui.Interface.Px(m.SidebarEnd))
+	}
 	return float32(it.ui.Interface.Space())
+}
+
+// sidebarRowHeight is the height of a place and of a heading: the system's in
+// a system look.
+func sidebarRowHeight(ui *UI) float32 {
+	if h := ui.lookPx(func(l tokens.LookMetrics) int { return l.SidebarRow }); h > 0 {
+		return h
+	}
+	return float32(ui.Interface.RowHeightSlim())
 }
 
 type sidebarItemLayout struct{ it *SidebarItem }
 
 func (l sidebarItemLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	m := l.it.ui.Interface
-	h := float32(m.RowHeightSlim())
+	h := sidebarRowHeight(l.it.ui)
 	return geom.NewSize(float32(m.RailWidth()), h), geom.NewSize(float32(m.SidebarWidth()), h), geom.NewSize(unison.DefaultMaxSize, h)
 }
 
@@ -722,6 +757,9 @@ func (l sidebarItemLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefS
 // what a lead is centred on.
 func (it *SidebarItem) symbolBox(r geom.Rect) geom.Rect {
 	m := it.ui.Interface
+	if l, ok := it.ui.lookMetrics(); ok {
+		return it.lookSymbolBox(l, r)
+	}
 	s := float32(m.IconSizeSmall())
 	x := r.X + float32(m.SpaceLoose()+it.depth*m.SpaceLoose())
 	if it.inTree {
@@ -738,8 +776,19 @@ func (it *SidebarItem) symbolBox(r geom.Rect) geom.Rect {
 // markBox is where the open-and-close mark stands: against the symbol, on
 // the side the row starts.
 func (it *SidebarItem) markBox(r geom.Rect) geom.Rect {
+	if l, ok := it.ui.lookMetrics(); ok {
+		return it.lookMarkBox(l, r)
+	}
 	s := float32(it.ui.Interface.SpaceWide())
 	return geom.NewRect(it.symbolBox(r).X-s-float32(it.ui.Interface.SpaceTight()), r.Y+(r.Height-s)/2, s, s)
+}
+
+// gap is the space between the symbol and the label.
+func (it *SidebarItem) gap() float32 {
+	if l, ok := it.ui.lookMetrics(); ok {
+		return float32(it.ui.Interface.Px(l.SidebarGap))
+	}
+	return float32(it.ui.Interface.Space())
 }
 
 // placeLead centres the lead on the symbol's place, reaching at most to a tight
@@ -751,7 +800,7 @@ func (it *SidebarItem) placeLead(r geom.Rect) {
 	m := it.ui.Interface
 	box := it.symbolBox(r)
 	lead := it.lead.AsPanel()
-	size := leadSize(lead, geom.NewSize(box.Width+2*float32(m.Space()-m.SpaceTight()), r.Height))
+	size := leadSize(lead, geom.NewSize(box.Width+2*(it.gap()-float32(m.SpaceTight())), r.Height))
 	at := geom.NewRect(box.CenterX()-size.Width/2, box.CenterY()-size.Height/2, size.Width, size.Height)
 	lead.SetFrameRect(toWholePixels(it.AsPanel(), at))
 }
@@ -774,6 +823,10 @@ func (it *SidebarItem) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, t, m := it.ui, it.ui.Theme.Tokens(), it.ui.Interface
 	p := painterFor(gc, ui)
 	r := it.ContentRect(false)
+	if l, ok := ui.systemLook(); ok {
+		it.drawLook(p, l, r)
+		return
+	}
 	switch {
 	case it.Selected:
 		p.fill(r, t.SelectionTint)
@@ -809,7 +862,13 @@ func (it *SidebarItem) draw(gc *unison.Canvas, _ geom.Rect) {
 	if it.Selected {
 		weight, ink = text.Bold, t.TextPrimary
 	}
-	left := box.Right() + float32(m.Space())
+	it.drawLabel(gc, r, weight, ink)
+}
+
+// drawLabel draws the item's words in its content rectangle r.
+func (it *SidebarItem) drawLabel(gc *unison.Canvas, r geom.Rect, weight int, ink palette.Color) {
+	ui, m := it.ui, it.ui.Interface
+	left := it.symbolBox(r).Right() + it.gap()
 	// The label stops short of where a badge goes whether or not one is
 	// drawn, so a label does not reach further on an item with no count.
 	_, bp, _ := it.badge.Sizes(geom.Size{})

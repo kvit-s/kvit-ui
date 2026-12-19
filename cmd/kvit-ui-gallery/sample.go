@@ -131,7 +131,7 @@ func sampleCashFlow(ui *kvitui.UI) unison.Paneler {
 		[]float64{2100, 2600, 1950, 2240, 3400, 1870, 2900, 1990, 2060, 2380, 1908, 1812},
 		"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 	flow.RisingLabel, flow.FallingLabel, flow.NetLabel = "Money in", "Money out", "Kept"
-	flow.RisingInk, flow.FallingInk = kvitui.InkAccent, kvitui.InkCategorical(1)
+	flow.RisingInk, flow.FallingInk = kvitui.InkAccent, ui.InkBesideAccent()
 	flow.Label, flow.PlotHeight = "Cash flow by month", kvitui.Px(96)
 	return sampleCard(ui, "Cash flow", flow)
 }

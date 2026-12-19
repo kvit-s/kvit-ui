@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -51,10 +53,7 @@ func TestShots(t *testing.T) {
 	if expected == 0 {
 		t.Error("the icon page's warning about an unknown symbol was not seen, so warnings are not being caught")
 	}
-	want := 0
-	for _, page := range pageNames() {
-		want += len(pageShots(page))
-	}
+	want := len(pageNames()) * len(pageShots())
 	if len(written) != want {
 		t.Fatalf("wrote %d screenshots, want %d", len(written), want)
 	}
@@ -133,7 +132,7 @@ func TestPagesFollowTheInterfaceSize(t *testing.T) {
 	}
 }
 
-// The pictures comparing the looks are written, one per theme, and each has
+// The pictures comparing the looks are written, two per theme, and each has
 // something drawn in it.
 func TestTheLookPicturesAreDrawn(t *testing.T) {
 	dir := t.TempDir()
@@ -141,8 +140,8 @@ func TestTheLookPicturesAreDrawn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(written) != len(tokens.BuiltInThemes()) {
-		t.Fatalf("wrote %d pictures, want one for each of the %d themes", len(written), len(tokens.BuiltInThemes()))
+	if len(written) != 2*len(tokens.BuiltInThemes()) {
+		t.Fatalf("wrote %d pictures, want two for each of the %d themes", len(written), len(tokens.BuiltInThemes()))
 	}
 	for _, name := range written {
 		f, err := os.Open(filepath.Join(dir, name))
@@ -239,6 +238,24 @@ func TestTheSidebarFilters(t *testing.T) {
 	}
 }
 
+// A look picked in the Look menu or with --look is drawn though another was
+// chosen on the setting row's page, whose choice wins over the app's look.
+func TestTheLookMenuReplacesTheChosenLook(t *testing.T) {
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, chosen := range []kvitui.LookChoice{kvitui.LookChoiceKvit, kvitui.LookChoiceSystem} {
+		for _, l := range []kvitui.Look{kvitui.LookMac, kvitui.LookWindows, kvitui.LookKvit} {
+			ui.SetLookChoice(chosen)
+			drawIn(ui, l)
+			if ui.Look() != l || ui.LookChoice() != kvitui.LookNotChosen {
+				t.Errorf("after %q the %s look gave the %s look and the choice %q", chosen, l, ui.Look(), ui.LookChoice())
+			}
+		}
+	}
+}
+
 // TestEveryControlSaysWhatItIs opens every page, in both forms, and checks
 // that everything a reader can reach or press tells a screen reader what
 // kind of thing it is and what it is called: a control with no name is read
@@ -275,16 +292,13 @@ func TestEveryControlSaysWhatItIs(t *testing.T) {
 			screen.KeyPress(unison.KeyEscape, 0)
 		}
 	}
-	// A page drawn in a system look says the same, in the form of the same
+	// Every page says the same in a system look, in the form of the same
 	// system.
 	for _, l := range []struct {
 		look kvitui.Look
 		form kvitui.Form
 	}{{kvitui.LookWindows, kvitui.FormWindows}, {kvitui.LookMac, kvitui.FormMac}} {
 		for _, page := range pageNames() {
-			if e, ok := entryNamed(page); !ok || !e.looks {
-				continue
-			}
 			screen.Do(func() {
 				ui.SetForm(l.form)
 				ui.SetLook(l.look)
@@ -563,5 +577,40 @@ func TestEveryPageWorksFromTheKeyboard(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// The Foundations page lists every colour of a theme once, under the heading
+// of the group the Tokens struct has it in.
+func TestFoundationsListsEveryColourInItsGroup(t *testing.T) {
+	groups := colorsByGroup(tokens.TokensFor(tokens.Light))
+	under := map[string]string{}
+	for i, g := range colorGroups {
+		if len(groups[i]) == 0 || groups[i][0].name != g.first {
+			t.Errorf("the group %q does not start with %s: %v", g.name, g.first, groups[i])
+		}
+		for _, s := range groups[i] {
+			if had, twice := under[s.name]; twice {
+				t.Errorf("%s is under %q and %q", s.name, had, g.name)
+			}
+			under[s.name] = g.name
+		}
+	}
+	// The last colour of a group, which a count that is out of date would put
+	// under the next heading, or leave out.
+	for name, want := range map[string]string{"CodePanelBackground": "Surfaces", "PinColor": "Accent and meaning",
+		"RemovedText": "Inline styling", "CodeNumber": "Code", "CalloutTip": "Callout", "HatchAlt": "Dashboard"} {
+		if got := under[name]; got != want {
+			t.Errorf("%s is under %q, want %q", name, got, want)
+		}
+	}
+	colours, v := 0, reflect.TypeOf(tokens.Tokens{})
+	for i := range v.NumField() {
+		if v.Field(i).Type == reflect.TypeOf(palette.Color{}) {
+			colours++
+		}
+	}
+	if len(under) != colours {
+		t.Errorf("the page lists %d colours, and a theme has %d", len(under), colours)
 	}
 }

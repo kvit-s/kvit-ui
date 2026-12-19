@@ -2,12 +2,15 @@ package kvitui_test
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -501,3 +504,60 @@ func TestCtrlArrowAndCtrlSpacePickRowsApart(t *testing.T) {
 		}
 	})
 }
+
+// The box in a Check column's header is straight above the boxes of its rows,
+// in every look and at every interface size.
+func TestTheHeadersBoxIsAboveTheRowsBoxes(t *testing.T) {
+	for _, look := range threeLooks {
+		for _, size := range []int{tokens.DefaultInterfaceSize, tokens.MaxInterfaceSize} {
+			t.Run(fmt.Sprintf("%s look at %d px", look, size), func(t *testing.T) {
+				var table *kvitui.Table
+				s := uitest.Open(t, uitest.Options{Look: look, InterfaceSize: size}, func(ui *kvitui.UI) unison.Paneler {
+					table = kvitui.NewTable(ui, tickedRows{})
+					table.HeaderChecked = true
+					return kvitui.Width(ui, kvitui.Px(300), kvitui.Height(ui, kvitui.Px(160), table))
+				})
+				// Every box is ticked, so the first accent pixel of a line of
+				// the picture is its box's left side.
+				s.Sync()
+				img := s.Capture()
+				var r geom.Rect
+				s.Do(func() { r = rootRect(table) })
+				accent, starts := s.UI.Theme.Tokens().Accent, map[int]int{}
+				for y := int(r.Y); y < int(r.Bottom()); y++ {
+					for x := int(r.X); x < int(r.Right()); x++ {
+						if sameColour(pixel(img, x, y), accent) {
+							starts[x]++
+							break
+						}
+					}
+				}
+				left, lines := 0, 0
+				for x, n := range starts {
+					if n > lines {
+						left, lines = x, n
+					}
+				}
+				// The top and bottom line of a box start further in, at its
+				// rounded corners, and the ring of no box is drawn.
+				for x, n := range starts {
+					if x < left || x > left+s.UI.Interface.Px(4) {
+						t.Errorf("%d lines of the boxes start at %d, and the others at %d", n, x, left)
+					}
+				}
+				if box := s.UI.Interface.Px(10); lines < 2*box {
+					t.Errorf("only %d lines of the boxes start at %d", lines, left)
+				}
+			})
+		}
+	}
+}
+
+// tickedRows is a table of one Check column with every row ticked.
+type tickedRows struct{}
+
+func (tickedRows) Rows() int { return 3 }
+func (tickedRows) Columns() []kvitui.TableColumn {
+	return []kvitui.TableColumn{{Title: "Selected", Kind: kvitui.CellCheck}}
+}
+func (tickedRows) Cell(int, int) kvitui.CellValue { return kvitui.CellValue{Checked: true} }

@@ -121,7 +121,9 @@ func (b *tableBody) cellAt(where geom.Point) (int, columnPlace) {
 	if row < 0 || row >= t.RowCount() {
 		return -1, columnPlace{}
 	}
-	x := where.X - r.X + t.scrollX
+	// The space a system look leaves before the first column is that
+	// column's.
+	x := max(where.X-r.X+t.scrollX, t.lead())
 	for _, p := range t.places() {
 		if x >= p.x && x < p.x+p.width {
 			return row, p
@@ -131,7 +133,7 @@ func (b *tableBody) cellAt(where geom.Point) (int, columnPlace) {
 }
 
 func (b *tableBody) cellLook(row, column int) cellLook {
-	return cellLook{selected: b.t.selected[row], leads: column == b.t.OpensColumn}
+	return cellLook{selected: b.t.selected[row], leads: column == b.t.OpensColumn, row: b.t.rowState(row)}
 }
 
 func (b *tableBody) draw(gc *unison.Canvas, _ geom.Rect) {
@@ -146,6 +148,10 @@ func (b *tableBody) draw(gc *unison.Canvas, _ geom.Rect) {
 	cols := t.columns()
 	places := t.places()
 	rowH := t.rowHeight()
+	if l, ok := ui.systemLook(); ok {
+		b.drawLook(p, l, cols, places)
+		return
+	}
 	hair, ring := float32(m.Hairline()), float32(m.FocusRingWidth())
 	for row := int(t.scrollY / rowH); row < rows; row++ {
 		y := b.rowTop(row)

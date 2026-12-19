@@ -141,7 +141,13 @@ type Dialog struct {
 	dragging     bool
 	grab, grabAt geom.Point
 	moved        bool
+	// strip is where the part holding the buttons starts in a system look
+	// that sets them on a ground of their own, 0 for none.
+	strip float32
 }
+
+// dialogWidth is how wide a dialog is in Kvit's own look, in design pixels.
+const dialogWidth = 420
 
 // NewDialog returns a dialog asking a question, holding content under its
 // detail. Give it ConfirmText, the words of the action it asks about.
@@ -187,7 +193,13 @@ func NewDialog(ui *UI, title string, content ...unison.Paneler) *Dialog {
 		d.MarkForRedraw()
 	}
 	d.SetLayout(syncing{Layout: dialogLayout{d}, sync: d.sync})
-	d.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) { drawSurface(gc, ui, d.ContentRect(true)) }
+	d.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
+		if l, ok := ui.systemLook(); ok {
+			l.drawDialog(gc, d.ContentRect(true), d.strip)
+			return
+		}
+		drawCard(gc, ui, d.ContentRect(true), nil)
+	}
 	d.MouseDownCallback = d.mouseDown
 	d.MouseDragCallback = d.mouseDrag
 	d.MouseUpCallback = d.mouseUp
@@ -238,6 +250,20 @@ func (d *Dialog) words() (confirm, cancel, apply string) {
 // parts that have something to show, in the order the form reads them.
 func (d *Dialog) sync() {
 	d.title.Text, d.detail.Text = d.Title, d.Detail
+	d.title.Role, d.detail.Role, d.detail.Ink = RoleTitle, RoleBody, InkTextSecondary
+	switch d.ui.look {
+	case LookWindows:
+		// The ContentDialog's: a 20 px semibold title over words in the text
+		// colour.
+		d.title.Role, d.detail.Ink = RoleHeadline, InkTextPrimary
+	case LookMac:
+		// An alert's: its message in bold, over smaller words in the text
+		// colour.
+		d.title.Role, d.detail.Ink = RoleStrong, InkTextPrimary
+		if d.Kind != DialogProperties {
+			d.detail.Role = RoleSmall
+		}
+	}
 	confirm, cancel, apply := d.words()
 	d.confirm.Text, d.cancel.Text, d.apply.Text = confirm, cancel, apply
 	// Apply shows what changed without closing, so there is nothing for it
@@ -546,6 +572,9 @@ type dialogLayout struct{ d *Dialog }
 // window too short for the whole dialog; the content then scrolls, keeping
 // at least two rows in view, and the title and the buttons stay put.
 func (l dialogLayout) arrange(r geom.Rect, set bool, cut float32) float32 {
+	if s, ok := l.d.ui.systemLook(); ok {
+		return l.arrangeLook(s, r, set, cut)
+	}
 	d, m := l.d, l.d.ui.Interface
 	margin, gap := float32(m.ViewMargin()), float32(m.Space())
 	inner := max(0, r.Width-2*margin)
@@ -624,13 +653,14 @@ func (l dialogLayout) arrange(r geom.Rect, set bool, cut float32) float32 {
 }
 
 func (l dialogLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
-	w := float32(l.d.ui.Interface.Px(420))
+	own := l.d.width()
+	w := own
 	if hint.Width > 0 {
 		w = hint.Width
 	}
 	h := l.arrange(geom.NewRect(0, 0, w, 0), false, 0)
 	least := l.arrange(geom.NewRect(0, 0, w, 0), false, h)
-	return geom.NewSize(w, least), geom.NewSize(float32(l.d.ui.Interface.Px(420)), h), geom.NewSize(unison.DefaultMaxSize, h)
+	return geom.NewSize(w, least), geom.NewSize(own, h), geom.NewSize(unison.DefaultMaxSize, h)
 }
 
 // PerformLayout lays the parts out in the height the dialog was given,

@@ -174,18 +174,23 @@ func (v *FloatingView) draw(gc *unison.Canvas, _ geom.Rect) {
 	// What is behind, dimmed with the wash a spotlight uses, at half its
 	// weight: this is a view the reader opened rather than a pointer at
 	// something.
-	shade := Color(palette.Shade).SetAlphaIntensity(0.28)
-	gc.DrawRect(r, shade.Paint(gc, r, paintstyle.Fill))
 	card := v.card()
-	radius := float32(m.RadiusCard())
-	p.round(card, radius, t.PopupBackground)
-	p.outline(card, radius, float32(m.Hairline()), t.BorderStrong)
+	if l, ok := ui.systemLook(); ok {
+		l.drawShade(gc, r)
+		l.drawFloatingCard(gc, card)
+	} else {
+		shade := Color(palette.Shade).SetAlphaIntensity(0.28)
+		gc.DrawRect(r, shade.Paint(gc, r, paintstyle.Fill))
+		radius := float32(m.RadiusCard())
+		p.round(card, radius, t.PopupBackground)
+		p.outline(card, radius, float32(m.Hairline()), t.BorderStrong)
+	}
 	tb := v.titleBox()
 	l := v.titleLayout(tb.Width)
 	_, h := l.Size()
 	l.Draw(gc, tb.X, tb.Y+(tb.Height-h)/2)
 	f := v.framed()
-	p.fill(geom.NewRect(f.X, v.head().Bottom(), f.Width, float32(m.Hairline())), t.Border)
+	ui.drawRule(p, geom.NewRect(f.X, v.head().Bottom(), f.Width, float32(m.Hairline())))
 }
 
 // pointAt shows the whole title under the pointer, where the title is cut

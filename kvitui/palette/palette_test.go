@@ -2,6 +2,7 @@ package palette_test
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,6 +61,40 @@ func describe(fs []palette.Finding) string {
 		b.WriteString("  " + f.String() + "\n")
 	}
 	return b.String()
+}
+
+// A theme's chart ramps hold on the grounds the system looks draw in place of
+// the light and the dark theme's own. The Mac's light window background, the
+// ground of a header, a sidebar and a status bar, is left out: two steps of the
+// categorical ramp are 2.9:1 on it, and a chart belongs in a window's content.
+func TestTheRampsHoldOnALooksGrounds(t *testing.T) {
+	for look, surfaces := range map[string]func(string, tokens.Tokens) tokens.Tokens{"Windows": tokens.WindowsSurfaces, "macOS": tokens.MacSurfaces} {
+		for _, theme := range []string{tokens.Light, tokens.Dark} {
+			tk := surfaces(theme, tokens.TokensFor(theme))
+			colors := tokens.WindowsColors
+			if look == "macOS" {
+				colors = tokens.MacColors
+			}
+			tk = tk.WithAccentOf(theme, colors(theme, tk))
+			// A look's accent is the desktop's, which can be any colour, so a
+			// chart's colours keep away only from those with a set meaning.
+			reserved := slices.DeleteFunc(tk.ReservedHues(), func(c palette.Color) bool {
+				return c.Equal(tk.Accent) || c.Equal(tk.Link) || c.Equal(tk.FocusRing)
+			})
+			if look == "macOS" && theme == tokens.Light {
+				tk.PanelBackground = tk.WindowBackground
+			}
+			if fs := palette.ValidateCategorical(tk.CategoricalRamp, tk.Surfaces(), reserved, palette.DefaultRampRules); len(fs) > 0 {
+				t.Errorf("the %s categorical ramp fails in the %s look:\n%s", theme, look, describe(fs))
+			}
+			if fs := palette.ValidateSequential(tk.SequentialRamp, tk.Surfaces(), palette.DefaultRampRules); len(fs) > 0 {
+				t.Errorf("the %s sequential ramp fails in the %s look:\n%s", theme, look, describe(fs))
+			}
+			if fs := palette.ValidateDiverging(tk.DivergingRamp, tk.Surfaces(), palette.DefaultRampRules); len(fs) > 0 {
+				t.Errorf("the %s diverging ramp fails in the %s look:\n%s", theme, look, describe(fs))
+			}
+		}
+	}
 }
 
 func TestCategoricalRampHolds(t *testing.T) {
