@@ -32,6 +32,7 @@ func TestATabReachesTheNextStop(t *testing.T) {
 			{"\t\tx", 2, 2 * space},
 			{"ab\tx", 3, next(width("ab"))},
 			{"\tx\ty", 3, next(space + width("x"))},
+			{"🎉\tx", 2, next(width("🎉"))},
 		}
 		for _, c := range cases {
 			if x, _, _ := lay(c.text).CaretAt(c.index); !near(x, c.want) {

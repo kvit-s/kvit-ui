@@ -2,6 +2,7 @@ package text
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -365,7 +366,7 @@ func (l *Layout) layoutParagraph(ps, pe int, opt Options, lineMult, y float32) f
 				}
 				tabUnits[k-ps] = spaceAdvance(scriptFontmap{f.fm}.ResolveFace(' '), in.Size)
 			}
-			for _, part := range seg.Split(in, scriptFontmap{f.fm}) {
+			for _, part := range f.ownSpaces(seg.Split(in, scriptFontmap{f.fm}), st) {
 				out := shaper.Shape(part)
 				markInk(&out, para)
 				if opt.Grid > 0 {
@@ -610,6 +611,60 @@ func (f *Fonts) elided(spans []Span, opt Options) *Layout {
 
 // emojiFamilies are the colour emoji fonts of the three platforms.
 var emojiFamilies = []string{"Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "emoji"}
+
+// isEmojiFont reports whether a face is of an emoji font: one with "emoji" in
+// the name of its family, as every family of emojiFamilies has.
+func (f *Fonts) isEmojiFont(face *gfont.Face) bool {
+	family, _ := f.fm.FontMetadata(face.Font)
+	return strings.Contains(strings.ToLower(family), "emoji")
+}
+
+// ownSpaces gives the spaces and tabs in a run of the emoji font to the font of
+// the text around it, st's. go-text leaves a space with the font of the character
+// before it, and the space of Noto Color Emoji is as wide as an emoji. The
+// runs of other fonts are left whole, since splitting text of another script
+// at its spaces could change how it is shaped. It may leave the font map
+// asking for st's own families.
+func (f *Fonts) ownSpaces(parts []shaping.Input, st Style) []shaping.Input {
+	toSplit := func(in shaping.Input) bool {
+		return slices.ContainsFunc(in.Text[in.RunStart:in.RunEnd], isSpace) && f.isEmojiFont(in.Face)
+	}
+	if !slices.ContainsFunc(parts, toSplit) {
+		return parts
+	}
+	f.fm.SetQuery(fontscan.Query{Families: familiesFor(st.Family), Aspect: aspectOf(st)})
+	own := scriptFontmap{f.fm}.ResolveFace(' ')
+	if own == nil {
+		return parts
+	}
+	var out []shaping.Input
+	for _, part := range parts {
+		if !toSplit(part) {
+			out = append(out, part)
+			continue
+		}
+		for a := part.RunStart; a < part.RunEnd; {
+			space := isSpace(part.Text[a])
+			b := a + 1
+			for b < part.RunEnd && isSpace(part.Text[b]) == space {
+				b++
+			}
+			piece := part
+			piece.RunStart, piece.RunEnd = a, b
+			if space {
+				piece.Face = own
+			}
+			out = append(out, piece)
+			a = b
+		}
+	}
+	return out
+}
+
+// isSpace reports whether r is a space of any width, such as the plain one, the
+// no-break one and the narrow no-break one, or a tab, which tabStops gives its
+// width and draws as a space of its run's font.
+func isSpace(r rune) bool { return r == '\t' || unicode.Is(unicode.Zs, r) }
 
 // emojiContext reports whether rune i is an emoji presentation mark or is
 // followed by one.

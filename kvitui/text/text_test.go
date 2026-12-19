@@ -66,6 +66,77 @@ func TestEmojiSequencesShapeToOneGlyph(t *testing.T) {
 	}
 }
 
+// A space beside an emoji is the text's own, as wide as a space between
+// letters. go-text leaves a space with the font of the character before it,
+// and the space of Noto Color Emoji is as wide as an emoji, so "🎉 done" had a
+// gap as wide as the 🎉.
+func TestASpaceBesideAnEmojiIsTheTextsOwn(t *testing.T) {
+	f := sharedFonts(t)
+	if font := f.Layout(plain("🎉", 14), text.Options{}).RunFonts()[0]; !strings.Contains(font, "emoji") {
+		t.Skipf("no emoji font is installed: an emoji is drawn with %q", font)
+	}
+	for _, family := range []string{text.SansSerif, text.Monospace} {
+		for _, weight := range []int{text.Regular, text.Bold} {
+			st := text.Style{Family: family, Size: 14, Weight: weight, Color: black}
+			lay := func(s string) *text.Layout { return f.Layout([]text.Span{{Text: s, Style: st}}, text.Options{}) }
+			// width is how much room the runes [from, to) of s take.
+			width := func(s string, from, to int) float32 {
+				l := lay(s)
+				a, _, _ := l.CaretAt(from)
+				b, _, _ := l.CaretAt(to)
+				return b - a
+			}
+			one, two := width("a b", 1, 2), width("a  b", 1, 3)
+			for _, c := range []struct {
+				text     string
+				from, to int
+				want     float32
+			}{
+				{"🎉 b", 1, 2, one},
+				{"🎉  b", 1, 3, two},
+				{"🎉 🎉", 1, 2, one},
+				{" 🎉", 0, 1, one},
+				{"❤️ b", 2, 3, one},
+			} {
+				if got := width(c.text, c.from, c.to); got < c.want-0.05 || got > c.want+0.05 {
+					t.Errorf("%s, weight %d: the space in %q is %.2f wide, want %.2f, as between letters",
+						family, weight, c.text, got, c.want)
+				}
+			}
+			// The other spaces: no-break, narrow no-break (French sets it before
+			// "!"), thin, en, em and ideographic.
+			for _, space := range "\u00a0\u202f\u2009\u2002\u2003\u3000" {
+				got, want := width("🎉"+string(space)+"b", 1, 2), width("a"+string(space)+"b", 1, 2)
+				if got < want-0.05 || got > want+0.05 {
+					t.Errorf("%s, weight %d: the space %U after an emoji is %.2f wide, want %.2f, as between letters",
+						family, weight, space, got, want)
+				}
+			}
+			// The space, or the tab, is drawn with the text's font, rather than
+			// only being as wide: a blank of the emoji font shows as a speck in a
+			// PDF.
+			letter := lay("a").RunFonts()[0]
+			for _, s := range []string{"🎉 🎉", "🎉\t🎉"} {
+				if got := lay(s).RunFonts(); len(got) != 3 || got[1] != letter {
+					t.Errorf("%s, weight %d: %q is drawn with the fonts %v, want what is between the emojis drawn with %s",
+						family, weight, s, got, letter)
+				}
+			}
+		}
+	}
+}
+
+// Text of another script keeps the spaces of the font it falls back to, in one
+// run with its letters.
+func TestAFallbackFontKeepsItsSpaces(t *testing.T) {
+	f := sharedFonts(t)
+	for _, s := range []string{"中 文", "س س"} {
+		if got := f.Layout(plain(s, 14), text.Options{}).RunFonts(); len(got) != 1 {
+			t.Errorf("%q is drawn in %d runs, with the fonts %v, want one", s, len(got), got)
+		}
+	}
+}
+
 func TestWrapsAtTheWidthAndAtLineBreaks(t *testing.T) {
 	f := sharedFonts(t)
 	long := "The quick brown fox jumps over the lazy dog, and then it does it again."
