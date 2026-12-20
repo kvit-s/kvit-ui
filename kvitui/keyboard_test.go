@@ -383,3 +383,44 @@ func TestAFocusedControlKeepsAFindKey(t *testing.T) {
 		t.Errorf("Ctrl+E from another control reached the editor %d times and left the keyboard on %v", got, n)
 	}
 }
+
+func TestPopupTabTakesPriorityOverLimitedMacTab(t *testing.T) {
+	var outside *kvitui.Field
+	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		outside = kvitui.NewField(ui)
+		outside.Label = "Outside"
+		other := kvitui.NewField(ui)
+		other.Label = "Other"
+		return []unison.Paneler{outside, other}
+	})
+	var group *unison.Panel
+	screen.Do(func() {
+		ui.SetForm(kvitui.FormMac)
+		ui.FullKeyboardAccess = false
+		field := kvitui.NewField(ui)
+		field.Label = "Inside"
+		disabled := kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewButton(ui, "Skipped"))
+		disabled.SetEnabled(false)
+		group = kvitui.Column(ui, kvitui.SizeSpace, field, disabled, kvitui.NewButton(ui, "Apply"))
+		w.Show(&kvitui.Popup{Panel: group, HoldsKeyboard: true, Place: kvitui.PlaceBelow(ui, outside)})
+		w.Show(&kvitui.Popup{Panel: unison.NewPanel(), Passive: true, Place: kvitui.PlaceBelow(ui, group)})
+		outside.Focus()
+	})
+	tab := func(mods mod.Modifiers, want string) {
+		t.Helper()
+		screen.KeyPress(unison.KeyTab, mods)
+		if n := focusedNode(screen, w); n == nil || n.Name != want {
+			t.Errorf("Tab with %v focused %v, want %s", mods, n, want)
+		}
+	}
+	tab(mod.Shift, "Apply")
+	tab(0, "Inside")
+	tab(0, "Apply")
+	tab(mod.Shift, "Inside")
+	tab(mod.Shift, "Apply")
+	screen.Do(func() {
+		group.SetEnabled(false)
+		outside.Focus()
+	})
+	tab(0, "Outside")
+}

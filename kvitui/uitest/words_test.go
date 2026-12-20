@@ -572,3 +572,28 @@ func TestWordsGiveTheTestsDataNoPlace(t *testing.T) {
 		t.Errorf("the heading's description is set at %q", got)
 	}
 }
+
+func TestWordsPreferTheButtonsSymbolAndTheCommandsAction(t *testing.T) {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		button := kvitui.NewIconButton(ui, "x", "Close statements")
+		button.Command = &kvitui.Command{Name: "Close", Symbol: "check"}
+		button.OnClick = func() {}
+		save := kvitui.NewCommandIconButton(ui, &kvitui.Command{Name: "Save", Symbol: "check", Run: func() {}})
+		return kvitui.Column(ui, kvitui.SizeSpace, button, save)
+	})
+	var closeWord, saveWord uitest.Word
+	for _, w := range s.Words() {
+		switch w.Text {
+		case "Close statements":
+			closeWord = w
+		case "Save":
+			saveWord = w
+		}
+	}
+	if closeWord.Symbol != "x" || closeWord.Does != `runs the command "Close"` {
+		t.Errorf("explicit symbol and command without a handler: %+v", closeWord)
+	}
+	if saveWord.Symbol != "check" || !strings.HasPrefix(saveWord.Does, `runs the command "Save", kvitui/uitest/words_test.go:`) {
+		t.Errorf("command symbol and handler: %+v", saveWord)
+	}
+}

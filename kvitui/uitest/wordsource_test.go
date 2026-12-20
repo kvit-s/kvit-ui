@@ -69,7 +69,7 @@ var push = "Push and archive"
 		{"Push and archive (Ctrl+Shift+P)", "ui/card/card.go:5, ui/mail/mail.go:3"},
 		{"Your message, turn 3", "ui/card/card.go:7 (formatted)"},
 		{"atlas is running", "ui/card/card.go:9 (formatted)"},
-		{"File", "ui/card/card.go:11, kvit-ui/kvitui/menubar.go:"}, // kvit-ui's own menu title comes second
+		{"File", "ui/card/card.go:11, kvit-ui/kvitui/menubaritems.go:"}, // kvit-ui's own menu title comes second
 		{"Commit…", "ui/card/card.go:13"},
 		{"Ledger", ""},
 		{"1", ""},

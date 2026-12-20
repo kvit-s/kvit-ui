@@ -561,3 +561,150 @@ func (tickedRows) Columns() []kvitui.TableColumn {
 	return []kvitui.TableColumn{{Title: "Selected", Kind: kvitui.CellCheck}}
 }
 func (tickedRows) Cell(int, int) kvitui.CellValue { return kvitui.CellValue{Checked: true} }
+
+func TestTableSelectionPaths(t *testing.T) {
+	var table *kvitui.Table
+	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		table = kvitui.NewTable(ui, kvitui.NewBenchmarkTableModel(5))
+		return []unison.Paneler{kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(300), table))}
+	})
+	want := func(current int, rows ...int) {
+		t.Helper()
+		screen.Do(func() {
+			if got := table.SelectedRows(); !slices.Equal(got, rows) || table.CurrentRow() != current {
+				t.Errorf("got rows %v at %d, want %v at %d", got, table.CurrentRow(), rows, current)
+			}
+		})
+	}
+	screen.Do(func() { table.FocusRow(0) })
+	screen.KeyPress(unison.KeyHome, 0)
+	h := float32(ui.Interface.RowHeightSlim())
+	at := screen.PanelPoint(table, geom.NewPoint(h, h*3.5))
+	screen.ClickWith(at, unison.ButtonLeft, mod.OSMenuCommand())
+	want(2, 0, 2)
+	screen.KeyPress(unison.KeySpace, mod.Control)
+	want(2, 0)
+	screen.KeyPress(unison.KeyDown, mod.Shift)
+	want(3, 2, 3)
+
+	// Adding a row through accessibility leaves the anchor and focus alone.
+	row := nodes(screen, w, role.Row)[0]
+	if !screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: row.ID, Action: accessibility.AddToSelection}) {
+		t.Fatal("could not add the first row")
+	}
+	want(3, 0, 2, 3)
+	screen.KeyPress(unison.KeyDown, mod.Shift)
+	want(4, 2, 3, 4)
+
+	screen.KeyPress(unison.KeyA, mod.OSMenuCommand())
+	want(4, 0, 1, 2, 3, 4)
+	screen.Do(func() {
+		copied := table.CopySelection()
+		table.Reset()
+		table.FocusRow(1)
+		w.CurrentFocus().PerformCmd(nil, unison.SelectAllItemID)
+		if copied == "" || table.CopySelection() != copied {
+			t.Error("Select All and its shortcut produced different or empty text")
+		}
+	})
+	want(1, 0, 1, 2, 3, 4)
+	screen.KeyPress(unison.KeyDown, mod.Shift)
+	want(2, 1, 2)
+}
+
+func TestTableCheckboxRequests(t *testing.T) {
+	var table *kvitui.Table
+	var calls []string
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		rows := kvitui.NewBenchmarkTableModel(5)
+		table = kvitui.NewTable(ui, rows)
+		table.HiddenColumns = []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}
+		table.OnRowPressed = func(int) { calls = append(calls, "open") }
+		table.OnCellToggled = func(row, column int, checked bool) {
+			calls = append(calls, fmt.Sprintf("%d %d %t", row, column, checked))
+			// Refuse the first request. The next press must ask again.
+			if len(calls) > 1 {
+				rows.SetChecked(row, checked)
+				table.Refresh()
+			}
+		}
+		return []unison.Paneler{kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(300), table))}
+	})
+	box := func() *accessibility.Node {
+		for _, n := range nodes(screen, w, role.CheckBox) {
+			if n.Name == "Select row" && n.RowIndex == 0 {
+				return n
+			}
+		}
+		t.Fatal("missing checkbox")
+		return nil
+	}
+	screen.Do(func() { table.FocusRow(0) })
+	screen.KeyPress(unison.KeySpace, 0)
+	if box().Checked != check.Off {
+		t.Error("refused change left the box checked")
+	}
+	screen.Click(box().Bounds.Center())
+	if box().Checked != check.On {
+		t.Error("click did not check the box")
+	}
+	if !screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: box().ID, Action: accessibility.Press}) {
+		t.Fatal("checkbox rejected Press")
+	}
+	if box().Checked != check.Off || !slices.Equal(calls, []string{"0 12 true", "0 12 true", "0 12 false"}) {
+		t.Errorf("checkbox state %v after calls %v", box().Checked, calls)
+	}
+}
+
+func TestTableCheckboxActionsFollowTheirCallbacks(t *testing.T) {
+	for _, headerEditable := range []bool{false, true} {
+		t.Run(fmt.Sprintf("headerEditable=%t", headerEditable), func(t *testing.T) {
+			screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+				rows := kvitui.NewBenchmarkTableModel(5)
+				rows.SetChecked(0, true)
+				table := kvitui.NewTable(ui, rows)
+				table.HiddenColumns = []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}
+				table.HeaderPartial = true
+				if headerEditable {
+					table.OnHeaderToggled = rows.SetEveryShownChecked
+				} else {
+					table.OnCellToggled = func(row, _ int, on bool) { rows.SetChecked(row, on) }
+				}
+				return []unison.Paneler{kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(300), table))}
+			})
+			var header, all, first *accessibility.Node
+			for _, n := range screen.AccessibilityTree(w.Window).Nodes {
+				switch {
+				case n.Role == role.ColumnHeader && n.ColumnIndex == 1:
+					header = n
+				case n.Role == role.CheckBox && n.Name == "Select shown rows":
+					all = n
+				case n.Role == role.CheckBox && n.Name == "Select row" && n.RowIndex == 0:
+					first = n
+				}
+			}
+			if header == nil || all == nil || first == nil {
+				t.Fatal("missing check column header or checkbox")
+			}
+			if !all.HasCheck || all.Checked != check.Mixed || !first.HasCheck || first.Checked != check.On {
+				t.Error("missing mixed header or checked first row")
+			}
+			if !header.Actions.Has(accessibility.ShowContextMenu) || !header.Actions.Has(accessibility.Focus) ||
+				strings.Contains(header.Description, "Enter") != headerEditable {
+				t.Errorf("unexpected header actions or instructions: %+v", header)
+			}
+			for _, n := range []*accessibility.Node{header, all, first} {
+				editable := headerEditable
+				if n == first {
+					editable = !headerEditable
+				}
+				if n.Actions.Has(accessibility.Press) != editable || (n.Role == role.CheckBox && n.ReadOnly == editable) {
+					t.Errorf("%s: Press=%t, read only=%t, want editable=%t", n.Name, n.Actions.Has(accessibility.Press), n.ReadOnly, editable)
+				}
+				if !editable && screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: accessibility.Press}) {
+					t.Errorf("%s accepted Press without a callback", n.Name)
+				}
+			}
+		})
+	}
+}

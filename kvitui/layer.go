@@ -219,34 +219,7 @@ func (w *Window) popupTab(key unison.KeyCode, mods mod.Modifiers) bool {
 	if top == nil || !(top.Modal || top.HoldsKeyboard) {
 		return false
 	}
-	var stops []*unison.Panel
-	var walk func(p *unison.Panel)
-	walk = func(p *unison.Panel) {
-		if p.Hidden || !p.Enabled() {
-			return
-		}
-		if p.Focusable() {
-			stops = append(stops, p)
-		}
-		for _, c := range p.Children() {
-			walk(c)
-		}
-	}
-	walk(top.Panel.AsPanel())
-	if len(stops) == 0 {
-		return true
-	}
-	at := slices.Index(stops, w.CurrentFocus())
-	next := 0
-	switch {
-	case at < 0 && mods.ShiftDown():
-		next = len(stops) - 1
-	case at >= 0 && mods.ShiftDown():
-		next = (at - 1 + len(stops)) % len(stops)
-	case at >= 0:
-		next = (at + 1) % len(stops)
-	}
-	stops[next].RequestFocus()
+	w.tabWithin(top.Panel.AsPanel(), mods.ShiftDown(), nil)
 	return true
 }
 

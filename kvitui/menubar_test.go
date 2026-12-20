@@ -637,6 +637,27 @@ func TestAPairBetweenPixelsIsDrawnOnWholePixels(t *testing.T) {
 			t.Errorf("%T: above the outline the line's column is %v where the ground is %v", pair, got, ground)
 		}
 	}
+	// When the pair stretches, only its main button gains width.
+	screen.Do(func() {
+		for _, size := range []int{10, 24} {
+			ui.Interface.SetFontSize(size)
+			for _, pair := range pairs {
+				p := pair.AsPanel()
+				_, pref, _ := p.Sizes(geom.Size{})
+				place := func(extra float32) (geom.Rect, geom.Rect) {
+					p.SetFrameRect(geom.NewRect(0, 0, pref.Width+extra, pref.Height))
+					p.ValidateLayout()
+					return p.Children()[0].FrameRect(), p.Children()[1].FrameRect()
+				}
+				left, right := place(0)
+				const extra = 40
+				wide, end := place(extra)
+				if wide.Width != left.Width+extra || end.Width != right.Width || wide.Right() != end.X || end.Right() != pref.Width+extra {
+					t.Errorf("%T at %d pixels stretched from %v %v to %v %v", pair, size, left, right, wide, end)
+				}
+			}
+		}
+	})
 }
 
 // A value shorter than the widest sits in the middle of the room the widest

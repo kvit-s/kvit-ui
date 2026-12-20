@@ -82,36 +82,42 @@ func (w *Window) limitedTab(key unison.KeyCode, mods mod.Modifiers) bool {
 	if key != unison.KeyTab || mods&mod.NonSticky&^mod.Shift != 0 || w.ui.form != FormMac || w.ui.FullKeyboardAccess {
 		return false
 	}
+	scope, _ := w.accessScope()
+	w.tabWithin(scope, mods.ShiftDown(), tabStopWithoutFullAccess)
+	return true
+}
+
+// tabWithin wraps focus inside scope. A nil filter includes every focusable
+// panel. The caller consumes Tab even when the scope has no stops.
+func (w *Window) tabWithin(scope *unison.Panel, backward bool, eligible func(*unison.Panel) bool) {
 	var stops []*unison.Panel
 	var walk func(p *unison.Panel)
 	walk = func(p *unison.Panel) {
 		if p.Hidden || !p.Enabled() {
 			return
 		}
-		if p.Focusable() && tabStopWithoutFullAccess(p) {
+		if p.Focusable() && (eligible == nil || eligible(p)) {
 			stops = append(stops, p)
 		}
 		for _, c := range p.Children() {
 			walk(c)
 		}
 	}
-	scope, _ := w.accessScope()
 	walk(scope)
 	if len(stops) == 0 {
-		return true
+		return
 	}
 	at := slices.Index(stops, w.CurrentFocus())
 	next := 0
 	switch {
-	case at < 0 && mods.ShiftDown():
+	case at < 0 && backward:
 		next = len(stops) - 1
-	case at >= 0 && mods.ShiftDown():
+	case at >= 0 && backward:
 		next = (at - 1 + len(stops)) % len(stops)
 	case at >= 0:
 		next = (at + 1) % len(stops)
 	}
 	stops[next].RequestFocus()
-	return true
 }
 
 // tabStopWithoutFullAccess reports whether a panel is a text field or a

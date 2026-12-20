@@ -122,7 +122,7 @@ func NewSplitButton(ui *UI, variants ...*Command) *SplitButton {
 	s.describeArrow()
 	s.AddChild(s.main)
 	s.AddChild(s.arrow)
-	s.SetLayout(syncing{Layout: splitButtonLayout{s}, sync: s.sync})
+	s.SetLayout(syncing{Layout: buttonPairLayout{s.main.AsPanel(), s.arrow.AsPanel()}, sync: s.sync})
 	relayoutWhenMoved(s.AsPanel())
 	// The pair draws before its parts, so each part draws the fields as they
 	// are now, such as a Form the app has just set.
@@ -211,25 +211,6 @@ func (s *SplitButton) openMenu() {
 		items = append(items, it)
 	}
 	s.ui.ShowMenu(s, s.MenuLabel, items)
-}
-
-type splitButtonLayout struct{ s *SplitButton }
-
-// The parts are whole pixels wide and placed on whole pixels of the window,
-// as a ChoiceButton's are.
-func (l splitButtonLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
-	_, mp, _ := l.s.main.Sizes(geom.Size{})
-	_, ap, _ := l.s.arrow.Sizes(geom.Size{})
-	size := geom.NewSize(wholeWidth(mp.Width)+wholeWidth(ap.Width), max(mp.Height, ap.Height))
-	return size, size, size
-}
-
-func (l splitButtonLayout) PerformLayout(target *unison.Panel) {
-	r := onWholePixels(target, target.ContentRect(false))
-	_, ap, _ := l.s.arrow.Sizes(geom.Size{})
-	w := wholeWidth(ap.Width)
-	l.s.main.SetFrameRect(geom.NewRect(r.X, r.Y, r.Width-w, r.Height))
-	l.s.arrow.SetFrameRect(geom.NewRect(r.Right()-w, r.Y, w, r.Height))
 }
 
 // ProvideAccessibility names the pair as a group.

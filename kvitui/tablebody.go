@@ -45,10 +45,7 @@ func newTableBody(t *Table) *tableBody {
 		unison.ClipboardSetText(t.CopySelection())
 	})
 	b.InstallCmdHandlers(unison.SelectAllItemID, func(any) bool { return t.RowCount() > 0 }, func(any) {
-		for r := range t.RowCount() {
-			t.selected[r] = true
-		}
-		b.MarkForRedraw()
+		b.selectAll(t.RowCount())
 	})
 	b.GainedFocusCallback = func() {
 		b.look.asked = b.asked
@@ -270,10 +267,29 @@ func (b *tableBody) discloseCell(row int, p columnPlace, kind CellKind, pointer 
 	return false
 }
 
-// selectOnly makes one row the whole selection.
+// selectAll leaves the keyboard row and Shift selection anchor in place.
+func (b *tableBody) selectAll(rows int) {
+	for r := range rows {
+		b.t.selected[r] = true
+	}
+	b.MarkForRedraw()
+}
+
+// toggleSelection starts the next Shift selection at row, even on removal.
+func (t *Table) toggleSelection(row int) {
+	if t.selected[row] {
+		delete(t.selected, row)
+	} else {
+		t.selected[row] = true
+	}
+	t.anchor = row
+}
+
+// selectOnly makes row the whole selection and the anchor for Shift.
 func (t *Table) selectOnly(row int) {
 	clear(t.selected)
 	t.selected[row] = true
+	t.anchor = row
 }
 
 // selectRange makes the rows from the anchor to row the selection.
@@ -286,6 +302,20 @@ func (t *Table) selectRange(row int) {
 	for r := from; r <= to; r++ {
 		t.selected[r] = true
 	}
+}
+
+// toggleCheck asks the app to change the model. A pointer press already
+// read the cell for hit testing. Other callers pass nil to read it here.
+func (t *Table) toggleCheck(row, column int, cell *CellValue) bool {
+	if t.OnCellToggled == nil {
+		return false
+	}
+	if cell == nil {
+		value := t.Model.Cell(row, column)
+		cell = &value
+	}
+	t.OnCellToggled(row, column, !cell.Checked)
+	return true
 }
 
 func (b *tableBody) mouseDown(where geom.Point, button, clicks int, mods mod.Modifiers) bool {
@@ -306,24 +336,17 @@ func (b *tableBody) mouseDown(where geom.Point, button, clicks int, mods mod.Mod
 		v := t.Model.Cell(row, p.column)
 		// The box takes the press, so ticking a row does not also open it.
 		if parts := t.stamps.draw(nil, b.cellBox(row, p), CellCheck, v, cellLook{}); where.In(parts.check) {
-			if t.OnCellToggled != nil {
-				t.OnCellToggled(row, p.column, !v.Checked)
-			}
+			t.toggleCheck(row, p.column, &v)
 			return true
 		}
 	}
 	switch {
 	case mods.DiscontiguousSelectionDown():
-		t.selected[row] = !t.selected[row]
-		if !t.selected[row] {
-			delete(t.selected, row)
-		}
-		t.anchor = row
+		t.toggleSelection(row)
 	case mods.ShiftDown() && t.anchor >= 0:
 		t.selectRange(row)
 	default:
 		t.selectOnly(row)
-		t.anchor = row
 	}
 	t.curRow, t.curCol = row, p.column
 	b.pressRow, b.pressClicks = row, clicks
@@ -380,10 +403,7 @@ func (b *tableBody) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool
 			}
 			return true
 		case unison.KeyA:
-			for r := range rows {
-				t.selected[r] = true
-			}
-			b.MarkForRedraw()
+			b.selectAll(rows)
 			return true
 		}
 	}
@@ -438,11 +458,7 @@ func (b *tableBody) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool
 			if t.curRow < 0 {
 				return false
 			}
-			t.selected[t.curRow] = !t.selected[t.curRow]
-			if !t.selected[t.curRow] {
-				delete(t.selected, t.curRow)
-			}
-			t.anchor = t.curRow
+			t.toggleSelection(t.curRow)
 			b.look.keyboard = true
 			b.MarkForRedraw()
 			return true
@@ -451,9 +467,7 @@ func (b *tableBody) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool
 		if t.curRow < 0 || box < 0 {
 			return false
 		}
-		if t.OnCellToggled != nil {
-			t.OnCellToggled(t.curRow, box, !t.Model.Cell(t.curRow, box).Checked)
-		}
+		t.toggleCheck(t.curRow, box, nil)
 		return true
 	default:
 		return false
@@ -474,7 +488,6 @@ func (b *tableBody) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool
 		// selection, so Ctrl+Space can pick rows apart (KEY-9).
 	default:
 		t.selectOnly(row)
-		t.anchor = row
 	}
 	b.look.keyboard = true
 	t.reveal(row, -1)
@@ -559,7 +572,7 @@ func (b *tableBody) ProvideAccessibility(bl *unison.AccessibilityBuilder) {
 					if val.Checked {
 						v.Checked = check.On
 					}
-					v.Actions = v.Actions.With(accessibility.Press)
+					checkboxActions(v, t.OnCellToggled != nil)
 				case CellMarks:
 					// The marks name themselves, one each, so a reader is
 					// told where one state ends and the next begins.
@@ -615,7 +628,6 @@ func (b *tableBody) PerformAccessibilityAction(req accessibility.ActionRequest) 
 		switch req.Action {
 		case accessibility.Select:
 			t.selectOnly(row)
-			t.anchor = row
 		case accessibility.AddToSelection:
 			t.selected[row] = true
 		case accessibility.RemoveFromSelection:
@@ -641,10 +653,9 @@ func (b *tableBody) PerformAccessibilityAction(req accessibility.ActionRequest) 
 		}
 		switch req.Action {
 		case accessibility.Press:
-			if t.columns()[key.column].Kind != CellCheck || t.OnCellToggled == nil {
+			if t.columns()[key.column].Kind != CellCheck || !t.toggleCheck(row, key.column, nil) {
 				return false
 			}
-			t.OnCellToggled(row, key.column, !t.Model.Cell(row, key.column).Checked)
 		case accessibility.Focus:
 			t.curCol = key.column
 			t.FocusRow(row)
@@ -683,7 +694,6 @@ func (b *tableBody) typed(ch rune) bool {
 	if row := b.jump.next(ch, t.curRow, t.RowCount(), func(i int) string { return t.Model.Cell(i, col).shown() }); row >= 0 {
 		t.curRow = row
 		t.selectOnly(row)
-		t.anchor = row
 		b.look.keyboard = true
 		t.reveal(row, -1)
 		b.MarkForRedraw()

@@ -1066,6 +1066,14 @@ func (t *Table) headerName(column int) string {
 	return title + ", sorted descending"
 }
 
+// A read-only checkbox still reports its name and checked state.
+func checkboxActions(n *accessibility.Node, editable bool) {
+	n.ReadOnly = !editable
+	if editable {
+		n.Actions = n.Actions.With(accessibility.Press)
+	}
+}
+
 // ProvideAccessibility describes the header as a row of column headers, with
 // the focus on the one the cursor is on. A Check column's header holds its
 // box as a node of its own: the header is named by the column's title and
@@ -1079,6 +1087,7 @@ func (h *tableHeader) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	cols := t.columns()
 	for i, p := range t.places() {
 		col := cols[p.column]
+		readOnlyCheck := col.Kind == CellCheck && t.OnHeaderToggled == nil
 		box := h.columnBox(p)
 		id := b.AddVirtualChild(p.column, func(v *accessibility.Node) {
 			v.Role = role.ColumnHeader
@@ -1086,6 +1095,8 @@ func (h *tableHeader) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 			v.ColumnIndex = i
 			v.Bounds = box
 			switch {
+			case readOnlyCheck:
+				v.Description = "The menu key opens this column's options"
 			case col.Kind == CellCheck:
 				v.Description = "Enter selects or clears every row shown; the menu key opens this column's options"
 			case col.Unsortable:
@@ -1094,7 +1105,10 @@ func (h *tableHeader) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 				v.Description = "Enter sorts this column; the menu key opens its options"
 			}
 			v.Focusable = true
-			v.Actions = v.Actions.With(accessibility.Press, accessibility.ShowContextMenu, accessibility.Focus)
+			v.Actions = v.Actions.With(accessibility.ShowContextMenu, accessibility.Focus)
+			if !readOnlyCheck {
+				v.Actions = v.Actions.With(accessibility.Press)
+			}
 		})
 		if col.Kind == CellCheck {
 			checkBox := h.checkBox(p)
@@ -1110,7 +1124,7 @@ func (h *tableHeader) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 				case t.HeaderChecked:
 					v.Checked = check.On
 				}
-				v.Actions = v.Actions.With(accessibility.Press)
+				checkboxActions(v, !readOnlyCheck)
 			})
 		}
 		if p.column == t.cursor {
@@ -1127,7 +1141,7 @@ type headerBoxKey int
 // opens a column's menu, or puts the cursor on a column.
 func (h *tableHeader) PerformAccessibilityAction(req accessibility.ActionRequest) bool {
 	if box, ok := req.Key.(headerBoxKey); ok {
-		if req.Action != accessibility.Press {
+		if req.Action != accessibility.Press || h.t.OnHeaderToggled == nil {
 			return false
 		}
 		h.t.activate(int(box))
@@ -1140,6 +1154,9 @@ func (h *tableHeader) PerformAccessibilityAction(req accessibility.ActionRequest
 	}
 	switch req.Action {
 	case accessibility.Press:
+		if h.t.columns()[col].Kind == CellCheck && h.t.OnHeaderToggled == nil {
+			return false
+		}
 		h.t.activate(col)
 	case accessibility.ShowContextMenu:
 		h.t.columnMenu(col)

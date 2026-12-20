@@ -368,6 +368,27 @@ func toWholePixels(target *unison.Panel, r geom.Rect) geom.Rect {
 	return r
 }
 
+// buttonPairLayout keeps the choice or arrow at its preferred width.
+type buttonPairLayout struct{ main, trailing *unison.Panel }
+
+// The parts are whole pixels wide and placed on whole pixels of the window,
+// so the line between them is one column of pixels and the outline one row,
+// wherever the parent puts the pair.
+func (l buttonPairLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	_, main, _ := l.main.Sizes(geom.Size{})
+	_, trailing, _ := l.trailing.Sizes(geom.Size{})
+	size := geom.NewSize(wholeWidth(main.Width)+wholeWidth(trailing.Width), max(main.Height, trailing.Height))
+	return size, size, size
+}
+
+func (l buttonPairLayout) PerformLayout(target *unison.Panel) {
+	r := onWholePixels(target, target.ContentRect(false))
+	_, trailing, _ := l.trailing.Sizes(geom.Size{})
+	w := wholeWidth(trailing.Width)
+	l.main.SetFrameRect(geom.NewRect(r.X, r.Y, r.Width-w, r.Height))
+	l.trailing.SetFrameRect(geom.NewRect(r.Right()-w, r.Y, w, r.Height))
+}
+
 // wholeWidth is a width rounded up to whole pixels.
 func wholeWidth(w float32) float32 { return float32(math.Ceil(float64(w))) }
 
