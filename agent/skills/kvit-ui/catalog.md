@@ -4363,7 +4363,7 @@ func treeAccounts(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSwitch
 
-An option that takes effect the moment it moves — where a checkbox is a value in a form that takes effect on submit. The knob moves and the track fills, so the state is not resting on hue.
+An option that takes effect the moment it moves — where a checkbox is a value in a form that takes effect on submit. The knob moves and the track fills, so the state is not resting on hue. The Windows form says On or Off beside it; `OnText` and `OffText` put the app's words in their place on every form, such as why a disabled switch stays on, in the muted colour so they can be read, and a screen reader is told them as the switch's description.
 
 ```go
 func NewSwitch(ui *UI, label string) *Switch
@@ -4375,6 +4375,8 @@ func NewSwitch(ui *UI, label string) *Switch
 | `Name` | `string` | Name names the switch for a screen reader where it has no Text, as in a SettingRow, which sets it. |
 | `Checked` | `bool` | Checked is whether it is on. |
 | `SmallScope` | `bool` | SmallScope marks an option of narrow reach, which the macOS form draws as a checkbox, without the On or Off the Windows form says beside a switch; it acts at once either way. |
+| `OnText` | `string` | OnText and OffText are what the switch says after its Text while it is on and while it is off, in place of the On and Off the Windows form says (CTL-6), such as why a switch that cannot be pressed stays on: "Needed for Ask", with the whole reason in its tooltip. |
+| `OffText` | `string` | OnText and OffText are what the switch says after its Text while it is on and while it is off, in place of the On and Off the Windows form says (CTL-6), such as why a switch that cannot be pressed stays on: "Needed for Ask", with the whole reason in its tooltip. |
 | `OnChange` | `func(checked bool)` | OnChange runs after a press, with the new state. |
 
 Methods: `Focus`, `Hovered`, `KeyboardFocus`, `Pressed`, `SetTooltip`, `TooltipWords`.
@@ -4403,6 +4405,25 @@ func switchSmallScope(ui *kvitui.UI) unison.Paneler {
     cards := kvitui.NewSwitch(ui, "Sync credit card")
     cards.SmallScope = true
     return kvitui.Column(ui, kvitui.SizeSpaceNear, kvitui.Left(savings), kvitui.Left(cards))
+}
+```
+
+*The app's words in place of On, saying why it cannot be turned off*
+
+```go
+func switchOwnWords(ui *kvitui.UI) unison.Paneler {
+    // Two budgets read this account's spending, so it cannot be turned off:
+    // in place of On the switch says why, and its tooltip says it in full.
+    checking := kvitui.NewSwitch(ui, "Sync checking account")
+    checking.SmallScope, checking.Checked = true, true
+    checking.OnText = "Needed for budgets"
+    checking.SetEnabled(false)
+    checking.SetTooltip(func() string {
+        return "Groceries and Travel read their spending from this account, so it stays synced while they do."
+    })
+    savings := kvitui.NewSwitch(ui, "Sync savings account")
+    savings.SmallScope = true
+    return kvitui.Column(ui, kvitui.SizeSpaceNear, kvitui.Left(checking), kvitui.Left(savings))
 }
 ```
 

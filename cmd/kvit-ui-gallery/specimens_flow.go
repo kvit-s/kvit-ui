@@ -109,6 +109,21 @@ func switchSmallScope(ui *kvitui.UI) unison.Paneler {
 	return kvitui.Column(ui, kvitui.SizeSpaceNear, kvitui.Left(savings), kvitui.Left(cards))
 }
 
+func switchOwnWords(ui *kvitui.UI) unison.Paneler {
+	// Two budgets read this account's spending, so it cannot be turned off:
+	// in place of On the switch says why, and its tooltip says it in full.
+	checking := kvitui.NewSwitch(ui, "Sync checking account")
+	checking.SmallScope, checking.Checked = true, true
+	checking.OnText = "Needed for budgets"
+	checking.SetEnabled(false)
+	checking.SetTooltip(func() string {
+		return "Groceries and Travel read their spending from this account, so it stays synced while they do."
+	})
+	savings := kvitui.NewSwitch(ui, "Sync savings account")
+	savings.SmallScope = true
+	return kvitui.Column(ui, kvitui.SizeSpaceNear, kvitui.Left(checking), kvitui.Left(savings))
+}
+
 func radioAppearance(ui *kvitui.UI) unison.Paneler {
 	appearance := kvitui.NewRadioGroup(ui, "Appearance",
 		kvitui.RadioOption{Value: "system", Label: "Follow the system",

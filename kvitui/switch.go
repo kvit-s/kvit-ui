@@ -37,6 +37,16 @@ type Switch struct {
 	// as a checkbox, without the On or Off the Windows form says beside a
 	// switch; it acts at once either way.
 	SmallScope bool
+	// OnText and OffText are what the switch says after its Text while it
+	// is on and while it is off, in place of the On and Off the Windows form
+	// says (CTL-6), such as why a switch that cannot be pressed stays on:
+	// "Needed for Ask", with the whole reason in its tooltip. They are said
+	// on every form, the macOS form and a checkbox included, where no On or
+	// Off is; in the muted text colour even while the switch is disabled, so
+	// that they can be read; and to a screen reader as the switch's
+	// description. "" keeps On or Off on the Windows form and says nothing
+	// on the macOS form.
+	OnText, OffText string
 	// OnChange runs after a press, with the new state.
 	OnChange func(checked bool)
 
@@ -185,23 +195,36 @@ func (s *Switch) label() *text.Layout {
 		ink = t.TextDisabled
 	}
 	spans := ui.accessSpans(s.AsPanel(), plainWords(s.Text), s.words(ink))
-	if ui.form == FormWindows {
-		// The Windows form says the state beside the switch (CTL-6, decided
-		// Q-44), after its words.
-		state := "Off"
-		if s.Checked {
-			state = "On"
-		}
+	if state, own := s.state(); state != "" {
 		if s.Text != "" {
 			state = "  " + state
 		}
 		muted := t.TextMuted
-		if !s.Enabled() {
+		if !s.Enabled() && !own {
 			muted = t.TextDisabled
 		}
 		spans = append(spans, text.Span{Text: state, Style: s.words(muted)})
 	}
 	return ui.Fonts.Layout(spans, text.Options{})
+}
+
+// state is what the switch says after its words, and whether the app gave
+// it: OnText or OffText, or else On or Off on the Windows form, which says
+// the state beside a switch (CTL-6, decided Q-44).
+func (s *Switch) state() (string, bool) {
+	own := s.OffText
+	if s.Checked {
+		own = s.OnText
+	}
+	switch {
+	case own != "":
+		return own, true
+	case s.ui.form != FormWindows:
+		return "", false
+	case s.Checked:
+		return "On", false
+	}
+	return "Off", false
 }
 
 type switchLayout struct{ s *Switch }
@@ -288,6 +311,9 @@ func (s *Switch) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n.Checked = check.Off
 	if s.Checked {
 		n.Checked = check.On
+	}
+	if state, own := s.state(); own {
+		n.Description = state
 	}
 	if s.Enabled() {
 		n.Actions = n.Actions.With(accessibility.Press)

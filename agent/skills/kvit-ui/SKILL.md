@@ -506,8 +506,10 @@ the right one. Each change takes effect as it is made: no OK, Cancel or
 Apply. On Windows a setting that applies at once is a switch, not a
 checkbox; on macOS only one of large scope is, so set the Switch's
 `SmallScope` on one that governs a single thing and it is drawn as a
-checkbox there. Each setting is a `SettingRow`: its label, a one-line description
-where needed, and the control. `NewInterfaceSizeStepper` is the control for the
+checkbox there. A switch the app keeps on or off says why in a few words
+of `OnText` or `OffText`, in place of the On or Off the Windows form says,
+with the whole reason in its tooltip. Each setting is a `SettingRow`: its
+label, a one-line description where needed, and the control. `NewInterfaceSizeStepper` is the control for the
 interface size, and `NewLookSetting` the row that lets a person choose between
 Kvit's look and the system's; it returns false on Linux, where the row is left
 out. Both save the choice. A form's field is a `FormRow`, its label

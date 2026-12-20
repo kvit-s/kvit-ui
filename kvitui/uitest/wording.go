@@ -71,7 +71,7 @@ var (
 		"TypeAhead":      fieldWords,
 		"Select":         {"Label", "Placeholder"},
 		"Check":          {"Text", "Name"},
-		"Switch":         {"Text", "Name"},
+		"Switch":         {"Text", "Name", "OnText", "OffText"},
 		"Label":          {"Text", "Name"},
 		"Link":           {"Text"},
 		"Tab":            {"Text"},

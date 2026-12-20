@@ -1779,7 +1779,7 @@ Make on and off differ by more than colour, and say what a toggle turns on; a sw
   - Fluent: [ui-controls-checkbox](https://learn.microsoft.com/en-us/windows/apps/design/controls/checkbox) 6; [ui-controls-toggles](https://learn.microsoft.com/en-us/windows/apps/design/controls/toggles) 2, 6
 - **Enforce:**
   - Component: Switch, Check, checkable buttons (exist); Switch shows On or Off beside it on the Windows form.
-- **kvit-ui now:** enforces it. A switch says On or Off beside it on the Windows form (`switch.go`); its knob moves as its track fills.
+- **kvit-ui now:** enforces it. A switch says On or Off beside it on the Windows form (`switch.go`); its knob moves as its track fills. An app can give other words in their place (`OnText`, `OffText`), such as why a disabled switch stays on; they are said on both forms, in the muted colour while the switch is disabled, and told to a screen reader as its description.
 
 ### CTL-7
 

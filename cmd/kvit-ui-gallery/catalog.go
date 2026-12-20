@@ -779,10 +779,11 @@ var catalog = []entry{
 	{
 		name:    "KvitSwitch",
 		group:   "Flow",
-		summary: "An option that takes effect the moment it moves — where a checkbox is a value in a form that takes effect on submit. The knob moves and the track fills, so the state is not resting on hue.",
+		summary: "An option that takes effect the moment it moves — where a checkbox is a value in a form that takes effect on submit. The knob moves and the track fills, so the state is not resting on hue. The Windows form says On or Off beside it; `OnText` and `OffText` put the app's words in their place on every form, such as why a disabled switch stays on, in the muted colour so they can be read, and a screen reader is told them as the switch's description.",
 		specimens: []specimen{
 			{caption: "On, off and disabled", build: switchForms},
 			{caption: "Small scope: a checkbox on the macOS form", build: switchSmallScope},
+			{caption: "The app's words in place of On, saying why it cannot be turned off", build: switchOwnWords},
 		},
 	},
 	{
