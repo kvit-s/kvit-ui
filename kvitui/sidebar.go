@@ -549,6 +549,7 @@ func NewSidebarItem(ui *UI, label, symbol string) *SidebarItem {
 	it.badge = NewBadge(ui, 0)
 	it.badge.Tone = BadgeNeutral
 	it.AddChild(it.badge)
+	it.passPointer(it.badge.AsPanel())
 	it.SetLayout(syncing{Layout: sidebarItemLayout{it}, sync: it.sync})
 	it.DrawCallback = it.draw
 	// In the rail the label is gone, and the tooltip is the only thing that

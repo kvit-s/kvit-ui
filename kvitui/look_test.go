@@ -508,6 +508,36 @@ func TestASwitchFillingItsRowIsRingedRoundItsWords(t *testing.T) {
 	}
 }
 
+// The Windows look shades a radio button's circle while the pointer is on its
+// option, and does so with the pointer on the circle, which is a panel of its
+// own, as well as on the words.
+func TestARadioButtonsCircleIsShadedUnderThePointer(t *testing.T) {
+	var g *kvitui.RadioGroup
+	s := uitest.Open(t, uitest.Options{Look: kvitui.LookWindows}, func(ui *kvitui.UI) unison.Paneler {
+		g = kvitui.NewRadioGroup(ui, "Page size",
+			kvitui.RadioOption{Value: "small", Label: "Small"}, kvitui.RadioOption{Value: "large", Label: "Large"})
+		g.Current = "small"
+		return kvitui.Left(g)
+	})
+	var circle *unison.Panel
+	s.Do(func() { circle = g.Children()[1].Children()[0] })
+	at := s.Screen.PanelCenter(circle)
+	// shade is the middle of the circle with the pointer at a point.
+	shade := func(pointer geom.Point) palette.Color {
+		s.Screen.MouseMove(pointer, 0)
+		s.Sync()
+		return pixel(s.Capture(), int(at.X), int(at.Y))
+	}
+	away := shade(geom.NewPoint(900, 700))
+	words := shade(geom.NewPoint(at.X+25, at.Y))
+	if words.Equal(away) {
+		t.Fatalf("the pointer on the words leaves the circle %s, as it is with the pointer away", away)
+	}
+	if mark := shade(at); !mark.Equal(words) {
+		t.Errorf("the pointer on the circle draws it %s, want %s as with the pointer on the words", mark, words)
+	}
+}
+
 // A select and a segmented control are the look's control height: 28 px
 // (a tab's 30 for the segmented strip) in Kvit's own look, 32 in Windows'
 // and 22 in the Mac's. The Mac draws a select's arrows in a box of the

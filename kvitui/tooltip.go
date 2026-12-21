@@ -61,8 +61,11 @@ type Tooltip struct {
 	owner            *unison.Panel
 	words            func() string
 	hovered, focused bool
-	gen              int
-	hide             func()
+	// leaving says the pointer has left while the tooltip is up, until the
+	// event that said so is over.
+	leaving bool
+	gen     int
+	hide    func()
 }
 
 // TipFocus is how a Tooltip learns that the keyboard is on its panel.
@@ -100,8 +103,7 @@ func AddTooltip(ui *UI, owner unison.Paneler, words func() string) *Tooltip {
 			enter(where, mods)
 		}
 		if !t.HoverTold && !t.Whole {
-			t.hovered = true
-			t.update(true)
+			t.arrive()
 		}
 		return false
 	}
@@ -110,8 +112,7 @@ func AddTooltip(ui *UI, owner unison.Paneler, words func() string) *Tooltip {
 			exit()
 		}
 		if !t.HoverTold && !t.Whole {
-			t.hovered = false
-			t.update(false)
+			t.leave()
 		}
 		return false
 	}
@@ -188,6 +189,35 @@ func (t *Tooltip) keyboard() bool {
 		return c.KeyboardFocus()
 	}
 	return t.ui.keyTurn
+}
+
+// arrive says the pointer came to the panel. Coming back within the event in
+// which it left, it changes nothing: the tooltip stays up, and goes when it
+// would have gone.
+func (t *Tooltip) arrive() {
+	t.hovered = true
+	if t.leaving {
+		t.leaving = false
+		return
+	}
+	t.update(true)
+}
+
+// leave says the pointer left the panel. A tooltip that is shown goes once the
+// event is over, for the reason control.leaveTip gives.
+func (t *Tooltip) leave() {
+	t.hovered = false
+	if t.hide == nil {
+		t.update(false)
+		return
+	}
+	t.leaving = true
+	unison.InvokeTask(func() {
+		if t.leaving {
+			t.leaving = false
+			t.update(false)
+		}
+	})
 }
 
 // update shows or hides the tooltip for the state as it is now, after the

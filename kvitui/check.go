@@ -41,6 +41,7 @@ func NewCheck(ui *UI, label string) *Check {
 	c.box = unison.NewPanel()
 	c.box.DrawCallback = c.drawBox
 	c.AddChild(c.box)
+	c.passPointer(c.box)
 	c.SetLayout(checkLayout{c})
 	c.DrawCallback = c.drawLabel
 	return c

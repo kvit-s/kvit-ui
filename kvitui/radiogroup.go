@@ -77,6 +77,7 @@ func NewRadioGroup(ui *UI, label string, options ...RadioOption) *RadioGroup {
 		opt.circle = unison.NewPanel()
 		opt.circle.DrawCallback = opt.drawCircle
 		opt.AddChild(opt.circle)
+		opt.passPointer(opt.circle)
 		opt.SetLayout(radioLayout{opt})
 		opt.DrawCallback = opt.draw
 		opt.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, HGrab: true})

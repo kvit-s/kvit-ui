@@ -66,6 +66,7 @@ func NewSwitch(ui *UI, label string) *Switch {
 	s.track = unison.NewPanel()
 	s.track.DrawCallback = s.drawTrack
 	s.AddChild(s.track)
+	s.passPointer(s.track)
 	s.SetLayout(syncing{Layout: switchLayout{s}, sync: s.sync})
 	s.DrawCallback = s.drawLabel
 	return s

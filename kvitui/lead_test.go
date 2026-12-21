@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -260,6 +261,58 @@ func TestALeadIsPartOfWhatItStandsIn(t *testing.T) {
 	s.Screen.MouseMove(geom.NewPoint(1, 1), 0)
 	s.Sync()
 	s.Screen.MouseMove(s.Screen.PanelCenter(railLead), 0)
+	s.WaitFor("the rail item's tooltip", func() bool {
+		for _, n := range s.Nodes(role.Tooltip) {
+			if n.Name == "In the rail" {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// The count at the end of a sidebar item is part of the item too: with the
+// pointer on it the row keeps the ground it has under the pointer, a press on
+// it presses the item, and in the rail the item's tooltip shows.
+func TestASidebarItemsCountIsPartOfTheItem(t *testing.T) {
+	var item, railed *kvitui.SidebarItem
+	pressed := 0
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		item = kvitui.NewSidebarItem(ui, "Inbox", "folder")
+		item.Count = 12
+		item.OnClick = func() { pressed++ }
+		railed = kvitui.NewSidebarItem(ui, "In the rail", "folder")
+		railed.Count, railed.CountInRail = 3, true
+		rail := kvitui.NewSidebar(ui, railed)
+		rail.Collapsed = true
+		return kvitui.Row(ui, kvitui.SizeColumnGap, kvitui.NewSidebar(ui, item), rail)
+	})
+	var badge, railBadge *unison.Panel
+	var row geom.Rect
+	s.Do(func() {
+		badge, railBadge = item.Children()[0], railed.Children()[0]
+		row = item.RectToRoot(item.ContentRect(false))
+	})
+	// ground is the row's, at a point clear of its words and its count, with
+	// the pointer at a point.
+	ground := func(pointer geom.Point) palette.Color {
+		s.Screen.MouseMove(pointer, 0)
+		s.Sync()
+		return pixel(s.Capture(), int(row.X+row.Width/2), int(row.Y)+3)
+	}
+	away, words := ground(geom.NewPoint(1, 1)), ground(s.Screen.PanelCenter(item))
+	if words.Equal(away) {
+		t.Fatalf("the pointer on the row leaves its ground %s, as it is with the pointer away", away)
+	}
+	if count := ground(s.Screen.PanelCenter(badge)); !count.Equal(words) {
+		t.Errorf("the pointer on the count makes the row's ground %s, want %s as on the rest of the row", count, words)
+	}
+	s.Screen.Click(s.Screen.PanelCenter(badge))
+	s.Sync()
+	if pressed != 1 {
+		t.Errorf("a press on the count pressed the item %d times", pressed)
+	}
+	s.Screen.MouseMove(s.Screen.PanelCenter(railBadge), 0)
 	s.WaitFor("the rail item's tooltip", func() bool {
 		for _, n := range s.Nodes(role.Tooltip) {
 			if n.Name == "In the rail" {

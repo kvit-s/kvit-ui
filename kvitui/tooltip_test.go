@@ -276,6 +276,149 @@ func TestAControlsTooltipCanBeSet(t *testing.T) {
 	}
 }
 
+// The mark of a switch or a check box, its track or its box, is a panel of its
+// own, and unison tells only the innermost panel under the pointer that the
+// pointer is there.
+func TestAMarkShowsItsControlsTooltip(t *testing.T) {
+	var on, locked *kvitui.Switch
+	var check *kvitui.Check
+	var cell *kvitui.Cell
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		on = kvitui.NewSwitch(ui, "Sync the folder")
+		on.SetTooltip(func() string { return "Keeps the folder in step" })
+		locked = kvitui.NewSwitch(ui, "Keep a copy")
+		locked.Checked = true
+		locked.SetEnabled(false)
+		locked.SetTooltip(func() string { return "Needed for backups" })
+		check = kvitui.NewCheck(ui, "Wrap long lines")
+		check.SetTooltip(func() string { return "Wraps at the window's edge" })
+		cell = kvitui.NewCell(ui, kvitui.CellCheck, kvitui.CellValue{})
+		return []unison.Paneler{kvitui.Left(on), kvitui.Left(locked), kvitui.Left(check), kvitui.Left(cell)}
+	})
+	away := geom.NewPoint(900, 700)
+	type marked interface {
+		unison.Paneler
+		Hovered() bool
+	}
+	// point rests the pointer on the middle of a control's mark, and reports
+	// whether the control counts as under the pointer there.
+	point := func(c marked) (hovered bool) {
+		t.Helper()
+		var mark *unison.Panel
+		screen.Do(func() { mark = c.AsPanel().Children()[0] })
+		screen.MouseMove(screen.PanelCenter(mark), 0)
+		screen.Do(func() { hovered = c.Hovered() })
+		return hovered
+	}
+	for _, c := range []struct {
+		name    string
+		control marked
+		want    string
+	}{
+		{"an enabled switch", on, "Keeps the folder in step"},
+		{"a disabled switch", locked, "Needed for backups"},
+		{"a check box", check, "Wraps at the window's edge"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if !point(c.control) {
+				t.Error("the pointer on the mark does not count as on the control")
+			}
+			waitFor(t, screen, "the tooltip saying "+c.want, func() bool { return len(w.Popups()) == 1 })
+			if got := tipWords(screen, w); got[0] != c.want {
+				t.Errorf("the tooltip says %q, want %q", got[0], c.want)
+			}
+			screen.MouseMove(away, 0)
+			screen.Sync()
+			if got := tipWords(screen, w); len(got) != 0 {
+				t.Errorf("the tooltip %q stayed after the pointer left the mark", got)
+			}
+		})
+	}
+	t.Run("a table's check cell", func(t *testing.T) {
+		var box *kvitui.Check
+		screen.Do(func() { box, _ = cell.Children()[0].Self.(*kvitui.Check) })
+		if box == nil {
+			t.Fatal("the cell holds no check box")
+		}
+		if !point(box) {
+			t.Error("the pointer on the mark does not count as on the cell's check box")
+		}
+	})
+}
+
+// unison reports the pointer as gone and back when it crosses between a mark
+// and its words, and the tooltip stays up through that, whether it is the
+// control's own or an added one. It still goes when the pointer leaves the
+// control, and crossing gives it no more time than it had.
+func TestATooltipStaysUpBetweenAMarkAndItsWords(t *testing.T) {
+	var own, added *kvitui.Switch
+	var check *kvitui.Check
+	var railed *kvitui.SidebarItem
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		own = kvitui.NewSwitch(ui, "Sync the folder")
+		own.SetTooltip(func() string { return "Keeps the folder in step" })
+		added = kvitui.NewSwitch(ui, "Keep a copy")
+		kvitui.AddTooltip(ui, added, func() string { return "Needed for backups" })
+		check = kvitui.NewCheck(ui, "Wrap long lines")
+		check.SetTooltip(func() string { return "Wraps at the window's edge" })
+		railed = kvitui.NewSidebarItem(ui, "Inbox", "folder")
+		railed.Count, railed.CountInRail = 3, true
+		rail := kvitui.NewSidebar(ui, railed)
+		rail.Collapsed = true
+		return []unison.Paneler{kvitui.Left(own), kvitui.Left(added), kvitui.Left(check), kvitui.Left(rail)}
+	})
+	away := geom.NewPoint(900, 700)
+	// up is the tooltip shown, nil for none.
+	up := func() (p *kvitui.Popup) {
+		screen.Do(func() {
+			if shown := w.Popups(); len(shown) == 1 {
+				p = shown[0]
+			}
+		})
+		return p
+	}
+	for _, c := range []struct {
+		name    string
+		control unison.Paneler
+	}{
+		{"a switch", own}, {"a switch with an added tooltip", added},
+		{"a check box", check}, {"a sidebar item in the rail", railed},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var mark, rest geom.Point
+			screen.Do(func() {
+				p := c.control.AsPanel()
+				m := p.Children()[0]
+				mark = m.RectToRoot(m.ContentRect(false)).Center()
+				box := p.RectToRoot(p.ContentRect(false))
+				rest = geom.NewPoint(box.CenterX(), box.Bottom()-3)
+			})
+			screen.MouseMove(mark, 0)
+			waitFor(t, screen, "the tooltip", func() bool { return len(w.Popups()) == 1 })
+			first := up()
+			for _, to := range []geom.Point{rest, mark, rest} {
+				screen.MouseMove(to, 0)
+				screen.Sync()
+				if up() != first {
+					t.Fatalf("the tooltip went as the pointer crossed to %v", to)
+				}
+			}
+			screen.MouseMove(away, 0)
+			screen.Sync()
+			if up() != nil {
+				t.Error("the tooltip stayed after the pointer left the control")
+			}
+		})
+	}
+	screen.MouseMove(screen.PanelCenter(added.Children()[0]), 0)
+	waitFor(t, screen, "the added tooltip", func() bool { return len(w.Popups()) == 1 })
+	screen.MouseMove(screen.PanelCenter(added), 0)
+	settle(screen, 3200*time.Millisecond)
+	if up() != nil {
+		t.Error("the tooltip outstayed the time it takes to read, once the pointer crossed")
+	}
+}
+
 // TooltipWordsOf reads what a panel shows on hover whichever way it was
 // given: a tooltip added to any panel, a control's own, and the whole text
 // of a label cut short.

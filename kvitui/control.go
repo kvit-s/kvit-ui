@@ -117,9 +117,7 @@ func (c *control) initControl(ui *UI, activate func(), keys ...unison.KeyCode) {
 	c.MouseExitCallback = func() bool {
 		c.hovered = false
 		c.MarkForRedraw()
-		if !c.KeyboardFocus() {
-			c.hideTip()
-		}
+		c.leaveTip()
 		return false
 	}
 	// Outside a Kvit window there is no layer to show a tooltip in, and
@@ -259,6 +257,25 @@ func (c *control) hideTip() {
 	if c.tipHide != nil {
 		c.tipHide()
 		c.tipHide = nil
+	}
+}
+
+// leaveTip takes the tooltip away because the pointer left, unless the
+// keyboard is on the control. One that is shown goes once the event is over
+// and the pointer is still off the control: unison reports the pointer as gone
+// and back when it crosses between the control and a part passPointer speaks
+// for, and a tooltip taken away at once would show again half a second later.
+func (c *control) leaveTip() {
+	switch {
+	case c.KeyboardFocus():
+	case c.tipHide == nil:
+		c.hideTip()
+	default:
+		unison.InvokeTask(func() {
+			if !c.hovered && !c.KeyboardFocus() {
+				c.hideTip()
+			}
+		})
 	}
 }
 
