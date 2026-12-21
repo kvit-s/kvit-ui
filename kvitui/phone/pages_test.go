@@ -71,6 +71,37 @@ func TestTheLayoutDrawsAroundThePage(t *testing.T) {
 	}
 }
 
+// A page's drawing (Page.Mark) stands in its heading before the title's
+// words, hidden from a screen reader, and nowhere else: the browser's title
+// is the words alone, and the rest of the page is as it is without one.
+func TestAPagesMarkStandsBeforeItsTitle(t *testing.T) {
+	srv, _ := newServer(t, nil)
+	page := pageWith(t, srv, `{{define "content"}}<p>{{.Data}}</p>{{end}}`)
+	srv.HandleFunc("GET /plain", func(w http.ResponseWriter, r *http.Request) {
+		srv.Render(w, r, page, phone.Page{Title: "Maps & routes", Icon: "/atlas.png", Data: "The tasks"})
+	})
+	srv.HandleFunc("GET /marked", func(w http.ResponseWriter, r *http.Request) {
+		srv.Render(w, r, page, phone.Page{Title: "Maps & routes", Icon: "/atlas.png", Mark: calendarMark, Data: "The tasks"})
+	})
+	p := phonetest.Open(t, srv, cookie)
+	p.Pair()
+	_, plain := p.Get("/plain")
+	_, marked := p.Get("/marked")
+	if want := `<div class="heading"><h1>Maps &amp; routes</h1></div>`; !strings.Contains(plain, want) {
+		t.Errorf("the page without a mark has no %s\n%s", want, plain)
+	}
+	mark := `<span class="title-mark" aria-hidden="true">` + calendarMark + `</span>`
+	for _, want := range []string{`<h1>` + mark + `Maps &amp; routes</h1>`, `<title>Maps &amp; routes</title>`,
+		`<img class="tile small" src="/atlas.png"`} {
+		if !strings.Contains(marked, want) {
+			t.Errorf("the page with a mark has no %s\n%s", want, marked)
+		}
+	}
+	if strings.Replace(marked, mark, "", 1) != plain {
+		t.Errorf("the mark changes more of the page than its heading:\n%s", marked)
+	}
+}
+
 // A page that cannot be shown says why, with Back to the first page.
 func TestAProblemSaysWhy(t *testing.T) {
 	srv, _ := newServer(t, nil)

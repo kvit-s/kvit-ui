@@ -1,11 +1,22 @@
 package phone_test
 
-import "github.com/kvit-s/kvit-ui/kvitui/phone"
+import (
+	"html/template"
+
+	"github.com/kvit-s/kvit-ui/kvitui/phone"
+)
+
+// calendarMark and boardMark are drawings for before a title, a page's
+// (Page.Mark) or a row's, in the title's colour.
+const calendarMark = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">` +
+	`<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2v5M16 2v5"/></svg>`
+const boardMark = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">` +
+	`<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg>`
 
 // specimen is a page with every part kvit-ui's stylesheet draws: rows with
-// each mark, a notice, segments, a reply in Markdown, a fold,
-// the question card with its options and field for words,
-// pictures to add, the buttons, and the message box.
+// each mark, two of them with a drawing before the title, a notice, segments,
+// a reply in Markdown, a fold, the question card with its options and field
+// for words, pictures to add, the buttons, and the message box.
 const specimen = `{{define "content"}}{{with .Data}}
 <nav class="segments" aria-label="Views">
   <a href="/" aria-current="page">Today</a><a href="/week">This week</a><a href="/later">Later</a>
@@ -16,7 +27,7 @@ const specimen = `{{define "content"}}{{with .Data}}
     <a class="row-link" href="{{.Link}}">
       <span class="mark {{.Mark}}" aria-hidden="true"></span>
       <span class="row-text">
-        <span class="row-title">{{.Title}}</span>
+        <span class="row-title">{{with .Drawing}}<span class="title-mark" aria-hidden="true">{{.}}</span>{{end}}{{.Title}}</span>
         <span class="row-sub">{{.Sub}}</span>
         {{- if .Note}}<span class="row-note">{{.Note}}</span>{{end}}
       </span>
@@ -66,17 +77,20 @@ const specimen = `{{define "content"}}{{with .Data}}
 <button type="button" class="go-to" data-go-to aria-label="Go to question" hidden>Question</button>
 {{end}}`
 
-type specimenRow struct{ Link, Mark, Title, Sub, Note, State, When string }
+type specimenRow struct {
+	Link, Mark, Title, Sub, Note, State, When string
+	Drawing                                   template.HTML
+}
 
 func specimenPage() phone.Page {
-	return phone.Page{Title: "Today", Sub: "Wednesday 2 December", Said: "Answered", Listing: true,
+	return phone.Page{Title: "Today", Mark: calendarMark, Sub: "Wednesday 2 December", Said: "Answered", Listing: true,
 		Tabs: []phone.Tab{{Label: "Waiting", Link: "/waiting", Count: 3}, {Label: "Today", Link: "/", Current: true},
 			{Label: "Projects", Link: "/projects"}},
 		Data: struct{ Rows []specimenRow }{[]specimenRow{
-			{"/c/1", "question", "Map layout", "Atlas · preview", "Which map should appear first?", "Asks", "2 min"},
-			{"/c/2", "running", "Board layout", "Planner · main", "", "Running", "now"},
-			{"/c/3", "finished", "Release 0.1.9", "Ledger · main", "", "Finished", "1 h"},
-			{"/c/4", "failed", "Build for macOS", "Atlas · macOS", "go vet failed", "Failed", "3 h"},
-			{"/c/5", "question read", "Plan for December", "Planner · calendar", "", "Read", "1 d"},
+			{"/c/1", "question", "Map layout", "Atlas · preview", "Which map should appear first?", "Asks", "2 min", ""},
+			{"/c/2", "running", "Board layout", "Planner · main", "", "Running", "now", boardMark},
+			{"/c/3", "finished", "Release 0.1.9", "Ledger · main", "", "Finished", "1 h", ""},
+			{"/c/4", "failed", "Build for macOS", "Atlas · macOS", "go vet failed", "Failed", "3 h", ""},
+			{"/c/5", "question read", "Plan for December", "Planner · calendar", "", "Read", "1 d", calendarMark},
 		}}}
 }

@@ -29,6 +29,13 @@ type Page struct {
 	// Title is the page's title, in the bar and the browser's; Sub the line
 	// under it, "" for none.
 	Title, Sub string
+	// Mark is a small drawing before the title, on its line: an <svg>
+	// element of the app's own, "" for none. The layout draws it 18 pixels
+	// square, so the svg needs a viewBox and no width or height, and in the
+	// title's colour where it uses currentColor. A screen reader is not told
+	// of it, since the title follows it. It is put in the page as it is
+	// given, so it is never made from what a user wrote.
+	Mark template.HTML
 	// Icon is the address of a picture drawn beside the title, "" for none.
 	Icon string
 	// Back is the page Back goes to, "" for no Back.

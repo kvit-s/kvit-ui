@@ -83,6 +83,26 @@ a { color: var(--link); }
   transform: rotate(45deg);
 }
 
+/* A small drawing before a title and on its line, an svg with no size of its
+   own: the page's (Page.Mark), or a row's, first in its .row-title. It is
+   18px square beside the bar's 17px title, and in that proportion beside
+   text of another size. Its middle is at the middle of the capitals, whose
+   height in the phone's font is 1cap; a browser that does not know that unit
+   (Safari before 17.2) takes the line before, which suits most fonts. The
+   word joiner after it, on one line with it, keeps it on the line of the
+   title's first word, however long that word is. */
+:root { --mark-room: calc(18em / 17 + var(--space-snug)); }
+.title-mark { white-space: nowrap; }
+.title-mark::after { content: "\2060"; }
+.title-mark > svg {
+  display: inline-block;
+  width: calc(18em / 17);
+  height: calc(18em / 17);
+  margin-right: var(--space-snug);
+  vertical-align: calc(-3em / 17);
+  vertical-align: calc((1cap - 18em / 17) / 2);
+}
+
 main { padding: var(--space) var(--space-wide); max-width: 760px; margin: 0 auto; }
 
 /* The tabs at the foot; the page's own is underlined as well as coloured. */
@@ -168,6 +188,14 @@ main .notice { margin: 0 0 var(--space); }
 }
 .row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row-title { font-weight: 600; overflow-wrap: anywhere; }
+/* With a drawing before the title, everything the row says starts under the
+   title's first word: the title's other lines, the line under it and the
+   note. The title and the row's text are set in by the drawing and its space
+   (--mark-room, in the em of what it is used on), the title reaches back over
+   the text's, and the drawing stands in the title's. A browser without :has()
+   (Safari before 15.4) takes none of these, and they start under the drawing. */
+.row-title:has(> .title-mark), .row-text:has(> .row-title > .title-mark) { padding-left: var(--mark-room); }
+.row-text > .row-title:has(> .title-mark), .row-title:has(> .title-mark) > .title-mark { margin-left: calc(-1 * var(--mark-room)); }
 .row-sub { font-size: 13px; color: var(--text-muted); }
 .row-note { font-size: 14px; color: var(--text-secondary); margin-top: var(--space-tight); }
 .row-side {

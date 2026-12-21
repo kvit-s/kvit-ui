@@ -27,7 +27,7 @@
 <header class="bar">
   {{- if .Back}}<a class="back" href="{{.Back}}">Back</a>{{end}}
   {{- if .Icon}}<img class="tile small" src="{{.Icon}}" alt="" width="32" height="32">{{end}}
-  <div class="heading"><h1>{{.Title}}</h1>{{if .Sub}}<p class="sub">{{.Sub}}</p>{{end}}</div>
+  <div class="heading"><h1>{{with .Mark}}<span class="title-mark" aria-hidden="true">{{.}}</span>{{end}}{{.Title}}</h1>{{if .Sub}}<p class="sub">{{.Sub}}</p>{{end}}</div>
   {{- if .Refresh}}<a class="refresh" href="" aria-label="Refresh">Refresh</a>{{end}}
 </header>
 {{- if .Said}}

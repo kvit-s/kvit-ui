@@ -150,9 +150,10 @@ The sample page at an iPhone's size (393 × 852 points), light and dark:
 ![The sample page in the light theme](phone-pages/sample-light.png)
 ![The sample page in the dark theme](phone-pages/sample-dark.png)
 
-Every part the stylesheet draws, from `phone/specimen_test.go`: a notice,
-segments, rows with each mark, a reply in Markdown with an open fold, the
-question card, the buttons, the message box and the tabs with a count:
+Every part the stylesheet draws, from `phone/specimen_test.go`: a drawing
+before the page's title, a notice, segments, rows with each mark and two with a
+drawing before the title, a reply in Markdown with an open fold, the question
+card, the buttons, the message box and the tabs with a count:
 
 ![Every shared part in the light theme](phone-pages/specimen-whole-light.png)
 ![Every shared part in the dark theme](phone-pages/specimen-whole-dark.png)
@@ -163,12 +164,19 @@ draws these again, with the pairing page, into `build/phone`.
 ## The page's parts
 
 `Page` carries what the layout draws around the content: `Title` and `Sub`
-in the bar, `Back`, `Icon` beside the title, `Refresh` (a Refresh press, and
-the page asked for again every minute while shown unless something is typed
-or a fold is open), `Said` and `Refused`, `Tabs` (each with `Label`, `Link`,
-`Current`, and a `Count` its `CountFrom` address keeps up to date), `Live`,
-`ClearDraft`, `Listing`, `Head` (more of the page's head, such as a script
-that draws maths) and `Data`.
+in the bar, `Mark` (a small drawing before the title, on its line), `Icon` (a
+picture's address, drawn as a tile beside the title), `Back`, `Refresh` (a
+Refresh press, and the page asked for again every minute while shown unless
+something is typed or a fold is open), `Said` and `Refused`, `Tabs` (each with
+`Label`, `Link`, `Current`, and a `Count` its `CountFrom` address keeps up to
+date), `Live`, `ClearDraft`, `Listing`, `Head` (more of the page's head, such
+as a script that draws maths) and `Data`.
+
+`Mark` is an `<svg>` element with a `viewBox` and no `width` or `height`. It is
+drawn 18 pixels square in `span.title-mark` inside the page's `<h1>`, in the
+title's colour where it uses `currentColor`. Screen readers skip it, the
+browser's own title stays the words alone, and a long title still shortens
+with "…". A page may have both `Mark` and `Icon`.
 
 The stylesheet (`phone/static/base.css`) names every colour by its design
 value (`var(--text-muted)`), from `/theme.css`, which holds the light theme
@@ -179,6 +187,7 @@ a colour of its own or names a variable no theme sets. Its classes:
 |---|---|
 | Rows | `ul.rows > li.row > a.row-link` with `.row-text` (`.row-title`, `.row-sub`, `.row-note`) and `.row-side` (`.state`, a time); `.row-action` for a press beside the link |
 | Marks | `span.mark` with `question`, `running`, `finished`, `failed`, `read`, `closed` or `idle`, always beside the state's word (`.state`), so no state rests on its colour alone; running turns, failed is square and read is hollow |
+| A drawing before a title | `span.title-mark[aria-hidden="true"]` > `svg` (a `viewBox`, no `width` or `height`), first in a `.row-title` or in other text, as `Page.Mark` is in the page's title: slightly larger than the text's size, centred on its capitals, and in its colour where the svg uses `currentColor`; in a row, the title's other lines, the `.row-sub` and the `.row-note` start under the title's first word |
 | Notices | `p.notice` with `said`, `refused` or `warned` |
 | Question card | `form.compose[data-question=<id>]` holding `fieldset` > `legend` (with `span.chip`) and `label.option` > `input` + `span` > `strong` + `.option-note`, and a `textarea` |
 | Message box | `form.compose[data-message=<id>]` with a `textarea` and a button |
