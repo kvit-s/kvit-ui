@@ -879,7 +879,7 @@ Focus starts on the control people will most likely use first, never a Help link
 - **Enforce:**
   - Component: Dialog focuses the first field of its body when it has one, else the confirm button, and finish returns focus to the opener, as Popover does. A form helper moves focus to the first Field with an Error.
   - Test, one screen: After closing each dialog, focus is on the opener; Tab inside an open Popover stays in it; tabbing through every control of a screen changes no value and sets no Error.
-- **kvit-ui now:** partly. Dialog puts the keyboard in the first field of its content, else on its default button, and gives it back to the opener; Tab stays inside an open dialog or popover (`dialog.go`, `layer.go`); nothing moves the keyboard to the first field in error.
+- **kvit-ui now:** partly. Dialog puts the keyboard in the first field of its content, else on its default button, and gives it back to the opener; Tab stays inside an open dialog or popover (`dialog.go`, `layer.go`); a control that is hidden, or in a panel that is, has no focus ring, but keeps the keyboard until the app moves it, which `Window.OnFocusHidden` tells the app to do (`control.go`, `hiddenfocus.go`); nothing moves the keyboard to the first field in error.
 
 ### KEY-9
 

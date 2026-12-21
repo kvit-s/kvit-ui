@@ -67,15 +67,21 @@ func (u *UI) OnPointer(w *unison.Window, owner *unison.Panel, f func(where geom.
 // window and it and everything it sits in shown. The point and inside are
 // what an OnPointer listener is given.
 func PointerOver(p *unison.Panel, where geom.Point, inside bool) bool {
-	if !inside || p == nil || p.Window() == nil {
+	if !inside || p == nil || p.Window() == nil || !allShown(p) {
 		return false
 	}
-	for q := p; q != nil; q = q.Parent() {
-		if q.Hidden {
+	return p.PointFromRoot(where).In(p.ContentRect(true))
+}
+
+// allShown reports whether p is shown: neither it nor any panel it is in is
+// hidden.
+func allShown(p *unison.Panel) bool {
+	for ; p != nil; p = p.Parent() {
+		if p.Hidden {
 			return false
 		}
 	}
-	return p.PointFromRoot(where).In(p.ContentRect(true))
+	return true
 }
 
 // PointerOn reports whether the innermost panel under a root point is p or

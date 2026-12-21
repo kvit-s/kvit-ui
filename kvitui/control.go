@@ -421,6 +421,11 @@ const windowWatchedKey = "kvitui.watched"
 // panel's drawing to its bounds, so it is drawn by the window over
 // everything, clipped to the area the control's container shows.
 //
+// A control that is hidden, or in a panel that is, has no ring, and has it
+// back once it is shown again. unison does not draw the window again because a
+// panel's Hidden changed, so whoever sets it marks the panel for layout or for
+// redraw, which takes the control and its ring off the screen in one frame.
+//
 // The key watch wraps the window's KeyDownCallback. An application that sets
 // its own after Kvit controls are shown in the window has to call the one it
 // replaces.
@@ -475,7 +480,9 @@ func (u *UI) drawFocusRing(gc *unison.Canvas, w *unison.Window) {
 		}
 	}
 	p, radius, show := r.focusRing()
-	if !show {
+	// unison leaves the focus on a control that is hidden, and the ring is
+	// drawn over whatever stands in its place by then.
+	if !show || !allShown(focus) || !allShown(p) {
 		return
 	}
 	m := u.Interface

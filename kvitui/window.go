@@ -43,6 +43,17 @@ type Window struct {
 	// here rather than in the window's KeyDownCallback, which Kvit uses to
 	// tell keyboard focus from the rest.
 	OnKeyDown func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool
+	// OnFocusHidden, when set, is given the panel that has the keyboard once
+	// it is hidden, or a panel it is in is, for the application to give the
+	// keyboard to another control; unison leaves it where it was, and typing
+	// can still go there. For a Field the panel is its Edit. It runs once per
+	// hiding, after the first frame drawn without the control, so whoever
+	// sets Hidden marks the panel for layout or redraw, and not when the
+	// application has by then moved the keyboard or shown the control again.
+	// It also runs when the window or a component does the hiding, as with
+	// the sidebar, or a toolbar's button that no longer fits. A control taken
+	// out of the window is not reported.
+	OnFocusHidden func(hidden *unison.Panel)
 
 	header, sidebar, body, status unison.Paneler
 	menuBar                       *MenuBar
@@ -66,6 +77,7 @@ type Window struct {
 	passing                       []*passing      // the popups on their way in or out
 	moving                        bool            // the passing popups are being moved
 	held                          []*unison.Panel // what the window draws itself in this frame
+	hiddenFocus                   *unison.Panel   // the hidden control OnFocusHidden was told of, while it has the keyboard
 	settings                      bool            // holds an app's settings, all on the ground of a header in a system look
 	spillHosts                    []*unison.Panel // the panels drawing what their components draw past their boxes
 	busy                          int             // the calls of Busy not yet ended
@@ -119,6 +131,7 @@ func newWindow(ui *UI, title string, options ...unison.WindowOption) (*Window, e
 	content.DrawOverCallback = func(gc *unison.Canvas, _ geom.Rect) {
 		w.drawShadows(gc)
 		w.drawPassing(gc)
+		w.tellHiddenFocus()
 	}
 	content.SetLayout(windowLayout{w})
 	// Where no panel under the pointer sets one, the pointer is the arrow,

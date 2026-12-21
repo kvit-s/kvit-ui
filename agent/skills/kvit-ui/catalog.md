@@ -989,6 +989,7 @@ func NewWindow(ui *UI, title string) (*Window, error)
 | `SidebarExpandsOnHover` | `bool` | SidebarExpandsOnHover opens the rail while the pointer rests on it or the keyboard is inside it; on unless an application has a reason. |
 | `AllowClose` | `func() bool` | AllowClose, when set, is asked before the window closes, by its close button, Close, Exit or Quit: true lets it close, false keeps it open, as when the reader cancels the question about unsaved changes. |
 | `OnKeyDown` | `func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool` | OnKeyDown is offered every key press before the focused control, for the application's own shortcuts; true says it used the key. |
+| `OnFocusHidden` | `func(hidden *unison.Panel)` | OnFocusHidden, when set, is given the panel that has the keyboard once it is hidden, or a panel it is in is, for the application to give the keyboard to another control; unison leaves it where it was, and typing can still go there. |
 
 Methods: `AccessKeys`, `AddCommands`, `Busy`, `Commands`, `DocumentTitle`, `Edited`, `FitToScreen`, `FullScreenCommand`, `FullScreen`, `MenuBar`, `Narrow`, `OffSurface`, `Popups`, `RememberFrame`, `SetBody`, `SetDocument`, `SetEdited`, `SetFullScreen`, `SetHeader`, `SetMenuBar`, `SetSidebar`, `SetStatusBar`, `Show`, `Showing`, `ShownMenus`, `ShowsAccessKeys`, `SidebarCollapsed`, `SidebarExpanded`, `SidebarNarrow`, `UI`.
 
