@@ -30,6 +30,38 @@ func segmentedPeriod(ui *kvitui.UI) unison.Paneler {
 	return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(period), kvitui.Left(whose))
 }
 
+func segmentedPictures(ui *kvitui.UI) unison.Paneler {
+	// A choice of things the reader knows by their pictures. The first segment
+	// stands for all of them and has none. A logo in one colour goes through
+	// InkPicture, which draws it in the colour of its segment's words; the
+	// others keep their own colours, on a box of their own while chosen.
+	choice := func(current string) *kvitui.Segmented {
+		c := kvitui.NewSegmented(ui, "Notes about",
+			kvitui.Option{Value: "all", Label: "Every project"},
+			kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
+			kvitui.Option{Value: "recipes", Label: "recipes", Picture: widePicture()},
+			kvitui.Option{Value: "orbit", Label: "Orbit", Picture: kvitui.InkPicture(logoPicture(), kvitui.InkTextPrimary)})
+		c.Current = current
+		return c
+	}
+	return kvitui.Column(ui, kvitui.SizeSpace,
+		kvitui.Left(choice("photo-sync")), kvitui.Left(choice("recipes")), kvitui.Left(choice("orbit")))
+}
+
+func segmentedDisabled(ui *kvitui.UI) unison.Paneler {
+	// A choice that cannot be changed now still shows what is chosen, and says
+	// why with the pointer over any segment. It is set once: it shows only while
+	// the control is disabled.
+	notes := kvitui.NewSegmented(ui, "Notes about",
+		kvitui.Option{Value: "all", Label: "Every project"},
+		kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
+		kvitui.Option{Value: "orbit", Label: "Orbit", Picture: kvitui.InkPicture(logoPicture(), kvitui.InkTextPrimary)})
+	notes.Current = "photo-sync"
+	notes.UnavailableReason = "The notes are being imported."
+	notes.SetEnabled(false)
+	return kvitui.Left(notes)
+}
+
 // whenShown runs f once, the first time a panel is laid out in a window.
 func whenShown(p *unison.Panel, f func()) {
 	done := false

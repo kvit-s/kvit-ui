@@ -1736,7 +1736,7 @@ A segmented control either selects or acts, never both; its segments are all tex
 - **Enforce:**
   - Component: Segmented.
   - Test, one screen: Fail a Segmented mixing symbol-only and text segments or with more than seven.
-- **kvit-ui now:** partly. `uitest.Labels` fails a segmented control of more than seven segments (`uitest/labels.go`); mixing symbol-only and worded segments is not flagged.
+- **kvit-ui now:** partly. `uitest.Labels` fails a segmented control of more than seven segments (`uitest/labels.go`); mixing symbol-only and worded segments is not flagged. Every segment is drawn with its words: an option's `Picture` stands before them, never in their place, and an option's `Symbol` is not drawn (`segmented.go`).
 
 ### CTL-4
 
@@ -1808,7 +1808,7 @@ A control that cannot act now is removed when people cannot make it work or woul
   - Component: Button.Explanation on a disabled button (exists); a field, select or list that is disabled takes its visible label with it, which needs a label linked to the control.
   - Test, one screen: Fail a disabled Button with no Explanation.
   - Review: Remove, disable or explain, by the three tests.
-- **kvit-ui now:** enforces it. A disabled button's Explanation, or its command's, is shown and read (`button.go`); `uitest.Labels` fails a disabled button without one (`uitest/labels.go`). A section heading's action that cannot be taken now stays in place, disabled, and its `ActionUnavailableReason` is shown on hover and read (`sectionheading.go`).
+- **kvit-ui now:** enforces it. A disabled button's Explanation, or its command's, is shown and read (`button.go`); `uitest.Labels` fails a disabled button without one (`uitest/labels.go`). A section heading's action that cannot be taken now stays in place, disabled, and its `ActionUnavailableReason` is shown on hover and read (`sectionheading.go`), as a disabled segmented control's `UnavailableReason` is (`segmented.go`).
 
 ### CTL-9
 

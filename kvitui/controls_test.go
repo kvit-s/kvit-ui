@@ -1,6 +1,7 @@
 package kvitui_test
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"runtime"
@@ -210,6 +211,184 @@ func TestASegmentedControlChoosesOne(t *testing.T) {
 	if n := screen.AccessibilityNodeFor(month); n == nil || n.Role != role.Tab || !n.Selected {
 		t.Errorf("the chosen segment's node: %+v", n)
 	}
+}
+
+// SetEnabled(false) on a segmented control disables its segments: a click, the
+// keyboard and a screen reader choose nothing, Tab passes it by, and a screen
+// reader is told that the strip and each segment are disabled and which one is
+// chosen. The app can still choose for the reader, and SetEnabled(true) gives it
+// all back.
+func TestADisabledSegmentedControlCannotBeUsed(t *testing.T) {
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		t.Run(look.String(), func(t *testing.T) {
+			var strip *kvitui.Segmented
+			var before, after *kvitui.Button
+			var chosen []string
+			s := uitest.Open(t, uitest.Options{Look: look}, func(ui *kvitui.UI) unison.Paneler {
+				before, after = kvitui.NewButton(ui, "Before"), kvitui.NewButton(ui, "After")
+				strip = kvitui.NewSegmented(ui, "Period",
+					kvitui.Option{Value: "week", Label: "Week"}, kvitui.Option{Value: "month", Label: "Month"})
+				strip.OnChoose = func(v string) { chosen = append(chosen, v) }
+				return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(before), kvitui.Left(strip), kvitui.Left(after))
+			})
+			month := strip.Children()[1]
+			try := func() {
+				t.Helper()
+				chosen = nil
+				s.Screen.Click(s.Screen.PanelCenter(month))
+				s.Screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: s.Node(month).ID, Action: accessibility.Press})
+				s.Do(before.Focus)
+				s.Screen.KeyPress(unison.KeyTab, 0)
+				s.Screen.KeyPress(unison.KeyLeft, 0)
+				s.Screen.KeyPress(unison.KeySpace, 0)
+				s.Sync()
+			}
+			s.Do(func() { strip.SetEnabled(false) })
+			try()
+			if len(chosen) != 0 || strip.Current != "week" {
+				t.Errorf("a disabled strip reported %v and has %q chosen", chosen, strip.Current)
+			}
+			s.Do(func() {
+				if !after.Focused() {
+					t.Error("Tab does not pass a disabled strip by")
+				}
+			})
+			for i, p := range []unison.Paneler{strip, strip.Children()[0], month} {
+				if n := s.Node(p); n == nil || !n.Disabled || n.Actions.Has(accessibility.Press) || n.Selected != (i == 1) {
+					t.Errorf("a screen reader is told %+v of a disabled strip", n)
+				}
+			}
+			s.Do(func() { strip.Choose("month") })
+			if n := s.Node(month); n == nil || !n.Selected || len(chosen) != 1 {
+				t.Errorf("the app chose Month in a disabled strip: a screen reader is told %+v, and it reported %v", n, chosen)
+			}
+			s.Do(func() { strip.Choose("week"); strip.SetEnabled(true) })
+			try()
+			// A click and a screen reader choose Month, and Tab then Left, which
+			// comes to Week, and Space choose Week.
+			if want := []string{"month", "month", "week", "week"}; !slices.Equal(chosen, want) {
+				t.Errorf("an enabled strip reported %v, want %v", chosen, want)
+			}
+			if n := s.Node(month); n == nil || n.Disabled {
+				t.Errorf("a screen reader is told %+v of a strip enabled again", n)
+			}
+			s.CheckNamed()
+		})
+	}
+}
+
+// A disabled segmented control is dimmed in every theme and look, and still
+// shows what is chosen. Its words are in the colour of disabled text and can be
+// read, those of the chosen segment on its ground too. Kvit's own look takes the
+// accent away and outlines the chosen segment, Windows' dims its accent pill,
+// and nothing changes under the pointer. Enabled again, the strip is drawn as
+// before.
+func TestADisabledSegmentedControlIsDimmed(t *testing.T) {
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		for _, theme := range []string{tokens.Light, tokens.Dark, tokens.Sepia, tokens.HighContrast} {
+			t.Run(fmt.Sprintf("%s look, %s", look, theme), func(t *testing.T) {
+				var strip *kvitui.Segmented
+				s := uitest.Open(t, uitest.Options{Look: look, Theme: theme, InterfaceSize: 24}, func(ui *kvitui.UI) unison.Paneler {
+					strip = kvitui.NewSegmented(ui, "Period",
+						kvitui.Option{Value: "week", Label: "Week"}, kvitui.Option{Value: "month", Label: "Month"})
+					return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(kvitui.NewButton(ui, "First")), kvitui.Left(strip))
+				})
+				away := geom.NewPoint(1000, 700)
+				s.Screen.MouseMove(away, 0)
+				// colours are the colours drawn in a segment, but for so much of its
+				// edges, and how many pixels of each.
+				colours := func(img image.Image, i int, edges float32) map[palette.Color]int {
+					out := map[palette.Color]int{}
+					for _, c := range pixels(img, rootRect(strip.Children()[i]).Inset(geom.NewUniformInsets(edges))) {
+						out[c]++
+					}
+					return out
+				}
+				has := func(in map[palette.Color]int, want palette.Color) bool {
+					for c := range in {
+						if sameColour(c, want) {
+							return true
+						}
+					}
+					return false
+				}
+				s.Sync()
+				enabled := s.Capture()
+				s.Do(func() { strip.SetEnabled(false) })
+				s.Sync()
+				disabled := s.Capture()
+				tk := themeIn(look, theme)
+				accent := tk.Accent
+				switch look {
+				case kvitui.LookWindows:
+					accent = tokens.WindowsColors(theme, tk).Accent.Color
+				case kvitui.LookMac:
+					accent = tokens.MacColors(theme, tk).Accent.Color
+				}
+				if look != kvitui.LookMac && !has(colours(enabled, 0, 0), accent) {
+					t.Fatalf("the chosen segment has no accent, %s, to lose", accent)
+				}
+				for i := range strip.Children() {
+					if has(colours(disabled, i, 0), accent) {
+						t.Errorf("segment %d of a disabled strip still has the accent, %s", i, accent)
+					}
+					// Inside its edges, most of a segment is its ground, and its words
+					// are what differs most from that.
+					drawn := colours(disabled, i, 8)
+					ground, most := palette.Color{}, 0
+					for c, n := range drawn {
+						if n > most {
+							ground, most = c, n
+						}
+					}
+					words := ground
+					for c := range drawn {
+						if palette.ContrastRatio(c, ground) > palette.ContrastRatio(words, ground) {
+							words = c
+						}
+					}
+					if (i == 1 || look != kvitui.LookMac || theme != tokens.Dark) && !sameColour(words, tk.TextDisabled) {
+						t.Errorf("the words of segment %d are %s, want %s", i, words, tk.TextDisabled)
+					}
+					// Disabled text on the strip of the dark Mac look, the faintest.
+					if c := palette.ContrastRatio(words, ground); c < 1.6 {
+						t.Errorf("the words of segment %d, %s, have a contrast of %.2f with %s, want 1.6", i, words, c, ground)
+					}
+				}
+				// The chosen segment is marked by more than the weight of its words:
+				// its edge, half way down, is not the ground of the other.
+				box := rootRect(strip.Children()[0])
+				edge, other := pixel(disabled, int(box.X)+1, int(box.CenterY())), pixel(disabled, int(box.Right())+10, int(box.CenterY()))
+				if palette.DeltaE(edge, other) < 1 {
+					t.Errorf("the chosen segment's edge is %s beside the other's ground, %s", edge, other)
+				}
+				for i, c := range strip.Children() {
+					s.Screen.MouseMove(s.Screen.PanelCenter(c), 0)
+					s.Sync()
+					if !slices.Equal(pixels(s.Capture(), rootRect(strip)), pixels(disabled, rootRect(strip))) {
+						t.Errorf("a disabled strip changes with the pointer on segment %d", i)
+					}
+				}
+				s.Screen.MouseMove(away, 0)
+				s.Do(func() { strip.SetEnabled(true) })
+				s.Sync()
+				if !slices.Equal(pixels(s.Capture(), rootRect(strip)), pixels(enabled, rootRect(strip))) {
+					t.Error("a strip enabled again is not drawn as before")
+				}
+			})
+		}
+	}
+}
+
+// pixels are the colours of a box of a picture, row by row.
+func pixels(img image.Image, box geom.Rect) []palette.Color {
+	var out []palette.Color
+	for y := int(box.Y); y < int(box.Bottom()); y++ {
+		for x := int(box.X); x < int(box.Right()); x++ {
+			out = append(out, pixel(img, x, y))
+		}
+	}
+	return out
 }
 
 func TestAStepperStaysInItsRange(t *testing.T) {

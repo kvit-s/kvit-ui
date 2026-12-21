@@ -36,7 +36,7 @@ func (s systemLook) grown(g *glide, p *unison.Panel, chosen bool) float32 {
 
 // drawUnderMark draws the accent mark along the bottom of box that Windows gives
 // the chosen one of a row, at a share of its width, 0 for all of it.
-func (s systemLook) drawUnderMark(p painter, box geom.Rect, pressed, hovered bool, share float32) {
+func (s systemLook) drawUnderMark(p painter, box geom.Rect, enabled, pressed, hovered bool, share float32) {
 	w, h := s.px(s.m.SegmentPillWidth), s.px(s.m.SegmentPillHeight)
 	if share > 0 {
 		w *= share
@@ -46,6 +46,8 @@ func (s systemLook) drawUnderMark(p painter, box geom.Rect, pressed, hovered boo
 	}
 	pill := s.c.Accent
 	switch {
+	case !enabled:
+		pill = s.c.AccentDisabled
 	case pressed:
 		pill = s.c.AccentPressed
 	case hovered:
@@ -82,7 +84,8 @@ func (s systemLook) drawChoice(p painter, box geom.Rect, st choice, grounds bool
 		p.roundTint(box, s.px(s.m.Radius), ground.Color, float32(ground.Share))
 	}
 	if st.chosen && !s.c.Lit.Shown() {
-		s.drawUnderMark(p, box, st.pressed, st.hovered, st.mark)
+		// Full strength on a disabled one too, as Microsoft's Pivot has it.
+		s.drawUnderMark(p, box, true, st.pressed, st.hovered, st.mark)
 	}
 }
 

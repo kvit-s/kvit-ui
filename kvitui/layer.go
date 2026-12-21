@@ -359,8 +359,12 @@ func rowOf(ui *UI, at *unison.Panel) (box geom.Rect, ok bool) {
 	return box, ok
 }
 
-// isControl reports whether a panel is a Kvit control, disabled or not.
+// isControl reports whether a panel is a Kvit control, disabled or not. A
+// Segmented is one here, since its tooltip is the whole strip's.
 func isControl(p *unison.Panel) bool {
+	if _, strip := p.Self.(*Segmented); strip {
+		return true
+	}
 	c, ok := p.Self.(pressTaker)
 	return ok && c.takesPress()
 }

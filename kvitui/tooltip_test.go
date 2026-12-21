@@ -614,7 +614,8 @@ func TestATooltipInARowCoversNoOtherControl(t *testing.T) {
 		field.Label = "Payee"
 		mixed := add("of every kind of control", under, kvitui.NewButton(ui, "Import"), field,
 			kvitui.NewSelect(ui, "Account", kvitui.Option{Value: "a", Label: "Checking"}), kvitui.NewCheck(ui, "Settled"),
-			kvitui.NewSwitch(ui, "Sync"), kvitui.NewChipButton(ui, "Groceries"), kvitui.NewLink(ui, "Statement"),
+			kvitui.NewSwitch(ui, "Sync"), kvitui.NewSegmented(ui, "Show", kvitui.Option{Value: "all", Label: "All"}, kvitui.Option{Value: "due", Label: "Due"}),
+			kvitui.NewChipButton(ui, "Groceries"), kvitui.NewLink(ui, "Statement"),
 			kvitui.NewTab(ui, "May"), kvitui.NewMenuButton(ui, "Export", kvitui.MenuItem{Text: "Print"}), kvitui.NewButton(ui, "Close"))
 		mixed[1] = kvitui.Width(ui, kvitui.Px(120), field)
 		grouped := add("in groups of their own", under, symbols(3)...)
@@ -800,21 +801,29 @@ func TestTooltipWordsOfReadsEveryKindOfTooltip(t *testing.T) {
 	var added, plain *unison.Panel
 	var button *kvitui.IconButton
 	var cut, whole *kvitui.Label
+	var strip, off *kvitui.Segmented
 	screen, _, _ := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
 		added, plain = box(120, 30), box(120, 30)
+		for _, s := range []**kvitui.Segmented{&strip, &off} {
+			*s = kvitui.NewSegmented(ui, "Show", kvitui.Option{Value: "all", Label: "All"}, kvitui.Option{Value: "due", Label: "Due"})
+			(*s).UnavailableReason = "The bills are being read."
+		}
+		off.SetEnabled(false)
 		kvitui.AddTooltip(ui, added, func() string { return "Three files changed" })
 		button = kvitui.NewIconButton(ui, "x", "Close statements")
 		button.OnClick = func() {}
 		cut = kvitui.NewLabel(ui, "A sentence much too long for the narrow room it is given here")
 		whole = kvitui.NewLabel(ui, "Short")
 		return []unison.Paneler{kvitui.Left(added), kvitui.Left(plain), kvitui.Left(button),
-			kvitui.Width(ui, kvitui.Px(80), cut), kvitui.Left(whole)}
+			kvitui.Width(ui, kvitui.Px(80), cut), kvitui.Left(whole), kvitui.Left(strip), kvitui.Left(off)}
 	})
 	screen.Do(func() {
 		for _, c := range []struct {
 			panel unison.Paneler
 			want  string
 		}{
+			{strip, ""},
+			{off, "The bills are being read."},
 			{added, "Three files changed"},
 			{plain, ""},
 			{button, "Close statements"},

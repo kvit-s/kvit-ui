@@ -389,7 +389,7 @@ A drop-down list, at full size or as plain text inside a table. [Code](../../age
 
 ### Segmented
 
-Two to five short options, all visible, with one chosen. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsegmented)
+Two to five short options, all visible, with one chosen. An option can have a picture before its words. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsegmented)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Segmented.png">

@@ -47,7 +47,8 @@ type Tooltip struct {
 	// (TooltipWordsOf answers them) or the hover card of an amount, nor over a
 	// control, whose press is not the panel's, and it shows again once the
 	// pointer is back on the rest. A row, a card or a section heading that
-	// cannot be pressed is not counted as a control. What is inside the panel
+	// cannot be pressed is not counted as a control, and neither is a segment
+	// of a disabled Segmented that has a tooltip. What is inside the panel
 	// may be replaced at any time. The words of the parts inside are asked as
 	// the pointer moves over them.
 	Whole bool
@@ -407,6 +408,11 @@ func (w *Window) underTooltips(where geom.Point) *unison.Panel {
 // it is a control, or has words or a hover card of its own there.
 func answersForItself(p *unison.Panel, where geom.Point) bool {
 	switch c := p.Self.(type) {
+	case *segment:
+		// The words of a strip that cannot be used are over its segments.
+		if c.Enabled() || TooltipWordsOf(c.s) == "" {
+			return true
+		}
 	case pressTaker:
 		if c.takesPress() {
 			return true

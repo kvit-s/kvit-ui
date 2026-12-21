@@ -90,8 +90,9 @@ var pictureSampling = &unison.SamplingOptions{FilterMode: filtermode.Linear, Mip
 // of the words beside it where a system look gives them one colour whatever
 // their ink, as Label and Icon are. That is white on the Mac look's lit menu
 // line, and in a plain Select in a selected row whose list holds the keyboard.
-// nil is InkTextPrimary. A picture that is nil, or a loader's nil image, gives
-// nil, which counts as no picture.
+// A Segmented draws it in the colour of its segment's words in every look, since
+// that says which segment is chosen. nil is InkTextPrimary. A picture that is
+// nil, or a loader's nil image, gives nil, which counts as no picture.
 //
 // It has to be what Picture is set to, not something another Drawable holds. An
 // app that draws it itself, in a panel of its own, gets the picture as it was
@@ -135,6 +136,18 @@ func drawPicture(gc *unison.Canvas, ui *UI, owner *unison.Panel, picture unison.
 		defer gc.Restore()
 	}
 	picture.DrawInRect(gc, toWholePixels(owner, fitted(box, picture.LogicalSize())), pictureSampling, nil)
+}
+
+// pictureSize is the side of the square an option's picture is fitted inside
+// before the words of a closed control, the size a symbol has there, and the
+// gap between it and the words. In a system look both are the system's, except
+// with own set, for a control that is Kvit's own in every look.
+func (u *UI) pictureSize(own bool) (side, gap float32) {
+	if l, ok := u.systemLook(); ok && !own {
+		return l.px(l.m.IconSize), l.px(l.m.IconGap)
+	}
+	m := u.Interface
+	return float32(m.IconSizeSmall()), float32(m.SpaceNear())
 }
 
 // hasPicture reports whether a picture is there to draw. A loader's nil image

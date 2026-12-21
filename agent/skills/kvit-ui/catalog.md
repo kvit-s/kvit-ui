@@ -171,7 +171,7 @@ func labelForScreenReaders(ui *kvitui.UI) unison.Paneler {
 
 ### KvitIcon
 
-A symbol asked for by what it means rather than by what it looks like. The font is embedded in the library, so nothing has to be added to an application. For a mark the font has no symbol for, such as another program's logo in one colour, an app draws a panel of its own and asks `UI.WordInk` for the colour, which is the one words have where the panel stands: the Mac look writes the words of a selected row in white while its list holds the keyboard. A logo given to a menu line or a select's option as its `Picture` goes through `InkPicture`, which does the same.
+A symbol asked for by what it means rather than by what it looks like. The font is embedded in the library, so nothing has to be added to an application. For a mark the font has no symbol for, such as another program's logo in one colour, an app draws a panel of its own and asks `UI.WordInk` for the colour, which is the one words have where the panel stands: the Mac look writes the words of a selected row in white while its list holds the keyboard. A logo given to a menu line or an option of a select or a segmented control as its `Picture` goes through `InkPicture`, which does the same.
 
 ```go
 func NewIcon(ui *UI, name string) *Icon
@@ -2527,7 +2527,7 @@ func checkStates(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSelect
 
-A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects. In a list with pictures the chosen line has its bullet or tick in a column before them and keeps its own picture; in one with symbols alone the bullet or tick takes the symbol's place. The closed select draws the chosen option's words alone; `ShowPicture` draws its `Picture` before them too, in the field, compact and plain forms, for a choice of things known by their pictures. A logo in one colour goes through `InkPicture`, which has it follow the theme and the words beside it. A screen reader hears the option's label either way. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
+A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects. In a list with pictures the chosen line has its bullet or tick in a column before them and keeps its own picture; in one with symbols alone the bullet or tick takes the symbol's place. The closed select draws the chosen option's words alone; `ShowPicture` draws its `Picture` before them too, in the field, compact and plain forms, for a choice of things known by their pictures. A logo in one colour goes through `InkPicture`, which has it follow the theme and the words beside it. A screen reader hears the option's label either way. KvitSegmented draws the `Picture` before a segment's words and ignores the `Symbol`. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
 
 ```go
 func NewSelect(ui *UI, label string, options ...Option) *Select
@@ -4766,7 +4766,7 @@ func splitTwoPanes(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSegmented
 
-One choice from two to five short options, all visible. For example, show which period applies to every chart on a dashboard.
+One choice from two to five short options, all visible. For example, show which period applies to every chart on a dashboard. An option's `Picture` is drawn before its segment's words, for a choice of things known by their pictures, at the size a KvitSelect with `ShowPicture` has it; options with a picture and options without can stand in one strip, which keeps its height. A logo in one colour goes through `InkPicture` and has the colour of its segment's words, chosen or not. A picture keeps its own colours, and on the chosen segment's accent it stands on a small box of a field's ground, so that one as light as the accent can still be made out. An option's `Symbol` is not drawn. A screen reader hears the option's label alone. `SetEnabled(false)` makes every segment unavailable: the words and pictures are dimmed, the accent goes and the chosen segment has an outline in its place, or the system's disabled fill in a system look. Say why in `UnavailableReason`: it is the tooltip of the whole strip while the strip is disabled, and a screen reader hears it.
 
 ```go
 func NewSegmented(ui *UI, label string, options ...Option) *Segmented
@@ -4777,8 +4777,9 @@ func NewSegmented(ui *UI, label string, options ...Option) *Segmented
 | `Label` | `string` | Label names the choice for a screen reader, such as "Theme". |
 | `Current` | `string` | Current is the Value of the chosen option. |
 | `OnChoose` | `func(value string)` | OnChoose runs after an option is chosen, with its value. |
+| `UnavailableReason` | `string` | UnavailableReason says why the strip cannot be used now, in a sentence such as "The notes are being imported." While SetEnabled has the strip disabled, it is the tooltip of every segment and a screen reader is told it. |
 
-Methods: `Choose`, `Options`.
+Methods: `Choose`, `Options`, `SetEnabled`.
 
 *A period control*
 
@@ -4791,6 +4792,46 @@ func segmentedPeriod(ui *kvitui.UI) unison.Paneler {
     whose := kvitui.NewSegmented(ui, "",
         kvitui.Option{Value: "All", Label: "All"}, kvitui.Option{Value: "Mine", Label: "Mine"})
     return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(period), kvitui.Left(whose))
+}
+```
+
+*Pictures before the words: one with its own colours chosen, and a logo in one colour chosen*
+
+```go
+func segmentedPictures(ui *kvitui.UI) unison.Paneler {
+    // A choice of things the reader knows by their pictures. The first segment
+    // stands for all of them and has none. A logo in one colour goes through
+    // InkPicture, which draws it in the colour of its segment's words; the
+    // others keep their own colours, on a box of their own while chosen.
+    choice := func(current string) *kvitui.Segmented {
+        c := kvitui.NewSegmented(ui, "Notes about",
+            kvitui.Option{Value: "all", Label: "Every project"},
+            kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
+            kvitui.Option{Value: "recipes", Label: "recipes", Picture: widePicture()},
+            kvitui.Option{Value: "orbit", Label: "Orbit", Picture: kvitui.InkPicture(logoPicture(), kvitui.InkTextPrimary)})
+        c.Current = current
+        return c
+    }
+    return kvitui.Column(ui, kvitui.SizeSpace,
+        kvitui.Left(choice("photo-sync")), kvitui.Left(choice("recipes")), kvitui.Left(choice("orbit")))
+}
+```
+
+*Disabled, with the reason in its tooltip*
+
+```go
+func segmentedDisabled(ui *kvitui.UI) unison.Paneler {
+    // A choice that cannot be changed now still shows what is chosen, and says
+    // why with the pointer over any segment. It is set once: it shows only while
+    // the control is disabled.
+    notes := kvitui.NewSegmented(ui, "Notes about",
+        kvitui.Option{Value: "all", Label: "Every project"},
+        kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
+        kvitui.Option{Value: "orbit", Label: "Orbit", Picture: kvitui.InkPicture(logoPicture(), kvitui.InkTextPrimary)})
+    notes.Current = "photo-sync"
+    notes.UnavailableReason = "The notes are being imported."
+    notes.SetEnabled(false)
+    return kvitui.Left(notes)
 }
 ```
 

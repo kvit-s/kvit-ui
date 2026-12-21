@@ -131,9 +131,9 @@ ink's own colour is black on blue there. A logo with colours of its own needs
 nothing. A picture given to `Option.Picture` or `MenuItem.Picture` is not a
 panel, so give a one-colour one as
 `kvitui.InkPicture(logo, kvitui.InkTextPrimary)`: the library draws its shape in
-the ink, and in the colour of the words beside it on a lit menu line or a
-selected row. Without that it keeps the colour in its file, which is black on
-black in the dark theme.
+the ink, and in the colour of the words beside it on a lit menu line, a selected
+row or a segment of a `Segmented`. Without that it keeps the colour in its file,
+which is black on black in the dark theme.
 
 ## What each colour means
 
@@ -477,6 +477,18 @@ as the programs that can run a task, set `ShowPicture` on the `Select` to
 draw the chosen option's picture before its words in the closed control too,
 in all three forms. In the compact form it stands in place of `Symbol`. An
 option without a picture shows its words alone.
+
+A `Segmented` draws an option's `Picture` before its segment's words as soon as
+it has one, with no field to set, and options without one can stand in the same
+strip. Give a logo in one colour as an `InkPicture`: it has the colour of its
+segment's words, on the chosen segment too. One with its own colours keeps
+them, and stands on a small box of its own on the accent. A `Symbol` is not
+drawn there.
+
+`SetEnabled(false)` on a `Segmented` disables and dims every segment. Set
+`UnavailableReason` to a sentence saying why: it is the tooltip of every segment
+while the strip is disabled, and a screen reader is told it. It does not disable
+the strip by itself, as a `ChipButton`'s does, and can stay set. (CTL-8)
 
 Give every option of a `Select`, `RadioGroup` or `Segmented` a `Value` of its
 own. The control knows the chosen option by its value alone, so where the

@@ -11,6 +11,7 @@ import (
 
 	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
+	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -1472,5 +1473,220 @@ func TestAPictureInOneInkFollowsTheWordsBesideIt(t *testing.T) {
 	var none *unison.Image
 	if kvitui.InkPicture(nil, nil) != nil || kvitui.InkPicture(none, kvitui.InkTextPrimary) != nil {
 		t.Error("a nil picture in one ink counts as a picture")
+	}
+}
+
+// A segment draws its option's picture before its words, the two centred
+// together, chosen or not, in every look and at the smallest and largest
+// interface sizes: at the size and with the gap a closed select's has, its
+// shape kept. The segment is wider by the picture and the gap, one narrower
+// than the least width included, and the strip keeps its height. In one strip
+// an option without a picture has the segment it has in a strip with none, and
+// so has one whose picture is a loader's nil image. A screen reader is told
+// the same either way.
+func TestASegmentDrawsItsOptionsPictureBeforeItsWords(t *testing.T) {
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		for _, size := range leadSizes {
+			t.Run(fmt.Sprintf("%s look at %d", look, size), func(t *testing.T) {
+				wide, tall := &recordedPicture{natural: geom.NewSize(64, 32)}, &recordedPicture{natural: geom.NewSize(20, 40)}
+				var none *unison.Image
+				pictures := []unison.Drawable{nil, wide, tall, none}
+				labels := []string{"Every agent", "claude-code", "Me", "Codex"}
+				var pictured, bare *kvitui.Segmented
+				s := uitest.Open(t, uitest.Options{Look: look, InterfaceSize: size}, func(ui *kvitui.UI) unison.Paneler {
+					strip := func(show bool) *kvitui.Segmented {
+						options := make([]kvitui.Option, len(labels))
+						for i, l := range labels {
+							options[i] = kvitui.Option{Value: l, Label: l}
+							if show {
+								options[i].Picture = pictures[i]
+							}
+						}
+						return kvitui.NewSegmented(ui, "Rules for", options...)
+					}
+					pictured, bare = strip(true), strip(false)
+					return kvitui.Column(ui, kvitui.Px(4), kvitui.Left(pictured), kvitui.Left(bare))
+				})
+				m := s.UI.Interface
+				side, gap := m.IconSizeSmall(), m.SpaceNear()
+				if look != kvitui.LookKvit {
+					l := tokens.WindowsMetrics()
+					if look == kvitui.LookMac {
+						l = tokens.MacMetrics()
+					}
+					side, gap = m.Px(l.IconSize), m.Px(l.IconGap)
+				}
+				// wordsIn is where a segment's words are drawn, from its top left.
+				wordsIn := func(p *unison.Panel) geom.Rect {
+					var lines []text.DrawnLine
+					s.Do(func() {
+						text.RecordLines(func(l text.DrawnLine) { lines = append(lines, l) })
+						s.Window.MarkForRedraw()
+					})
+					s.Sync()
+					var where geom.Rect
+					s.Do(func() {
+						text.RecordLines(nil)
+						box := rootRect(p)
+						for _, l := range lines {
+							if l.Where.Center().In(box) {
+								where = geom.NewRect(l.Where.X-box.X, l.Where.Y-box.Y, l.Where.Width, l.Where.Height)
+							}
+						}
+					})
+					return where
+				}
+				for _, chosen := range labels {
+					s.Do(func() { pictured.Choose(chosen); bare.Choose(chosen) })
+					s.Do(func() { kvitui.Relayout(pictured, true); kvitui.Relayout(bare, true) })
+					s.Sync()
+					if a, b := pictured.FrameRect().Height, bare.FrameRect().Height; a != b {
+						t.Errorf("with %q chosen the strip is %v tall with pictures and %v without", chosen, a, b)
+					}
+					for i, label := range labels {
+						what := fmt.Sprintf("%q with %q chosen", label, chosen)
+						with, without := pictured.Children()[i], bare.Children()[i]
+						words, bareWords := wordsIn(with), wordsIn(without)
+						if words.Empty() || words.Size != bareWords.Size {
+							t.Errorf("%s: the words are drawn in %v, and in %v without a picture", what, words, bareWords)
+						}
+						room := with.FrameRect().Width - without.FrameRect().Width
+						p, ok := pictures[i].(*recordedPicture)
+						if !ok {
+							if room != 0 || words != bareWords {
+								t.Errorf("%s: with no picture it is %v wider, its words in %v rather than %v", what, room, words, bareWords)
+							}
+							continue
+						}
+						if math.Abs(float64(room)-float64(side+gap)) > 0.01 {
+							t.Errorf("%s: %v wider with a picture, want %d", what, room, side+gap)
+						}
+						if len(p.at) == 0 || p.painted {
+							t.Fatalf("%s: the picture is drawn %d times, with a paint: %v", what, len(p.at), p.painted)
+						}
+						at := p.at[len(p.at)-1]
+						if long := max(at.Width, at.Height); long != float32(side) ||
+							math.Abs(float64(at.Width/at.Height-p.natural.Width/p.natural.Height)) > 0.01 {
+							t.Errorf("%s: a picture of %v is drawn in %v, want it to fit %d square", what, p.natural, at, side)
+						}
+						// The box the picture is fitted in is a gap before the words,
+						// and halfway down with them, to the pixel each is moved to.
+						if d := words.X - float32(gap) - float32(side)/2 - at.CenterX(); d < -0.01 || d > 1.01 {
+							t.Errorf("%s: the picture is in %v and the words in %v, want %d between", what, at, words, gap)
+						}
+						if d := at.CenterY() - words.CenterY(); d < -1.51 || d > 1.51 {
+							t.Errorf("%s: the picture's middle is %v off the words'", what, d)
+						}
+						if before, after := words.X-float32(side+gap), with.FrameRect().Width-words.Right(); math.Abs(float64(before-after)) > 0.02 {
+							t.Errorf("%s: %v before the picture and %v after the words, want the same", what, before, after)
+						}
+					}
+				}
+				for i, label := range labels {
+					a, b := s.Node(pictured.Children()[i]), s.Node(bare.Children()[i])
+					if a == nil || b == nil || a.Role != b.Role || a.Name != b.Name || a.Value != b.Value || a.Description != b.Description {
+						t.Errorf("%q: a screen reader is told %+v with a picture and %+v without", label, a, b)
+					}
+				}
+				s.CheckNamed()
+			})
+		}
+	}
+}
+
+// A picture given as InkPicture has the colour of its segment's words in every
+// theme and look, whatever its own ink: on the chosen segment, which is the
+// accent in Kvit's own look, on another, under the pointer, pressed and
+// disabled. A picture with colours of its own keeps them in all of those, and is
+// dimmed on a disabled segment, where it has no box. On
+// the accent it stands on a box of the ground a field has, which can be told
+// from the accent by its lightness; there is no such box in a system look, on
+// a segment that is not chosen, or behind an InkPicture.
+func TestASegmentsPictureCanBeToldFromItsGround(t *testing.T) {
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		for _, theme := range []string{tokens.Light, tokens.Dark, tokens.Sepia, tokens.HighContrast} {
+			t.Run(fmt.Sprintf("%s look, %s", look, theme), func(t *testing.T) {
+				square := func() *recordedPicture { return &recordedPicture{natural: geom.NewSize(16, 16)} }
+				inked, inkedToo, coloured := square(), square(), square()
+				var strip *kvitui.Segmented
+				s := uitest.Open(t, uitest.Options{Look: look, Theme: theme}, func(ui *kvitui.UI) unison.Paneler {
+					strip = kvitui.NewSegmented(ui, "Rules for",
+						kvitui.Option{Value: "orbit", Label: "Orbit", Picture: kvitui.InkPicture(inked, nil)},
+						kvitui.Option{Value: "comet", Label: "Comet", Picture: kvitui.InkPicture(inkedToo, kvitui.InkDanger)},
+						kvitui.Option{Value: "photos", Label: "photo-sync", Picture: coloured})
+					return kvitui.Column(ui, kvitui.Px(4), kvitui.Left(strip))
+				})
+				tk := themeIn(look, theme)
+				words, chosen, pressed := tk.TextMuted, tokens.LabelOn(tk.Accent), tk.TextMuted
+				if look != kvitui.LookKvit {
+					words, chosen, pressed = tk.TextPrimary, tk.TextPrimary, tk.TextPrimary
+				}
+				if look == kvitui.LookWindows {
+					pressed = tk.TextSecondary
+				}
+				if look == kvitui.LookKvit {
+					if c := palette.ContrastRatio(tk.PopupBackground, tk.Accent); c < 3 {
+						t.Errorf("the box a picture stands on has a contrast of %.2f with the accent, want 3", c)
+					}
+				}
+				// check compares the picture of segment i with what it should be, and
+				// the pixel before it with the segment's own ground further out. With
+				// dimmed set, it should be want as a disabled segment shows a colour of
+				// a picture's own.
+				dimmed := false
+				check := func(what string, i int, p *recordedPicture, want palette.Color, box bool) {
+					t.Helper()
+					s.Sync()
+					if len(p.at) == 0 || p.painted {
+						t.Fatalf("%s: the picture is drawn %d times, with a paint: %v", what, len(p.at), p.painted)
+					}
+					at, img, segment := p.at[len(p.at)-1], s.Capture(), rootRect(strip.Children()[i])
+					colour := func(x float32) palette.Color { return pixel(img, int(segment.X+x), int(segment.Y+at.CenterY())) }
+					beside, ground := colour(at.X-1), colour(at.X-5)
+					if dimmed {
+						want = tokens.Tint{Color: want, Share: 0.4}.Over(ground)
+					}
+					if got := colour(at.CenterX()); !sameColour(got, want) {
+						t.Errorf("%s: the picture is %s, want %s", what, got, want)
+					}
+					if box && (!sameColour(beside, tk.PopupBackground) || !sameColour(ground, tk.Accent)) {
+						t.Errorf("%s: beside the picture is %s on %s, want %s on the accent, %s", what, beside, ground, tk.PopupBackground, tk.Accent)
+					}
+					if !box && !sameColour(beside, ground) {
+						t.Errorf("%s: beside the picture is %s, want the segment's own ground, %s", what, beside, ground)
+					}
+				}
+				own := palette.RGB8(250, 20, 200)
+				onAccent := look == kvitui.LookKvit
+				check("chosen", 0, inked, chosen, false)
+				check("not chosen", 1, inkedToo, words, false)
+				check("in its own colours", 2, coloured, own, false)
+				s.Do(func() { strip.SetEnabled(false) })
+				if look != kvitui.LookMac || theme != tokens.Dark {
+					check("chosen and disabled", 0, inked, tk.TextDisabled, false)
+				}
+				check("not chosen and disabled", 1, inkedToo, tk.TextDisabled, false)
+				dimmed = true
+				check("in its own colours, disabled", 2, coloured, own, false)
+				dimmed = false
+				s.Do(func() { strip.SetEnabled(true) })
+				for i, p := range []*recordedPicture{inked, inkedToo, coloured} {
+					s.Screen.MouseMove(s.Screen.PanelCenter(strip.Children()[i]), 0)
+					check("under the pointer", i, p, []palette.Color{chosen, words, own}[i], false)
+				}
+				comet := s.Screen.PanelCenter(strip.Children()[1])
+				s.Screen.MouseDown(comet, unison.ButtonLeft, 0)
+				check("pressed", 1, inkedToo, pressed, false)
+				s.Screen.MouseUp(comet, unison.ButtonLeft, 0)
+				s.Screen.MouseMove(geom.NewPoint(400, 400), 0)
+				check("chosen by a press", 1, inkedToo, chosen, false)
+				check("no longer chosen", 0, inked, words, false)
+				s.Do(func() { strip.Choose("photos") })
+				check("in its own colours and chosen", 2, coloured, own, onAccent)
+				s.Do(func() { strip.SetEnabled(false) })
+				dimmed = true
+				check("in its own colours, chosen and disabled", 2, coloured, own, false)
+			})
+		}
 	}
 }

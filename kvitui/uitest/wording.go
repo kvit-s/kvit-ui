@@ -52,6 +52,7 @@ var (
 		"Chip":           {"Explanation"},
 		"StatusFact":     {"Explanation"},
 		"SectionHeading": {"ActionExplanation", "ActionUnavailableReason"},
+		"Segmented":      {"UnavailableReason"},
 		"Notice":         {"ActionHint"},
 	}
 	// fieldWords are a field's words: its label, its placeholder and its

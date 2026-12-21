@@ -290,15 +290,11 @@ func (s *Select) shownPicture(o Option) unison.Drawable {
 }
 
 // pictureSize is the side of the square a picture is fitted inside in the
-// closed select, the size a symbol has there, and the gap between it and the
-// words. In a system look the field is drawn as the system's, so both are the
-// system's; the compact and plain forms are Kvit's own in every look.
+// closed select, and the gap between it and the words. In a system look the
+// field is drawn as the system's; the compact and plain forms are Kvit's own in
+// every look.
 func (s *Select) pictureSize() (side, gap float32) {
-	if l, ok := s.ui.systemLook(); ok && !s.Compact && !s.Plain {
-		return l.px(l.m.IconSize), l.px(l.m.IconGap)
-	}
-	m := s.ui.Interface
-	return float32(m.IconSizeSmall()), float32(m.SpaceNear())
+	return s.ui.pictureSize(s.Compact || s.Plain)
 }
 
 // pictureRoom is the width a picture and the gap after it take before the

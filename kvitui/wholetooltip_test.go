@@ -393,3 +393,88 @@ func TestAWholeTooltipStaysWithThePointerOnIt(t *testing.T) {
 		t.Errorf("with the pointer over the button under the tooltip the tooltips say %q", got)
 	}
 }
+
+// A segmented control that is disabled says why in one tooltip for the whole
+// strip, which stays up from one segment to the next, in place of the tooltip
+// of the panel it stands in. It says nothing while it can be used, and nothing
+// without a reason. A screen reader is told the reason with the strip and with
+// the chosen segment.
+func TestADisabledSegmentedControlSaysWhyUnderThePointer(t *testing.T) {
+	const reason = "The notes are being imported."
+	var strip *kvitui.Segmented
+	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		strip = kvitui.NewSegmented(ui, "Notes about", kvitui.Option{Value: "all", Label: "Every project"},
+			kvitui.Option{Value: "recipes", Label: "recipes"}, kvitui.Option{Value: "orbit", Label: "Orbit"})
+		strip.UnavailableReason = reason
+		row := kvitui.Row(ui, kvitui.SizeSpace, kvitui.NewLabel(ui, "Show"), strip)
+		wholeTip(ui, row)
+		return []unison.Paneler{kvitui.Left(row)}
+	})
+	segments := strip.Children()
+	from, to := screen.PanelCenter(segments[0]), screen.PanelCenter(segments[2])
+	told := func(want ...string) {
+		t.Helper()
+		screen.Sync()
+		for i, p := range []unison.Paneler{strip, segments[0], segments[1], segments[2]} {
+			if n := screen.AccessibilityNodeFor(p); n == nil || n.Description != want[i] {
+				t.Errorf("a screen reader is told %+v of part %d, want the description %q", n, i, want[i])
+			}
+		}
+	}
+	enable := func(on bool) {
+		screen.Do(func() { strip.SetEnabled(on) })
+		screen.Sync()
+	}
+	shows := func(when string, want ...string) {
+		t.Helper()
+		if got := hoverWords(screen, w); !slices.Equal(got, want) {
+			t.Errorf("%s the tooltips are %q, want %q", when, got, want)
+		}
+	}
+	told("", "", "", "")
+	rest(screen, from)
+	shows("over an enabled strip")
+
+	enable(false)
+	told(reason, reason, "", "")
+	screen.MouseMove(elsewhere, 0)
+	screen.Sync()
+	screen.MouseMove(from, 0)
+	settle(screen, 300*time.Millisecond)
+	shows("before half a second over a disabled strip")
+	waitFor(t, screen, "the reason", func() bool { return len(w.Popups()) == 1 })
+	shows("over a disabled strip", reason)
+	var up *unison.Panel
+	screen.Do(func() { up = w.Popups()[0].Panel.AsPanel() })
+	for i := range 11 {
+		screen.MouseMove(geom.NewPoint(from.X+(to.X-from.X)*float32(i)/10, from.Y), 0)
+		screen.Sync()
+		var same bool
+		screen.Do(func() { same = len(w.Popups()) == 1 && w.Popups()[0].Panel.AsPanel() == up })
+		if !same {
+			t.Fatal("the tooltip closed as the pointer moved from one segment to the next")
+		}
+	}
+
+	enable(true)
+	shows("over a strip enabled while its tooltip is up")
+	told("", "", "", "")
+
+	screen.Do(func() { strip.UnavailableReason = "" })
+	enable(false)
+	told("", "", "", "")
+	screen.MouseMove(elsewhere, 0)
+	screen.Sync()
+	rest(screen, from)
+	shows("over a disabled strip with no reason")
+
+	// A tooltip of the app's own takes the place of the reason's.
+	screen.Do(func() {
+		strip.UnavailableReason = reason
+		kvitui.AddTooltip(ui, strip, func() string { return "Import first" }).Whole = true
+	})
+	screen.MouseMove(elsewhere, 0)
+	screen.Sync()
+	rest(screen, to)
+	shows("over a strip the app gave a tooltip", "Import first")
+}

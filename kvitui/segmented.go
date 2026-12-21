@@ -1,6 +1,7 @@
 package kvitui
 
 import (
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -33,10 +34,11 @@ type Option struct {
 	// draws its bullet (Windows form) or tick (macOS form) before it, and
 	// the system's own menu on macOS draws no pictures and no symbols. The
 	// closed select draws the chosen option's picture before its words where
-	// Select.ShowPicture is set, and its words alone otherwise. It keeps its own
-	// colours everywhere; one in a single colour, such as a black logo, goes
-	// through InkPicture, which has it follow the theme and the words beside it.
-	// Segmented, DualList and ChoiceButton's closed choice ignore it.
+	// Select.ShowPicture is set, and its words alone otherwise. Segmented draws
+	// it before the segment's words. It keeps its own colours everywhere; one in
+	// a single colour, such as a black logo, goes through InkPicture, which has
+	// it follow the theme and the words beside it. DualList and ChoiceButton's
+	// closed choice ignore it.
 	Picture unison.Drawable
 }
 
@@ -49,6 +51,20 @@ type Option struct {
 // The chosen segment is filled with the accent, the colour that means
 // selection, with its label in the colour that contrasts with the fill and
 // bold, and no outline of its own. A raised segment would look pressed.
+//
+// An option's Picture is drawn before its segment's words, the two centred
+// together, for a choice of things known by their pictures, such as programs.
+// It has the size and the gap a Select with ShowPicture gives its closed choice,
+// the strip keeps its height, and the segment is wider by the picture and the
+// gap. Options with a picture and options without can stand in one strip. An
+// InkPicture has the colour of its segment's words in every state, whatever its
+// own ink. A picture with colours of its own keeps them, and on the accent it
+// stands on a small box of a field's ground, so that a logo as light as the
+// accent can still be made out. A screen reader is told the option's label alone.
+//
+// A strip that cannot be used now, as SetEnabled makes it, has its words and
+// pictures dimmed and the accent gone, and still shows which option is chosen.
+// UnavailableReason says why, in a tooltip over the whole strip.
 type Segmented struct {
 	unison.Panel
 	ui *UI
@@ -58,8 +74,16 @@ type Segmented struct {
 	Current string
 	// OnChoose runs after an option is chosen, with its value.
 	OnChoose func(value string)
+	// UnavailableReason says why the strip cannot be used now, in a sentence
+	// such as "The notes are being imported." While SetEnabled has the strip
+	// disabled, it is the tooltip of every segment and a screen reader is told
+	// it. It does not disable the strip, and is not shown while the strip is
+	// enabled, so it can be set once and stay. Unlike a ChipButton's, it needs
+	// SetEnabled(false) beside it.
+	UnavailableReason string
 
 	segments []*segment
+	why      *Tooltip // UnavailableReason, over the strip
 }
 
 type segment struct {
@@ -137,9 +161,40 @@ func NewSegmented(ui *UI, label string, options ...Option) *Segmented {
 		}
 		radius := float32(m.RadiusControl())
 		p.round(r, radius, t.ChipBackground)
-		p.outline(r, radius, float32(m.Hairline()), t.BorderStrong)
+		edge := t.BorderStrong
+		if !s.Enabled() {
+			edge = t.Border
+		}
+		p.outline(r, radius, float32(m.Hairline()), edge)
 	}
+	// One tooltip for the strip rather than one for each segment, so that it
+	// stays up as the pointer moves along. The keyboard never comes to a
+	// disabled strip.
+	s.why = AddTooltip(ui, s, s.unavailable)
+	s.why.Whole, s.why.Focus = true, TipFocusNone
 	return s
+}
+
+// unavailable is why the strip cannot be used, "" while it can.
+func (s *Segmented) unavailable() string {
+	if s.Enabled() {
+		return ""
+	}
+	return s.UnavailableReason
+}
+
+// SetEnabled enables or disables the strip, every segment in it included. A
+// disabled strip cannot be pressed or reached with Tab, a screen reader is told
+// it is disabled, and it still shows which option is chosen, which Choose still
+// changes for the app. Say why in UnavailableReason.
+func (s *Segmented) SetEnabled(enabled bool) {
+	s.Panel.SetEnabled(enabled)
+	for _, g := range s.segments {
+		g.SetEnabled(enabled)
+	}
+	if enabled {
+		s.why.Hide()
+	}
 }
 
 // Options are the choices, in order.
@@ -164,9 +219,10 @@ func (s *Segmented) Choose(value string) {
 // oneStop makes the strip one stop in the Tab order.
 func (s *Segmented) oneStop() { oneStop(s.segments, (*segment).chosen) }
 
-func (g *segment) label() *text.Layout {
+// wordsLook is the weight and the colour of the segment's words now.
+func (g *segment) wordsLook() (weight int, ink palette.Color) {
 	ui, t := g.ui, g.ui.Theme.Tokens()
-	weight, ink := text.Regular, t.TextMuted
+	weight, ink = text.Regular, t.TextMuted
 	if g.chosen() {
 		weight, ink = text.Bold, tokens.LabelOn(t.Accent)
 	}
@@ -178,7 +234,82 @@ func (g *segment) label() *text.Layout {
 			ink = t.TextSecondary
 		}
 	}
-	return ui.Fonts.Layout([]text.Span{{Text: ui.CommandCase(g.option.Label), Style: ui.Type(RoleBody, weight, ink)}}, text.Options{})
+	if !g.Enabled() {
+		ink = g.disabledInk()
+	}
+	return weight, ink
+}
+
+// disabledInk is the colour of the words of a segment that cannot be pressed:
+// the theme's for disabled text. The Mac look fills the chosen segment over the
+// strip's own fill, which on dark comes out as light as that colour, so there
+// it is the system's ink on a disabled fill where that can be read better.
+func (g *segment) disabledInk() palette.Color {
+	t := g.ui.Theme.Tokens()
+	l, ok := g.ui.systemLook()
+	if !ok || l.look != LookMac || !g.chosen() {
+		return t.TextDisabled
+	}
+	ground := l.c.FillDisabled.Over(l.solid(l.c.TrackOff))
+	if own := l.c.OnAccentDisabled.Over(ground); palette.ContrastRatio(own, ground) > palette.ContrastRatio(t.TextDisabled, ground) {
+		return own
+	}
+	return t.TextDisabled
+}
+
+func (g *segment) label() *text.Layout {
+	weight, ink := g.wordsLook()
+	return g.ui.Fonts.Layout([]text.Span{{Text: g.ui.CommandCase(g.option.Label), Style: g.ui.Type(RoleBody, weight, ink)}}, text.Options{})
+}
+
+// pictureRoom is the width the option's picture and the gap after it take
+// before the words, nothing for no picture.
+func (g *segment) pictureRoom() float32 {
+	if !hasPicture(g.option.Picture) {
+		return 0
+	}
+	side, gap := g.ui.pictureSize(false)
+	return side + gap
+}
+
+// drawContent draws the option's picture and its words after it, centred
+// together in box.
+func (g *segment) drawContent(gc *unison.Canvas, box geom.Rect) {
+	words, room := g.label(), g.pictureRoom()
+	w, h := words.Size()
+	x := box.X + (box.Width-room-w)/2
+	if room > 0 {
+		side, _ := g.ui.pictureSize(false)
+		at := geom.NewRect(x, box.Y+(box.Height-side)/2, side, side)
+		g.drawPlate(gc, at)
+		beside := func(palette.Color) palette.Color {
+			_, ink := g.wordsLook()
+			return ink
+		}
+		// An InkPicture is dimmed by the colour of the words.
+		_, inked := g.option.Picture.(*inkPicture)
+		drawPicture(gc, g.ui, g.AsPanel(), g.option.Picture, at, beside, !g.Enabled() && !inked)
+	}
+	words.Draw(gc, x+room, box.Y+(box.Height-h)/2)
+}
+
+// drawPlate draws the ground a picture with colours of its own has on the
+// accent of the chosen segment while it can be pressed, a little larger than
+// the picture's box: that of a field, where a Select draws the same picture. An
+// app's logo can be as light as the accent, and would then be told from it by
+// its hue alone. An InkPicture has the colour of the words, which contrasts
+// with the accent, and a system look fills the chosen segment with a button's
+// ground, so neither has one.
+func (g *segment) drawPlate(gc *unison.Canvas, picture geom.Rect) {
+	if _, inked := g.option.Picture.(*inkPicture); inked || !g.chosen() || !g.Enabled() {
+		return
+	}
+	if _, ok := g.ui.systemLook(); ok {
+		return
+	}
+	m := g.ui.Interface
+	around := toWholePixels(g.AsPanel(), picture).Inset(geom.NewUniformInsets(-float32(m.SpaceTight())))
+	painterFor(gc, g.ui).round(around, float32(m.RadiusChip()), g.ui.Theme.Tokens().PopupBackground)
 }
 
 func (g *segment) chosen() bool { return g.option.Value == g.s.Current }
@@ -193,7 +324,8 @@ func (g *segment) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 		h = l.px(l.m.ControlHeight) - float32(2*m.Hairline())
 		pad = l.px(l.m.ButtonPadding)
 	}
-	size := geom.NewSize(max(w+2*pad, float32(m.Px(56))), h)
+	// The least width has a picture's room added, so that the words keep theirs.
+	size := geom.NewSize(max(w+2*pad, float32(m.Px(56)))+g.pictureRoom(), h)
 	return size, size, geom.NewSize(size.Width, unison.DefaultMaxSize)
 }
 
@@ -206,14 +338,16 @@ func (g *segment) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	radius := float32(m.RadiusBar())
 	switch {
+	case g.chosen() && !g.Enabled():
+		// Without the accent, as a disabled check box is, and still marked by
+		// more than the weight of its words.
+		painterFor(gc, g.ui).outline(r, radius, float32(m.Hairline()), t.BorderStrong)
 	case g.chosen():
 		painterFor(gc, g.ui).round(r, radius, t.Accent)
-	case g.hovered:
+	case g.hovered && g.Enabled():
 		painterFor(gc, g.ui).round(r, radius, t.HoverTint)
 	}
-	l := g.label()
-	w, h := l.Size()
-	l.Draw(gc, r.X+(r.Width-w)/2, r.Y+(r.Height-h)/2)
+	g.drawContent(gc, r)
 }
 
 // drawLook draws a segment in a system look: the chosen one raised as an
@@ -227,26 +361,27 @@ func (g *segment) drawLook(gc *unison.Canvas, l systemLook, r geom.Rect) {
 	if g.chosen() {
 		l.drawFace(p, r, radius, l.controlFace(g.Enabled(), false, g.hovered))
 		box = l.bezel(r)
-		l.drawUnderMark(p, box, g.pressed, g.hovered, mark)
-	} else if ground := l.subtle(true, g.pressed, g.hovered); ground.Shown() {
+		l.drawUnderMark(p, box, g.Enabled(), g.pressed, g.hovered, mark)
+	} else if ground := l.subtle(g.Enabled(), g.pressed, g.hovered); ground.Shown() {
 		p.roundTint(r, radius, ground.Color, float32(ground.Share))
 	}
-	words := g.label()
-	w, h := words.Size()
-	words.Draw(gc, box.X+(box.Width-w)/2, box.Y+(box.Height-h)/2)
+	g.drawContent(gc, box)
 }
 
-// ProvideAccessibility names the strip as a list of tabs.
+// ProvideAccessibility names the strip as a list of tabs, and says why it
+// cannot be used.
 func (s *Segmented) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n := b.Node()
 	if n.Role == role.Auto {
 		n.Role = role.TabList
 	}
 	n.Name = s.Label
+	n.Description = s.unavailable()
 }
 
 // ProvideAccessibility describes a segment as a tab that is or is not the
-// chosen one.
+// chosen one. The chosen one, where a screen reader comes to the strip, says
+// why the strip cannot be used, and the others do not repeat it.
 func (g *segment) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n := b.Node()
 	if n.Role == role.Auto {
@@ -254,6 +389,9 @@ func (g *segment) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	}
 	n.Name = g.ui.CommandCase(g.option.Label)
 	n.Selectable, n.Selected = true, g.chosen()
+	if g.chosen() {
+		n.Description = g.s.unavailable()
+	}
 	if g.Enabled() {
 		n.Actions = n.Actions.With(accessibility.Press)
 	}
