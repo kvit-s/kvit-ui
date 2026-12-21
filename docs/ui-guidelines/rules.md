@@ -1997,7 +1997,7 @@ A control looks like a control and is never mistaken for the content it acts on;
 - **Enforce:**
   - Component: Link: an underline at rest.
   - Review.
-- **kvit-ui now:** contradicts it. BorderStrong outlines controls at 3:1 (SKILL.md, Lines), but a Link at rest is told apart by its colour alone, and is underlined, in the accent colour, only while the pointer is on it or it holds the keyboard focus (`link.go`); the skill gives the hover underline as a link's second channel, and an app cannot change it.
+- **kvit-ui now:** contradicts it. BorderStrong outlines controls at 3:1 (SKILL.md, Lines), and a ChipButton, which opens something, has an outline where a Chip and a Tag, which do nothing, have none (`marks.go`, `chipbutton.go`), but a Link at rest is told apart by its colour alone, and is underlined, in the accent colour, only while the pointer is on it or it holds the keyboard focus (`link.go`); the skill gives the hover underline as a link's second channel, and an app cannot change it.
 
 ### CTL-23
 

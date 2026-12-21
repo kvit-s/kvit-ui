@@ -1347,13 +1347,13 @@ type grounds struct {
 	// and popup that of a menu, a popover and a tooltip.
 	base, content, card, popup palette.Color
 	// rule is the outline of what is not drawn as the system draws it, such as
-	// a chip, and can be seen on a card too; the lines between a window's parts
-	// are LookColors.Divider. hover is the ground of something under the
+	// the empty part of a bar, and can be seen on a card too; the lines between
+	// a window's parts are LookColors.Divider. hover is the ground of something under the
 	// pointer, block the fainter one of a block of a document, and code the
 	// ground of a block of code.
 	rule, hover, block, code palette.Color
-	// chip is the ground of a neutral chip and of the empty part of a bar, and
-	// off the words on what cannot be used.
+	// chip is the ground of a neutral chip button and of the empty part of a
+	// bar, and off the words on what cannot be used.
 	chip, off palette.Color
 	// faint is the faintest text, edge a control's outline and the bar beside
 	// a quotation, and glyph a muted symbol.
@@ -1589,6 +1589,12 @@ var (
 	lightAccentShares = accentShares{focus: 0.1, selected: 0.18, block: 0.18, active: 0.3}
 	darkAccentShares  = accentShares{focus: 0.16, selected: 0.28, block: 0.26, active: 0.38}
 )
+
+// Readable is the nearest shade of a colour that words can be read in on every
+// one of the grounds, at 4.5:1 or more, and the colour itself where it can.
+func Readable(c palette.Color, grounds ...palette.Color) palette.Color {
+	return shown(c, wordFloor, grounds...)
+}
 
 // shown is the nearest shade of a colour, darker beside light colours and
 // lighter beside dark ones, that contrasts with every one of the others by

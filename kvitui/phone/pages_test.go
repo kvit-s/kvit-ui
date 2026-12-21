@@ -141,6 +141,24 @@ func TestThePagesColoursAreTheThemes(t *testing.T) {
 	}
 }
 
+// The label on a question card, such as the question's topic, does nothing when
+// pressed, and the options under it are what is pressed: they have an outline
+// and it has none.
+func TestALabelOnTheQuestionCardHasNoOutline(t *testing.T) {
+	srv, _ := newServer(t, nil)
+	_, base := phonetest.Open(t, srv, cookie).Get("/base.css")
+	outline := regexp.MustCompile(`(?m)^\s*(border|outline|box-shadow):`)
+	for part, want := range map[string]bool{".chip": false, ".option": true} {
+		rule := regexp.MustCompile(`(?ms)^` + regexp.QuoteMeta(part) + ` \{(.*?)\}`).FindStringSubmatch(withoutComments(base))
+		if rule == nil {
+			t.Fatalf("base.css has no rule for %s", part)
+		}
+		if got := outline.MatchString(rule[1]); got != want {
+			t.Errorf("%s has an outline: %v, want %v", part, got, want)
+		}
+	}
+}
+
 func variablesUsed(css string) []string {
 	var names []string
 	for _, part := range strings.Split(css, "var(--")[1:] {

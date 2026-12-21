@@ -64,6 +64,8 @@ type UI struct {
 	look       Look
 	appLook    Look
 	lookChoice LookChoice
+	// toneInks are the colours Tone.words last worked out.
+	toneInks map[Tone]toneInk
 	// ignoreDesktop is set for an interface made with Options.IgnoreDesktop.
 	ignoreDesktop bool
 	// clock, when set by a test, is the time the movements go by.

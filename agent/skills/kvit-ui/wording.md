@@ -113,6 +113,7 @@ only a screen reader announces.
 | Save files, merge changes | Saving, merging | Distinguish automatic steps from commands. |
 | A task is still running | Export is still running | Identify the work that would stop. |
 | Decided | Accepted, rejected or edited | Give the result. |
+| Open, on a label that does nothing | Unanswered, Not started | A label worded as a command is taken for a button. |
 | 115 of 728 MB downloaded. You can keep using this window. | A progress bar showing 115 of 728 MB | Show progress without narrating the window's behaviour. |
 | Needs you on an informational badge | Omit the announcement | The message asks for no action. |
 | An empty Overdue section with a zero count | Omit the section | In a list of tasks, show only groups with work to do. |

@@ -701,7 +701,7 @@ A symbol from the Phosphor icon font, which is built into the library. [Code](..
 
 ### Chip
 
-A small label for a kind or a state. [Code](../../agent/skills/kvit-ui/catalog.md#kvitchip)
+A small label for a kind or a state. It does nothing when pressed, so it has no outline. [Code](../../agent/skills/kvit-ui/catalog.md#kvitchip)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Chip.png">
@@ -710,7 +710,7 @@ A small label for a kind or a state. [Code](../../agent/skills/kvit-ui/catalog.m
 
 ### ChipButton
 
-A chip that opens something when pressed. [Code](../../agent/skills/kvit-ui/catalog.md#kvitchipbutton)
+A chip that opens something when pressed. Its outline tells it from a plain chip. [Code](../../agent/skills/kvit-ui/catalog.md#kvitchipbutton)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-ChipButton.png">
@@ -719,7 +719,7 @@ A chip that opens something when pressed. [Code](../../agent/skills/kvit-ui/cata
 
 ### Tag
 
-A label in a colour the user chose. [Code](../../agent/skills/kvit-ui/catalog.md#kvittag)
+A label in a colour the user chose. The × on the last one removes it. [Code](../../agent/skills/kvit-ui/catalog.md#kvittag)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Tag.png">

@@ -293,13 +293,14 @@ main .notice { margin: 0 0 var(--space); }
 .compose { display: flex; flex-direction: column; gap: var(--space); margin: var(--space-wide) 0; }
 fieldset { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-near); }
 legend { padding: 0; margin-bottom: var(--space-near); font-weight: 600; }
+/* A label that does nothing when pressed: tinted, with no outline, since the
+   options under it have one and are pressed. */
 .chip {
   display: inline-block;
   margin-right: var(--space-near);
-  padding: 0 var(--space-near);
+  padding: 1px calc(var(--space-near) + 1px);
   border-radius: 10px;
-  background: var(--chip-background);
-  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--text-muted) 16%, transparent);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);

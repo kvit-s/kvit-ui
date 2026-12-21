@@ -88,7 +88,9 @@ func TestWhatKvitDrawsOfItsOwnTakesTheLooksAccent(t *testing.T) {
 
 // The words on Kvit's own marks are the look's on its accent, which the Mac
 // keeps white, so that a badge reads as the buttons beside it do; and words in
-// the accent are in the colour of the look's links, which can be read.
+// the accent are in the colour of the look's links. On a chip that colour can
+// be read in the Windows look, and in the Mac's the words are a darker shade of
+// it (TestTheWordsOfAChipCanBeRead).
 func TestWordsInAndOnTheAccentAreTheLooks(t *testing.T) {
 	for _, look := range []kvitui.Look{kvitui.LookWindows, kvitui.LookMac} {
 		t.Run(look.String(), func(t *testing.T) {
@@ -107,7 +109,11 @@ func TestWordsInAndOnTheAccentAreTheLooks(t *testing.T) {
 			if pixelsOf(s, badge, light.OnAccent) == 0 {
 				t.Errorf("no word on the badge is in %s", light.OnAccent)
 			}
-			for name, p := range map[string]unison.Paneler{"a chip in the accent": tinted, "a link": link} {
+			linked := map[string]unison.Paneler{"a link": link}
+			if look == kvitui.LookWindows {
+				linked["a chip in the accent"] = tinted
+			}
+			for name, p := range linked {
 				if pixelsOf(s, p, light.Link) == 0 {
 					t.Errorf("no word of %s is in the look's link colour %s", name, light.Link)
 				}

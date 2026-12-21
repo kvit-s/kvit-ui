@@ -289,16 +289,17 @@ var catalog = []entry{
 	{
 		name:    "KvitChip",
 		group:   "Marks",
-		summary: "A small labelled mark saying what kind of thing this is or what state it is in. The tone names a meaning rather than a colour, and every tone carries its outline as well as its tint so the distinction is not resting on hue. It is a mark and not a control: a chip that opens something when it is pressed is KvitChipButton, drawn from this same tone table.",
+		summary: "A small labelled mark saying what kind of thing this is or what state it is in. The tone names a meaning rather than a colour, and the word says the state by itself, so the distinction is not resting on hue. It does nothing when pressed, and has no outline, so that it does not look as if it did: a chip that opens something is KvitChipButton, which has one. Do not word it as a command either: a status label reading Open is taken for a button, and Unanswered is not.",
 		specimens: []specimen{
 			{caption: "Every tone, tinted and filled", build: chipTones},
+			{caption: "A label above the chip button of the same tone, which has an outline", build: chipBesideButton},
 			{caption: "A state whose word is not enough to act on", build: chipExplanation},
 		},
 	},
 	{
 		name:    "KvitTag",
 		group:   "Marks",
-		summary: "A label a person put there, in a colour they chose. Theme-independent, because the reader picked that red and would not expect it to change; the label colour is derived from the fill rather than taken from a token.",
+		summary: "A label a person put there, in a colour they chose. Theme-independent, because the reader picked that red and would not expect it to change; the words stay in the text colour of the theme, so they can be read on the tint. It does nothing when pressed and, like KvitChip, has no outline; its round ends tell it from a chip. A removable one has a close control in it, which is what is pressed.",
 		specimens: []specimen{
 			{caption: "Tinted, plain and removable", build: tagForms},
 		},
@@ -376,7 +377,7 @@ var catalog = []entry{
 	{
 		name:    "KvitChipButton",
 		group:   "Controls",
-		summary: "KvitChip's twin for a fact that opens something. Drawn from the same tone table, so a row mixing facts that act with facts that do not reads as one row; what separates them is what a control has anyway — a ground that changes under the pointer, a hand cursor, a focus ring and a button role. A chip that cannot be pressed keeps its place in the tab order and says why, a chip that can may say where it goes, and the chip whose destination is already open is drawn as the current one.",
+		summary: "KvitChip's twin for a fact that opens something, in the same size and tones. It has an outline, which a KvitChip never has, so in a row mixing the two a reader sees which can be pressed before the pointer is on either; a filled one has the outline just inside its edge. It also has what every control has: a ground that changes under the pointer, a hand cursor, a focus ring and a button role. A chip that cannot be pressed keeps its place in the tab order and says why, a chip that can may say where it goes, and the chip whose destination is already open is drawn as the current one.",
 		specimens: []specimen{
 			{caption: "Every tone, tinted, filled and keyboard-focused", build: chipButtonTones},
 			{caption: "What pressing it leads to, where the caller knows", build: chipButtonLeadsTo},

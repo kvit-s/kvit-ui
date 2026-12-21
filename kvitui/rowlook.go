@@ -242,11 +242,13 @@ func (u *UI) markInk(p *unison.Panel, own palette.Color) palette.Color {
 	return own
 }
 
-// chipGround draws the window's ground under a chip or a tag on a row whose
-// ground is dark or the accent, since the mark's own ground lets what is
-// below show through.
+// chipGround draws the window's ground under a chip, a chip button or a tag on
+// a row whose ground is dark or the accent, since the mark's own ground lets
+// what is below show through. In the high-contrast theme it does so everywhere:
+// a selected row there is a strong blue in every look, over which words in a
+// tone could not be read.
 func (u *UI) chipGround(p painter, panel *unison.Panel, r geom.Rect, radius float32) {
-	if _, _, ok := u.onRow(panel); ok {
+	if _, _, ok := u.onRow(panel); ok || u.Theme.ResolvedTheme() == tokens.HighContrast {
 		p.round(r, radius, u.Theme.Tokens().WindowBackground)
 	}
 }

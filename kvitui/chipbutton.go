@@ -13,19 +13,21 @@ import (
 )
 
 // ChipButton is a chip's twin for a fact that opens something when pressed:
-// "3 changes", "1 ahead". At rest it is drawn as a chip is, from the same
-// tones, so a row mixing facts that act with facts that do not reads as one
-// row of facts; what sets it apart is what a control does anyway: the ground
-// changes under the pointer, the focus ring shows for the keyboard, and a
+// "3 changes", "1 ahead". It has a chip's size and tones, and an outline, which
+// a Chip never has, so that in a row mixing the two a reader sees at rest which
+// can be pressed. The outline is in the chip's tone, or in the colour of a
+// control's outline on a neutral one; a Strong chip, which is filled with its
+// tone, has it just inside its edge, in the colour of its words. Under the
+// pointer the ground changes, the focus ring shows for the keyboard, and a
 // screen reader is told it is a button.
 //
 // It has three states beside its tone. Current marks the chip whose
 // destination is already open: the selection tint, an accent edge and bold
 // words. Selectable makes it a quick filter that is on or off: a control's
-// height, filled with the accent when Selected. And UnavailableReason says
-// why it cannot be pressed; it stays in the tab order with its fill gone, so
-// the one chip with something to explain is not the one a reader cannot
-// reach.
+// height, which no Chip has, and filled with the accent, without an outline,
+// when Selected. And UnavailableReason says why it cannot be pressed; it stays
+// in the tab order with its fill gone, so the one chip with something to
+// explain is not the one a reader cannot reach.
 type ChipButton struct {
 	control
 	// Text is the chip's words.
@@ -164,6 +166,7 @@ func (c *ChipButton) draw(gc *unison.Canvas, _ geom.Rect) {
 		}
 		return col
 	}
+	ui.chipGround(p, c.AsPanel(), r, radius)
 	switch {
 	case unavailable:
 	case c.chosen():
@@ -179,13 +182,15 @@ func (c *ChipButton) draw(gc *unison.Canvas, _ geom.Rect) {
 		}
 		p.round(r, radius, ground)
 	default:
-		share := float32(0.16)
+		share := float32(chipTint)
 		if c.pressed || c.lit() {
-			share = 0.28
+			share = chipTintDeep
 		}
 		p.roundTint(r, radius, tone, share)
 	}
-	if unavailable || c.Current || !(c.Strong || c.chosen()) {
+	hair := float32(m.Hairline())
+	switch {
+	case unavailable || c.Current || !(c.Strong || c.chosen()):
 		edge := tone
 		switch {
 		case unavailable:
@@ -193,11 +198,13 @@ func (c *ChipButton) draw(gc *unison.Canvas, _ geom.Rect) {
 		case c.Current:
 			edge = tk.Accent
 		case c.Tone == ToneNeutral && c.lit():
-			edge = tk.BorderStrong
+			edge = c.ink(tk)
 		case c.Tone == ToneNeutral:
-			edge = tk.Border
+			edge = tk.BorderStrong
 		}
-		p.outline(r, radius, float32(m.Hairline()), edge)
+		p.outline(r, radius, hair, edge)
+	case !c.chosen():
+		p.outlineTint(r.Inset(geom.NewUniformInsets(hair)), radius-hair, hair, tokens.Tint{Color: c.ink(tk), Share: chipFilledLine})
 	}
 	pad, gap, s := float32(m.SpaceNear()), float32(m.SpaceSnug()), float32(ui.Size(RoleCaption))
 	room := r.Width - 2*pad - c.symbols()

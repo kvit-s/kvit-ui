@@ -47,6 +47,28 @@ func chipTones(ui *kvitui.UI) unison.Paneler {
 		kvitui.Left(kvitui.Row(ui, kvitui.SizeSpaceNear, settled, disputed)))
 }
 
+func chipBesideButton(ui *kvitui.UI) unison.Paneler {
+	// The first of each pair is a label, which has no outline, and the second
+	// can be pressed, which its outline says. A Strong one is filled, so its
+	// outline is just inside its edge.
+	tones := []struct {
+		word string
+		tone kvitui.Tone
+	}{{"neutral", kvitui.ToneNeutral}, {"accent", kvitui.ToneAccent}, {"success", kvitui.ToneSuccess},
+		{"warning", kvitui.ToneWarning}, {"danger", kvitui.ToneDanger}, {"info", kvitui.ToneInfo}}
+	pairs := func(strong bool) unison.Paneler {
+		var each []unison.Paneler
+		for _, t := range tones {
+			label, button := kvitui.NewChip(ui, t.word), kvitui.NewChipButton(ui, t.word)
+			label.Tone, label.Strong = t.tone, strong
+			button.Tone, button.Strong = t.tone, strong
+			each = append(each, kvitui.Column(ui, kvitui.SizeSpaceNear, kvitui.Left(label), kvitui.Left(button)))
+		}
+		return kvitui.Left(kvitui.Row(ui, kvitui.SizeSpaceNear, each...))
+	}
+	return kvitui.Column(ui, kvitui.SizeSpaceLoose, pairs(false), pairs(true))
+}
+
 func chipExplanation(ui *kvitui.UI) unison.Paneler {
 	// A chip that names a kind of thing is finished at its word. A chip that
 	// names a state somebody has to act on is not, and Explanation is where

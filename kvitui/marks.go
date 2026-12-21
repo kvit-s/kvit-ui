@@ -44,14 +44,72 @@ func (t Tone) color(tk tokens.Tokens) palette.Color {
 	return tk.TextMuted
 }
 
-// words is the colour of words in the tone. A system look has a shade of its
-// accent for words, which is the colour of its links.
+// words is the colour of words in the tone, on a chip or a chip button tinted
+// with it: the tone's own, or for the accent in a system look the shade of it
+// for words, which is the colour of its links; and where that cannot be read on
+// the chip's ground, the nearest shade that can. A tone is chosen to be seen on
+// a window, and its own tint under it takes contrast away: in the light theme
+// the accent has under 3:1 there and the warning tone under 4:1. The shade can
+// be read on every ground a chip may be on, and on the deeper tint of a chip
+// button under the pointer, so that the words keep one colour throughout.
 func (t Tone) words(ui *UI) palette.Color {
 	tk := ui.Theme.Tokens()
-	if t == ToneAccent && ui.Look() != LookKvit {
-		return tk.Link
+	tone := t.color(tk)
+	c := tone
+	if t == ToneAccent && ui.look != LookKvit {
+		c = tk.Link
 	}
-	return t.color(tk)
+	from := inkFrom{ui.look, ui.Theme.ResolvedTheme(), [...]palette.Color{c, tone,
+		tk.WindowBackground, tk.PanelBackground, tk.ListBackground, tk.PopupBackground, tk.HoverTint, tk.SelectionTint}}
+	if ink, ok := ui.toneInks[t]; ok && ink.from == from {
+		return ink.colour
+	}
+	var grounds []palette.Color
+	for _, share := range []float64{chipTint, chipTintDeep} {
+		for _, g := range ui.markGrounds() {
+			grounds = append(grounds, tokens.Tint{Color: tone, Share: share}.Over(g))
+		}
+	}
+	if ui.toneInks == nil {
+		ui.toneInks = map[Tone]toneInk{}
+	}
+	c = tokens.Readable(c, grounds...)
+	ui.toneInks[t] = toneInk{from, c}
+	return c
+}
+
+// toneInk is the colour of words in a tone on a chip, kept with what it was
+// worked out from, since a table may draw it many times over.
+type toneInk struct {
+	from   inkFrom
+	colour palette.Color
+}
+
+type inkFrom struct {
+	look    Look
+	theme   string
+	colours [8]palette.Color
+}
+
+// markGrounds are what a chip, a chip button and a tag may be drawn over: the
+// surfaces of a window, and those of a row that is selected or under the
+// pointer.
+func (u *UI) markGrounds() []palette.Color {
+	t := u.Theme.Tokens()
+	if u.Theme.ResolvedTheme() == tokens.HighContrast {
+		return []palette.Color{t.WindowBackground} // chipGround puts it under every one
+	}
+	grounds := []palette.Color{t.WindowBackground, t.PanelBackground, t.ListBackground, t.PopupBackground}
+	l, ok := u.systemLook()
+	if !ok {
+		return append(grounds, t.HoverTint, t.SelectionTint)
+	}
+	// Windows draws a selected row and one under the pointer alike, and
+	// chipGround puts the window's ground under a mark on the Mac's.
+	for _, g := range grounds {
+		grounds = append(grounds, l.c.RowHover.Over(g))
+	}
+	return grounds
 }
 
 // labelOn is the colour of words on a fill: the theme's own for its accent,
@@ -64,15 +122,49 @@ func (u *UI) labelOn(fill palette.Color) palette.Color {
 	return tokens.LabelOn(fill)
 }
 
+// chipTint is the share of its tone in the ground of a chip, and chipTintDeep
+// the share in that of a chip button under the pointer, and of a chip in the
+// high-contrast theme, where the first can hardly be seen on black. tagTint is
+// the most of its colour the ground of a tag has, where the ground is all that
+// shows the colour, and the words are in the theme's own. tagTintStep is how
+// finely tagShare looks for less, and tagWords the contrast it keeps the words
+// at, which is that of small text (WCAG 2.1 AA).
+// chipFilledLine is the strength of the line inside a filled chip button's
+// edge: under full strength, since the tail of a "g" reaches the line and would
+// run into one in its own colour.
+const (
+	chipTint       = 0.16
+	chipTintDeep   = 0.28
+	tagTint        = 0.4
+	tagTintStep    = 0.02
+	tagWords       = 4.5
+	chipFilledLine = 0.7
+)
+
+// chipShare is the share of its tone in the ground of a mark that does nothing
+// when pressed, and so has no outline to be seen by.
+func (u *UI) chipShare() float32 {
+	if u.Theme.ResolvedTheme() == tokens.HighContrast {
+		return chipTintDeep
+	}
+	return chipTint
+}
+
 // Chip is a small labelled mark: what kind of thing this is, what state it is
-// in, one word about it. Every tone has a second channel besides its hue: the
-// outline is drawn in the tone as well as the ground tinted with it, and a
-// strong chip is filled rather than tinted, so a reader who cannot tell the
-// red tone from the amber one can still tell a warning from a failure.
+// in, one word about it. It does nothing when pressed, and is drawn so that it
+// does not look as if it did: a ground tinted with its tone, or filled with it
+// when Strong, and no outline. An outline is what a ChipButton has, the chip
+// that opens something.
+//
+// The word is the second channel beside the tone's hue: a reader who cannot
+// tell the red tone from the amber one tells a warning from a failure by
+// reading it. So the word says the state by itself, and is never a command: a
+// chip reading "Open" is taken for a button that opens something, where
+// "Unanswered" is not.
 type Chip struct {
 	unison.Panel
 	ui *UI
-	// Text is the chip's word.
+	// Text is the chip's word: a kind or a state, not a command.
 	Text string
 	// Tone is what its colour means.
 	Tone Tone
@@ -147,20 +239,13 @@ func (c *Chip) draw(gc *unison.Canvas, _ geom.Rect) {
 	radius := float32(m.RadiusChip())
 	ui.chipGround(p, c.AsPanel(), r, radius)
 	tone := c.Tone.color(tk)
-	switch {
-	case c.Strong:
+	if c.Strong {
 		p.round(r, radius, tone)
-	case c.Tone == ToneNeutral:
-		p.round(r, radius, tk.ChipBackground)
-	default:
-		p.roundTint(r, radius, tone, 0.16)
-	}
-	if !c.Strong {
-		edge := tone
-		if c.Tone == ToneNeutral {
-			edge = tk.Border
-		}
-		p.outline(r, radius, float32(m.Hairline()), edge)
+	} else {
+		// A neutral chip is tinted as the others are, with the colour of muted
+		// text: ChipBackground can hardly be told from a panel's ground
+		// without an outline round it.
+		p.roundTint(r, radius, tone, ui.chipShare())
 	}
 	x := r.X + (r.Width-c.content())/2
 	if c.Symbol != "" {
@@ -184,18 +269,44 @@ func (c *Chip) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n.Name, n.Description = c.Text, c.Explanation
 }
 
+// tagShare is the share of a colour in the ground of a tag: tagTint, or less
+// for a colour on which the tag's words could not be read, as white is in the
+// dark theme, and never less than a chip has of its tone, so that the ground
+// can be seen. It is worked out for every ground a tag may be on at once, those
+// of rows among them, so that a tag stays as it is when its row is selected.
+func (u *UI) tagShare(c palette.Color) float32 {
+	words, grounds := u.Theme.Tokens().TextPrimary, u.markGrounds()
+	readable := func(share float64) bool {
+		for _, g := range grounds {
+			if palette.ContrastRatio(words, tokens.Tint{Color: c, Share: share}.Over(g)) < tagWords {
+				return false
+			}
+		}
+		return true
+	}
+	share := tagTint
+	for share > chipTint && !readable(share) {
+		share -= tagTintStep
+	}
+	return float32(max(share, chipTint))
+}
+
 // Tag is a label a person put there: a tag, a category, a folder. A chip is
 // chrome saying what something is; a tag is content the reader wrote, with a
 // colour the reader chose from tokens.ColorPalette, which is the same in every
-// theme because the reader picked it. Its words take a colour that contrasts
-// with whatever was picked.
+// theme because the reader picked it. Its words are in the theme's text colour,
+// and its ground has less of a colour on which they could not be read.
+//
+// A tag does nothing when pressed, and as on a Chip that is why it has no
+// outline. Its round ends tell it from a chip. A Removable one has a close
+// control in it, which is what is pressed.
 type Tag struct {
 	unison.Panel
 	ui *UI
 	// Text is the tag.
 	Text string
-	// Tint is the colour the reader chose; the zero value is the neutral
-	// chip ground.
+	// Tint is the colour the reader chose; an untinted tag has a neutral
+	// ground.
 	Tint palette.Color
 	// Tinted says Tint is set.
 	Tinted bool
@@ -266,19 +377,15 @@ func (l tagLayout) PerformLayout(target *unison.Panel) {
 }
 
 func (t *Tag) draw(gc *unison.Canvas, _ geom.Rect) {
-	tk, m := t.ui.Theme.Tokens(), t.ui.Interface
 	p := painterFor(gc, t.ui)
 	r := t.ContentRect(false)
-	radius := float32(m.RadiusPill())
+	radius := float32(t.ui.Interface.RadiusPill())
 	t.ui.chipGround(p, t.AsPanel(), r, radius)
-	edge := tk.Border
 	if t.Tinted {
-		p.roundTint(r, radius, t.Tint, 0.22)
-		edge = t.Tint
+		p.roundTint(r, radius, t.Tint, t.ui.tagShare(t.Tint))
 	} else {
-		p.round(r, radius, tk.ChipBackground)
+		p.roundTint(r, radius, ToneNeutral.color(t.ui.Theme.Tokens()), t.ui.chipShare())
 	}
-	p.outline(r, radius, float32(m.Hairline()), edge)
 	l := t.label()
 	_, h := l.Size()
 	l.Draw(gc, r.X+(r.Width-tagLayout{t}.content())/2, r.Y+(r.Height-h)/2)

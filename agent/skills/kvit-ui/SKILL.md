@@ -73,8 +73,8 @@ and `TestPagesFollowTheInterfaceSize` fails.
 twelve cannot separate red from green, and every screenshot is judged in
 grayscale by somebody eventually. So a selected tab has an underline as well
 as a colour, a health level has a shape as well as a hue, a bounded figure is
-hatched as well as tinted, a link is underlined on hover, and a filled chip
-is filled as well as coloured. When adding a state, say what its second
+hatched as well as tinted, a link is underlined on hover, and a chip's word
+says the state its colour stands for. When adding a state, say what its second
 channel is.
 
 **A value that was not measured is not zero.** `Figure` draws an em dash,
@@ -102,6 +102,20 @@ becomes both the tooltip and the name a screen reader says. The gallery's
 `TestEveryControlSaysWhatItIs` fails on a reachable control with no role or
 no name, and on one a screen reader is told nothing about, as a button inside
 a heading is; `Session.CheckNamed` checks an app's screen for the same.
+
+**A label that does nothing does not look or read like a button.** `Chip` says
+what something is or what state it is in, and does nothing when pressed: it
+has a tinted ground and no outline. `ChipButton` opens something, and has an
+outline, just inside its edge when it is `Strong`. The outline is all a reader
+has to tell the two apart before the pointer is on either, so use `Chip` for
+every label that cannot be pressed, `ChipButton` for every one that can, and
+draw no outline round a label of the app's own.
+`TestAChipCanBeToldFromAChipButtonAtRest` holds the two apart in every tone,
+theme and look. The word matters as much: a chip's word is a kind or a state,
+never one that is also a command: a status label reading "Open" is taken for a
+button that opens something, and "Unanswered" is not. A `Tag`, content the
+reader wrote, does nothing either and has no outline; its round ends tell it
+from a chip, and the × of a removable one is what is pressed.
 
 **A symbol is asked for by meaning.** `kvitui.NewIcon(ui, "chevron-right")`,
 never a literal `›`. The catalogue lists the names. An unknown name draws a

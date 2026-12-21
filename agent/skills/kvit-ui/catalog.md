@@ -1661,7 +1661,7 @@ func emptyStateCompact(ui *kvitui.UI) unison.Paneler {
 
 ### KvitChip
 
-A small labelled mark saying what kind of thing this is or what state it is in. The tone names a meaning rather than a colour, and every tone carries its outline as well as its tint so the distinction is not resting on hue. It is a mark and not a control: a chip that opens something when it is pressed is KvitChipButton, drawn from this same tone table.
+A small labelled mark saying what kind of thing this is or what state it is in. The tone names a meaning rather than a colour, and the word says the state by itself, so the distinction is not resting on hue. It does nothing when pressed, and has no outline, so that it does not look as if it did: a chip that opens something is KvitChipButton, which has one. Do not word it as a command either: a status label reading Open is taken for a button, and Unanswered is not.
 
 ```go
 func NewChip(ui *UI, word string) *Chip
@@ -1669,7 +1669,7 @@ func NewChip(ui *UI, word string) *Chip
 
 | Field | Type | |
 |---|---|---|
-| `Text` | `string` | Text is the chip's word. |
+| `Text` | `string` | Text is the chip's word: a kind or a state, not a command. |
 | `Tone` | `Tone` | Tone is what its colour means. |
 | `Strong` | `bool` | Strong fills the chip, for the one chip on a row that is its point. |
 | `Symbol` | `string` | Symbol is an optional meaning name before the word. |
@@ -1698,6 +1698,32 @@ func chipTones(ui *kvitui.UI) unison.Paneler {
 }
 ```
 
+*A label above the chip button of the same tone, which has an outline*
+
+```go
+func chipBesideButton(ui *kvitui.UI) unison.Paneler {
+    // The first of each pair is a label, which has no outline, and the second
+    // can be pressed, which its outline says. A Strong one is filled, so its
+    // outline is just inside its edge.
+    tones := []struct {
+        word string
+        tone kvitui.Tone
+    }{{"neutral", kvitui.ToneNeutral}, {"accent", kvitui.ToneAccent}, {"success", kvitui.ToneSuccess},
+        {"warning", kvitui.ToneWarning}, {"danger", kvitui.ToneDanger}, {"info", kvitui.ToneInfo}}
+    pairs := func(strong bool) unison.Paneler {
+        var each []unison.Paneler
+        for _, t := range tones {
+            label, button := kvitui.NewChip(ui, t.word), kvitui.NewChipButton(ui, t.word)
+            label.Tone, label.Strong = t.tone, strong
+            button.Tone, button.Strong = t.tone, strong
+            each = append(each, kvitui.Column(ui, kvitui.SizeSpaceNear, kvitui.Left(label), kvitui.Left(button)))
+        }
+        return kvitui.Left(kvitui.Row(ui, kvitui.SizeSpaceNear, each...))
+    }
+    return kvitui.Column(ui, kvitui.SizeSpaceLoose, pairs(false), pairs(true))
+}
+```
+
 *A state whose word is not enough to act on*
 
 ```go
@@ -1716,7 +1742,7 @@ func chipExplanation(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTag
 
-A label a person put there, in a colour they chose. Theme-independent, because the reader picked that red and would not expect it to change; the label colour is derived from the fill rather than taken from a token.
+A label a person put there, in a colour they chose. Theme-independent, because the reader picked that red and would not expect it to change; the words stay in the text colour of the theme, so they can be read on the tint. It does nothing when pressed and, like KvitChip, has no outline; its round ends tell it from a chip. A removable one has a close control in it, which is what is pressed.
 
 ```go
 func NewTag(ui *UI, label string) *Tag
@@ -1725,7 +1751,7 @@ func NewTag(ui *UI, label string) *Tag
 | Field | Type | |
 |---|---|---|
 | `Text` | `string` | Text is the tag. |
-| `Tint` | `palette.Color` | Tint is the colour the reader chose; the zero value is the neutral chip ground. |
+| `Tint` | `palette.Color` | Tint is the colour the reader chose; an untinted tag has a neutral ground. |
 | `Tinted` | `bool` | Tinted says Tint is set. |
 | `Removable` | `bool` | Removable draws a close control, which calls OnRemove. |
 | `OnRemove` | `func()` | OnRemove runs when the close control is pressed. |
@@ -2130,7 +2156,7 @@ func buttonVerbatim(ui *kvitui.UI) unison.Paneler {
 
 ### KvitChipButton
 
-KvitChip's twin for a fact that opens something. Drawn from the same tone table, so a row mixing facts that act with facts that do not reads as one row; what separates them is what a control has anyway — a ground that changes under the pointer, a hand cursor, a focus ring and a button role. A chip that cannot be pressed keeps its place in the tab order and says why, a chip that can may say where it goes, and the chip whose destination is already open is drawn as the current one.
+KvitChip's twin for a fact that opens something, in the same size and tones. It has an outline, which a KvitChip never has, so in a row mixing the two a reader sees which can be pressed before the pointer is on either; a filled one has the outline just inside its edge. It also has what every control has: a ground that changes under the pointer, a hand cursor, a focus ring and a button role. A chip that cannot be pressed keeps its place in the tab order and says why, a chip that can may say where it goes, and the chip whose destination is already open is drawn as the current one.
 
 ```go
 func NewChipButton(ui *UI, words string) *ChipButton
