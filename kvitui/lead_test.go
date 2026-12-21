@@ -451,11 +451,9 @@ func (p *recordedPicture) DrawInRect(gc *unison.Canvas, r geom.Rect, _ *unison.S
 
 // A menu line's picture goes in the symbol's column, fitted inside it with its
 // shape kept, in place of the symbol, and the words stay where they are, at the
-// smallest and largest interface sizes. A line's state takes the column from
-// it: a tick, and the bullet of the chosen one of a set of options, while the
-// others of the set have no mark and draw their pictures. A destructive line
-// leaves its colours alone, a disabled one dims it, and a nil image counts as
-// no picture.
+// smallest and largest interface sizes. A destructive line leaves its colours
+// alone, a disabled one dims it, and a nil image counts as no picture. A menu
+// that has marks too is TestAMarkedLineKeepsItsPicture's.
 func TestAMenuLinesPictureStandsInTheSymbolsColumn(t *testing.T) {
 	for _, size := range leadSizes {
 		t.Run(fmt.Sprintf("%dpx", size), func(t *testing.T) {
@@ -464,9 +462,6 @@ func TestAMenuLinesPictureStandsInTheSymbolsColumn(t *testing.T) {
 			large := &recordedPicture{natural: geom.NewSize(256, 256)}
 			same := &recordedPicture{natural: geom.NewSize(16, 16)}
 			both := &recordedPicture{natural: geom.NewSize(16, 16)}
-			ticked := &recordedPicture{natural: geom.NewSize(16, 16)}
-			option := &recordedPicture{natural: geom.NewSize(16, 16)}
-			bullet := &recordedPicture{natural: geom.NewSize(16, 16)}
 			danger := &recordedPicture{natural: geom.NewSize(16, 16)}
 			dimmed := &recordedPicture{natural: geom.NewSize(16, 16)}
 			var nilImage *unison.Image
@@ -482,11 +477,8 @@ func TestAMenuLinesPictureStandsInTheSymbolsColumn(t *testing.T) {
 				{Text: "The same words", Verbatim: true, Picture: same},
 				{Text: "The same words", Verbatim: true, Symbol: "folder"},
 				{Text: "The same words", Verbatim: true, Symbol: "folder", Picture: both},
-				{Text: "Ticked", Verbatim: true, Picture: ticked, Checked: true},
-				{Text: "Not chosen", Verbatim: true, Picture: option, Radio: true},
 				{Text: "No image", Verbatim: true, Picture: nilImage, Symbol: "folder"},
 				{Text: "Dimmed", Verbatim: true, Picture: dimmed, Disabled: true},
-				{Text: "Chosen", Verbatim: true, Picture: bullet, Radio: true, Checked: true},
 				{Separator: true},
 				{Text: "Danger", Verbatim: true, Picture: danger, Danger: true},
 			}
@@ -515,7 +507,6 @@ func TestAMenuLinesPictureStandsInTheSymbolsColumn(t *testing.T) {
 					{"the same size as a symbol's", same, iconSize, iconSize},
 					{"with a symbol", both, iconSize, iconSize},
 					{"disabled", dimmed, iconSize, iconSize},
-					{"unchosen option's", option, iconSize, iconSize},
 					{"destructive", danger, iconSize, iconSize},
 				} {
 					if len(c.p.at) == 0 {
@@ -539,9 +530,6 @@ func TestAMenuLinesPictureStandsInTheSymbolsColumn(t *testing.T) {
 				if d := tall.at[len(tall.at)-1].X - (columnX + iconSize/4); d < -1 || d > 1 {
 					t.Errorf("%d px: a tall picture is %v off the column's middle", size, d)
 				}
-				if len(ticked.at) != 0 || len(bullet.at) != 0 {
-					t.Errorf("%d px: a line's state left its picture drawn: ticked %d, chosen option %d", size, len(ticked.at), len(bullet.at))
-				}
 				// The words of the line with a picture and the line with a symbol
 				// match pixel for pixel.
 				line := func(i int) geom.Rect { return items[i].Bounds }
@@ -562,24 +550,14 @@ func TestAMenuLinesPictureStandsInTheSymbolsColumn(t *testing.T) {
 				middle := func(i int) color.Color {
 					return img.At(int(line(i).X)+m.Space()+int(iconSize)/2, int(line(i).Y)+int(line(i).Height)/2)
 				}
-				if c := middle(11); !isLeadColour(c) {
+				if c := middle(8); !isLeadColour(c) {
 					t.Errorf("%d px: the destructive line's picture is %v", size, c)
 				}
-				if c := middle(7); !isLeadColour(c) {
-					t.Errorf("%d px: the unchosen option's picture is %v", size, c)
-				}
-				// The chosen option draws its mark there, which is not the tick
-				// of the line above it.
-				column := func(i int) image.Point { return image.Pt(int(line(i).X)+m.Space(), int(line(i).Y)) }
-				mark := image.Pt(m.IconSizeSmall(), int(line(10).Height))
-				if differ, drawn := sameStretch(img, column(10), column(6), mark); differ == 0 || drawn == 0 {
-					t.Errorf("%d px: the chosen option's bullet and a tick differ in %d pixels, with %d drawn", size, differ, drawn)
-				}
-				if c := middle(9); isLeadColour(c) {
+				if c := middle(7); isLeadColour(c) {
 					t.Errorf("%d px: the disabled line's picture is not dimmed: %v", size, c)
 				}
 				// A nil image leaves the symbol.
-				r := line(8)
+				r := line(6)
 				noImage := 0
 				for y := int(r.Y); y < int(r.Bottom()); y++ {
 					for x := int(r.X) + m.Space(); x < int(r.X)+m.Space()+m.IconSizeSmall(); x++ {
@@ -601,18 +579,15 @@ func TestAMenuLinesPictureStandsInTheSymbolsColumn(t *testing.T) {
 	}
 }
 
-// An option of a set draws its own picture or symbol until it is chosen, when
-// its mark takes the column: a bullet on the Windows form and a tick on the
-// macOS form. It takes no symbol from its command, so a set of options made
-// from commands stays as plain as its neighbours, whereas an ordinary line
-// does. A line on for part of the selection draws no picture or symbol on
+// In a menu with no pictures, an option of a set draws its own symbol until it
+// is chosen, when its mark takes the column: a bullet on the Windows form and a
+// tick on the macOS form. It takes no symbol from its command, so a set of
+// options made from commands stays as plain as its neighbours, whereas an
+// ordinary line does. A line on for part of the selection draws no symbol on
 // either form, and a screen reader is told the same in every case.
-func TestAnOptionLineDrawsItsPictureUntilItIsChosen(t *testing.T) {
+func TestAnOptionLineDrawsItsSymbolUntilItIsChosen(t *testing.T) {
 	for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
 		t.Run(form.String(), func(t *testing.T) {
-			option := &recordedPicture{natural: geom.NewSize(16, 16)}
-			chosen := &recordedPicture{natural: geom.NewSize(16, 16)}
-			mixed := &recordedPicture{natural: geom.NewSize(16, 16)}
 			run := func() {}
 			var button *kvitui.Button
 			s := uitest.Open(t, uitest.Options{Form: form}, func(ui *kvitui.UI) unison.Paneler {
@@ -622,13 +597,11 @@ func TestAnOptionLineDrawsItsPictureUntilItIsChosen(t *testing.T) {
 			const (
 				plain = iota
 				ordinarySymbol
-				optionPicture
 				optionSymbol
-				chosenPicture
 				chosenSymbol
 				chosenBare
 				ticked
-				mixedPicture
+				mixedSymbol
 				mixedBare
 				optionCommand
 				optionCommandOwn
@@ -637,13 +610,11 @@ func TestAnOptionLineDrawsItsPictureUntilItIsChosen(t *testing.T) {
 			lines := []kvitui.MenuItem{
 				plain:            {Text: "Words", Verbatim: true},
 				ordinarySymbol:   {Text: "Words", Verbatim: true, Symbol: "folder"},
-				optionPicture:    {Text: "Words", Verbatim: true, Radio: true, Picture: option},
 				optionSymbol:     {Text: "Words", Verbatim: true, Radio: true, Symbol: "folder"},
-				chosenPicture:    {Text: "Words", Verbatim: true, Radio: true, Checked: true, Picture: chosen},
 				chosenSymbol:     {Text: "Words", Verbatim: true, Radio: true, Checked: true, Symbol: "folder"},
 				chosenBare:       {Text: "Words", Verbatim: true, Radio: true, Checked: true},
 				ticked:           {Text: "Words", Verbatim: true, Checked: true},
-				mixedPicture:     {Text: "Words", Verbatim: true, Mixed: true, Picture: mixed, Symbol: "folder"},
+				mixedSymbol:      {Text: "Words", Verbatim: true, Mixed: true, Symbol: "folder"},
 				mixedBare:        {Text: "Words", Verbatim: true, Mixed: true},
 				optionCommand:    {Radio: true, Command: &kvitui.Command{Name: "Words", Symbol: "folder", Run: run}},
 				optionCommandOwn: {Radio: true, Symbol: "folder", Command: &kvitui.Command{Name: "Words", Symbol: "search", Run: run}},
@@ -673,14 +644,7 @@ func TestAnOptionLineDrawsItsPictureUntilItIsChosen(t *testing.T) {
 					}
 				}
 				blank("a line with nothing to draw", plain)
-				if len(option.at) == 0 {
-					t.Error("an unchosen option did not draw its picture")
-				}
 				same("an unchosen option's symbol", optionSymbol, ordinarySymbol)
-				if len(chosen.at) != 0 {
-					t.Error("the chosen option drew its picture")
-				}
-				same("the chosen option in place of a picture", chosenPicture, chosenBare)
 				same("the chosen option in place of a symbol", chosenSymbol, chosenBare)
 				differ, drawn := sameStretch(img, column(chosenBare), column(ticked), size)
 				if form == kvitui.FormMac && (differ != 0 || drawn == 0) {
@@ -689,13 +653,10 @@ func TestAnOptionLineDrawsItsPictureUntilItIsChosen(t *testing.T) {
 				if form == kvitui.FormWindows && (differ == 0 || drawn == 0) {
 					t.Errorf("the chosen option differs from a tick in %d pixels on the Windows form, with %d drawn", differ, drawn)
 				}
-				if len(mixed.at) != 0 {
-					t.Error("a line on for part of the selection drew its picture")
-				}
 				if form == kvitui.FormMac {
-					same("a dash in place of a mixed line's picture", mixedPicture, mixedBare)
+					same("a dash in place of a mixed line's symbol", mixedSymbol, mixedBare)
 				} else {
-					blank("a mixed line on the Windows form", mixedPicture)
+					blank("a mixed line on the Windows form", mixedSymbol)
 				}
 				blank("an option made from a command with a symbol", optionCommand)
 				same("an option's own symbol over its command's", optionCommandOwn, ordinarySymbol)
@@ -706,9 +667,9 @@ func TestAnOptionLineDrawsItsPictureUntilItIsChosen(t *testing.T) {
 					hasCheck bool
 					checked  check.Enum
 				}{
-					{"an unchosen option", optionPicture, true, check.Off},
-					{"the chosen option", chosenPicture, true, check.On},
-					{"a mixed line", mixedPicture, true, check.Mixed},
+					{"an unchosen option", optionSymbol, true, check.Off},
+					{"the chosen option", chosenSymbol, true, check.On},
+					{"a mixed line", mixedSymbol, true, check.Mixed},
 					{"a plain line", plain, false, check.Off},
 				} {
 					if n := items[c.i]; n.Name != "Words" || n.HasCheck != c.hasCheck || n.Checked != c.checked {
@@ -718,6 +679,222 @@ func TestAnOptionLineDrawsItsPictureUntilItIsChosen(t *testing.T) {
 			})
 			s.CheckNamed()
 		})
+	}
+}
+
+// looksAndForms are Kvit's own look in each form and each system's look in the
+// form of the same system.
+var looksAndForms = []struct {
+	look kvitui.Look
+	form kvitui.Form
+}{{kvitui.LookKvit, kvitui.FormWindows}, {kvitui.LookKvit, kvitui.FormMac},
+	{kvitui.LookWindows, kvitui.FormWindows}, {kvitui.LookMac, kvitui.FormMac}}
+
+// A menu with both a line with a picture and one that can have a mark has a
+// column for each, so a marked line keeps its picture beside its mark: a ticked
+// line, the chosen one of a set of options and one on for part of the selection.
+// Every line's picture or symbol stands under the others' and its words under
+// theirs, whatever its state, in every look and form and at every interface
+// size. The mark is the one a menu with no pictures draws, in the same place, and
+// the menu is as much wider as the words have moved.
+func TestAMarkedLineKeepsItsPicture(t *testing.T) {
+	const (
+		plain = iota
+		option
+		chosen
+		ticked
+		mixed
+		symbol
+		chosenSymbol
+		nothing
+		chosenBare
+		count
+	)
+	const words = "The same words, longer than the least width of a menu"
+	for _, c := range looksAndForms {
+		for _, size := range leadSizes {
+			t.Run(fmt.Sprintf("%s look, %s form, %dpx", c.look, c.form, size), func(t *testing.T) {
+				var button *kvitui.Button
+				s := uitest.Open(t, uitest.Options{Look: c.look, Form: c.form, InterfaceSize: size}, func(ui *kvitui.UI) unison.Paneler {
+					button = kvitui.NewButton(ui, "Show")
+					return kvitui.Left(button)
+				})
+				// show opens the menu with its pictures, its marks or both, and
+				// gives what it looks like, its box and its lines from the top.
+				pictures := map[int]*recordedPicture{}
+				show := func(pictured, marked bool) (image.Image, geom.Rect, []*accessibility.Node) {
+					lines := make([]kvitui.MenuItem, count)
+					for i := range lines {
+						lines[i] = kvitui.MenuItem{Text: words, Verbatim: true}
+						switch i {
+						case plain, option, chosen, ticked, mixed:
+							if pictured {
+								pictures[i] = &recordedPicture{natural: geom.NewSize(16, 16)}
+								lines[i].Picture = pictures[i]
+							}
+						case symbol, chosenSymbol:
+							lines[i].Symbol = "folder"
+						}
+						if marked {
+							lines[i].Radio = i == option || i == chosen || i == chosenSymbol || i == chosenBare
+							lines[i].Checked = i == chosen || i == ticked || i == chosenSymbol || i == chosenBare
+							lines[i].Mixed = i == mixed
+						}
+					}
+					var hide func()
+					s.Do(func() { hide = s.UI.ShowMenu(button, "Show", lines) })
+					s.WaitFor("the menu's lines", func() bool { return len(s.Nodes(role.MenuItem)) == count })
+					s.CheckNamed()
+					items := s.Nodes(role.MenuItem)
+					slices.SortFunc(items, func(a, b *accessibility.Node) int { return cmp.Compare(a.Bounds.Y, b.Bounds.Y) })
+					img, box := s.Capture(), popupBox(s, 0)
+					s.Do(hide)
+					s.WaitFor("the menu to close", func() bool { return len(s.Nodes(role.MenuItem)) == 0 })
+					return img, box, items
+				}
+				// at is where line i's picture was last drawn, from the menu's
+				// left edge.
+				at := func(i int) geom.Rect {
+					if len(pictures[i].at) == 0 {
+						t.Fatalf("line %d did not draw its picture", i)
+					}
+					return pictures[i].at[len(pictures[i].at)-1]
+				}
+
+				_, unmarkedBox, _ := show(true, false)
+				alone := at(plain)
+				bareImg, _, bareItems := show(false, true)
+				img, box, items := show(true, true)
+
+				column := at(plain)
+				for _, i := range []int{option, chosen, ticked, mixed} {
+					if got := at(i); got.X != column.X || got.Size != column.Size {
+						t.Errorf("line %d's picture is at %v, %v, want %v, %v", i, got.X, got.Size, column.X, column.Size)
+					}
+				}
+				moved := column.X - alone.X
+				if moved < column.Width {
+					t.Errorf("the marks move the pictures by %v, less than a picture's %v", moved, column.Width)
+				}
+				if got := box.Width - unmarkedBox.Width; got != moved {
+					t.Errorf("the marks make the menu %v wider and move its words by %v", got, moved)
+				}
+
+				// The rest of a line, from its picture on, is the same whatever
+				// its state, up to the menu's round corners.
+				start := func(i int, x float32) image.Point { return image.Pt(int(box.X+x), int(items[i].Bounds.Y)) }
+				rest := image.Pt(int(box.Width-column.X)-s.UI.Interface.Px(10), int(items[plain].Bounds.Height))
+				for _, p := range [][2]int{{plain, option}, {plain, chosen}, {plain, ticked}, {plain, mixed}, {symbol, chosenSymbol}, {nothing, chosenBare}} {
+					if differ, drawn := sameStretch(img, start(p[0], column.X), start(p[1], column.X), rest); differ != 0 || drawn == 0 {
+						t.Errorf("line %d differs from line %d in %d pixels after its mark, with %d drawn", p[1], p[0], differ, drawn)
+					}
+				}
+
+				// The mark's column, as far as a picture reaches where there is
+				// no mark, against that of the menu with no pictures.
+				mark := image.Pt(int(alone.Width), rest.Y)
+				for i := range int(count) {
+					a, b := start(i, alone.X), image.Pt(int(box.X+alone.X), int(bareItems[i].Bounds.Y))
+					ground, differ, drawn := img.At(a.X, a.Y), 0, 0
+					for y := range mark.Y {
+						for x := range mark.X {
+							pixel := img.At(a.X+x, a.Y+y)
+							if !samePixel(pixel, bareImg.At(b.X+x, b.Y+y)) {
+								differ++
+							}
+							if !samePixel(pixel, ground) {
+								drawn++
+							}
+						}
+					}
+					has := i == chosen || i == ticked || i == chosenSymbol || i == chosenBare || i == mixed && c.form == kvitui.FormMac
+					if (drawn > 0) != has {
+						t.Errorf("line %d has %d pixels drawn in the marks' column, and a mark is wanted there: %v", i, drawn, has)
+					}
+					if has && differ != 0 {
+						t.Errorf("line %d's mark differs in %d pixels from that of a menu with no pictures", i, differ)
+					}
+				}
+				bullet, _ := sameStretch(img, start(chosen, alone.X), start(ticked, alone.X), mark)
+				if (bullet > 0) != (c.form == kvitui.FormWindows) {
+					t.Errorf("the chosen option's mark and a tick differ in %d pixels", bullet)
+				}
+				if n := items[chosen]; n.Name != words || !n.HasCheck || n.Checked != check.On {
+					t.Errorf("the chosen option is told to a screen reader as %+v", n)
+				}
+			})
+		}
+	}
+}
+
+// An opened select draws the chosen option's picture under the others' and
+// beside its mark, in every look and form and in the light and dark themes. A
+// switch whose words say its state on the macOS form keeps no column for a tick
+// it never has there.
+func TestAnOpenedSelectKeepsTheChosenOptionsPicture(t *testing.T) {
+	for _, c := range looksAndForms {
+		for _, theme := range []string{tokens.Light, tokens.Dark} {
+			t.Run(fmt.Sprintf("%s look, %s form, %s", c.look, c.form, theme), func(t *testing.T) {
+				first, chosen := &recordedPicture{natural: geom.NewSize(16, 16)}, &recordedPicture{natural: geom.NewSize(16, 16)}
+				var sel *kvitui.Select
+				s := uitest.Open(t, uitest.Options{Look: c.look, Form: c.form, Theme: theme}, func(ui *kvitui.UI) unison.Paneler {
+					sel = kvitui.NewSelect(ui, "Project",
+						kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: first},
+						kvitui.Option{Value: "recipes", Label: "recipes", Picture: chosen})
+					sel.Current = "recipes"
+					return kvitui.Width(ui, kvitui.Px(260), sel)
+				})
+				s.Do(sel.Focus)
+				s.Screen.KeyPress(unison.KeySpace, 0)
+				s.WaitFor("the select's list", func() bool { return len(s.Nodes(role.MenuItem)) == 2 })
+				img, box := s.Capture(), popupBox(s, 0)
+				if len(first.at) == 0 || len(chosen.at) == 0 {
+					t.Fatalf("the list drew the pictures %d and %d times", len(first.at), len(chosen.at))
+				}
+				a, b := first.at[len(first.at)-1], chosen.at[len(chosen.at)-1]
+				if a.X != b.X || a.Size != b.Size {
+					t.Errorf("the chosen option's picture is at %v and the other's at %v", b, a)
+				}
+				// Between the list's edge and the pictures, the chosen line has
+				// its mark and the other has nothing.
+				marks := func(r geom.Rect) (drawn int) {
+					y0, y1 := int(box.Y+r.Y), int(box.Y+r.Bottom())
+					for y := y0; y < y1; y++ {
+						// The ground beside the picture, which a chosen line may have
+						// of its own.
+						ground := img.At(int(box.X+r.X)-1, y)
+						for x := int(box.X) + 7; x < int(box.X+r.X); x++ {
+							if !samePixel(img.At(x, y), ground) {
+								drawn++
+							}
+						}
+					}
+					return drawn
+				}
+				if n := marks(b); n == 0 {
+					t.Error("the chosen option has no mark beside its picture")
+				}
+				if n := marks(a); n != 0 {
+					t.Errorf("the option not chosen has %d pixels drawn beside its picture", n)
+				}
+				s.Screen.KeyPress(unison.KeyEscape, 0)
+				s.WaitFor("the list to close", func() bool { return len(s.Nodes(role.MenuItem)) == 0 })
+
+				var widths [2]float32
+				for i, line := range []kvitui.MenuItem{{Text: "Hide the archive"}, {TurnOn: "Show the archive", TurnOff: "Hide the archive", Text: "Archive", Checked: true}} {
+					lines := []kvitui.MenuItem{line, {Text: "A project with a name of some length", Verbatim: true, Picture: first}}
+					var hide func()
+					s.Do(func() { hide = s.UI.ShowMenu(sel, "Project", lines) })
+					s.Sync()
+					widths[i] = popupBox(s, 0).Width
+					s.Do(hide)
+					s.Sync()
+				}
+				if wider := widths[1] > widths[0]; wider != (c.form == kvitui.FormWindows) {
+					t.Errorf("with a switch the menu is %v wide, and %v without", widths[1], widths[0])
+				}
+			})
+		}
 	}
 }
 
@@ -787,9 +964,9 @@ func TestTheChosenOptionsBulletIsLargeEnoughToSee(t *testing.T) {
 }
 
 // A select's options draw their pictures and symbols on their lines in its
-// list, as a set of options in a menu does: an unchosen option its picture or
-// its symbol, one with neither nothing, and the chosen option, whatever it has,
-// its bullet on the Windows form and its tick on the macOS form. A screen
+// list, as a set of options in a menu does: an option its picture or its symbol,
+// one with neither nothing, and the chosen option its bullet on the Windows form
+// and its tick on the macOS form in the column before its picture. A screen
 // reader is told each line's words alone. The closed select, in its field,
 // compact, plain and fused forms, draws the same pixels as one whose options
 // have neither, so its words stand where a plain select's always have.
@@ -927,11 +1104,14 @@ func TestASelectsOptionsDrawTheirPicturesInItsList(t *testing.T) {
 					return image.Pt(int(n.Bounds.X)+m.Space(), int(n.Bounds.Y))
 				}
 				size := image.Pt(m.IconSizeSmall(), int(lines[0].Bounds.Height))
-				// across compares a column of the select's list with one of the
+				// The list has a column for marks, and the one for pictures and
+				// symbols comes after it. The reference menu has the one column.
+				afterMarks := image.Pt(m.Px(30)-m.Space(), 0)
+				// across compares a column of the select's list with that of the
 				// reference menu.
-				across := func(what string, line int, refLine int) {
+				across := func(what string, a image.Point, refLine int) {
 					t.Helper()
-					a, b := column(lines[line]), column(refLines[refLine])
+					b := column(refLines[refLine])
 					differ, drawn := 0, 0
 					ground := list.At(a.X, a.Y)
 					for y := range size.Y {
@@ -949,21 +1129,24 @@ func TestASelectsOptionsDrawTheirPicturesInItsList(t *testing.T) {
 						t.Errorf("%s: %d pixels differ from what it should match, with %d drawn", what, differ, drawn)
 					}
 				}
-				if len(picture.at) == 0 {
-					t.Error("the unchosen option with a picture did not draw it")
+				for _, i := range []int{hasPicture, isChosen} {
+					middle := column(lines[i]).Add(afterMarks).Add(image.Pt(m.IconSizeSmall()/2, int(lines[i].Bounds.Height)/2))
+					if c := list.At(middle.X, middle.Y); !isLeadColour(c) {
+						t.Errorf("the middle of the picture's column is %v on the line for %q", c, decorated[i].Label)
+					}
 				}
-				middle := column(lines[hasPicture]).Add(image.Pt(m.IconSizeSmall()/2, int(lines[hasPicture].Bounds.Height)/2))
-				if c := list.At(middle.X, middle.Y); !isLeadColour(c) {
-					t.Errorf("the middle of the picture's column is %v", c)
+				across("the unchosen option's symbol", column(lines[hasSymbol]).Add(afterMarks), refSymbol)
+				blank := func(what string, a image.Point) {
+					t.Helper()
+					if _, drawn := sameStretch(list, a, a, size); drawn != 0 {
+						t.Errorf("%s has %d pixels drawn in its column, want none", what, drawn)
+					}
 				}
-				across("the unchosen option's symbol", hasSymbol, refSymbol)
-				if _, drawn := sameStretch(list, column(lines[hasNeither]), column(lines[hasNeither]), size); drawn != 0 {
-					t.Errorf("the option with neither has %d pixels drawn in its column, want none", drawn)
+				blank("the option with neither", column(lines[hasNeither]).Add(afterMarks))
+				for _, i := range []int{hasPicture, hasSymbol, hasNeither} {
+					blank("the mark of an unchosen option", column(lines[i]))
 				}
-				if len(chosen.at) != 0 {
-					t.Error("the chosen option drew its picture")
-				}
-				across("the chosen option's mark", isChosen, refChosen)
+				across("the chosen option's mark", column(lines[isChosen]), refChosen)
 				differ, drawn := sameStretch(ref, column(refLines[refChosen]), column(refLines[refTick]), size)
 				if form == kvitui.FormWindows && (differ == 0 || drawn == 0) {
 					t.Errorf("the chosen option's mark differs from a tick in %d pixels on the Windows form, with %d drawn", differ, drawn)

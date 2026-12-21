@@ -30,7 +30,7 @@ type Option struct {
 	// Picture is drawn before the words of the option's line in a Select's
 	// list in place of Symbol, as a MenuItem's is: a choice naming something
 	// with a picture of its own, such as a project's icon. The chosen line
-	// draws its bullet (Windows form) or tick (macOS form) in its place, and
+	// draws its bullet (Windows form) or tick (macOS form) before it, and
 	// the system's own menu on macOS draws no pictures and no symbols. The
 	// closed select draws the chosen option's picture before its words where
 	// Select.ShowPicture is set, and its words alone otherwise. It keeps its own

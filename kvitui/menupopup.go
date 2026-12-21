@@ -24,6 +24,14 @@ import (
 // column of marks does not find.
 var menuBullet = Px(7)
 
+// menuSymbolAt and menuWordsAt are where a line's symbol or picture stands and
+// where its words start in Kvit's own look, from the line's left edge. A menu
+// with a column for marks has both moved along by its width.
+var (
+	menuSymbolAt = SizeSpace
+	menuWordsAt  = Px(30)
+)
+
 // menuMaxLines caps a menu's height: at most this many slim rows inside its
 // frame, and never taller than the room the window has on the side it opens.
 const menuMaxLines = 15
@@ -43,6 +51,10 @@ type menu struct {
 	parent   *menu // the menu this one opened from, for a submenu
 	context  bool  // a context menu, which marks its default line
 	list     bool  // a select's options, which a system look draws as its own list
+	// marksApart gives the lines' marks a column of their own before the one
+	// for symbols and pictures, so that a marked line keeps its picture: in a
+	// menu that has both a line with a picture and one that can have a mark.
+	marksApart bool
 	// ownerWidth is the width of the select whose options the menu lists.
 	ownerWidth func() float32
 	keyed      bool // the lit line was lit by a key, which Windows' look rings
@@ -76,6 +88,8 @@ func newMenu(ui *UI, title string, items []MenuItem) *menu {
 		items = menuAccessKeys(items)
 	}
 	m := &menu{ui: ui, title: title, items: items, lit: -1, needInitialScroll: true}
+	m.marksApart = slices.ContainsFunc(items, func(it MenuItem) bool { return hasPicture(it.Picture) }) &&
+		slices.ContainsFunc(items, func(it MenuItem) bool { return it.canHaveMark(ui.Mac()) })
 	m.Self = m
 	m.tip = partTip{ui: ui, owner: m}
 	m.SetFocusable(true)
@@ -180,6 +194,56 @@ func (m *menu) lineHeight(it MenuItem) float32 {
 
 // plainLine is the height of a line that is not a separator.
 func (m *menu) plainLine() float32 { return m.lineHeight(MenuItem{}) }
+
+// canHaveMark reports whether the line has a mark for its state or would have
+// one in another state, so that a menu is laid out the same whether a line in it
+// is on or off. mac is the macOS form, where a switch whose words say what
+// choosing it does has no tick.
+func (it MenuItem) canHaveMark(mac bool) bool {
+	c := it.Command
+	return it.Checked || it.Mixed || it.Radio || it.TurnOn != "" && !(mac && it.TurnOff != "") ||
+		c != nil && c.Checked != nil && !(mac && c.TurnOn != "" && c.TurnOff != "")
+}
+
+// marksRoom is the width of the column kept for marks before the one for symbols
+// and pictures: 0 where the two share one, and in a list whose chosen line is
+// marked by a pill.
+func (m *menu) marksRoom() float32 {
+	if !m.marksApart {
+		return 0
+	}
+	if l, ok := m.shape(); ok {
+		if l.pill {
+			return 0
+		}
+		return l.px(l.m.MenuMark)
+	}
+	return float32(menuWordsAt.Of(m.ui) - menuSymbolAt.Of(m.ui))
+}
+
+// stateMark is the mark that says a line's state (CMD-15): a bullet for the
+// chosen one of a set of options on the Windows form, or the symbol of a tick,
+// or of a dash for a line on for part of the selection on the macOS form. A line
+// with nothing to say has neither.
+func (m *menu) stateMark(it MenuItem) (symbol string, bullet bool) {
+	switch {
+	case it.Checked && it.Radio && !m.ui.Mac():
+		return "", true
+	case it.Checked:
+		return "check", false
+	case it.Mixed && m.ui.Mac():
+		return "minus", false
+	}
+	return "", false
+}
+
+// drawBullet draws the bullet in the middle of box, on whole pixels, so its two
+// sides are drawn alike.
+func (m *menu) drawBullet(p painter, box geom.Rect, ink palette.Color) {
+	d := float32(menuBullet.Of(m.ui))
+	whole := func(v float32) float32 { return float32(math.Round(float64(v))) }
+	p.round(geom.NewRect(whole(box.X+(box.Width-d)/2), whole(box.Y+(box.Height-d)/2), d, d), d/2, ink)
+}
 
 // words lays out a line's words, cut short to width when width is above 0.
 func (m *menu) words(it MenuItem, width float32) *text.Layout {
@@ -404,14 +468,14 @@ func (m *menu) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	}
 	i := m.ui.Interface
 	w := float32(i.Px(200)) - 2*m.frame()
-	h := float32(0)
+	h, marks := float32(0), m.marksRoom()
 	for _, it := range m.items {
 		h += m.lineHeight(it)
 		if it.Separator {
 			continue
 		}
 		lw, _ := m.words(it, 0).Size()
-		need := lw + float32(i.Px(72))
+		need := marks + lw + float32(i.Px(72))
 		if k := m.shortcut(it); k != nil {
 			kw, _ := k.Size()
 			need += kw
@@ -858,7 +922,7 @@ func (m *menu) draw(gc *unison.Canvas, _ geom.Rect) {
 	radius := float32(i.RadiusControl())
 	p.round(r, radius, t.PopupBackground)
 	p.outline(r, radius, float32(i.Hairline()), t.BorderStrong)
-	snug := float32(i.SpaceSnug())
+	snug, marks := float32(i.SpaceSnug()), m.marksRoom()
 	// The lines scroll inside the frame: only the view shows.
 	v := m.viewRect()
 	gc.Save()
@@ -875,36 +939,26 @@ func (m *menu) draw(gc *unison.Canvas, _ geom.Rect) {
 		if j == m.lit {
 			p.fill(box, t.HoverTint)
 		}
-		symbol, ink, picture := it.Symbol, t.TextMuted, it.Picture
-		bullet := false
-		switch {
-		case it.Checked && it.Radio && !ui.Mac():
-			// The chosen one of a set of options has a bullet on the Windows
-			// form, a tick on the macOS form.
-			bullet = true
-		case it.Checked:
-			// The entry in use is marked as such whatever else it would show,
-			// since the state is what the reader is scanning for.
-			symbol, ink, picture = "check", t.Accent, nil
-		case it.Mixed && ui.Mac():
-			symbol, ink, picture = "minus", t.Accent, nil
-		case it.Mixed:
-			symbol, picture = "", nil
-		case it.Danger:
-			ink = t.Danger
-		}
 		s := float32(i.IconSizeSmall())
-		column := geom.NewRect(box.X+float32(i.Space()), box.Y+(box.Height-s)/2, s, s)
+		column := geom.NewRect(box.X+float32(menuSymbolAt.Of(ui)), box.Y+(box.Height-s)/2, s, s)
+		if mark, bullet := m.stateMark(it); bullet {
+			m.drawBullet(p, column, t.Accent)
+		} else if g, ok := icons.Glyph(mark); ok {
+			drawGlyph(gc, ui, g, s, t.Accent, column)
+		}
+		column.X += marks
 		switch {
-		case bullet:
-			// On whole pixels, so its two sides are drawn alike.
-			d := float32(menuBullet.Of(ui))
-			at := geom.NewRect(float32(math.Round(float64(column.X+(s-d)/2))), float32(math.Round(float64(column.Y+(s-d)/2))), d, d)
-			p.round(at, d/2, t.Accent)
-		case hasPicture(picture):
-			drawPicture(gc, ui, m.AsPanel(), picture, column, nil, it.Disabled)
-		case symbol != "":
-			if g, ok := icons.Glyph(symbol); ok {
+		case hasPicture(it.Picture):
+			drawPicture(gc, ui, m.AsPanel(), it.Picture, column, nil, it.Disabled)
+		case marks == 0 && (it.Checked || it.Mixed):
+			// The state has the one column whatever symbol the line has, since
+			// it is what the reader is scanning for.
+		default:
+			ink := t.TextMuted
+			if it.Danger {
+				ink = t.Danger
+			}
+			if g, ok := icons.Glyph(it.Symbol); ok {
 				drawGlyph(gc, ui, g, s, ink, column)
 			}
 		}
@@ -920,7 +974,7 @@ func (m *menu) draw(gc *unison.Canvas, _ geom.Rect) {
 			}
 			right -= s + float32(i.SpaceLoose())
 		}
-		x := box.X + float32(i.Px(30))
+		x := box.X + marks + float32(menuWordsAt.Of(ui))
 		l := m.words(it, max(1, right-x))
 		_, h := l.Size()
 		l.Draw(gc, x, box.Y+(box.Height-h)/2)

@@ -627,7 +627,7 @@ Mark an option that is on; mark the chosen one of exclusive options in the platf
   - Fluent: [ui-controls-menus](https://learn.microsoft.com/en-us/windows/apps/design/controls/menus) 3
 - **Enforce:**
   - Component: MenuItem.Checked (exists) loses its bold and keeps the tick, gains a Radio form drawn as a bullet by the Kvit menu, and a Mixed state (no mark on Windows and Linux, a dash in the macOS menu); Select marks its current option as Radio.
-- **kvit-ui now:** enforces it. A ticked line keeps its tick without bold; `Radio` draws the chosen one of a set with a bullet on the Windows form and a tick on the macOS form; `Mixed` draws nothing on the Windows form and a dash on the macOS form (`menu.go`); Select marks its options as a set (`select.go`).
+- **kvit-ui now:** enforces it. A ticked line keeps its tick without bold; `Radio` draws the chosen one of a set with a bullet on the Windows form and a tick on the macOS form; `Mixed` draws nothing on the Windows form and a dash on the macOS form (`menu.go`). A menu with pictures has a column for the marks before them, so a marked line keeps its picture (`menupopup.go`). Select marks its options as a set (`select.go`).
 
 ### CMD-16
 

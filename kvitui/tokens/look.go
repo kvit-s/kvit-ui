@@ -242,7 +242,8 @@ type LookMetrics struct {
 	MenuLine, MenuEdge, MenuLineInsetX, MenuLineInsetY, MenuLineRadius, MenuPadding int
 	// MenuMark is the width of the column before a menu's words that holds a
 	// line's tick or symbol, with the space after it, left out of a menu
-	// whose lines have neither. MenuTick is the size of the tick and
+	// whose lines have neither. A menu with both pictures and ticks has two,
+	// the ticks' first. MenuTick is the size of the tick and
 	// MenuArrowRight that of the arrow on a line with a submenu. MenuGap is
 	// the least space between a line's words and its shortcut or arrow.
 	MenuMark, MenuTick, MenuArrowRight, MenuGap int
@@ -532,7 +533,7 @@ func WindowsMetrics() LookMetrics {
 		MenuLineInsetY:     2,  // MenuFlyoutItemMargin
 		MenuLineRadius:     4,  // ControlCornerRadius
 		MenuPadding:        11, // MenuFlyoutItemThemePaddingNarrow's left and right
-		MenuMark:           28, // MenuFlyoutItemPlaceholderThemeThickness
+		MenuMark:           28, // MenuFlyoutItemPlaceholderThemeThickness, and half its Double's 56
 		MenuTick:           12, // the CheckGlyph
 		MenuArrowRight:     12, // the SubItemChevron
 		MenuGap:            24, // MenuFlyoutItemChevronMargin, and the KeyboardAcceleratorTextBlock's margin

@@ -2526,7 +2526,7 @@ func checkStates(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSelect
 
-A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select draws the chosen option's words alone; `ShowPicture` draws its `Picture` before them too, in the field, compact and plain forms, for a choice of things known by their pictures. A logo in one colour goes through `InkPicture`, which has it follow the theme and the words beside it. A screen reader hears the option's label either way. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
+A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects. In a list with pictures the chosen line has its bullet or tick in a column before them and keeps its own picture; in one with symbols alone the bullet or tick takes the symbol's place. The closed select draws the chosen option's words alone; `ShowPicture` draws its `Picture` before them too, in the field, compact and plain forms, for a choice of things known by their pictures. A logo in one colour goes through `InkPicture`, which has it follow the theme and the words beside it. A screen reader hears the option's label either way. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
 
 ```go
 func NewSelect(ui *UI, label string, options ...Option) *Select
@@ -2617,8 +2617,8 @@ func selectPlainRows(ui *kvitui.UI) unison.Paneler {
 func selectPictures(ui *kvitui.UI) unison.Paneler {
     // A choice of things with pictures of their own, such as projects: each
     // line of the list has the option's picture before its words, or its
-    // symbol where it has none, and the chosen line draws its mark there
-    // instead. The closed select says the chosen option's words alone, unless
+    // symbol where it has none, and the chosen line has its mark in a column
+    // before them. The closed select says the chosen option's words alone, unless
     // it is told to show the picture too.
     return kvitui.NewSelect(ui, "Move to",
         kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
@@ -4357,7 +4357,7 @@ func menuLong(ui *kvitui.UI) unison.Paneler {
 
 ### KvitMenuItem
 
-One line of a menu, carrying its shortcut on the right — which is how a menu teaches a faster route to a reader who keeps using it. A line made from a `Command` takes its words, key and state from it. A switch keeps its name and a tick on Windows and Linux and swaps its words on a Mac; one of a set of options has a bullet on Windows and Linux and a tick on a Mac. `Picture` draws a picture for the line in the symbol's column, fitted inside it with its shape kept, in place of `Symbol`, and one of a set of options draws its picture or symbol until it is chosen, when its bullet or tick takes the column; the system's menu on a Mac draws no symbols and no pictures. A picture keeps its own colours, and one in a single colour given as `InkPicture(picture, ink)` is drawn in the ink instead, and in the words' colour on the line the Mac look lights.
+One line of a menu, carrying its shortcut on the right — which is how a menu teaches a faster route to a reader who keeps using it. A line made from a `Command` takes its words, key and state from it. A switch keeps its name and a tick on Windows and Linux and swaps its words on a Mac; one of a set of options has a bullet on Windows and Linux and a tick on a Mac. `Picture` draws a picture for the line in the symbol's column, fitted inside it with its shape kept, in place of `Symbol`. A menu with both pictures and lines that can have a mark has a column for the marks before the one for the pictures, so a ticked line and the chosen one of a set of options keep their pictures; in a menu with no pictures the mark takes the symbol's place. The system's menu on a Mac draws no symbols and no pictures. A picture keeps its own colours, and one in a single colour given as `InkPicture(picture, ink)` is drawn in the ink instead, and in the words' colour on the line the Mac look lights.
 
 | Field | Type | |
 |---|---|---|
@@ -4371,7 +4371,7 @@ One line of a menu, carrying its shortcut on the right — which is how a menu t
 | `Picture` | `unison.Drawable` | Picture is drawn before the words in place of Symbol, fitted inside the symbol's column with its shape kept: a line naming something with a picture of its own, such as a project's icon. |
 | `Explanation` | `string` | Explanation is one sentence saying what choosing the line does, for a line whose words cannot say it: shown as its tooltip and told to a screen reader, never in place of the words. |
 | `Danger` | `bool` | Danger draws a destructive line in the danger colour. |
-| `Checked` | `bool` | Checked marks an option that is on with a tick in place of its symbol. |
+| `Checked` | `bool` | Checked marks an option that is on with a tick. |
 | `Radio` | `bool` | Radio marks the line as one of a set of options of which one is chosen: the chosen one, Checked, has a bullet on the Windows form and a tick on the macOS form (CMD-15). |
 | `Mixed` | `bool` | Mixed marks an option that is on for only part of the selection: no mark on the Windows form, a dash on the macOS form (CMD-15). |
 | `TurnOn` | `string` | TurnOn and TurnOff are an on-and-off line's words on the macOS form, where the line says what choosing it does: TurnOn while it is off, TurnOff while it is on, with no tick. |
@@ -4398,17 +4398,17 @@ func menuItemForms(ui *kvitui.UI) unison.Paneler {
 }
 ```
 
-*A picture in the symbol's column: an SVG, a PNG and a wide PNG, a logo in one colour, beside a symbol, and on a set of options*
+*A picture in the symbol's column: an SVG, a PNG and a wide PNG, a logo in one colour and a symbol, with the marks of a ticked line and a chosen option before them*
 
 ```go
 func menuItemPictures(ui *kvitui.UI) unison.Paneler {
     stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(330), unison.NewPanel()))
     // A line naming something with a picture of its own: the picture stands in
     // the symbol's column, fitted inside it with its shape kept, and the words
-    // line up. Words that are not the app's own are Verbatim. A tick takes the
-    // column from a picture as it does from a symbol, and so does the bullet of
-    // the chosen one of a set of options, while the others of the set have no
-    // mark and draw theirs. A line that cannot act dims its picture. A logo in
+    // line up. Words that are not the app's own are Verbatim. A tick, and the
+    // bullet of the chosen one of a set of options, stand in a column of their
+    // own before the pictures, so a marked line keeps its picture or symbol. A
+    // line that cannot act dims its picture. A logo in
     // one colour goes through InkPicture, which draws it in the colour of the
     // words in every theme, and in white on the line the Mac look lights.
     whenShown(stage, func() {

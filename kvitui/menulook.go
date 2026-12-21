@@ -76,14 +76,14 @@ func (m *menu) middle() float32 {
 	return m.ContentRect(true).CenterY()
 }
 
-// markRoom is the width of the column before the words that holds a line's
-// tick or symbol: none in a menu no line of which can show one, so that its
-// words start where the system starts them.
+// markRoom is the width before the words for a line's tick and its symbol or
+// picture: none in a menu no line of which can show one, so that its words start
+// where the system starts them, and two columns in one that keeps marks apart.
 func (m *menu) markRoom(l menuShape) float32 {
 	for _, it := range m.items {
 		if it.Symbol != "" || hasPicture(it.Picture) || it.Mixed || (it.Checked || it.Radio) && !l.pill ||
 			it.Command != nil && it.Command.Checked != nil || it.TurnOn != "" {
-			return l.px(l.m.MenuMark)
+			return m.marksRoom() + l.px(l.m.MenuMark)
 		}
 	}
 	return 0
@@ -153,7 +153,7 @@ func (m *menu) drawLook(gc *unison.Canvas, l menuShape) {
 	p := painterFor(gc, m.ui)
 	l.drawSurface(gc, m.ContentRect(false), m.float(l.systemLook))
 	v := m.viewRect()
-	mark := m.markRoom(l)
+	mark, marks := m.markRoom(l), m.marksRoom()
 	gc.Save()
 	gc.ClipRect(v, pathop.Intersect, false)
 	for i, it := range m.items {
@@ -168,15 +168,16 @@ func (m *menu) drawLook(gc *unison.Canvas, l menuShape) {
 			p.fillTint(geom.NewRect(box.X+inset, y, max(0, box.Width-2*inset), h), l.c.Divider.Color, float32(l.c.Divider.Share))
 			continue
 		}
-		m.drawLookLine(p, l, it, box, mark, i == m.lit)
+		m.drawLookLine(p, l, it, box, mark, marks, i == m.lit)
 	}
 	gc.Restore()
 	m.drawHandle(p)
 }
 
-// drawLookLine draws one line of the menu in box, its words after a column
-// mark wide for its tick or symbol.
-func (m *menu) drawLookLine(p painter, l menuShape, it MenuItem, box geom.Rect, mark float32, lit bool) {
+// drawLookLine draws one line of the menu in box, its words after the room mark
+// wide for its tick and its symbol or picture, of which the first marks is the
+// tick's alone.
+func (m *menu) drawLookLine(p painter, l menuShape, it MenuItem, box geom.Rect, mark, marks float32, lit bool) {
 	gc := p.gc
 	ground := box.Inset(geom.NewSymmetricInsets(l.insetX, l.insetY))
 	radius := l.px(l.m.MenuLineRadius)
@@ -195,7 +196,7 @@ func (m *menu) drawLookLine(p painter, l menuShape, it MenuItem, box geom.Rect, 
 	}
 	pad := l.px(l.m.MenuPadding)
 	words, inMark, side := l.lineInks(it, lit)
-	m.drawLookMark(p, l, it, geom.NewRect(ground.X+pad, box.Y, mark, box.Height), inMark, lit)
+	m.drawLookMark(p, l, it, geom.NewRect(ground.X+pad, box.Y, mark, box.Height), marks, inMark, lit)
 	right := ground.Right() - pad
 	if m.travel() > 0 {
 		right -= float32(m.ui.Interface.SpaceWide())
@@ -248,41 +249,34 @@ func (s systemLook) drawPill(p painter, ground geom.Rect) {
 	p.roundTint(geom.NewRect(ground.X, ground.Y+(ground.Height-h)/2, w, h), w/2, s.c.Accent.Color, float32(s.c.Accent.Share))
 }
 
-// drawLookMark draws a line's tick, bullet, dash, symbol or picture at the
-// start of column, at the size a symbol has on the look's controls. ink is the
-// colour of all but the picture.
-func (m *menu) drawLookMark(p painter, l menuShape, it MenuItem, column geom.Rect, ink palette.Color, lit bool) {
+// drawLookMark draws a line's tick, bullet or dash at the start of column, and
+// its symbol or picture marks further along, or in the mark's place where that is
+// 0. Each is the size it has on the look's controls, and ink is the colour of all
+// but the picture.
+func (m *menu) drawLookMark(p painter, l menuShape, it MenuItem, column geom.Rect, marks float32, ink palette.Color, lit bool) {
 	s := l.px(l.m.IconSize)
 	at := geom.NewRect(column.X, column.Y+(column.Height-s)/2, s, s)
-	symbol, size, picture := it.Symbol, s, it.Picture
-	switch {
-	case it.Checked && l.pill:
-		// Marked by the pill, and keeps its own symbol.
-	case it.Checked && it.Radio && !m.ui.Mac():
-		// On whole pixels, so its two sides are drawn alike.
-		d := float32(menuBullet.Of(m.ui))
-		whole := func(v float32) float32 { return float32(math.Round(float64(v))) }
-		p.round(geom.NewRect(whole(at.X+(s-d)/2), whole(at.Y+(s-d)/2), d, d), d/2, ink)
-		return
-	case it.Checked:
-		symbol, size, picture = "check", l.px(l.m.MenuTick), nil
-	case it.Mixed && m.ui.Mac():
-		symbol, size, picture = "minus", l.px(l.m.MenuTick), nil
-	case it.Mixed:
-		return
+	// The chosen line of a list with a pill is marked by that alone.
+	if !(l.pill && it.Checked) {
+		if mark, bullet := m.stateMark(it); bullet {
+			m.drawBullet(p, at, ink)
+		} else if g, ok := icons.Glyph(mark); ok {
+			drawGlyph(p.gc, m.ui, g, l.px(l.m.MenuTick), ink, at)
+		}
+		if marks == 0 && (it.Checked || it.Mixed) {
+			return
+		}
 	}
-	if hasPicture(picture) {
+	at.X += marks
+	if hasPicture(it.Picture) {
 		var beside func(palette.Color) palette.Color
 		if lit && l.c.OnMenuLit.Shown() {
 			beside = func(palette.Color) palette.Color { return l.solid(l.c.OnMenuLit) }
 		}
-		drawPicture(p.gc, m.ui, m.AsPanel(), picture, at, beside, it.Disabled)
+		drawPicture(p.gc, m.ui, m.AsPanel(), it.Picture, at, beside, it.Disabled)
 		return
 	}
-	if symbol == "" {
-		return
-	}
-	if g, ok := icons.Glyph(symbol); ok {
-		drawGlyph(p.gc, m.ui, g, size, ink, at)
+	if g, ok := icons.Glyph(it.Symbol); ok {
+		drawGlyph(p.gc, m.ui, g, s, ink, at)
 	}
 }

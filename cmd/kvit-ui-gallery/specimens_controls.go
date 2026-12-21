@@ -317,8 +317,8 @@ func selectPlainRows(ui *kvitui.UI) unison.Paneler {
 func selectPictures(ui *kvitui.UI) unison.Paneler {
 	// A choice of things with pictures of their own, such as projects: each
 	// line of the list has the option's picture before its words, or its
-	// symbol where it has none, and the chosen line draws its mark there
-	// instead. The closed select says the chosen option's words alone, unless
+	// symbol where it has none, and the chosen line has its mark in a column
+	// before them. The closed select says the chosen option's words alone, unless
 	// it is told to show the picture too.
 	return kvitui.NewSelect(ui, "Move to",
 		kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},

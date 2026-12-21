@@ -294,10 +294,10 @@ func menuItemPictures(ui *kvitui.UI) unison.Paneler {
 	stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(330), unison.NewPanel()))
 	// A line naming something with a picture of its own: the picture stands in
 	// the symbol's column, fitted inside it with its shape kept, and the words
-	// line up. Words that are not the app's own are Verbatim. A tick takes the
-	// column from a picture as it does from a symbol, and so does the bullet of
-	// the chosen one of a set of options, while the others of the set have no
-	// mark and draw theirs. A line that cannot act dims its picture. A logo in
+	// line up. Words that are not the app's own are Verbatim. A tick, and the
+	// bullet of the chosen one of a set of options, stand in a column of their
+	// own before the pictures, so a marked line keeps its picture or symbol. A
+	// line that cannot act dims its picture. A logo in
 	// one colour goes through InkPicture, which draws it in the colour of the
 	// words in every theme, and in white on the line the Mac look lights.
 	whenShown(stage, func() {

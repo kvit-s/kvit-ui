@@ -471,12 +471,12 @@ width of its cell. `Compact` is for a filter that states its value, and down
 a list it reads as a column of buttons. A column's name above the list stands
 `PlainSelectInset` in from the cell's edge, over the words.
 
-An option's `Picture` is drawn in the open list. Where the reader knows the
-choices by their pictures, such as the programs that can run a task, set
-`ShowPicture` on the `Select` to draw the chosen option's picture before its
-words in the closed control too, in all three forms. In the compact form it
-stands in place of `Symbol`. An option without a picture shows its words
-alone.
+An option's `Picture` is drawn in the open list, on the chosen line too,
+beside its mark. Where the reader knows the choices by their pictures, such
+as the programs that can run a task, set `ShowPicture` on the `Select` to
+draw the chosen option's picture before its words in the closed control too,
+in all three forms. In the compact form it stands in place of `Symbol`. An
+option without a picture shows its words alone.
 
 Give every option of a `Select`, `RadioGroup` or `Segmented` a `Value` of its
 own. The control knows the chosen option by its value alone, so where the

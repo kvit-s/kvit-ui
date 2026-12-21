@@ -47,12 +47,13 @@ type MenuItem struct {
 	// so neither a destructive line nor the lit line of a system look whose
 	// words change colour there tints it, and a disabled line dims it; one in a
 	// single colour, such as a black logo, goes through InkPicture, which has it
-	// follow the theme and that lit line's words. A
-	// mark that says a line's state takes its place, as it does a symbol's: a
-	// tick, the bullet or tick of the chosen Radio line, and a Mixed line's
-	// mark, or its lack of one on the Windows form. An unchosen Radio line has
-	// no mark, so it draws its picture. The system's own menu on macOS draws no
-	// symbols and no pictures.
+	// follow the theme and that lit line's words. A line keeps its picture
+	// whatever its state: a menu that has both a line with a picture and one that
+	// can have a mark, being Checked, Radio or Mixed, draws the marks in a column
+	// of their own before the pictures. Every line of that menu keeps its Symbol
+	// beside its mark too, and starts its picture or symbol, and its words, under
+	// the others'. The system's own menu on macOS draws no symbols and no
+	// pictures.
 	Picture unison.Drawable
 	// Explanation is one sentence saying what choosing the line does, for a
 	// line whose words cannot say it: shown as its tooltip and told to a
@@ -63,17 +64,20 @@ type MenuItem struct {
 	// a red line among black ones is the commonest colour-only distinction
 	// there is and misreading it costs the most.
 	Danger bool
-	// Checked marks an option that is on with a tick in place of its symbol.
+	// Checked marks an option that is on with a tick. The tick stands before its
+	// Picture, and in place of its Symbol in a menu with no pictures.
 	Checked bool
 	// Radio marks the line as one of a set of options of which one is chosen:
 	// the chosen one, Checked, has a bullet on the Windows form and a tick on
-	// the macOS form (CMD-15). The bullet or tick stands in place of its Picture
-	// or Symbol, and the others, with no mark to show, draw theirs. A Radio line
-	// made from a Command does not take the command's symbol, so a set of options
-	// used as a list of places stays plain.
+	// the macOS form (CMD-15). The bullet or tick stands where a tick does: before
+	// its Picture, and in place of its Symbol in a menu with no pictures, where
+	// the others, with no mark to show, draw theirs. A Radio line made from a
+	// Command does not take the command's symbol, so a set of options used as a
+	// list of places stays plain.
 	Radio bool
 	// Mixed marks an option that is on for only part of the selection: no
-	// mark on the Windows form, a dash on the macOS form (CMD-15).
+	// mark on the Windows form, a dash on the macOS form (CMD-15). In a menu with
+	// no pictures it draws no Symbol on either form.
 	Mixed bool
 	// TurnOn and TurnOff are an on-and-off line's words on the macOS form,
 	// where the line says what choosing it does: TurnOn while it is off,
