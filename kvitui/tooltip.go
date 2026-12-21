@@ -51,6 +51,13 @@ type Tooltip struct {
 	// may be replaced at any time. The words of the parts inside are asked as
 	// the pointer moves over them.
 	Whole bool
+	// Leading puts the tooltip before the panel rather than after it, for a
+	// mark that stands in front of the words it belongs to, which a tooltip
+	// after the mark would cover. Where there is no room before the panel, as
+	// at the window's left edge, it goes below the panel, or above it. On a
+	// Chip it is then the only tooltip: the one a chip shows of its own for
+	// its Explanation opens under the chip, along the same words.
+	Leading bool
 	// HoverTold leaves it to the caller to say, with SetHovered, whether the
 	// pointer is on the panel, and neither the panel's own pointer callbacks
 	// nor Whole is used for it: for a panel with a rule of its own for what
@@ -244,7 +251,11 @@ func (t *Tooltip) update(wait bool) {
 		if say == "" {
 			return
 		}
-		t.hide = t.ui.ShowTooltip(t.owner, say)
+		place := PlaceBeside(t.ui, t.owner)
+		if t.Leading {
+			place = placeBefore(t.ui, t.owner)
+		}
+		t.hide = t.ui.showTooltipAt(t.owner, say, place)
 		if t.Stays {
 			return
 		}

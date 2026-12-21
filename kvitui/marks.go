@@ -93,7 +93,11 @@ func NewChip(ui *UI, word string) *Chip {
 	c.DrawCallback = c.draw
 	c.UpdateTooltipCallback = func(geom.Point, geom.Rect) geom.Rect {
 		c.Tooltip = nil
-		if c.Explanation != "" {
+		// This one opens under the chip, along the words after it, which a
+		// tooltip with Leading keeps clear of.
+		added := addedTip(c.AsPanel())
+		leading := added != nil && added.Leading && ui.windowOf(c) != nil
+		if c.Explanation != "" && !leading {
 			c.Tooltip = newTooltip(ui, "", c.Explanation)
 		}
 		return c.RectToRoot(c.ContentRect(true))

@@ -193,6 +193,19 @@ func tooltipOverAWholeCard(ui *kvitui.UI) unison.Paneler {
 	return kvitui.Left(kvitui.Width(ui, kvitui.Px(240), card))
 }
 
+func tooltipBeforeAMark(ui *kvitui.UI) unison.Paneler {
+	size := kvitui.NewChip(ui, "L")
+	size.Explanation = "Large depot"
+	tip := kvitui.AddTooltip(ui, size, size.TooltipWords)
+	// After the chip, where a tooltip goes otherwise, it would cover the name.
+	tip.Leading = true
+	// Shown here for good, as in the examples above.
+	tip.Focus, tip.FocusAtOnce, tip.Stays = kvitui.TipFocusTold, true, true
+	tip.SetFocused(true)
+	named := kvitui.Row(ui, kvitui.SizeSpaceNear, size, kvitui.NewLabel(ui, "Harlow"))
+	return kvitui.FullWidth(kvitui.At(ui, kvitui.Px(140), kvitui.Px(10), kvitui.Px(40), named))
+}
+
 func tooltipSetOnAControl(ui *kvitui.UI) unison.Paneler {
 	wrap := kvitui.NewCheck(ui, "Wrap long lines")
 	wrap.SetTooltip(func() string { return "Lines wider than the pane continue on the next line" })

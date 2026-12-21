@@ -3172,7 +3172,7 @@ func phoneSettingsSetUp(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTooltip
 
-A short label next to a control after a pause. Never the only place a control's meaning lives — a control explained only by its tooltip is unusable on a keyboard, a screen reader and a touch screen. `SetTooltip` gives any control a tooltip or other words for the one it has. `AddTooltip` puts one on any panel and returns a `Tooltip`, whose fields say how it learns of the keyboard (`Focus`, `Keyboard`, `FocusAtOnce`), whether it stays while the pointer rests (`Stays`), and whether the caller reports the pointer itself (`HoverTold`). On a row, a card or any panel that holds labels, set `Whole`: the tooltip then shows with the pointer anywhere over the panel and what is inside it, and not over a control there or a part with a tooltip of its own, such as a mark, a chip with an explanation or a label cut short. Without `Whole` it shows only over the gaps between the labels.
+A short label next to a control after a pause. Never the only place a control's meaning lives — a control explained only by its tooltip is unusable on a keyboard, a screen reader and a touch screen. `SetTooltip` gives any control a tooltip or other words for the one it has. `AddTooltip` puts one on any panel and returns a `Tooltip`, whose fields say how it learns of the keyboard (`Focus`, `Keyboard`, `FocusAtOnce`), whether it stays while the pointer rests (`Stays`), and whether the caller reports the pointer itself (`HoverTold`). On a row, a card or any panel that holds labels, set `Whole`: the tooltip then shows with the pointer anywhere over the panel and what is inside it, and not over a control there or a part with a tooltip of its own, such as a mark, a chip with an explanation or a label cut short. Without `Whole` it shows only over the gaps between the labels. A tooltip opens after its panel, so on a mark that stands in front of the words it belongs to, such as a chip before a name or a drop-down, set `Leading`: the tooltip then opens before the mark, or below or above it at the window's left edge, and leaves those words in view.
 
 ```go
 func (u *UI) ShowTooltip(anchor unison.Paneler, words string) (hide func())
@@ -3225,6 +3225,23 @@ func tooltipOverAWholeCard(ui *kvitui.UI) unison.Paneler {
     tip.Focus, tip.FocusAtOnce, tip.Stays = kvitui.TipFocusTold, true, true
     tip.SetFocused(true)
     return kvitui.Left(kvitui.Width(ui, kvitui.Px(240), card))
+}
+```
+
+*Before a mark that stands in front of a name, with `Leading`*
+
+```go
+func tooltipBeforeAMark(ui *kvitui.UI) unison.Paneler {
+    size := kvitui.NewChip(ui, "L")
+    size.Explanation = "Large depot"
+    tip := kvitui.AddTooltip(ui, size, size.TooltipWords)
+    // After the chip, where a tooltip goes otherwise, it would cover the name.
+    tip.Leading = true
+    // Shown here for good, as in the examples above.
+    tip.Focus, tip.FocusAtOnce, tip.Stays = kvitui.TipFocusTold, true, true
+    tip.SetFocused(true)
+    named := kvitui.Row(ui, kvitui.SizeSpaceNear, size, kvitui.NewLabel(ui, "Harlow"))
+    return kvitui.FullWidth(kvitui.At(ui, kvitui.Px(140), kvitui.Px(10), kvitui.Px(40), named))
 }
 ```
 

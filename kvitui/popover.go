@@ -15,11 +15,16 @@ import (
 // by its tooltip is unusable on a keyboard, a screen reader or a touch screen.
 // It does nothing outside a Kvit window.
 func (u *UI) ShowTooltip(anchor unison.Paneler, words string) (hide func()) {
+	return u.showTooltipAt(anchor, words, PlaceBeside(u, anchor))
+}
+
+// showTooltipAt is ShowTooltip with the tooltip where place puts it.
+func (u *UI) showTooltipAt(anchor unison.Paneler, words string, place func(bounds geom.Rect, size geom.Size) geom.Rect) (hide func()) {
 	var hidden bool
 	var remove func()
 	show := func() {
 		if w := u.windowOf(anchor); w != nil && words != "" && !hidden {
-			remove = w.Show(&Popup{Panel: newTooltip(u, words, ""), Place: PlaceBeside(u, anchor), Anchor: anchor,
+			remove = w.Show(&Popup{Panel: newTooltip(u, words, ""), Place: place, Anchor: anchor,
 				Passive: true})
 		}
 	}

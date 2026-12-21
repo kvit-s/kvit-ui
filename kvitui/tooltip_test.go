@@ -1,10 +1,13 @@
 package kvitui_test
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/mod"
@@ -351,7 +354,7 @@ func TestAMarkShowsItsControlsTooltip(t *testing.T) {
 // control's own or an added one. It still goes when the pointer leaves the
 // control, and crossing gives it no more time than it had.
 func TestATooltipStaysUpBetweenAMarkAndItsWords(t *testing.T) {
-	var own, added *kvitui.Switch
+	var own, added, leading *kvitui.Switch
 	var check *kvitui.Check
 	var railed *kvitui.SidebarItem
 	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
@@ -359,13 +362,15 @@ func TestATooltipStaysUpBetweenAMarkAndItsWords(t *testing.T) {
 		own.SetTooltip(func() string { return "Keeps the folder in step" })
 		added = kvitui.NewSwitch(ui, "Keep a copy")
 		kvitui.AddTooltip(ui, added, func() string { return "Needed for backups" })
+		leading = kvitui.NewSwitch(ui, "Keep the log")
+		kvitui.AddTooltip(ui, leading, func() string { return "Needed for support" }).Leading = true
 		check = kvitui.NewCheck(ui, "Wrap long lines")
 		check.SetTooltip(func() string { return "Wraps at the window's edge" })
 		railed = kvitui.NewSidebarItem(ui, "Inbox", "folder")
 		railed.Count, railed.CountInRail = 3, true
 		rail := kvitui.NewSidebar(ui, railed)
 		rail.Collapsed = true
-		return []unison.Paneler{kvitui.Left(own), kvitui.Left(added), kvitui.Left(check), kvitui.Left(rail)}
+		return []unison.Paneler{kvitui.Left(own), kvitui.Left(added), kvitui.Left(leading), kvitui.Left(check), kvitui.Left(rail)}
 	})
 	away := geom.NewPoint(900, 700)
 	// up is the tooltip shown, nil for none.
@@ -381,7 +386,7 @@ func TestATooltipStaysUpBetweenAMarkAndItsWords(t *testing.T) {
 		name    string
 		control unison.Paneler
 	}{
-		{"a switch", own}, {"a switch with an added tooltip", added},
+		{"a switch", own}, {"a switch with an added tooltip", added}, {"a switch with a leading one", leading},
 		{"a check box", check}, {"a sidebar item in the rail", railed},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -452,4 +457,92 @@ func TestTooltipWordsOfReadsEveryKindOfTooltip(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A tooltip with Leading on a mark in front of a name opens before the mark,
+// and below or above it where there is no room before it, and never over the
+// name. The chip has an explanation, whose own tooltip, unison's, would open
+// under the chip and along the name.
+func TestALeadingTooltipLeavesTheWordsAfterItsMarkInView(t *testing.T) {
+	delay := unison.DefaultTooltipTheme.Delay
+	unison.DefaultTooltipTheme.Delay = 500 * time.Millisecond
+	t.Cleanup(func() { unison.DefaultTooltipTheme.Delay = delay })
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		for _, size := range []int{12, 24} {
+			for _, c := range []struct {
+				where      string
+				left, down kvitui.Measure
+				is         func(tip, mark geom.Rect, gap float32) bool
+			}{
+				{"with room before it", kvitui.Px(300), kvitui.Px(60), func(tip, mark geom.Rect, gap float32) bool {
+					return tip.Right() == mark.X-gap && tip.Y == mark.Y
+				}},
+				{"at the window's left edge", kvitui.Px(0), kvitui.Px(60), func(tip, mark geom.Rect, gap float32) bool {
+					return tip.X == mark.X && tip.Y == mark.Bottom()+gap
+				}},
+				{"in the window's bottom left corner", kvitui.Px(0), kvitui.Px(910), func(tip, mark geom.Rect, gap float32) bool {
+					return tip.X == mark.X && tip.Bottom() == mark.Y-gap
+				}},
+			} {
+				t.Run(fmt.Sprintf("%s look at %d px, %s", look, size, c.where), func(t *testing.T) {
+					var mark *kvitui.Chip
+					var name *kvitui.Label
+					s := uitest.Open(t, uitest.Options{Look: look, InterfaceSize: size, Width: 3000, Height: 2000}, func(ui *kvitui.UI) unison.Paneler {
+						mark, name = kvitui.NewChip(ui, "L"), kvitui.NewLabel(ui, "opus")
+						mark.Explanation = "Large agent"
+						kvitui.AddTooltip(ui, mark, mark.TooltipWords).Leading = true
+						return kvitui.At(ui, c.left, c.down, kvitui.Px(940), kvitui.Row(ui, kvitui.SizeSpaceNear, mark, name))
+					})
+					rest(s.Screen, s.Screen.PanelCenter(mark))
+					if got := hoverWords(s.Screen, s.Window); !slices.Equal(got, []string{"Large agent"}) {
+						t.Fatalf("the tooltips shown say %q, want the one", got)
+					}
+					tip := popupBox(s, 0)
+					var chip, label, window geom.Rect
+					var gap float32
+					s.Do(func() {
+						content := s.Window.Content()
+						in := func(p unison.Paneler) geom.Rect {
+							return content.RectFromRoot(p.AsPanel().RectToRoot(p.AsPanel().ContentRect(true)))
+						}
+						chip, label, window = in(mark), in(name), content.ContentRect(true)
+						gap = float32(s.UI.Interface.SpaceTight())
+					})
+					if tip.Intersects(label) || tip.Intersects(chip) {
+						t.Errorf("the tooltip at %v covers the mark at %v or the name at %v", tip, chip, label)
+					}
+					if !window.Contains(tip) {
+						t.Errorf("the tooltip at %v is not all in the window, %v", tip, window)
+					}
+					if !c.is(tip, chip, gap) {
+						t.Errorf("the tooltip is at %v, for the mark at %v and a gap of %v", tip, chip, gap)
+					}
+				})
+			}
+		}
+	}
+}
+
+// The pointer going from a mark onto its leading tooltip takes the tooltip
+// away once, as it does one after the mark, and does not bring it back.
+func TestALeadingTooltipDoesNotFlickerUnderThePointer(t *testing.T) {
+	var mark *kvitui.Chip
+	shows := 0
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		mark = kvitui.NewChip(ui, "L")
+		kvitui.AddTooltip(ui, mark, func() string { shows++; return "Large agent" }).Leading = true
+		return []unison.Paneler{kvitui.At(ui, kvitui.Px(300), kvitui.Px(0), kvitui.Px(40), mark)}
+	})
+	screen.MouseMove(screen.PanelCenter(mark), 0)
+	waitFor(t, screen, "the tooltip", func() bool { return len(w.Popups()) == 1 })
+	var onTip geom.Point
+	screen.Do(func() {
+		p := w.Popups()[0].Panel.AsPanel()
+		onTip = p.RectToRoot(p.ContentRect(true)).Center()
+	})
+	screen.MouseMove(onTip, 0)
+	settle(screen, 700*time.Millisecond)
+	if got := tipWords(screen, w); len(got) != 0 || shows != 1 {
+		t.Errorf("with the pointer moved from the mark to its tooltip, %q is shown and it came up %d times, want once and gone", got, shows)
+	}
 }

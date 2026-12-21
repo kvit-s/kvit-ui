@@ -314,11 +314,7 @@ func placeBeside(ui *UI, box func() geom.Rect) func(bounds geom.Rect, size geom.
 		gap, room := float32(m.SpaceTight()), float32(m.Space())
 		switch {
 		case a.Right()+gap+size.Width+room <= bounds.Right():
-			y := a.Y
-			if over := y + size.Height + room - bounds.Bottom(); over > 0 {
-				y = max(bounds.Y, y-over)
-			}
-			return geom.NewRect(a.Right()+gap, y, size.Width, size.Height)
+			return geom.NewRect(a.Right()+gap, levelWith(a, bounds, size, room), size.Width, size.Height)
 		case size.Height <= a.Height && 2*size.Width <= a.Width:
 			return geom.NewRect(max(bounds.X, a.Right()-size.Width), a.Y+(a.Height-size.Height)/2, size.Width, size.Height)
 		}
@@ -330,6 +326,39 @@ func placeBeside(ui *UI, box func() geom.Rect) func(bounds geom.Rect, size geom.
 			return geom.NewRect(x, a.Bottom()+gap, size.Width, size.Height)
 		}
 		return geom.NewRect(x, a.Y-gap-size.Height, size.Width, size.Height)
+	}
+}
+
+// levelWith is how far down a tooltip across from an anchor's box starts:
+// level with the box's top, or higher where it would run off the bottom.
+func levelWith(a, bounds geom.Rect, size geom.Size, room float32) float32 {
+	if over := a.Y + size.Height + room - bounds.Bottom(); over > 0 {
+		return max(bounds.Y, a.Y-over)
+	}
+	return a.Y
+}
+
+// placeBefore is where a tooltip with Leading goes, taking the first of these
+// places that fits: before the anchor, level with its top; below it; above
+// it. Each leaves the words after the anchor in view. In a window with room
+// for none of them it goes where PlaceBeside puts it.
+func placeBefore(ui *UI, anchor unison.Paneler) func(bounds geom.Rect, size geom.Size) geom.Rect {
+	beside := PlaceBeside(ui, anchor)
+	return func(bounds geom.Rect, size geom.Size) geom.Rect {
+		a := anchorIn(anchor)
+		m := ui.Interface
+		gap, room := float32(m.SpaceTight()), float32(m.Space())
+		if x := a.X - gap - size.Width; x-room >= bounds.X {
+			return geom.NewRect(x, levelWith(a, bounds, size, room), size.Width, size.Height)
+		}
+		x := max(bounds.X, min(a.X, bounds.Right()-room-size.Width))
+		if y := a.Bottom() + gap; y+size.Height+room <= bounds.Bottom() {
+			return geom.NewRect(x, y, size.Width, size.Height)
+		}
+		if y := a.Y - gap - size.Height; y-room >= bounds.Y {
+			return geom.NewRect(x, y, size.Width, size.Height)
+		}
+		return beside(bounds, size)
 	}
 }
 

@@ -294,7 +294,10 @@ its default, "Filter…", says nothing. (CTL-15)
 is its tooltip and its screen-reader name: the command, verb first.
 Explanation adds a sentence only when the name cannot say it: why the
 control is disabled, what it opens. Never repeat a visible label, never
-explain how to operate the control. (WRD-13, HLP-2)
+explain how to operate the control. A tooltip opens after its panel; on a
+mark in front of the words it belongs to, such as a size chip before a name
+or a drop-down, set `Leading` on what `AddTooltip` returns, so that it opens
+before the mark and not over those words. (WRD-13, HLP-2)
 
 - "Select every row the current filter shows" → "Select shown rows"
 
