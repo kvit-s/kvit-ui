@@ -246,7 +246,7 @@ func (b *tableBody) discloseCell(row int, p columnPlace, kind CellKind, pointer 
 			if b.pointer.In(r) && v.Marks[i].Label != "" {
 				dx, dy := r.X-box.X, r.Y-box.Y
 				b.card.clear()
-				b.tip.tooltip(cellKey{row, p.column, i}, v.Marks[i].Label, func() geom.Rect {
+				b.tip.tooltipUnder(cellKey{row, p.column, i}, v.Marks[i].Label, func() geom.Rect {
 					c := at()
 					return geom.NewRect(c.X+dx, c.Y+dy, r.Width, r.Height)
 				})

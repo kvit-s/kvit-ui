@@ -63,7 +63,7 @@ func TestATooltipShowsForTheKeyboardBesideItsControl(t *testing.T) {
 		edit = kvitui.NewIconButton(ui, "pencil", "Edit")
 		remove = kvitui.NewIconButton(ui, "trash", "Delete")
 		remove.Explanation = "Moves the note to the bin."
-		return []unison.Paneler{kvitui.Row(ui, kvitui.SizeSpace, edit, remove)}
+		return []unison.Paneler{kvitui.Left(edit), kvitui.Left(remove)}
 	})
 	screen.Do(func() { edit.Focus() })
 	screen.KeyPress(unison.KeyTab, 0)

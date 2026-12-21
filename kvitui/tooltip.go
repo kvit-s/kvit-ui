@@ -58,6 +58,13 @@ type Tooltip struct {
 	// Chip it is then the only tooltip: the one a chip shows of its own for
 	// its Explanation opens under the chip, along the same words.
 	Leading bool
+	// Below shows the tooltip under the panel, or above it where the window
+	// has no room below, for a small mark with words after it on the same
+	// line, such as a chip in front of a name in a list. Without it the
+	// tooltip goes beside the panel, over those words. It covers part of the
+	// line below or above instead. A control in a row needs no Below: its
+	// tooltip goes there by itself. With Leading set too, Below decides.
+	Below bool
 	// HoverTold leaves it to the caller to say, with SetHovered, whether the
 	// pointer is on the panel, and neither the panel's own pointer callbacks
 	// nor Whole is used for it: for a panel with a rule of its own for what
@@ -252,7 +259,10 @@ func (t *Tooltip) update(wait bool) {
 			return
 		}
 		place := PlaceBeside(t.ui, t.owner)
-		if t.Leading {
+		switch {
+		case t.Below:
+			place = placeUnder(t.ui, func() geom.Rect { return anchorIn(t.owner) })
+		case t.Leading:
 			place = placeBefore(t.ui, t.owner)
 		}
 		t.hide = t.ui.showTooltipAt(t.owner, say, place)

@@ -315,6 +315,10 @@ func (c *control) tipWords() string {
 // hasTip reports whether the control shows a tooltip of its own.
 func (c *control) hasTip() bool { return !c.tipAdded && (c.tipSet != nil || c.tip != nil) }
 
+// tipOnPart reports whether the control's own tooltip belongs to a part of it,
+// as a row's does to the chevron at its trailing end.
+func (c *control) tipOnPart() bool { return c.tipArea != nil }
+
 // suppressOwnTip keeps the control's own tooltip away, for one added with
 // AddTooltip.
 func (c *control) suppressOwnTip() {

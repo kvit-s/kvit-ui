@@ -901,9 +901,9 @@ func (h *tableHeader) pointerAt(where geom.Point) {
 	case !ok:
 		h.tip.clear()
 	case cols[col].Kind == CellCheck && where.In(h.checkBox(p)):
-		h.tip.tooltip([2]int{col, 0}, "Select shown rows", func() geom.Rect { return h.checkBox(p) })
+		h.tip.tooltipUnder([2]int{col, 0}, "Select shown rows", func() geom.Rect { return h.checkBox(p) })
 	case cols[col].Kind != CellCheck && where.In(h.buttonBox(p)):
-		h.tip.tooltip([2]int{col, 1}, "Column options", func() geom.Rect { return h.buttonBox(p) })
+		h.tip.tooltipUnder([2]int{col, 1}, "Column options", func() geom.Rect { return h.buttonBox(p) })
 	default:
 		h.tip.clear()
 	}

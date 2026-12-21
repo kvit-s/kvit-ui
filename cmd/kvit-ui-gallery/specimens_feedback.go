@@ -193,6 +193,28 @@ func tooltipOverAWholeCard(ui *kvitui.UI) unison.Paneler {
 	return kvitui.Left(kvitui.Width(ui, kvitui.Px(240), card))
 }
 
+func tooltipBelowAMark(ui *kvitui.UI) unison.Paneler {
+	agent := func(size, means, name string) (*kvitui.Tooltip, unison.Paneler) {
+		chip := kvitui.NewChip(ui, size)
+		chip.Explanation = means
+		// The added tooltip in place of the chip's own.
+		chip.UpdateTooltipCallback = nil
+		tip := kvitui.AddTooltip(ui, chip, chip.TooltipWords)
+		// Beside the chip it would cover the name.
+		tip.Below = true
+		row := kvitui.NewListRow(ui, chip, kvitui.NewLabel(ui, name))
+		row.Label = name
+		return tip, kvitui.FullWidth(row)
+	}
+	tip, ledger := agent("L", "Large agent", "Ledger")
+	_, tidy := agent("S", "Small agent", "Tidy")
+	_, search := agent("S", "Small agent", "Search")
+	// Shown here for good, as in the examples above.
+	tip.Focus, tip.FocusAtOnce, tip.Stays = kvitui.TipFocusTold, true, true
+	tip.SetFocused(true)
+	return kvitui.Left(kvitui.Width(ui, kvitui.Px(240), kvitui.Column(ui, kvitui.Px(0), ledger, tidy, search)))
+}
+
 func tooltipBeforeAMark(ui *kvitui.UI) unison.Paneler {
 	size := kvitui.NewChip(ui, "L")
 	size.Explanation = "Large depot"

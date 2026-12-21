@@ -26,6 +26,19 @@ type partTip struct {
 // every layout so the tooltip follows the part as the owner scrolls. The same
 // key again changes nothing; a nil key or no words takes the tooltip away.
 func (t *partTip) tooltip(key any, words string, box func() geom.Rect) {
+	t.say(key, words, box, placeBeside)
+}
+
+// tooltipUnder is tooltip with the words under the part, for one with another
+// beside it: a mark in a row of marks, a button in a table's header.
+func (t *partTip) tooltipUnder(key any, words string, box func() geom.Rect) {
+	t.say(key, words, box, placeUnder)
+}
+
+// say is tooltip and tooltipUnder, given how the tooltip is placed.
+func (t *partTip) say(key any, words string, box func() geom.Rect,
+	place func(ui *UI, box func() geom.Rect) func(bounds geom.Rect, size geom.Size) geom.Rect,
+) {
 	if key != nil && key == t.key {
 		return
 	}
@@ -39,7 +52,7 @@ func (t *partTip) tooltip(key any, words string, box func() geom.Rect) {
 		if gen != t.gen {
 			return
 		}
-		t.show(newTooltip(t.ui, words, ""), placeBeside(t.ui, func() geom.Rect { return partIn(t.owner, box()) }))
+		t.show(newTooltip(t.ui, words, ""), place(t.ui, func() geom.Rect { return partIn(t.owner, box()) }))
 		unison.InvokeTaskAfter(func() {
 			if gen == t.gen {
 				t.clear()

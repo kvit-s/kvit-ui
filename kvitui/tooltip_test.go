@@ -1,6 +1,7 @@
 package kvitui_test
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"testing"
@@ -10,7 +11,9 @@ import (
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/enums/align"
 	"github.com/richardwilkes/unison/enums/mod"
+	"github.com/richardwilkes/unison/enums/role"
 )
 
 // tipWords are the words of the tooltips shown in a window.
@@ -422,6 +425,372 @@ func TestATooltipStaysUpBetweenAMarkAndItsWords(t *testing.T) {
 	if up() != nil {
 		t.Error("the tooltip outstayed the time it takes to read, once the pointer crossed")
 	}
+}
+
+// A tooltip with Below, on a chip in front of a name in a list, leaves the name
+// readable and stays inside the window: under the chip, and above it in the last
+// row, at the window's bottom edge. Without Below it goes beside the chip, over
+// the name.
+func TestATooltipBelowAMarkLeavesTheNameAfterItReadable(t *testing.T) {
+	type row struct {
+		panel, chip unison.Paneler
+		name        *kvitui.Label
+		tip         *kvitui.Tooltip
+	}
+	var rows []*row
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler { return kvitui.NewLabel(ui, "") })
+	s.Do(func() {
+		ui := s.UI
+		for range 3 {
+			chip := kvitui.NewChip(ui, "L")
+			r := &row{chip: chip, name: kvitui.NewLabel(ui, "kc")}
+			r.tip = kvitui.AddTooltip(ui, chip, func() string { return "Large agent" })
+			// Shown at once when the test says so, without the pause.
+			r.tip.Focus, r.tip.FocusAtOnce, r.tip.Stays = kvitui.TipFocusTold, true, true
+			r.panel = kvitui.FullWidth(kvitui.NewListRow(ui, chip, r.name))
+			rows = append(rows, r)
+		}
+		between := unison.NewPanel()
+		between.SetLayoutData(&unison.FlexLayoutData{HGrab: true, VGrab: true, HAlign: align.Fill, VAlign: align.Fill})
+		s.Window.SetBody(kvitui.Column(ui, kvitui.Px(0), rows[0].panel, rows[1].panel, between, rows[2].panel))
+	})
+	box := func(p unison.Paneler) geom.Rect { return p.AsPanel().RectToRoot(p.AsPanel().ContentRect(true)) }
+	// tooltip is where the tooltip of a row's chip lies, and where the chip
+	// and the name after it are.
+	tooltip := func(r *row, below bool) (lies, chip, name geom.Rect) {
+		t.Helper()
+		s.Do(func() {
+			r.tip.Below = below
+			r.tip.SetFocused(true)
+		})
+		s.Sync()
+		s.Do(func() {
+			if up := s.Window.Popups(); len(up) == 1 {
+				lies, chip, name = box(up[0].Panel), box(r.chip), box(r.name)
+			}
+			r.tip.SetFocused(false)
+		})
+		if lies.Empty() {
+			t.Fatal("the chip shows no tooltip")
+		}
+		return lies, chip, name
+	}
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		s.SetLook(look)
+		for _, size := range []int{10, 14, 24} {
+			s.SetInterfaceSize(size)
+			t.Run(fmt.Sprintf("%v look at %d px", look, size), func(t *testing.T) {
+				var window, last geom.Rect
+				s.Do(func() { window, last = box(s.Window.Content()), box(rows[2].panel) })
+				if last.Bottom() != window.Bottom() {
+					t.Fatalf("the last row at %v is not at the bottom of the window at %v, so this tests nothing", last, window)
+				}
+				for i, r := range rows {
+					lies, chip, name := tooltip(r, true)
+					if lies.Intersects(name) || lies.Intersects(chip) {
+						t.Errorf("row %d: the tooltip at %v covers the chip at %v or the name at %v", i, lies, chip, name)
+					}
+					if !window.Contains(lies) {
+						t.Errorf("row %d: the tooltip at %v is not inside the window at %v", i, lies, window)
+					}
+					if above := lies.Y < chip.Y; above != (i == 2) {
+						t.Errorf("row %d: the tooltip at %v is above the chip at %v: %v", i, lies, chip, above)
+					}
+				}
+				if lies, chip, name := tooltip(rows[0], false); !lies.Intersects(name) || lies.Y != chip.Y {
+					t.Errorf("without Below the tooltip at %v is not beside the chip at %v, over the name at %v", lies, chip, name)
+				}
+			})
+		}
+	}
+}
+
+// The tooltip under a chip covers the chip of the next row, and does not keep a
+// pointer moving down the list from it: the first tooltip goes, and the next
+// row's shows.
+func TestATooltipBelowAMarkLetsThePointerOnToTheNextRow(t *testing.T) {
+	var chips []*kvitui.Chip
+	var tips []*kvitui.Tooltip
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		var rows []unison.Paneler
+		for _, words := range []string{"Large agent", "Small agent"} {
+			chip := kvitui.NewChip(ui, words[:1])
+			tip := kvitui.AddTooltip(ui, chip, func() string { return words })
+			tip.Below = true
+			chips, tips = append(chips, chip), append(tips, tip)
+			rows = append(rows, kvitui.FullWidth(kvitui.NewListRow(ui, chip, kvitui.NewLabel(ui, "kc"))))
+		}
+		return []unison.Paneler{kvitui.Column(ui, kvitui.Px(0), rows...)}
+	})
+	from, to := screen.PanelCenter(chips[0]), screen.PanelCenter(chips[1])
+	screen.MouseMove(from, 0)
+	waitFor(t, screen, "the first tooltip", tips[0].Shown)
+	screen.Sync()
+	var covers bool
+	screen.Do(func() { covers = to.In(w.Popups()[0].Panel.AsPanel().FrameRect()) })
+	if !covers {
+		t.Fatal("the first tooltip does not cover the next row's chip, so this tests nothing")
+	}
+	for y := from.Y; y < to.Y; y += 3 {
+		screen.MouseMove(geom.NewPoint(from.X, y), 0)
+	}
+	screen.MouseMove(to, 0)
+	waitFor(t, screen, "the second tooltip", tips[1].Shown)
+	if got := tipWords(screen, w); len(got) != 1 || got[0] != "Small agent" {
+		t.Errorf("on the second chip the tooltips say %q", got)
+	}
+}
+
+// A tooltip with Below on a mark near the window's right edge starts further
+// left, and one that fits neither below nor above its mark is moved down to
+// start at the window's top edge.
+func TestATooltipBelowAMarkStaysInsideTheWindow(t *testing.T) {
+	var tip *kvitui.Tooltip
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler { return kvitui.NewLabel(ui, "") })
+	s.Do(func() {
+		mark := kvitui.NewChip(s.UI, "L")
+		mark.SetLayoutData(&unison.FlexLayoutData{HAlign: align.End, VAlign: align.Middle, HGrab: true, VGrab: true})
+		tip = kvitui.AddTooltip(s.UI, mark, func() string { return "Large agent, for work that spans many files" })
+		tip.Below, tip.Focus, tip.FocusAtOnce, tip.Stays = true, kvitui.TipFocusTold, true, true
+		s.Window.SetBody(kvitui.Column(s.UI, kvitui.Px(0), mark))
+		tip.SetFocused(true)
+	})
+	s.Sync()
+	s.Do(func() {
+		p := s.Window.Popups()[0]
+		window := s.Window.Content().ContentRect(true)
+		if lies := p.Panel.AsPanel().FrameRect(); !window.Contains(lies) {
+			t.Errorf("the tooltip at %v is not inside the window at %v", lies, window)
+		}
+		_, size, _ := p.Panel.AsPanel().Sizes(geom.Size{})
+		tall := geom.NewSize(size.Width, window.Height*0.6)
+		if lies := p.Place(window, tall); !window.Contains(lies) {
+			t.Errorf("a tooltip as tall as %v, at %v, is not inside the window at %v", tall, lies, window)
+		}
+	})
+}
+
+// The tooltip of a control in a row covers no other control there (HLP-2): it
+// goes under the control, and above it in a row at the window's bottom edge,
+// whatever the controls are and however the row is built. Where nothing follows
+// the control and no control comes before it, as in a column, the tooltip stays
+// beside it.
+func TestATooltipInARowCoversNoOtherControl(t *testing.T) {
+	type place int
+	const (
+		beside place = iota
+		under
+		over
+	)
+	type arrangement struct {
+		name     string
+		want     place
+		controls []unison.Paneler
+	}
+	var all []*arrangement
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler { return kvitui.NewLabel(ui, "") })
+	s.Do(func() {
+		ui := s.UI
+		add := func(name string, want place, controls ...unison.Paneler) []unison.Paneler {
+			all = append(all, &arrangement{name: name, want: want, controls: controls})
+			return slices.Clone(controls)
+		}
+		// symbols makes some symbol buttons.
+		symbols := func(n int) (out []unison.Paneler) {
+			for _, of := range []struct{ symbol, label string }{{"pencil", "Edit"}, {"trash", "Delete"}, {"pin", "Pin"}}[:n] {
+				out = append(out, kvitui.NewIconButton(ui, of.symbol, of.label))
+			}
+			return out
+		}
+		row := func(content ...unison.Paneler) unison.Paneler {
+			return kvitui.Row(ui, kvitui.SizeSpaceNear, content...)
+		}
+		listRow := func(name string, controls ...unison.Paneler) unison.Paneler {
+			r := kvitui.NewListRow(ui, append([]unison.Paneler{kvitui.NewLabel(ui, name)}, controls...)...)
+			r.Label = name
+			return kvitui.Width(ui, kvitui.Px(300), r)
+		}
+		field := kvitui.NewField(ui)
+		field.Label = "Payee"
+		mixed := add("of every kind of control", under, kvitui.NewButton(ui, "Import"), field,
+			kvitui.NewSelect(ui, "Account", kvitui.Option{Value: "a", Label: "Checking"}), kvitui.NewCheck(ui, "Settled"),
+			kvitui.NewSwitch(ui, "Sync"), kvitui.NewChipButton(ui, "Groceries"), kvitui.NewLink(ui, "Statement"),
+			kvitui.NewTab(ui, "May"), kvitui.NewMenuButton(ui, "Export", kvitui.MenuItem{Text: "Print"}), kvitui.NewButton(ui, "Close"))
+		mixed[1] = kvitui.Width(ui, kvitui.Px(120), field)
+		grouped := add("in groups of their own", under, symbols(3)...)
+		column := add("in a column", beside, symbols(3)...)
+		for i, b := range column {
+			column[i] = kvitui.Left(b)
+		}
+		stacked := add("in a stack beside a button", beside, kvitui.NewCheck(ui, "Settled"), kvitui.NewCheck(ui, "Pending"))
+		toolbar := kvitui.NewToolbar(ui, "Statement")
+		toolbar.Words = false
+		toolbar.Add(kvitui.ToolLeading, &kvitui.Command{Name: "Find", Symbol: "search", Run: func() {}},
+			&kvitui.Command{Name: "Print", Symbol: "print", Run: func() {}})
+		toolbar.Add(kvitui.ToolTrailing, &kvitui.Command{Name: "Settings", Symbol: "settings", Run: func() {}})
+		var tools []unison.Paneler
+		for _, c := range toolbar.Children() {
+			if b, ok := c.Self.(*kvitui.IconButton); ok && b.Command != nil {
+				tools = append(tools, b)
+			}
+		}
+		add("on a toolbar", under, tools...)
+		between := unison.NewPanel()
+		between.SetLayoutData(&unison.FlexLayoutData{HGrab: true, VGrab: true, HAlign: align.Fill, VAlign: align.Fill})
+		s.Window.SetBody(kvitui.Column(ui, kvitui.SizeSpace,
+			kvitui.FullWidth(toolbar),
+			row(mixed...),
+			row(add("of symbol buttons", under, symbols(3)...)...),
+			row(row(grouped[:2]...), kvitui.Left(grouped[2])),
+			row(append(add("before words", under, symbols(1)...), kvitui.NewLabel(ui, "Statement"))...),
+			listRow("Harlow depot", add("at the end of a list row", under, symbols(2)...)...),
+			listRow("Rent", add("alone at the end of a list row", beside, kvitui.NewButton(ui, "Stop"))...),
+			row(add("alone before a rule", beside, kvitui.NewButton(ui, "Stop"))[0], kvitui.NewDivider(ui)),
+			kvitui.Column(ui, kvitui.SizeSpaceNear, column...),
+			row(kvitui.Column(ui, kvitui.Px(0), stacked...), kvitui.NewButton(ui, "Apply")),
+			between,
+			row(add("at the window's bottom", over, symbols(3)...)...)))
+	})
+	box := func(p unison.Paneler) geom.Rect { return p.AsPanel().RectToRoot(p.AsPanel().ContentRect(true)) }
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		s.SetLook(look)
+		for _, a := range all {
+			t.Run(fmt.Sprintf("%v look, %s", look, a.name), func(t *testing.T) {
+				if len(a.controls) == 0 {
+					t.Fatal("there are no controls to try")
+				}
+				var hide []func()
+				s.Do(func() {
+					for _, c := range a.controls {
+						hide = append(hide, s.UI.ShowTooltip(c, "Words about it"))
+					}
+				})
+				s.Sync()
+				s.Do(func() {
+					window := box(s.Window.Content())
+					for i, up := range s.Window.Popups() {
+						c := a.controls[i]
+						lies, own := box(up.Panel), box(c)
+						got := beside
+						switch {
+						case lies.Y >= own.Bottom():
+							got = under
+						case lies.Bottom() <= own.Y:
+							got = over
+						}
+						if got != a.want {
+							t.Errorf("the tooltip of control %d, a %T, at %v is in place %d of it at %v, want %d", i, c, lies, got, own, a.want)
+						}
+						if !window.Contains(lies) {
+							t.Errorf("the tooltip of control %d, a %T, at %v is not inside the window at %v", i, c, lies, window)
+						}
+						for _, other := range a.controls {
+							if a.want != beside && lies.Intersects(box(other)) {
+								t.Errorf("the tooltip of control %d, a %T, at %v covers a %T at %v", i, c, lies, other, box(other))
+							}
+						}
+					}
+					if n := len(s.Window.Popups()); n != len(a.controls) {
+						t.Errorf("%d tooltips show for %d controls", n, len(a.controls))
+					}
+					for _, h := range hide {
+						h()
+					}
+				})
+			})
+		}
+	}
+}
+
+// The tooltip of a button in a table's header goes under the header, and
+// leaves the next heading readable.
+func TestATooltipInATablesHeaderCoversNoHeading(t *testing.T) {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(300), kvitui.NewTable(ui, kvitui.NewBenchmarkTableModel(40))))
+	})
+	var headings []geom.Rect
+	for _, n := range s.Nodes(role.ColumnHeader) {
+		headings = append(headings, n.Bounds)
+	}
+	slices.SortFunc(headings, func(a, b geom.Rect) int { return cmp.Compare(a.X, b.X) })
+	if len(headings) < 3 {
+		t.Fatalf("the table has headings at %v", headings)
+	}
+	at := headings[1]
+	s.Screen.MouseMove(geom.NewPoint(at.Right()-float32(s.UI.Interface.ControlHeight())/2, at.CenterY()), 0)
+	s.WaitFor("the tooltip", func() bool { return len(s.Window.Popups()) == 1 })
+	s.Do(func() {
+		p := s.Window.Popups()[0].Panel.AsPanel()
+		if p.Accessibility.Name != "Column options" {
+			t.Fatalf("the tooltip says %q", p.Accessibility.Name)
+		}
+		lies := p.RectToRoot(p.ContentRect(true))
+		for _, h := range headings {
+			if lies.Intersects(h) {
+				t.Errorf("the tooltip at %v covers the heading at %v", lies, h)
+			}
+		}
+	})
+}
+
+// The tooltip of a mark in a row of marks goes under the mark, in a table and in
+// a cell of its own, and leaves the marks beside it in view.
+func TestATooltipOfAMarkInACellCoversNoOtherMark(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		build func(ui *kvitui.UI) unison.Paneler
+	}{
+		{"a table", func(ui *kvitui.UI) unison.Paneler {
+			return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(160), kvitui.NewTable(ui, markedRow{})))
+		}},
+		{"a cell", func(ui *kvitui.UI) unison.Paneler {
+			return kvitui.NewCell(ui, kvitui.CellMarks, markedRow{}.Cell(0, 0))
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := uitest.Open(t, uitest.Options{}, c.build)
+			marks := map[string]geom.Rect{}
+			for _, n := range s.Nodes(role.Image) {
+				marks[n.Name] = n.Bounds
+			}
+			if len(marks) != 3 {
+				t.Fatalf("the marks are %v, want three", marks)
+			}
+			for _, name := range []string{"Settled", "Not reviewed", "Disputed"} {
+				s.Screen.MouseMove(marks[name].Center(), 0)
+				var lies geom.Rect
+				s.WaitFor("the tooltip of "+name, func() bool {
+					up := s.Window.Popups()
+					if len(up) != 1 || up[0].Panel.AsPanel().Accessibility.Name != name {
+						return false
+					}
+					p := up[0].Panel.AsPanel()
+					lies = p.RectToRoot(p.ContentRect(true))
+					return !lies.Empty()
+				})
+				if lies.Y < marks[name].Bottom() {
+					t.Errorf("the tooltip of %s at %v is not under its mark at %v", name, lies, marks[name])
+				}
+				for other, at := range marks {
+					if lies.Intersects(at) {
+						t.Errorf("the tooltip of %s at %v covers the mark of %s at %v", name, lies, other, at)
+					}
+				}
+			}
+		})
+	}
+}
+
+// markedRow is a table of one row in three states.
+type markedRow struct{}
+
+func (markedRow) Rows() int { return 1 }
+func (markedRow) Columns() []kvitui.TableColumn {
+	return []kvitui.TableColumn{{Title: "Status", Width: 160, Kind: kvitui.CellMarks}}
+}
+func (markedRow) Cell(int, int) kvitui.CellValue {
+	return kvitui.CellValue{Marks: []kvitui.CellMark{kvitui.MarkFor(kvitui.ToneSuccess, "Settled"),
+		kvitui.MarkFor(kvitui.ToneWarning, "Not reviewed"), kvitui.MarkFor(kvitui.ToneDanger, "Disputed")}}
 }
 
 // TooltipWordsOf reads what a panel shows on hover whichever way it was

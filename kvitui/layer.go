@@ -301,8 +301,75 @@ func (w *Window) opensPopupAt(where geom.Point) bool {
 // where it covers no more than the anchor's trailing half; then below it;
 // then above. A tooltip wider than that would sit over a small anchor, such
 // as a close button at the window's edge, hiding what it names.
+//
+// A control in a row (rowOf) has its neighbours across, so its tooltip goes
+// below the row, or above it where there is no room below, and the next
+// control stays in view (HLP-2).
 func PlaceBeside(ui *UI, anchor unison.Paneler) func(bounds geom.Rect, size geom.Size) geom.Rect {
-	return placeBeside(ui, func() geom.Rect { return anchorIn(anchor) })
+	beside := placeBeside(ui, func() geom.Rect { return anchorIn(anchor) })
+	return func(bounds geom.Rect, size geom.Size) geom.Rect {
+		if row, ok := rowOf(ui, anchor.AsPanel()); ok {
+			return placeUnder(ui, func() geom.Rect { return row })(bounds, size)
+		}
+		return beside(bounds, size)
+	}
+}
+
+// rowOf reports whether a panel is a control in a row, where a tooltip beside
+// it would cover what comes next: something follows it on its line, or another
+// control comes before it there, so that the last tooltip of a row opens on
+// the same side as the others. The box is as wide as the control and as tall as
+// everything on the line, since a link is shorter than the button after it, in
+// the window's content coordinates.
+//
+// The line is what the control's parent holds, and what the panels around that
+// hold for as long as they are one line, so that a control in a group or a
+// wrapper of its own has the neighbours it is drawn beside. A tall panel, such
+// as the pane across from a column of buttons, is not on the line, and neither
+// is what stands beside a stack of controls.
+//
+// A list row and a card are not controls in a row: they hold the row, and
+// their tooltip belongs to the chevron at their trailing end.
+func rowOf(ui *UI, at *unison.Panel) (box geom.Rect, ok bool) {
+	tallest := 2 * float32(ui.Interface.ControlHeight())
+	if part, has := at.Self.(interface{ tipOnPart() bool }); !isControl(at) || has && part.tipOnPart() || at.FrameRect().Height > tallest {
+		return box, false
+	}
+	box = anchorIn(at)
+	for p := at.Parent(); p != nil; at, p = p, p.Parent() {
+		own := at.FrameRect()
+		stacked := false
+		for _, c := range p.Children() {
+			r := c.FrameRect()
+			switch {
+			case c == at || c.Hidden || r.Empty() || r.Height > tallest || isGap(c):
+			case r.Bottom() <= own.Y || r.Y >= own.Bottom():
+				stacked = true
+			default:
+				ok = ok || r.X >= own.CenterX() || r.Right() <= own.CenterX() && (isControl(c) || holdsControl(c))
+				on := partIn(p, r)
+				top, bottom := min(box.Y, on.Y), max(box.Bottom(), on.Bottom())
+				box.Y, box.Height = top, bottom-top
+			}
+		}
+		if stacked || p.FrameRect().Height > tallest {
+			break
+		}
+	}
+	return box, ok
+}
+
+// isControl reports whether a panel is a Kvit control, disabled or not.
+func isControl(p *unison.Panel) bool {
+	c, ok := p.Self.(pressTaker)
+	return ok && c.takesPress()
+}
+
+// isGap reports whether a panel only parts what is on either side of it: a
+// rule, or an empty panel that draws nothing.
+func isGap(p *unison.Panel) bool {
+	_, rule := p.Self.(*Divider)
+	return rule || len(p.Children()) == 0 && p.DrawCallback == nil
 }
 
 // placeBeside is PlaceBeside for a box in the window's content coordinates,
@@ -318,15 +385,36 @@ func placeBeside(ui *UI, box func() geom.Rect) func(bounds geom.Rect, size geom.
 		case size.Height <= a.Height && 2*size.Width <= a.Width:
 			return geom.NewRect(max(bounds.X, a.Right()-size.Width), a.Y+(a.Height-size.Height)/2, size.Width, size.Height)
 		}
-		x := a.X
-		if over := x + size.Width + room - bounds.Right(); over > 0 {
-			x -= over
-		}
-		if a.Bottom()+gap+size.Height+room <= bounds.Bottom() {
-			return geom.NewRect(x, a.Bottom()+gap, size.Width, size.Height)
-		}
-		return geom.NewRect(x, a.Y-gap-size.Height, size.Width, size.Height)
+		return underOrOver(a, bounds, size, gap, room)
 	}
+}
+
+// placeUnder is where a tooltip with Below goes, and that of a control in a
+// row: under a box in the window's content coordinates, starting at its left
+// edge, or above it where there is no room below. Both leave a near space, so
+// that words on the same line, which may be taller than the box, stay in view.
+// It is never past the window's left or top edge.
+func placeUnder(ui *UI, box func() geom.Rect) func(bounds geom.Rect, size geom.Size) geom.Rect {
+	return func(bounds geom.Rect, size geom.Size) geom.Rect {
+		m := ui.Interface
+		r := underOrOver(box(), bounds, size, float32(m.SpaceNear()), float32(m.Space()))
+		r.X, r.Y = max(bounds.X, r.X), max(bounds.Y, r.Y)
+		return r
+	}
+}
+
+// underOrOver is a box of a size a gap under a, or above it where that would
+// leave less than room to the bottom of bounds. It starts at a's left edge, or
+// as far left of that as keeps room to the right of it.
+func underOrOver(a, bounds geom.Rect, size geom.Size, gap, room float32) geom.Rect {
+	x, y := a.X, a.Bottom()+gap
+	if over := x + size.Width + room - bounds.Right(); over > 0 {
+		x -= over
+	}
+	if y+size.Height+room > bounds.Bottom() {
+		y = a.Y - gap - size.Height
+	}
+	return geom.NewRect(x, y, size.Width, size.Height)
 }
 
 // levelWith is how far down a tooltip across from an anchor's box starts:

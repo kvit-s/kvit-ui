@@ -477,7 +477,7 @@ func (c *Cell) disclose() {
 		for i, r := range parts.marks {
 			if c.pointer.In(r) {
 				r := r
-				c.tip.tooltip(i, c.Value.Marks[i].Label, func() geom.Rect { return r })
+				c.tip.tooltipUnder(i, c.Value.Marks[i].Label, func() geom.Rect { return r })
 				return
 			}
 		}
