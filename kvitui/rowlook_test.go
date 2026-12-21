@@ -11,6 +11,7 @@ import (
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/enums/paintstyle"
 )
 
 // lookColors are the light theme's colours in a system look.
@@ -446,6 +447,166 @@ func TestARowIsAsTallAsTheControlInIt(t *testing.T) {
 					t.Errorf("the select at %v is cut off by its row at %v", in, around)
 				}
 			})
+		})
+	}
+}
+
+// A panel an app draws itself gets from WordInk the colour words have where it
+// stands: in the Mac look white in a selected row while the list holds the
+// keyboard and the grey ground's black while it does not, for a panel in the
+// row and for one before a link's words; the ink's own in a row that is not
+// selected, inside a button, whose ground is its own, and in every row of a
+// look that leaves the words of a selected row as they are.
+func TestAPanelCanAskForTheColourOfWordsWhereItStands(t *testing.T) {
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		t.Run(look.String(), func(t *testing.T) {
+			var row *kvitui.ListRow
+			var inRow, inLink, inButton, inOther *unison.Panel
+			var other *kvitui.Button
+			s := uitest.Open(t, uitest.Options{Look: look}, func(ui *kvitui.UI) unison.Paneler {
+				logo := func() *unison.Panel {
+					p := unison.NewPanel()
+					p.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
+						r := p.ContentRect(false)
+						gc.DrawRect(r, kvitui.Color(ui.WordInk(p, kvitui.InkTextMuted)).Paint(gc, r, paintstyle.Fill))
+					}
+					return p
+				}
+				sized := func(p *unison.Panel) *unison.Panel { return kvitui.Sized(ui, kvitui.Px(12), kvitui.Px(12), p) }
+				inRow, inLink, inButton, inOther = logo(), logo(), logo(), logo()
+				link, press := kvitui.NewLink(ui, "Open"), kvitui.NewButton(ui, "Run")
+				link.SetLead(sized(inLink))
+				press.AddChild(inButton)
+				row = kvitui.NewListRow(ui, sized(inRow), link, press)
+				row.Label, row.Interactive, row.Selected = "Codex", true, true
+				rest := kvitui.NewListRow(ui, sized(inOther))
+				rest.Label = "Claude"
+				other = kvitui.NewButton(ui, "Close")
+				return kvitui.Width(ui, kvitui.Px(300), kvitui.Column(ui, kvitui.Px(0), row, rest, other))
+			})
+			own := lightIn(look).TextMuted
+			held, rest := own, own
+			if look == kvitui.LookMac {
+				c := lookColors(look)
+				held, rest = c.OnRowLit.Color, c.OnRowRest.Color
+			}
+			for _, state := range []struct {
+				name  string
+				focus func()
+				want  palette.Color
+			}{{"holding the keyboard", row.Focus, held}, {"away from the keyboard", other.Focus, rest}} {
+				s.Do(state.focus)
+				for _, p := range []struct {
+					name  string
+					panel *unison.Panel
+					want  palette.Color
+				}{{"in the row", inRow, state.want}, {"before a link's words", inLink, state.want}, {"in another row", inOther, own}} {
+					if got := colourAt(s, p.panel, 6, 6); !sameColour(got, p.want) {
+						t.Errorf("%s, a panel %s is drawn in %s, want %s", state.name, p.name, got, p.want)
+					}
+				}
+				s.Do(func() {
+					if got := s.UI.WordInk(inButton, kvitui.InkTextMuted); got != own {
+						t.Errorf("%s, a panel in a button in the row is given %s, want %s", state.name, got, own)
+					}
+					if got, want := s.UI.WordInk(inOther, nil), s.UI.Theme.Tokens().TextPrimary; got != want {
+						t.Errorf("a panel that names no ink is given %s, want %s", got, want)
+					}
+				})
+			}
+		})
+	}
+}
+
+// A symbol button with no ground of its own, a plain select, and the words of a
+// check box and of a switch stand on the ground of the row they are in, so in
+// the Mac look their symbol and words are white in a selected row while the list
+// holds the keyboard, as its words are, and black while it does not: at rest,
+// under the pointer and switched on. So is what a switch says after its words,
+// even one that is disabled where the app wrote it to be read. A button or a
+// check box that cannot be pressed keeps the disabled colour, and in the
+// high-contrast theme a part drawn on a solid ground of its own keeps the
+// colour that shows on it.
+func TestControlsWithNoGroundTakeTheColourOfWordsOnTheirRow(t *testing.T) {
+	for _, theme := range []string{tokens.Light, tokens.Dark, tokens.HighContrast} {
+		t.Run(theme, func(t *testing.T) {
+			var row *kvitui.ListRow
+			var quiet, on, off, ordinary *kvitui.IconButton
+			var plain *kvitui.Select
+			var other *kvitui.Button
+			// Wide enough for the row to have room for everything in it.
+			s := uitest.Open(t, uitest.Options{Look: kvitui.LookMac, Theme: theme, InterfaceSize: tokens.MaxInterfaceSize, Width: 2600}, func(ui *kvitui.UI) unison.Paneler {
+				button := func() *kvitui.IconButton { return kvitui.NewIconButton(ui, "plus", "Add") }
+				quiet, on, off, ordinary = button(), button(), button(), button()
+				on.Checked, ordinary.Form = true, kvitui.Ordinary
+				off.SetEnabled(false)
+				plain = kvitui.NewSelect(ui, "Kind", kvitui.Option{Value: "project", Label: "Project"})
+				plain.Plain = true
+				archived, locked := kvitui.NewCheck(ui, "Archived"), kvitui.NewCheck(ui, "Locked")
+				locked.SetEnabled(false)
+				offered, bare, needed := kvitui.NewSwitch(ui, "Offered"), kvitui.NewSwitch(ui, ""), kvitui.NewSwitch(ui, "")
+				offered.OffText, needed.OffText = "Later", "Needed"
+				bare.Name, needed.Name = "Synced", "Kept"
+				needed.SetEnabled(false)
+				row = kvitui.NewListRow(ui, quiet, on, off, ordinary, plain, archived, locked, offered, bare, needed)
+				row.Label, row.Interactive, row.Selected = "Codex", true, true
+				other = kvitui.NewButton(ui, "Close")
+				return kvitui.Width(ui, kvitui.Px(1100), kvitui.Column(ui, kvitui.Px(0), row, other))
+			})
+			tk := themeIn(kvitui.LookMac, theme)
+			c := tokens.MacColors(theme, tk)
+			shows := func(what string, p unison.Paneler, want palette.Color) {
+				t.Helper()
+				if pixelsOf(s, p, want) == 0 {
+					t.Errorf("%s has nothing drawn in %s", what, want)
+				}
+			}
+			// says is shows for the start of a line of words, apart from the
+			// box or the track before it and from what a switch says after them.
+			says := func(state, words string, want palette.Color) {
+				t.Helper()
+				at, ok := drawn(s)[words]
+				if !ok {
+					t.Fatalf("%s, %q is not drawn", state, words)
+				}
+				img := s.Capture()
+				for y := int(at.Y); y < int(at.Bottom()); y++ {
+					for x := int(at.X); x < int(at.X+at.Width/3); x++ {
+						if sameColour(pixel(img, x, y), want) {
+							return
+						}
+					}
+				}
+				t.Errorf("%s, %q has nothing drawn in %s", state, words, want)
+			}
+			for _, state := range []struct {
+				name  string
+				focus func()
+				words palette.Color
+			}{{"holding the keyboard", row.Focus, c.OnRowLit.Color}, {"away from the keyboard", other.Focus, c.OnRowRest.Color}} {
+				s.Screen.MouseMove(s.Screen.PanelCenter(other), 0)
+				s.Do(state.focus)
+				shows(state.name+", a quiet button", quiet, state.words)
+				shows(state.name+", a button that is on", on, state.words)
+				shows(state.name+", a disabled button", off, tk.TextDisabled)
+				shows(state.name+", an outlined button", ordinary, tk.TextPrimary)
+				shows(state.name+", a plain select", plain, state.words)
+				says(state.name, "Archived", state.words)
+				says(state.name, "Locked", tk.TextDisabled)
+				says(state.name, "Offered  Later", state.words)
+				says(state.name, "Off", state.words)
+				says(state.name, "Needed", state.words)
+
+				s.Screen.MouseMove(s.Screen.PanelCenter(quiet), 0)
+				under := state.words
+				if c.SubtleHover.Share == 1 {
+					under = tk.TextSecondary
+				}
+				shows(state.name+", a quiet button under the pointer", quiet, under)
+				s.Screen.MouseMove(s.Screen.PanelCenter(plain), 0)
+				shows(state.name+", a plain select under the pointer", plain, tk.TextPrimary)
+				shows(state.name+", the ground of a plain select under the pointer", plain, tk.HoverTint)
+			}
 		})
 	}
 }

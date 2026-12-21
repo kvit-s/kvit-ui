@@ -318,11 +318,37 @@ func selectPictures(ui *kvitui.UI) unison.Paneler {
 	// A choice of things with pictures of their own, such as projects: each
 	// line of the list has the option's picture before its words, or its
 	// symbol where it has none, and the chosen line draws its mark there
-	// instead. The closed select says the chosen option's words alone.
+	// instead. The closed select says the chosen option's words alone, unless
+	// it is told to show the picture too.
 	return kvitui.NewSelect(ui, "Move to",
 		kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
 		kvitui.Option{Value: "recipes", Label: "recipes", Picture: pngPicture()},
 		kvitui.Option{Value: "old-backups", Label: "old-backups", Symbol: "folder"})
+}
+
+func selectShowPicture(ui *kvitui.UI) unison.Paneler {
+	// The same choice with the chosen option's picture before its words in
+	// the closed select, for things the reader knows by their pictures: as a
+	// field, disabled, as a quiet button and as plain words in a row of a
+	// list. The last option has no picture, so its words stand where they
+	// would without one.
+	choice := func(current string) *kvitui.Select {
+		c := kvitui.NewSelect(ui, "Move to",
+			kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
+			kvitui.Option{Value: "recipes", Label: "recipes", Picture: widePicture()},
+			kvitui.Option{Value: "old-backups", Label: "old-backups", Symbol: "folder"})
+		c.ShowPicture, c.Current = true, current
+		return c
+	}
+	field, off, compact, plain, none := choice("photo-sync"), choice("photo-sync"), choice("photo-sync"), choice("recipes"), choice("old-backups")
+	off.SetEnabled(false)
+	off.SetTooltip(func() string { return "The project is being moved." })
+	compact.Compact = true
+	plain.Plain, none.Plain = true, true
+	width := kvitui.Px(180)
+	return kvitui.Column(ui, kvitui.SizeSpace,
+		kvitui.Row(ui, kvitui.SizeSpace, kvitui.Width(ui, width, field), kvitui.Width(ui, width, off)),
+		kvitui.Row(ui, kvitui.SizeSpace, compact, kvitui.Width(ui, width, plain), kvitui.Width(ui, width, none)))
 }
 
 func selectCommand(ui *kvitui.UI) unison.Paneler {

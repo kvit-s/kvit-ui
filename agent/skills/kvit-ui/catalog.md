@@ -171,7 +171,7 @@ func labelForScreenReaders(ui *kvitui.UI) unison.Paneler {
 
 ### KvitIcon
 
-A symbol asked for by what it means rather than by what it looks like. The font is embedded in the library, so nothing has to be added to an application.
+A symbol asked for by what it means rather than by what it looks like. The font is embedded in the library, so nothing has to be added to an application. For a mark the font has no symbol for, such as another program's logo in one colour, an app draws a panel of its own and asks `UI.WordInk` for the colour, which is the one words have where the panel stands: the Mac look writes the words of a selected row in white while its list holds the keyboard. A logo given to a menu line or a select's option as its `Picture` goes through `InkPicture`, which does the same.
 
 ```go
 func NewIcon(ui *UI, name string) *Icon
@@ -205,6 +205,42 @@ func iconSizes(ui *kvitui.UI) unison.Paneler {
 ```go
 func iconUnknown(ui *kvitui.UI) unison.Paneler {
     return kvitui.NewIcon(ui, "not-a-symbol")
+}
+```
+
+*A logo the app draws, in the colour of the words beside it*
+
+```go
+func iconOwnLogo(ui *kvitui.UI) unison.Paneler {
+    // A logo in one colour, which no symbol of the font stands for. The Mac
+    // look writes the words of a selected row in white while its list holds
+    // the keyboard. WordInk is the colour words have where the logo stands, so
+    // it follows them, as an Icon and a button with no ground of its own do. A
+    // logo handed to the library as a picture, here a select's option, does the
+    // same through InkPicture.
+    logo := func() unison.Paneler {
+        p := unison.NewPanel()
+        p.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
+            r := p.ContentRect(false)
+            ink := kvitui.Color(ui.WordInk(p, kvitui.InkTextPrimary)).Paint(gc, r, paintstyle.Fill)
+            gc.DrawCircle(geom.NewPoint(r.X+r.Width/3, r.CenterY()), r.Width/3, ink)
+            gc.DrawCircle(geom.NewPoint(r.Right()-r.Width/8, r.CenterY()), r.Width/8, ink)
+        }
+        return kvitui.Sized(ui, kvitui.SizeIconSizeSmall, kvitui.SizeIconSizeSmall, p)
+    }
+    row := func(name string) *kvitui.ListRow {
+        runs := kvitui.NewSelect(ui, "Runs "+name, kvitui.Option{Value: "orbit", Label: "Orbit",
+            Picture: kvitui.InkPicture(logoPicture(), kvitui.InkTextPrimary)})
+        runs.Plain, runs.ShowPicture = true, true
+        r := kvitui.NewListRow(ui, logo(), kvitui.FullWidth(kvitui.NewLabel(ui, name)),
+            kvitui.Width(ui, kvitui.Px(90), runs), kvitui.NewIconButton(ui, "close", "Remove "+name))
+        r.Label, r.Interactive, r.NoOpensMark = name, true, true
+        return r
+    }
+    chosen := row("Orbit")
+    chosen.Selected = true
+    chosen.Focus()
+    return kvitui.Width(ui, kvitui.Px(340), kvitui.Column(ui, kvitui.Px(0), chosen, row("Orbit nightly")))
 }
 ```
 
@@ -2464,7 +2500,7 @@ func checkStates(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSelect
 
-A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
+A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select draws the chosen option's words alone; `ShowPicture` draws its `Picture` before them too, in the field, compact and plain forms, for a choice of things known by their pictures. A logo in one colour goes through `InkPicture`, which has it follow the theme and the words beside it. A screen reader hears the option's label either way. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
 
 ```go
 func NewSelect(ui *UI, label string, options ...Option) *Select
@@ -2478,6 +2514,7 @@ func NewSelect(ui *UI, label string, options ...Option) *Select
 | `Current` | `string` | Current is the Value of the chosen option. |
 | `Placeholder` | `string` | Placeholder is what the select says while no option is chosen. |
 | `Symbol` | `string` | Symbol is an optional meaning name drawn before the chosen option's words in the compact form, naming what the choice is about, such as calendar for a period. |
+| `ShowPicture` | `bool` | ShowPicture draws the chosen option's Picture before its words in the closed select too, in the field, the compact and the plain form, for a choice of things known by their pictures, such as the programs that can run a task. |
 | `Compact` | `bool` | Compact draws the select as a quiet button with the chosen option's words, for a filter stating its value, rather than as a full-width field. |
 | `Plain` | `bool` | Plain draws the select as the chosen option's words and a small arrow, with no ground or border until the pointer is on it, for a value repeated down a list. |
 | `OnChoose` | `func(value string)` | OnChoose runs after an option is chosen, with its value. |
@@ -2555,11 +2592,41 @@ func selectPictures(ui *kvitui.UI) unison.Paneler {
     // A choice of things with pictures of their own, such as projects: each
     // line of the list has the option's picture before its words, or its
     // symbol where it has none, and the chosen line draws its mark there
-    // instead. The closed select says the chosen option's words alone.
+    // instead. The closed select says the chosen option's words alone, unless
+    // it is told to show the picture too.
     return kvitui.NewSelect(ui, "Move to",
         kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
         kvitui.Option{Value: "recipes", Label: "recipes", Picture: pngPicture()},
         kvitui.Option{Value: "old-backups", Label: "old-backups", Symbol: "folder"})
+}
+```
+
+*The chosen option's picture in the closed select: a field, a disabled one, compact and plain*
+
+```go
+func selectShowPicture(ui *kvitui.UI) unison.Paneler {
+    // The same choice with the chosen option's picture before its words in
+    // the closed select, for things the reader knows by their pictures: as a
+    // field, disabled, as a quiet button and as plain words in a row of a
+    // list. The last option has no picture, so its words stand where they
+    // would without one.
+    choice := func(current string) *kvitui.Select {
+        c := kvitui.NewSelect(ui, "Move to",
+            kvitui.Option{Value: "photo-sync", Label: "photo-sync", Picture: svgPicture()},
+            kvitui.Option{Value: "recipes", Label: "recipes", Picture: widePicture()},
+            kvitui.Option{Value: "old-backups", Label: "old-backups", Symbol: "folder"})
+        c.ShowPicture, c.Current = true, current
+        return c
+    }
+    field, off, compact, plain, none := choice("photo-sync"), choice("photo-sync"), choice("photo-sync"), choice("recipes"), choice("old-backups")
+    off.SetEnabled(false)
+    off.SetTooltip(func() string { return "The project is being moved." })
+    compact.Compact = true
+    plain.Plain, none.Plain = true, true
+    width := kvitui.Px(180)
+    return kvitui.Column(ui, kvitui.SizeSpace,
+        kvitui.Row(ui, kvitui.SizeSpace, kvitui.Width(ui, width, field), kvitui.Width(ui, width, off)),
+        kvitui.Row(ui, kvitui.SizeSpace, compact, kvitui.Width(ui, width, plain), kvitui.Width(ui, width, none)))
 }
 ```
 
@@ -4221,7 +4288,7 @@ func menuLong(ui *kvitui.UI) unison.Paneler {
 
 ### KvitMenuItem
 
-One line of a menu, carrying its shortcut on the right — which is how a menu teaches a faster route to a reader who keeps using it. A line made from a `Command` takes its words, key and state from it. A switch keeps its name and a tick on Windows and Linux and swaps its words on a Mac; one of a set of options has a bullet on Windows and Linux and a tick on a Mac. `Picture` draws a picture for the line in the symbol's column, fitted inside it with its shape kept, in place of `Symbol`, and one of a set of options draws its picture or symbol until it is chosen, when its bullet or tick takes the column; the system's menu on a Mac draws no symbols and no pictures.
+One line of a menu, carrying its shortcut on the right — which is how a menu teaches a faster route to a reader who keeps using it. A line made from a `Command` takes its words, key and state from it. A switch keeps its name and a tick on Windows and Linux and swaps its words on a Mac; one of a set of options has a bullet on Windows and Linux and a tick on a Mac. `Picture` draws a picture for the line in the symbol's column, fitted inside it with its shape kept, in place of `Symbol`, and one of a set of options draws its picture or symbol until it is chosen, when its bullet or tick takes the column; the system's menu on a Mac draws no symbols and no pictures. A picture keeps its own colours, and one in a single colour given as `InkPicture(picture, ink)` is drawn in the ink instead, and in the words' colour on the line the Mac look lights.
 
 | Field | Type | |
 |---|---|---|
@@ -4262,22 +4329,25 @@ func menuItemForms(ui *kvitui.UI) unison.Paneler {
 }
 ```
 
-*A picture in the symbol's column: an SVG, a PNG and a wide PNG, beside a symbol, and on a set of options*
+*A picture in the symbol's column: an SVG, a PNG and a wide PNG, a logo in one colour, beside a symbol, and on a set of options*
 
 ```go
 func menuItemPictures(ui *kvitui.UI) unison.Paneler {
-    stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(300), unison.NewPanel()))
+    stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(330), unison.NewPanel()))
     // A line naming something with a picture of its own: the picture stands in
     // the symbol's column, fitted inside it with its shape kept, and the words
     // line up. Words that are not the app's own are Verbatim. A tick takes the
     // column from a picture as it does from a symbol, and so does the bullet of
     // the chosen one of a set of options, while the others of the set have no
-    // mark and draw theirs. A line that cannot act dims its picture.
+    // mark and draw theirs. A line that cannot act dims its picture. A logo in
+    // one colour goes through InkPicture, which draws it in the colour of the
+    // words in every theme, and in white on the line the Mac look lights.
     whenShown(stage, func() {
         ui.ShowMenuAt(stage, geom.Rect{}, "Add to project", []kvitui.MenuItem{
             {Text: "An SVG picture", Verbatim: true, Picture: svgPicture()},
             {Text: "A PNG picture", Verbatim: true, Picture: pngPicture()},
             {Text: "A wide PNG picture", Verbatim: true, Picture: widePicture()},
+            {Text: "A logo in one colour", Verbatim: true, Picture: kvitui.InkPicture(logoPicture(), kvitui.InkTextPrimary)},
             {Text: "The folder symbol", Verbatim: true, Symbol: "folder"},
             {Text: "A picture, ticked", Verbatim: true, Picture: pngPicture(), Checked: true},
             {Text: "A picture, disabled", Verbatim: true, Picture: pngPicture(), Disabled: true},

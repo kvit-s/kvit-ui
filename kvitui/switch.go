@@ -189,9 +189,11 @@ func (s *Switch) mark() float32 {
 // words is the style of the switch's words in the ink given.
 func (s *Switch) words(ink palette.Color) text.Style { return s.ui.controlWords(ink) }
 
+// label is the switch's words and what it says after them. They have no ground
+// of their own, so they are in the colour of words on the row the switch is in.
 func (s *Switch) label() *text.Layout {
 	ui, t := s.ui, s.ui.Theme.Tokens()
-	ink := t.TextPrimary
+	ink := ui.wordInk(s.AsPanel(), t.TextPrimary)
 	if !s.Enabled() {
 		ink = t.TextDisabled
 	}
@@ -200,7 +202,7 @@ func (s *Switch) label() *text.Layout {
 		if s.Text != "" {
 			state = "  " + state
 		}
-		muted := t.TextMuted
+		muted := ui.wordInk(s.AsPanel(), t.TextMuted)
 		if !s.Enabled() && !own {
 			muted = t.TextDisabled
 		}

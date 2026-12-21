@@ -7,7 +7,9 @@ package main
 import (
 	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/enums/paintstyle"
 )
 
 func labelRoles(ui *kvitui.UI) unison.Paneler {
@@ -47,6 +49,38 @@ func iconSizes(ui *kvitui.UI) unison.Paneler {
 
 func iconUnknown(ui *kvitui.UI) unison.Paneler {
 	return kvitui.NewIcon(ui, "not-a-symbol")
+}
+
+func iconOwnLogo(ui *kvitui.UI) unison.Paneler {
+	// A logo in one colour, which no symbol of the font stands for. The Mac
+	// look writes the words of a selected row in white while its list holds
+	// the keyboard. WordInk is the colour words have where the logo stands, so
+	// it follows them, as an Icon and a button with no ground of its own do. A
+	// logo handed to the library as a picture, here a select's option, does the
+	// same through InkPicture.
+	logo := func() unison.Paneler {
+		p := unison.NewPanel()
+		p.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
+			r := p.ContentRect(false)
+			ink := kvitui.Color(ui.WordInk(p, kvitui.InkTextPrimary)).Paint(gc, r, paintstyle.Fill)
+			gc.DrawCircle(geom.NewPoint(r.X+r.Width/3, r.CenterY()), r.Width/3, ink)
+			gc.DrawCircle(geom.NewPoint(r.Right()-r.Width/8, r.CenterY()), r.Width/8, ink)
+		}
+		return kvitui.Sized(ui, kvitui.SizeIconSizeSmall, kvitui.SizeIconSizeSmall, p)
+	}
+	row := func(name string) *kvitui.ListRow {
+		runs := kvitui.NewSelect(ui, "Runs "+name, kvitui.Option{Value: "orbit", Label: "Orbit",
+			Picture: kvitui.InkPicture(logoPicture(), kvitui.InkTextPrimary)})
+		runs.Plain, runs.ShowPicture = true, true
+		r := kvitui.NewListRow(ui, logo(), kvitui.FullWidth(kvitui.NewLabel(ui, name)),
+			kvitui.Width(ui, kvitui.Px(90), runs), kvitui.NewIconButton(ui, "close", "Remove "+name))
+		r.Label, r.Interactive, r.NoOpensMark = name, true, true
+		return r
+	}
+	chosen := row("Orbit")
+	chosen.Selected = true
+	chosen.Focus()
+	return kvitui.Width(ui, kvitui.Px(340), kvitui.Column(ui, kvitui.Px(0), chosen, row("Orbit nightly")))
 }
 
 func iconButtonForms(ui *kvitui.UI) unison.Paneler {

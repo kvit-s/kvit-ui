@@ -175,8 +175,8 @@ type rowed interface {
 
 // onRow is the colour of words on the row a panel is in, where that row's
 // ground is one that words take a colour of their own on, as they do on a
-// selected row on the Mac. It looks no further up than a control, which has a
-// ground of its own. held says the row's list holds the keyboard, so the
+// selected row on the Mac. It looks no further up than a control with a ground
+// of its own. held says the row's list holds the keyboard, so the
 // ground is the accent, on which a mark in a colour of its own may not show.
 func (u *UI) onRow(p *unison.Panel) (words palette.Color, held, ok bool) {
 	if u.look == LookKvit {
@@ -191,17 +191,36 @@ func (u *UI) onRow(p *unison.Panel) (words palette.Color, held, ok bool) {
 }
 
 // stateOfRow is the state of the row a panel is in, looking no further up than
-// a control.
+// a control. A link has no ground, so what stands before its words is on the
+// row as they are.
 func stateOfRow(p *unison.Panel) (rowState, bool) {
 	for q := p.Parent(); q != nil; q = q.Parent() {
 		if row, ok := q.Self.(rowed); ok {
 			return row.rowState(), true
+		}
+		if _, ok := q.Self.(*Link); ok {
+			continue
 		}
 		if _, ok := q.Self.(ringed); ok {
 			break
 		}
 	}
 	return rowState{}, false
+}
+
+// WordInk is the colour words with an ink of their own have where a panel
+// stands, for a panel an app draws itself, such as a logo in one colour: read
+// it each time the panel is drawn, as an Ink is. It is the ink's own colour,
+// except in a selected row of a list whose words the system look sets in one
+// colour whatever their ink, as Label and Icon follow it there: white in the
+// Mac look while the list holds the keyboard, whose ground is then the accent.
+// Inside a control with a ground of its own, such as a button in that row, and
+// in a place of the sidebar, it is the ink's own. nil is InkTextPrimary.
+func (u *UI) WordInk(p unison.Paneler, own Ink) palette.Color {
+	if own == nil {
+		own = InkTextPrimary
+	}
+	return u.wordInk(p.AsPanel(), own.Of(u))
 }
 
 // wordInk is the colour a panel draws words or a symbol in: its own, or that

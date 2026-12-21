@@ -195,7 +195,7 @@ func (m *menu) drawLookLine(p painter, l menuShape, it MenuItem, box geom.Rect, 
 	}
 	pad := l.px(l.m.MenuPadding)
 	words, inMark, side := l.lineInks(it, lit)
-	m.drawLookMark(p, l, it, geom.NewRect(ground.X+pad, box.Y, mark, box.Height), inMark)
+	m.drawLookMark(p, l, it, geom.NewRect(ground.X+pad, box.Y, mark, box.Height), inMark, lit)
 	right := ground.Right() - pad
 	if m.travel() > 0 {
 		right -= float32(m.ui.Interface.SpaceWide())
@@ -249,8 +249,9 @@ func (s systemLook) drawPill(p painter, ground geom.Rect) {
 }
 
 // drawLookMark draws a line's tick, bullet, dash, symbol or picture at the
-// start of column, at the size a symbol has on the look's controls.
-func (m *menu) drawLookMark(p painter, l menuShape, it MenuItem, column geom.Rect, ink palette.Color) {
+// start of column, at the size a symbol has on the look's controls. ink is the
+// colour of all but the picture.
+func (m *menu) drawLookMark(p painter, l menuShape, it MenuItem, column geom.Rect, ink palette.Color, lit bool) {
 	s := l.px(l.m.IconSize)
 	at := geom.NewRect(column.X, column.Y+(column.Height-s)/2, s, s)
 	symbol, size, picture := it.Symbol, s, it.Picture
@@ -271,7 +272,11 @@ func (m *menu) drawLookMark(p painter, l menuShape, it MenuItem, column geom.Rec
 		return
 	}
 	if hasPicture(picture) {
-		drawPicture(p.gc, m.AsPanel(), picture, at, it.Disabled)
+		var beside func(palette.Color) palette.Color
+		if lit && l.c.OnMenuLit.Shown() {
+			beside = func(palette.Color) palette.Color { return l.solid(l.c.OnMenuLit) }
+		}
+		drawPicture(p.gc, m.ui, m.AsPanel(), picture, at, beside, it.Disabled)
 		return
 	}
 	if symbol == "" {

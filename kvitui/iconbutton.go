@@ -14,7 +14,8 @@ type IconButtonForm int
 
 const (
 	// Quiet has no resting ground and draws one on hover, which is what a
-	// dense toolbar wants.
+	// dense toolbar wants. In a selected row whose words have a colour of their
+	// own, as on the Mac look's accent, its symbol has that colour too.
 	Quiet IconButtonForm = iota
 	// Ordinary keeps its outline the whole time, so its edges are findable.
 	Ordinary

@@ -25,15 +25,18 @@ type Option struct {
 	Label string
 	// Symbol is an optional meaning name drawn before the words of the
 	// option's line in a Select's list, as a MenuItem's is. The closed select
-	// draws the chosen option's words alone. Segmented and DualList ignore it.
+	// never draws it. Segmented and DualList ignore it.
 	Symbol string
 	// Picture is drawn before the words of the option's line in a Select's
 	// list in place of Symbol, as a MenuItem's is: a choice naming something
 	// with a picture of its own, such as a project's icon. The chosen line
 	// draws its bullet (Windows form) or tick (macOS form) in its place, and
 	// the system's own menu on macOS draws no pictures and no symbols. The
-	// closed select draws the chosen option's words alone. Segmented and
-	// DualList ignore it.
+	// closed select draws the chosen option's picture before its words where
+	// Select.ShowPicture is set, and its words alone otherwise. It keeps its own
+	// colours everywhere; one in a single colour, such as a black logo, goes
+	// through InkPicture, which has it follow the theme and the words beside it.
+	// Segmented, DualList and ChoiceButton's closed choice ignore it.
 	Picture unison.Drawable
 }
 

@@ -156,6 +156,11 @@ func (b *IconButton) drawLook(p painter, s systemLook, r geom.Rect) {
 		ink = t.TextSecondary
 	}
 	if b.Checked || b.Form != Ordinary {
+		if enabled && ground.Share < 1 {
+			// The row the button is in shows through its ground, so its symbol
+			// is in the colour of words there.
+			ink = b.ui.wordInk(b.AsPanel(), ink)
+		}
 		ground = b.fade.to(b.ui, b.AsPanel(), b.grounding(b.Checked), ground)
 	}
 	if ground.Shown() {

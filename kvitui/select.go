@@ -19,16 +19,16 @@ import (
 // a press. The list opens as a menu with
 // the chosen option ticked; Up and Down change the choice without opening it.
 // An option's Symbol or Picture is drawn before its words on its line in the
-// list, and never in the closed select, which in every form draws the chosen
-// option's words alone. Commands are lines after the options, below a
-// separator, that run something rather than choose a value, such as "Add
-// agent…" at the end of a list of agents.
+// list. The closed select draws the chosen option's words alone, unless
+// ShowPicture is set, which draws its Picture before them. Commands are lines
+// after the options, below a separator, that run something rather than choose
+// a value, such as "Add agent…" at the end of a list of agents.
 //
-// Compact draws the same choice as a quiet button: the optional Symbol before
-// the chosen option's words, no field outline. It is the control for a filter
-// that states its value, such as a ledger's period reading All history, where
-// the full-width field would take the room the list it filters needs. Its
-// words are read as a value, never as a command.
+// Compact draws the same choice as a quiet button: the optional Symbol, or the
+// chosen option's picture, before its words, no field outline. It is the
+// control for a filter that states its value, such as a ledger's period
+// reading All history, where the full-width field would take the room the list
+// it filters needs. Its words are read as a value, never as a command.
 //
 // Plain draws the same choice as words in a row of a list, with a small arrow
 // after them and a ground only under the pointer. It is the control for a
@@ -62,17 +62,31 @@ type Select struct {
 	Placeholder string
 	// Symbol is an optional meaning name drawn before the chosen option's
 	// words in the compact form, naming what the choice is about, such as
-	// calendar for a period.
+	// calendar for a period. With ShowPicture, the picture of a chosen option
+	// that has one is drawn in its place.
 	Symbol string
+	// ShowPicture draws the chosen option's Picture before its words in the
+	// closed select too, in the field, the compact and the plain form, for a
+	// choice of things known by their pictures, such as the programs that can
+	// run a task. It is fitted, its shape kept, inside a square the size of a
+	// symbol beside words, and dimmed while the select is disabled; the words
+	// have the room that is left. An option with no Picture has its words where
+	// they stand without ShowPicture: its Symbol is drawn in the list alone. A
+	// screen reader is told the same either way.
+	ShowPicture bool
 	// Compact draws the select as a quiet button with the chosen option's
 	// words, for a filter stating its value, rather than as a full-width
 	// field.
 	Compact bool
 	// Plain draws the select as the chosen option's words and a small arrow,
 	// with no ground or border until the pointer is on it, for a value
-	// repeated down a list. It takes the width its layout gives it, its words
-	// stand PlainSelectInset in from its left edge, and words too long for the
-	// width are cut, with the arrow still shown. It wins over Compact.
+	// repeated down a list. It takes the width its layout gives it, its words,
+	// or the picture before them, stand PlainSelectInset in from its left edge,
+	// and words too long for the width are cut, with the arrow still shown. On
+	// a selected row whose words have a colour of their own, as on the Mac
+	// look's accent, its words, its arrow and an InkPicture take that colour
+	// until it has a ground.
+	// It wins over Compact.
 	Plain bool
 	// OnChoose runs after an option is chosen, with its value.
 	OnChoose func(value string)
@@ -86,10 +100,10 @@ type Select struct {
 	fusedTo *Button
 }
 
-// PlainSelectInset is how far a plain Select's words stand in from its left
-// edge, which gives the ground under the pointer room around them. A list that
-// names the column above its selects insets the name by this much, so the name
-// stands over the words.
+// PlainSelectInset is how far a plain Select's words, or the picture before
+// them, stand in from its left edge, which gives the ground under the pointer
+// room around them. A list that names the column above its selects insets the
+// name by this much, so the name stands over them.
 var PlainSelectInset = SizeSpaceNear
 
 // NewSelect returns a choice of options, the first chosen.
@@ -155,14 +169,16 @@ func (s *Select) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 		size := geom.NewSize(s.fusedWidth(), h)
 		return size, size, size
 	}
+	// The least width has a picture's room added, so that the words keep some.
+	least := float32(m.Px(60)) + s.widestPictureRoom()
 	if s.Plain {
 		pref := s.plainWidth()
-		return geom.NewSize(min(float32(m.Px(60)), pref), h), geom.NewSize(pref, h), geom.NewSize(unison.DefaultMaxSize, h)
+		return geom.NewSize(min(least, pref), h), geom.NewSize(pref, h), geom.NewSize(unison.DefaultMaxSize, h)
 	}
 	if !s.Compact {
 		// As tall as a button, which in a system look is the system's.
 		h = s.ui.controlHeight()
-		return geom.NewSize(float32(m.Px(60)), h), geom.NewSize(float32(m.Px(180)), h), geom.NewSize(unison.DefaultMaxSize, h)
+		return geom.NewSize(least, h), geom.NewSize(float32(m.Px(180)), h), geom.NewSize(unison.DefaultMaxSize, h)
 	}
 	w, _ := s.compactContent()
 	size := geom.NewSize(w+2*float32(m.SpaceLoose()), max(h, float32(m.Px(22))))
@@ -182,6 +198,10 @@ func (s *Select) index() int {
 // Choose makes the option with a value the chosen one.
 func (s *Select) Choose(value string) {
 	s.Current = value
+	if s.Compact && !s.Plain {
+		// Its width is that of what it shows.
+		s.MarkForLayoutRecursivelyUpward()
+	}
 	s.MarkForRedraw()
 	if s.OnChoose != nil {
 		s.OnChoose(value)
@@ -251,6 +271,69 @@ func (s *Select) shown() string {
 	return s.Placeholder
 }
 
+// chosenPicture is the picture the closed select draws before the chosen
+// option's words, or nil for none.
+func (s *Select) chosenPicture() unison.Drawable {
+	if i := s.index(); i >= 0 {
+		return s.shownPicture(s.Options[i])
+	}
+	return nil
+}
+
+// shownPicture is the picture the closed select draws while an option is the
+// chosen one, or nil for none.
+func (s *Select) shownPicture(o Option) unison.Drawable {
+	if !s.ShowPicture || s.fusedTo != nil || !hasPicture(o.Picture) {
+		return nil
+	}
+	return o.Picture
+}
+
+// pictureSize is the side of the square a picture is fitted inside in the
+// closed select, the size a symbol has there, and the gap between it and the
+// words. In a system look the field is drawn as the system's, so both are the
+// system's; the compact and plain forms are Kvit's own in every look.
+func (s *Select) pictureSize() (side, gap float32) {
+	if l, ok := s.ui.systemLook(); ok && !s.Compact && !s.Plain {
+		return l.px(l.m.IconSize), l.px(l.m.IconGap)
+	}
+	m := s.ui.Interface
+	return float32(m.IconSizeSmall()), float32(m.SpaceNear())
+}
+
+// pictureRoom is the width a picture and the gap after it take before the
+// words, nothing for no picture.
+func (s *Select) pictureRoom(picture unison.Drawable) float32 {
+	if picture == nil {
+		return 0
+	}
+	side, gap := s.pictureSize()
+	return side + gap
+}
+
+// widestPictureRoom is the width kept for a picture whichever option is
+// chosen.
+func (s *Select) widestPictureRoom() float32 {
+	var widest float32
+	for _, o := range s.Options {
+		widest = max(widest, s.pictureRoom(s.shownPicture(o)))
+	}
+	return widest
+}
+
+// drawChosenPicture draws the chosen option's picture at x, halfway down r,
+// and returns where the words after it start: x itself with no picture. beside
+// is drawPicture's.
+func (s *Select) drawChosenPicture(gc *unison.Canvas, r geom.Rect, x float32, beside func(palette.Color) palette.Color) float32 {
+	picture := s.chosenPicture()
+	if picture == nil {
+		return x
+	}
+	side, _ := s.pictureSize()
+	drawPicture(gc, s.ui, s.AsPanel(), picture, geom.NewRect(x, r.Y+(r.Height-side)/2, side, side), beside, !s.Enabled())
+	return x + s.pictureRoom(picture)
+}
+
 func (s *Select) draw(gc *unison.Canvas, _ geom.Rect) {
 	if s.fusedTo != nil {
 		s.drawFused(gc)
@@ -289,11 +372,13 @@ func (s *Select) draw(gc *unison.Canvas, _ geom.Rect) {
 	if g, ok := icons.Glyph("chevron-down"); ok {
 		drawGlyph(gc, ui, g, c, t.TextMuted, geom.NewRect(r.Right()-near-c, r.Y+(r.Height-c)/2, c, c))
 	}
-	room := r.Width - near - c - float32(m.SpaceLoose()) - near
+	x := s.drawChosenPicture(gc, r, r.X+near, nil)
+	room := r.Right() - near - c - float32(m.SpaceLoose()) - x
+	// At least 1, since a width of 0 would be no limit at all.
 	l := ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: ui.Type(RoleBody, text.Regular, ink)}},
-		text.Options{MaxWidth: max(0, room), Elide: true})
+		text.Options{MaxWidth: max(1, room), Elide: true})
 	_, h := l.Size()
-	l.Draw(gc, r.X+near, r.Y+(r.Height-h)/2)
+	l.Draw(gc, x, r.Y+(r.Height-h)/2)
 }
 
 // drawLook draws the select in a system look, as the system draws its own:
@@ -332,7 +417,7 @@ func (s *Select) drawLook(gc *unison.Canvas, l systemLook) {
 	if g, ok := icons.Glyph(symbol); ok {
 		drawGlyph(gc, ui, g, arrow, mark, at)
 	}
-	x := bezel.X + l.px(m.SelectPadding)
+	x := s.drawChosenPicture(gc, bezel, bezel.X+l.px(m.SelectPadding), nil)
 	room := at.X - l.px(m.SelectPadding) - x
 	words := ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: ui.controlWords(ink)}},
 		text.Options{MaxWidth: max(1, room), Elide: true})
@@ -340,8 +425,8 @@ func (s *Select) drawLook(gc *unison.Canvas, l systemLook) {
 	words.Draw(gc, x, bezel.Y+(bezel.Height-h)/2)
 }
 
-// compactContent is the width and height of the compact form's symbol and
-// words, read at layout and draw time so both agree.
+// compactContent is the width and height of the compact form's words and the
+// picture or symbol before them, read at layout and draw time so both agree.
 func (s *Select) compactContent() (width, height float32) {
 	m := s.ui.Interface
 	ink := s.ui.Theme.Tokens().TextPrimary
@@ -351,7 +436,11 @@ func (s *Select) compactContent() (width, height float32) {
 	l := s.ui.Fonts.Layout([]text.Span{{Text: s.shown(), Style: s.ui.Type(RoleBody, text.Regular, ink)}},
 		text.Options{})
 	width, height = l.Size()
-	if s.Symbol != "" {
+	if picture := s.chosenPicture(); picture != nil {
+		side, _ := s.pictureSize()
+		width += s.pictureRoom(picture)
+		height = max(height, side)
+	} else if s.Symbol != "" {
 		c := float32(m.IconSizeSmall())
 		width += c + float32(m.SpaceNear())
 		height = max(height, c)
@@ -360,8 +449,8 @@ func (s *Select) compactContent() (width, height float32) {
 }
 
 // drawCompact draws the select as a quiet button: the chip ground, the faint
-// border rather than the field's strong one, the optional symbol before the
-// chosen option's words. Hover and press answer as a button's do.
+// border rather than the field's strong one, the chosen option's picture or
+// the optional symbol before its words. Hover and press answer as a button's do.
 func (s *Select) drawCompact(gc *unison.Canvas) {
 	ui, t, m := s.ui, s.ui.Theme.Tokens(), s.ui.Interface
 	p := painterFor(gc, ui)
@@ -389,7 +478,9 @@ func (s *Select) drawCompact(gc *unison.Canvas) {
 		ink = t.TextDisabled
 	}
 	x := r.X + float32(m.SpaceLoose())
-	if s.Symbol != "" {
+	if s.chosenPicture() != nil {
+		x = s.drawChosenPicture(gc, r, x, nil)
+	} else if s.Symbol != "" {
 		c := float32(m.IconSizeSmall())
 		if g, ok := icons.Glyph(s.Symbol); ok {
 			drawGlyph(gc, ui, g, c, ink, geom.NewRect(x, r.Y+(r.Height-c)/2, c, c))
@@ -415,8 +506,9 @@ func (s *Select) plainLayout(words string, ink palette.Color, opt text.Options) 
 	return s.ui.Fonts.Layout([]text.Span{{Text: words, Style: s.ui.Type(RoleBody, text.Regular, ink)}}, opt)
 }
 
-// plainWidth is the plain form's preferred width: the widest option's words,
-// so the select keeps its width whatever is chosen, and the room around them.
+// plainWidth is the plain form's preferred width: the widest option's words
+// with the picture before them, so the select keeps its width whatever is
+// chosen, and the room around them.
 func (s *Select) plainWidth() float32 {
 	ink := s.ui.Theme.Tokens().TextPrimary
 	widest := s.widestWords(func(words string) *text.Layout { return s.plainLayout(words, ink, text.Options{}) })
@@ -424,10 +516,11 @@ func (s *Select) plainWidth() float32 {
 	return before + wholeWidth(widest) + gap + arrow + after
 }
 
-// plainWordsRoom is the width the plain form has for its words now.
+// plainWordsRoom is the width the plain form has for its words now, after the
+// chosen option's picture.
 func (s *Select) plainWordsRoom() float32 {
 	before, gap, arrow, after := s.plainRoom()
-	return s.ContentRect(false).Width - before - gap - arrow - after
+	return s.ContentRect(false).Width - before - s.pictureRoom(s.chosenPicture()) - gap - arrow - after
 }
 
 // plainWordsCut reports whether the chosen option's words are too long for the
@@ -442,24 +535,31 @@ func (s *Select) plainWordsCut() bool {
 // choice. There is no ground and no border at rest, so the control repeated
 // down a column weighs no more than the words. Under the pointer the whole
 // control tints, and while pressed or with its list open it takes the
-// selection's tint, which marks the row the open list belongs to.
+// selection's tint, which marks the row the open list belongs to. With no
+// ground of its own it stands on the row's, so its words and arrow are in the
+// colour of words there.
 func (s *Select) drawPlain(gc *unison.Canvas) {
 	ui, t, m := s.ui, s.ui.Theme.Tokens(), s.ui.Interface
 	r := s.ContentRect(false)
 	ink, mark := t.TextPrimary, t.TextMuted
+	onRow := func(own palette.Color) palette.Color { return ui.wordInk(s.AsPanel(), own) }
 	switch {
 	case !s.Enabled():
 		ink, mark = t.TextDisabled, t.TextDisabled
 	case s.pressed || s.menuOpen():
+		onRow = nil
 		painterFor(gc, ui).round(r, float32(m.RadiusControl()), t.SelectionTint)
 	case s.hovered:
+		onRow = nil
 		painterFor(gc, ui).round(r, float32(m.RadiusControl()), t.HoverTint)
+	default:
+		ink, mark = onRow(ink), onRow(mark)
 	}
 	before, gap, arrow, after := s.plainRoom()
 	// At least 1, since a width of 0 would be no limit at all.
 	l := s.plainLayout(s.shown(), ink, text.Options{MaxWidth: max(1, s.plainWordsRoom()), Elide: true})
 	w, h := l.Size()
-	x := r.X + before
+	x := s.drawChosenPicture(gc, r, r.X+before, onRow)
 	l.Draw(gc, x, r.Y+(r.Height-h)/2)
 	if g, ok := icons.Glyph("chevron-down"); ok {
 		// A whole number of pixels after the words, so the arrow draws the same
@@ -469,13 +569,14 @@ func (s *Select) drawPlain(gc *unison.Canvas) {
 	}
 }
 
-// widestWords is the width of the widest words the select can show: each
-// option's, and the placeholder's, as layout lays them out.
+// widestWords is the width of the widest words the select can show, with the
+// picture drawn before them: each option's, and the placeholder's, as layout
+// lays them out.
 func (s *Select) widestWords(layout func(words string) *text.Layout) float32 {
 	widest, _ := layout(s.Placeholder).Size()
 	for _, o := range s.Options {
 		w, _ := layout(o.Label).Size()
-		widest = max(widest, w)
+		widest = max(widest, s.pictureRoom(s.shownPicture(o))+w)
 	}
 	return widest
 }

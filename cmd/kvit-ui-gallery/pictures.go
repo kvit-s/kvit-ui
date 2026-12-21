@@ -4,7 +4,8 @@ package main
 // own colours, so they are read from files rather than written with the design
 // values. The SVG and the square PNG are the gallery's icon
 // (icons/kvit-ui-gallery.svg); pictures/wide.png is a PNG twice as wide as it
-// is tall, to show a picture keeping its shape.
+// is tall, to show a picture keeping its shape, and pictures/logo.svg a logo in
+// black alone, to show one that follows the words beside it.
 
 import (
 	_ "embed" // for the pictures
@@ -26,19 +27,25 @@ var pngPictureFile []byte
 //go:embed pictures/wide.png
 var widePictureFile []byte
 
+//go:embed pictures/logo.svg
+var logoPictureFile string
+
 // The pictures are decoded when first asked for, since unison decodes a PNG
 // only once it has started, and once, since every shot builds its page again.
 var (
-	svgPicture = sync.OnceValue(func() unison.Drawable {
-		svg, err := unison.NewSVGFromContentString(svgPictureFile)
-		if err != nil {
-			panic(err)
-		}
-		return &unison.DrawableSVG{SVG: svg, Size: svg.Size()}
-	})
+	svgPicture  = sync.OnceValue(func() unison.Drawable { return svgFrom(svgPictureFile) })
+	logoPicture = sync.OnceValue(func() unison.Drawable { return svgFrom(logoPictureFile) })
 	pngPicture  = sync.OnceValue(func() unison.Drawable { return pngFrom(pngPictureFile) })
 	widePicture = sync.OnceValue(func() unison.Drawable { return pngFrom(widePictureFile) })
 )
+
+func svgFrom(data string) unison.Drawable {
+	svg, err := unison.NewSVGFromContentString(data)
+	if err != nil {
+		panic(err)
+	}
+	return &unison.DrawableSVG{SVG: svg, Size: svg.Size()}
+}
 
 func pngFrom(data []byte) unison.Drawable {
 	img, err := unison.NewImageFromBytes(data, geom.NewPoint(iconScale, iconScale))

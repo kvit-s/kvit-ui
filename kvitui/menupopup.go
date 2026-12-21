@@ -902,7 +902,7 @@ func (m *menu) draw(gc *unison.Canvas, _ geom.Rect) {
 			at := geom.NewRect(float32(math.Round(float64(column.X+(s-d)/2))), float32(math.Round(float64(column.Y+(s-d)/2))), d, d)
 			p.round(at, d/2, t.Accent)
 		case hasPicture(picture):
-			drawPicture(gc, m.AsPanel(), picture, column, it.Disabled)
+			drawPicture(gc, ui, m.AsPanel(), picture, column, nil, it.Disabled)
 		case symbol != "":
 			if g, ok := icons.Glyph(symbol); ok {
 				drawGlyph(gc, ui, g, s, ink, column)

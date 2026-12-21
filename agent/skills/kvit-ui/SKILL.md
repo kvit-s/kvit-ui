@@ -108,6 +108,19 @@ never a literal `›`. The catalogue lists the names. An unknown name draws a
 marked placeholder and logs a warning, which fails the gallery's screenshot
 test.
 
+**A mark an app draws itself takes its colour from `UI.WordInk`.** For a logo
+in one colour that the font has no symbol for, write a panel and fill it with
+`kvitui.Color(ui.WordInk(panel, kvitui.InkTextPrimary))`, asked for each time
+it is drawn. That is the ink's own colour, except in a selected row of a list
+in the Mac look, whose words turn white while the list holds the keyboard; the
+ink's own colour is black on blue there. A logo with colours of its own needs
+nothing. A picture given to `Option.Picture` or `MenuItem.Picture` is not a
+panel, so give a one-colour one as
+`kvitui.InkPicture(logo, kvitui.InkTextPrimary)`: the library draws its shape in
+the ink, and in the colour of the words beside it on a lit menu line or a
+selected row. Without that it keeps the colour in its file, which is black on
+black in the dark theme.
+
 ## What each colour means
 
 The names say what a colour is *for*. Using one for something else is how two
@@ -440,6 +453,13 @@ words and a small arrow, with a ground only under the pointer, taking the
 width of its cell. `Compact` is for a filter that states its value, and down
 a list it reads as a column of buttons. A column's name above the list stands
 `PlainSelectInset` in from the cell's edge, over the words.
+
+An option's `Picture` is drawn in the open list. Where the reader knows the
+choices by their pictures, such as the programs that can run a task, set
+`ShowPicture` on the `Select` to draw the chosen option's picture before its
+words in the closed control too, in all three forms. In the compact form it
+stands in place of `Symbol`. An option without a picture shows its words
+alone.
 
 Give every option of a `Select`, `RadioGroup` or `Segmented` a `Value` of its
 own. The control knows the chosen option by its value alone, so where the

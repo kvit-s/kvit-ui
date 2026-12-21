@@ -976,3 +976,318 @@ func TestASelectsOptionsDrawTheirPicturesInItsList(t *testing.T) {
 		})
 	}
 }
+
+// With ShowPicture, the closed select draws the chosen option's picture before
+// its words in the field, the compact and the plain form, in every look and at
+// the smallest and largest interface sizes: where the words would start, halfway
+// down, at the size of a symbol beside words with its shape kept, and the words
+// after it, drawn as they are without it. The compact form is wider by it, or
+// draws it in place of its Symbol. A chosen option with no picture is drawn
+// pixel for pixel as without ShowPicture, a disabled select dims the picture,
+// and a screen reader is told the same.
+func TestAClosedSelectDrawsItsChosenOptionsPicture(t *testing.T) {
+	forms := []struct {
+		name string
+		how  func(*kvitui.Select)
+	}{
+		{"field", func(*kvitui.Select) {}},
+		{"compact", func(c *kvitui.Select) { c.Compact = true }},
+		{"compact with a symbol", func(c *kvitui.Select) { c.Compact, c.Symbol = true, "calendar" }},
+		{"plain", func(c *kvitui.Select) { c.Plain = true }},
+	}
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		for _, size := range leadSizes {
+			t.Run(fmt.Sprintf("%s look at %d", look, size), func(t *testing.T) {
+				type drawing struct {
+					pictured, dimmed        *kvitui.Select
+					bare, unset, unsetBare  *kvitui.Select
+					picture, tall, dimmedBy *recordedPicture
+				}
+				drawings := make([]drawing, len(forms))
+				s := uitest.Open(t, uitest.Options{Look: look, InterfaceSize: size, Height: 2600}, func(ui *kvitui.UI) unison.Paneler {
+					// A button first takes the focus the window gives its first
+					// control, which a field select would draw as its edge.
+					children := []unison.Paneler{kvitui.Left(kvitui.NewButton(ui, "First"))}
+					for i, form := range forms {
+						d := &drawings[i]
+						choice := func(show bool, current string) (*kvitui.Select, *recordedPicture, *recordedPicture) {
+							wide, tall := &recordedPicture{natural: geom.NewSize(64, 32)}, &recordedPicture{natural: geom.NewSize(20, 40)}
+							c := kvitui.NewSelect(ui, "Run with",
+								kvitui.Option{Value: "wide", Label: "claude-code", Picture: wide},
+								kvitui.Option{Value: "tall", Label: "codex", Picture: tall},
+								kvitui.Option{Value: "none", Label: "claude-code", Symbol: "folder"})
+							c.ShowPicture, c.Current = show, current
+							form.how(c)
+							if c.Compact {
+								children = append(children, kvitui.Left(c))
+							} else {
+								children = append(children, kvitui.Width(ui, kvitui.Px(200), c))
+							}
+							return c, wide, tall
+						}
+						d.pictured, d.picture, d.tall = choice(true, "wide")
+						d.bare, _, _ = choice(false, "wide")
+						d.unset, _, _ = choice(true, "none")
+						d.unsetBare, _, _ = choice(false, "none")
+						d.dimmed, d.dimmedBy, _ = choice(true, "wide")
+						d.dimmed.SetEnabled(false)
+					}
+					return kvitui.Column(ui, kvitui.Px(4), children...)
+				})
+				s.Screen.MouseMove(geom.NewPoint(1490, 2590), 0)
+				s.Sync()
+				img := s.Capture()
+				m := s.UI.Interface
+				for i, form := range forms {
+					d := drawings[i]
+					side, gap, pad := m.IconSizeSmall(), m.SpaceNear(), m.SpaceNear()
+					switch {
+					case d.pictured.Compact:
+						pad = m.SpaceLoose()
+					case d.pictured.Plain:
+						pad = kvitui.PlainSelectInset.Of(s.UI)
+					case look != kvitui.LookKvit:
+						l := tokens.WindowsMetrics()
+						if look == kvitui.LookMac {
+							l = tokens.MacMetrics()
+						}
+						side, gap, pad = m.Px(l.IconSize), m.Px(l.IconGap), m.Px(l.SelectPadding)
+					}
+					box, bare := rootRect(d.pictured), rootRect(d.bare)
+					if len(d.picture.at) == 0 {
+						t.Errorf("%s: the chosen option's picture is not drawn", form.name)
+						continue
+					}
+					at := d.picture.at[0]
+					if at.Width != float32(side) || math.Abs(float64(at.Height-at.Width/2)) > 1 || !wholePixels(at) {
+						t.Errorf("%s: a picture twice as wide as tall is drawn in %v, want %d wide", form.name, at, side)
+					}
+					// A Windows or a Mac field stands above its shadow, by a pixel.
+					if at.X != float32(pad) || math.Abs(float64(at.CenterY()-box.Height/2)) > float64(m.Px(1))+0.5 {
+						t.Errorf("%s: the picture is drawn in %v of %v, want it %d in and halfway down", form.name, at, box.Size, pad)
+					}
+					if d.picture.painted {
+						t.Errorf("%s: the picture is drawn with a paint, which replaces an SVG's colours", form.name)
+					}
+					if len(d.tall.at) != 0 {
+						t.Errorf("%s: a picture of an option not chosen is drawn", form.name)
+					}
+
+					// The words are the ones without a picture, moved along.
+					before := 0
+					if form.name == "compact with a symbol" {
+						before = side + gap
+					}
+					words := image.Pt(m.Px(36), int(box.Height)-2*m.Px(6))
+					with := image.Pt(int(box.X)+pad+side+gap, int(box.Y)+m.Px(6))
+					without := image.Pt(int(bare.X)+pad+before, int(bare.Y)+m.Px(6))
+					if differ, drawn := sameStretch(img, with, without, words); differ != 0 || drawn == 0 {
+						t.Errorf("%s: the words after the picture differ in %d pixels from those without, with %d drawn", form.name, differ, drawn)
+					}
+					if want := bare.Width + float32(side+gap-before); d.pictured.Compact && math.Abs(float64(box.Width-want)) > 0.01 {
+						t.Errorf("%s: %v wide with a picture, want %v", form.name, box.Width, want)
+					}
+
+					unset, unsetBare := rootRect(d.unset), rootRect(d.unsetBare)
+					if unset.Size != unsetBare.Size {
+						t.Errorf("%s: with no picture to show it is %v, want %v", form.name, unset.Size, unsetBare.Size)
+					} else if differ, drawn := sameStretch(img, image.Pt(int(unset.X), int(unset.Y)), image.Pt(int(unsetBare.X), int(unsetBare.Y)),
+						image.Pt(int(unset.Width), int(unset.Height))); differ != 0 || drawn == 0 {
+						t.Errorf("%s: with no picture to show it differs in %d pixels, with %d drawn", form.name, differ, drawn)
+					}
+
+					off := rootRect(d.dimmed)
+					if len(d.dimmedBy.at) == 0 {
+						t.Errorf("%s: a disabled select does not draw the picture", form.name)
+					} else {
+						in := d.dimmedBy.at[0].Center()
+						if c := img.At(int(off.X+in.X), int(off.Y+in.Y)); isLeadColour(c) || samePixel(c, img.At(int(off.X)+pad/2, int(off.Y+off.Height/2))) {
+							t.Errorf("%s: a disabled select's picture is %v", form.name, c)
+						}
+					}
+
+					a, b := s.Node(d.pictured), s.Node(d.bare)
+					if a == nil || b == nil || a.Role != b.Role || a.Name != b.Name || a.Value != b.Value || a.Description != b.Description {
+						t.Errorf("%s: a screen reader is told %+v with a picture and %+v without", form.name, a, b)
+					}
+				}
+				s.CheckNamed()
+			})
+		}
+	}
+}
+
+// Words too long for the room a picture leaves them are cut short before the
+// select's arrow, however narrow the select is made, and a plain select then
+// shows them whole where the pointer rests.
+func TestASelectsWordsAreCutToTheRoomAPictureLeaves(t *testing.T) {
+	const long = "The household accounts archive"
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		for _, plain := range []bool{false, true} {
+			for _, width := range []int{120, 1} {
+				t.Run(fmt.Sprintf("%s look, plain %v, %d wide", look, plain, width), func(t *testing.T) {
+					var c *kvitui.Select
+					s := uitest.Open(t, uitest.Options{Look: look}, func(ui *kvitui.UI) unison.Paneler {
+						c = kvitui.NewSelect(ui, "Folder", kvitui.Option{Value: "long", Label: long, Picture: &recordedPicture{natural: geom.NewSize(16, 16)}})
+						c.Plain, c.ShowPicture = plain, true
+						// No wider than it has to be, where the width is 1.
+						least, _, _ := c.Sizes(geom.Size{})
+						return kvitui.Column(ui, kvitui.Px(4), kvitui.Left(kvitui.NewButton(ui, "First")),
+							kvitui.Width(ui, kvitui.Px(max(width, int(least.Width))), c))
+					})
+					box := rootRect(c)
+					var words string
+					var where, arrow geom.Rect
+					for w, r := range drawn(s) {
+						if !r.Center().In(box) {
+							continue
+						}
+						if arrow.Empty() || r.X > arrow.X {
+							words, where, arrow = w, arrow, r
+						} else {
+							where = r
+						}
+					}
+					if where.Empty() || arrow.Empty() {
+						t.Fatalf("the select draws words in %v and an arrow in %v (%q)", where, arrow, words)
+					}
+					if where.Right() > arrow.X {
+						t.Errorf("the words reach %v, past the arrow at %v", where.Right(), arrow.X)
+					}
+					if _, whole := drawn(s)[long]; whole {
+						t.Error("the words are not cut")
+					}
+				})
+			}
+		}
+	}
+}
+
+// A compact select is as wide as what it shows, so it is laid out again when
+// another option is chosen, with a picture or without one.
+func TestACompactSelectIsAsWideAsItsChoice(t *testing.T) {
+	var c *kvitui.Select
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		c = kvitui.NewSelect(ui, "Run with",
+			kvitui.Option{Value: "short", Label: "codex"},
+			kvitui.Option{Value: "pictured", Label: "codex", Picture: &recordedPicture{natural: geom.NewSize(16, 16)}},
+			kvitui.Option{Value: "long", Label: "codex on the build machine"})
+		c.Compact, c.ShowPicture = true, true
+		return kvitui.Column(ui, kvitui.Px(4), kvitui.Left(c))
+	})
+	width := func(value string) float32 {
+		s.Do(func() { c.Choose(value) })
+		s.Sync()
+		var w float32
+		s.Do(func() { w = c.FrameRect().Width })
+		return w
+	}
+	short, pictured, long := width("short"), width("pictured"), width("long")
+	if want := short + float32(s.UI.Interface.IconSizeSmall()+s.UI.Interface.SpaceNear()); math.Abs(float64(pictured-want)) > 0.01 {
+		t.Errorf("with a picture the select is %v wide, want %v", pictured, want)
+	}
+	if long <= pictured || width("short") != short {
+		t.Errorf("the select is %v wide with long words and %v with short ones", long, width("short"))
+	}
+}
+
+// A picture given as InkPicture is drawn in the ink's colour in every theme and
+// look, whatever colours it has itself, and in the colour of the words beside
+// it where a look gives those one colour: on the Mac look's lit menu line, and
+// in a plain select in a selected row until the select has a ground of its own.
+// It is dimmed where a picture is, and a nil one counts as no picture.
+func TestAPictureInOneInkFollowsTheWordsBesideIt(t *testing.T) {
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		for _, theme := range []string{tokens.Light, tokens.Dark, tokens.HighContrast} {
+			t.Run(fmt.Sprintf("%s look, %s", look, theme), func(t *testing.T) {
+				square := func() *recordedPicture { return &recordedPicture{natural: geom.NewSize(16, 16)} }
+				inField, inDanger, inRow, dimmed, onLine, onOther := square(), square(), square(), square(), square(), square()
+				var field, danger, plain, off *kvitui.Select
+				var row *kvitui.ListRow
+				var button *kvitui.Button
+				s := uitest.Open(t, uitest.Options{Look: look, Theme: theme}, func(ui *kvitui.UI) unison.Paneler {
+					choice := func(p unison.Drawable, ink kvitui.Ink) *kvitui.Select {
+						c := kvitui.NewSelect(ui, "Run with", kvitui.Option{Value: "orbit", Label: "Orbit", Picture: kvitui.InkPicture(p, ink)})
+						c.ShowPicture = true
+						return c
+					}
+					field, danger = choice(inField, nil), choice(inDanger, kvitui.InkDanger)
+					plain, off = choice(inRow, kvitui.InkTextPrimary), choice(dimmed, kvitui.InkTextPrimary)
+					plain.Plain, off.Plain = true, true
+					off.SetEnabled(false)
+					row = kvitui.NewListRow(ui, plain, off)
+					row.Label, row.Interactive, row.Selected = "Codex", true, true
+					button = kvitui.NewButton(ui, "Close")
+					return kvitui.Width(ui, kvitui.Px(400), kvitui.Column(ui, kvitui.Px(4), button, field, danger, row))
+				})
+				tk := themeIn(look, theme)
+				rowWords, lineWords := tk.TextPrimary, tk.TextPrimary
+				if look != kvitui.LookKvit {
+					c := tokens.WindowsColors(theme, tk)
+					if look == kvitui.LookMac {
+						c = tokens.MacColors(theme, tk)
+					}
+					if c.OnRowLit.Shown() {
+						rowWords = c.OnRowLit.Color
+					}
+					if c.OnMenuLit.Shown() {
+						lineWords = c.OnMenuLit.Color
+					}
+				}
+				in := func(what string, c *kvitui.Select, p *recordedPicture, want palette.Color) {
+					t.Helper()
+					s.Sync()
+					if len(p.at) == 0 || p.painted {
+						t.Fatalf("%s: drawn %d times, with a paint: %v", what, len(p.at), p.painted)
+					}
+					at := p.at[len(p.at)-1].Center()
+					if got := colourAt(s, c, at.X, at.Y); !sameColour(got, want) {
+						t.Errorf("%s: the picture is %s, want %s", what, got, want)
+					}
+				}
+				in("a field", field, inField, tk.TextPrimary)
+				in("a field in another ink", danger, inDanger, tk.Danger)
+				s.Do(row.Focus)
+				in("a plain select in the selected row", plain, inRow, rowWords)
+				s.Sync()
+				at := dimmed.at[len(dimmed.at)-1]
+				ground := colourAt(s, off, at.X-2, at.CenterY())
+				want := tokens.Tint{Color: rowWords, Share: 0.4}.Over(ground)
+				if got := colourAt(s, off, at.CenterX(), at.CenterY()); palette.DeltaE(got, want) > 1.5 {
+					t.Errorf("a disabled select in the selected row: the picture is %s, want about %s", got, want)
+				}
+				s.Screen.MouseMove(s.Screen.PanelCenter(plain), 0)
+				in("a plain select under the pointer", plain, inRow, tk.TextPrimary)
+
+				s.Do(func() {
+					s.UI.ShowMenu(button, "Run with", []kvitui.MenuItem{
+						{Text: "Orbit", Verbatim: true, Picture: kvitui.InkPicture(onLine, kvitui.InkTextPrimary)},
+						{Text: "Comet", Verbatim: true, Picture: kvitui.InkPicture(onOther, kvitui.InkTextPrimary)}})
+				})
+				s.WaitFor("the menu", func() bool { return len(s.Nodes(role.MenuItem)) == 2 })
+				lines := s.Nodes(role.MenuItem)
+				slices.SortFunc(lines, func(a, b *accessibility.Node) int { return cmp.Compare(a.Bounds.Y, b.Bounds.Y) })
+				s.Screen.MouseMove(lines[0].Bounds.Center(), 0)
+				s.Sync()
+				if len(onLine.at) == 0 || len(onOther.at) == 0 {
+					t.Fatal("the menu does not draw its lines' pictures")
+				}
+				img, menu := s.Capture(), popupBox(s, 0).Point
+				for _, l := range []struct {
+					name string
+					p    *recordedPicture
+					want palette.Color
+				}{{"lit", onLine, lineWords}, {"other", onOther, tk.TextPrimary}} {
+					at := l.p.at[len(l.p.at)-1].Center().Add(menu)
+					if got := pixel(img, int(at.X), int(at.Y)); !sameColour(got, l.want) {
+						t.Errorf("on the menu's %s line the picture is %s, want %s", l.name, got, l.want)
+					}
+				}
+			})
+		}
+	}
+	var none *unison.Image
+	if kvitui.InkPicture(nil, nil) != nil || kvitui.InkPicture(none, kvitui.InkTextPrimary) != nil {
+		t.Error("a nil picture in one ink counts as a picture")
+	}
+}

@@ -85,9 +85,11 @@ func (c *Check) ringBox() (geom.Rect, bool) {
 	return l.aroundWords(box, end, c.ContentRect(false)), true
 }
 
+// label is the box's words. They have no ground of their own, so they are in
+// the colour of words on the row the box is in.
 func (c *Check) label() *text.Layout {
 	ui, t := c.ui, c.ui.Theme.Tokens()
-	ink := t.TextPrimary
+	ink := ui.wordInk(c.AsPanel(), t.TextPrimary)
 	if !c.Enabled() {
 		ink = t.TextDisabled
 	}

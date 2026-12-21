@@ -44,7 +44,10 @@ type MenuItem struct {
 	// Picture is drawn before the words in place of Symbol, fitted inside the
 	// symbol's column with its shape kept: a line naming something with a
 	// picture of its own, such as a project's icon. It keeps its own colours,
-	// so a destructive line does not tint it, and a disabled line dims it. A
+	// so neither a destructive line nor the lit line of a system look whose
+	// words change colour there tints it, and a disabled line dims it; one in a
+	// single colour, such as a black logo, goes through InkPicture, which has it
+	// follow the theme and that lit line's words. A
 	// mark that says a line's state takes its place, as it does a symbol's: a
 	// tick, the bullet or tick of the chosen Radio line, and a Mixed line's
 	// mark, or its lack of one on the Windows form. An unchosen Radio line has

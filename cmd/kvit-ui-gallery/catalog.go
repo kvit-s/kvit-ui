@@ -55,10 +55,11 @@ var catalog = []entry{
 	{
 		name:    "KvitIcon",
 		group:   "Foundation",
-		summary: "A symbol asked for by what it means rather than by what it looks like. The font is embedded in the library, so nothing has to be added to an application.",
+		summary: "A symbol asked for by what it means rather than by what it looks like. The font is embedded in the library, so nothing has to be added to an application. For a mark the font has no symbol for, such as another program's logo in one colour, an app draws a panel of its own and asks `UI.WordInk` for the colour, which is the one words have where the panel stands: the Mac look writes the words of a selected row in white while its list holds the keyboard. A logo given to a menu line or a select's option as its `Picture` goes through `InkPicture`, which does the same.",
 		specimens: []specimen{
 			{caption: "At the sizes the chrome uses", build: iconSizes},
 			{caption: "An unrecognised name is visible, not blank", build: iconUnknown},
+			{caption: "A logo the app draws, in the colour of the words beside it", build: iconOwnLogo},
 		},
 	},
 	{
@@ -432,12 +433,13 @@ var catalog = []entry{
 	{
 		name:    "KvitSelect",
 		group:   "Controls",
-		summary: "A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select, in every form, draws the chosen option's words alone, and a screen reader hears the option's label. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.",
+		summary: "A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects; the chosen line draws its bullet or tick there instead. The closed select draws the chosen option's words alone; `ShowPicture` draws its `Picture` before them too, in the field, compact and plain forms, for a choice of things known by their pictures. A logo in one colour goes through `InkPicture`, which has it follow the theme and the words beside it. A screen reader hears the option's label either way. KvitSegmented ignores both fields. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.",
 		specimens: []specimen{
 			{caption: "A currency picker", build: selectCurrency},
 			{caption: "Compact, a filter stating its value", build: selectCompact},
 			{caption: "Plain, a value repeated down a list", build: selectPlainRows},
 			{caption: "Options with a picture or a symbol on their lines in the list", build: selectPictures},
+			{caption: "The chosen option's picture in the closed select: a field, a disabled one, compact and plain", build: selectShowPicture},
 			{caption: "A command after the options, for an option that is not there", build: selectCommand},
 		},
 	},
@@ -760,10 +762,10 @@ var catalog = []entry{
 	{
 		name:    "KvitMenuItem",
 		group:   "Flow",
-		summary: "One line of a menu, carrying its shortcut on the right — which is how a menu teaches a faster route to a reader who keeps using it. A line made from a `Command` takes its words, key and state from it. A switch keeps its name and a tick on Windows and Linux and swaps its words on a Mac; one of a set of options has a bullet on Windows and Linux and a tick on a Mac. `Picture` draws a picture for the line in the symbol's column, fitted inside it with its shape kept, in place of `Symbol`, and one of a set of options draws its picture or symbol until it is chosen, when its bullet or tick takes the column; the system's menu on a Mac draws no symbols and no pictures.",
+		summary: "One line of a menu, carrying its shortcut on the right — which is how a menu teaches a faster route to a reader who keeps using it. A line made from a `Command` takes its words, key and state from it. A switch keeps its name and a tick on Windows and Linux and swaps its words on a Mac; one of a set of options has a bullet on Windows and Linux and a tick on a Mac. `Picture` draws a picture for the line in the symbol's column, fitted inside it with its shape kept, in place of `Symbol`, and one of a set of options draws its picture or symbol until it is chosen, when its bullet or tick takes the column; the system's menu on a Mac draws no symbols and no pictures. A picture keeps its own colours, and one in a single colour given as `InkPicture(picture, ink)` is drawn in the ink instead, and in the words' colour on the line the Mac look lights.",
 		specimens: []specimen{
 			{caption: "Ordinary, disabled and destructive", build: menuItemForms},
-			{caption: "A picture in the symbol's column: an SVG, a PNG and a wide PNG, beside a symbol, and on a set of options", build: menuItemPictures},
+			{caption: "A picture in the symbol's column: an SVG, a PNG and a wide PNG, a logo in one colour, beside a symbol, and on a set of options", build: menuItemPictures},
 			{caption: "Lines that open a submenu", build: menuItemSubmenu},
 			{caption: "A switch, a set of options and an option on for part of the selection", build: menuItemStates},
 		},

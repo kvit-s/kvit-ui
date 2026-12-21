@@ -291,18 +291,21 @@ func dualListColumns(ui *kvitui.UI) unison.Paneler {
 }
 
 func menuItemPictures(ui *kvitui.UI) unison.Paneler {
-	stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(300), unison.NewPanel()))
+	stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(330), unison.NewPanel()))
 	// A line naming something with a picture of its own: the picture stands in
 	// the symbol's column, fitted inside it with its shape kept, and the words
 	// line up. Words that are not the app's own are Verbatim. A tick takes the
 	// column from a picture as it does from a symbol, and so does the bullet of
 	// the chosen one of a set of options, while the others of the set have no
-	// mark and draw theirs. A line that cannot act dims its picture.
+	// mark and draw theirs. A line that cannot act dims its picture. A logo in
+	// one colour goes through InkPicture, which draws it in the colour of the
+	// words in every theme, and in white on the line the Mac look lights.
 	whenShown(stage, func() {
 		ui.ShowMenuAt(stage, geom.Rect{}, "Add to project", []kvitui.MenuItem{
 			{Text: "An SVG picture", Verbatim: true, Picture: svgPicture()},
 			{Text: "A PNG picture", Verbatim: true, Picture: pngPicture()},
 			{Text: "A wide PNG picture", Verbatim: true, Picture: widePicture()},
+			{Text: "A logo in one colour", Verbatim: true, Picture: kvitui.InkPicture(logoPicture(), kvitui.InkTextPrimary)},
 			{Text: "The folder symbol", Verbatim: true, Symbol: "folder"},
 			{Text: "A picture, ticked", Verbatim: true, Picture: pngPicture(), Checked: true},
 			{Text: "A picture, disabled", Verbatim: true, Picture: pngPicture(), Disabled: true},
