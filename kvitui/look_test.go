@@ -1191,6 +1191,69 @@ func TestASelectsListMarksItsChoiceAsTheLookDoes(t *testing.T) {
 	}
 }
 
+// The words of a select's list can be read, on the chosen line and on the one
+// under the pointer, in every look and theme, and a picture in one ink has their
+// colour. In the Windows look's high-contrast theme both
+// lines are on the accent, and there the bar at the chosen one's start, in the
+// colour of the words, tells it from the other.
+func TestASelectsChosenLineCanBeReadAndToldFromTheLitOne(t *testing.T) {
+	var sel *kvitui.Select
+	chosenLogo, litLogo := &recordedPicture{natural: geom.NewSize(16, 16)}, &recordedPicture{natural: geom.NewSize(16, 16)}
+	s := uitest.Open(t, uitest.Options{InterfaceSize: tokens.MaxInterfaceSize, Width: 1000, Height: 500}, func(ui *kvitui.UI) unison.Paneler {
+		// Straight strokes, which cover whole pixels at this size.
+		sel = kvitui.NewSelect(ui, "Agent",
+			kvitui.Option{Value: "lit", Label: "HHH", Picture: kvitui.InkPicture(litLogo, nil)},
+			kvitui.Option{Value: "chosen", Label: "HHHH", Picture: kvitui.InkPicture(chosenLogo, nil)})
+		sel.Current = "chosen"
+		return kvitui.Width(ui, kvitui.Px(260), sel)
+	})
+	for _, look := range threeLooks {
+		s.SetLook(look)
+		for _, theme := range tokens.BuiltInThemes() {
+			s.SetTheme(theme)
+			s.Sync()
+			lines, _, _ := openList(s, sel)
+			s.Screen.MouseMove(lines[0].Bounds.Center(), 0)
+			drawn, img := drawnNow(s)
+			where, list := look.String()+" look, "+theme, popupBox(s, 0).Point
+			var starts [2]palette.Color
+			for i, line := range []struct {
+				name, words string
+				logo        *recordedPicture
+			}{{"the line under the pointer", "HHH", litLogo}, {"the chosen line", "HHHH", chosenLogo}} {
+				box, ok := wordsOn(lines[i], drawn, line.words)
+				if !ok {
+					t.Fatalf("%s: %s does not draw its words", where, line.name)
+				}
+				ink, ground := inkOn(img, box)
+				least := 4.45
+				if i == 0 && look == kvitui.LookMac {
+					least = 3.5 // the Mac's own white on its blue (decision L-3)
+				}
+				if got := palette.ContrastRatio(ink, ground); got < least {
+					t.Errorf("%s: the words of %s, %s on %s, are %.2f:1, want %.1f:1", where, line.name, ink, ground, got, least)
+				}
+				// A chosen line that keeps its picture, as in the Windows look.
+				if i == 0 || look == kvitui.LookWindows {
+					at := line.logo.at[len(line.logo.at)-1].Center().Add(list)
+					if got := pixel(img, int(at.X), int(at.Y)); !sameColour(got, ink) {
+						t.Errorf("%s: the picture on %s is %s and its words %s", where, line.name, got, ink)
+					}
+				}
+				// Just inside the line's ground, where the Windows look has its bar.
+				m := s.UI.Interface
+				starts[i] = pixel(img, int(lines[i].Bounds.X)+m.Px(5)+m.Px(3)/2, int(lines[i].Bounds.CenterY()))
+			}
+			if look == kvitui.LookWindows {
+				if got := palette.ContrastRatio(starts[0], starts[1]); got < 3 {
+					t.Errorf("%s: the chosen line's bar, %s on %s, is %.2f:1, want 3:1", where, starts[1], starts[0], got)
+				}
+			}
+			closeList(s)
+		}
+	}
+}
+
 // A type-ahead's list hangs from its field in a system look, so its corners
 // there are square and the others round: below the field the bottom ones are
 // round, and above it, where there is no room below, the top ones.

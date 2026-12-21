@@ -81,13 +81,17 @@ type menu struct {
 	dragStartScroll float32
 	// handleHover lights the handle while the pointer rests on it.
 	handleHover bool
+	// chip draws the marks at the end of the lines.
+	chip *Chip
+	// cut says which lines had their words cut short when last drawn.
+	cut map[int]bool
 }
 
 func newMenu(ui *UI, title string, items []MenuItem) *menu {
 	if ui.form == FormWindows {
 		items = menuAccessKeys(items)
 	}
-	m := &menu{ui: ui, title: title, items: items, lit: -1, needInitialScroll: true}
+	m := &menu{ui: ui, title: title, items: items, lit: -1, needInitialScroll: true, chip: NewChip(ui, ""), cut: map[int]bool{}}
 	m.marksApart = slices.ContainsFunc(items, func(it MenuItem) bool { return hasPicture(it.Picture) }) &&
 		slices.ContainsFunc(items, func(it MenuItem) bool { return it.canHaveMark(ui.Mac()) })
 	m.Self = m
@@ -245,20 +249,26 @@ func (m *menu) drawBullet(p painter, box geom.Rect, ink palette.Color) {
 	p.round(geom.NewRect(whole(box.X+(box.Width-d)/2), whole(box.Y+(box.Height-d)/2), d, d), d/2, ink)
 }
 
-// words lays out a line's words, cut short to width when width is above 0.
-func (m *menu) words(it MenuItem, width float32) *text.Layout {
+// wordsInk is the colour of a line's words in Kvit's own look.
+func (m *menu) wordsInk(it MenuItem) palette.Color {
 	t := m.ui.Theme.Tokens()
-	ink := t.TextPrimary
 	switch {
 	case it.Disabled:
-		ink = t.TextDisabled
+		return t.TextDisabled
 	case it.Danger:
-		ink = t.Danger
+		return t.Danger
 	}
-	return m.wordsIn(it, width, ink)
+	return t.TextPrimary
 }
 
-// wordsIn is words in a colour.
+// wordsWidth is the width of a line's words, none of them cut.
+func (m *menu) wordsWidth(it MenuItem) float32 {
+	w, _ := m.wordsIn(it, 0, m.wordsInk(it)).Size()
+	return w
+}
+
+// wordsIn lays out a line's words in a colour, cut short to width when width is
+// above 0.
 func (m *menu) wordsIn(it MenuItem, width float32, ink palette.Color) *text.Layout {
 	ui := m.ui
 	weight := text.Regular
@@ -291,6 +301,55 @@ func (m *menu) shortcutIn(it MenuItem, role TypeRole, ink palette.Color) *text.L
 		return nil
 	}
 	return m.ui.Fonts.Layout([]text.Span{{Text: words, Style: m.ui.Type(role, text.Regular, ink)}}, text.Options{})
+}
+
+// endMarkWidth is the width of the marks at the end of the lines: that of the
+// widest for all of them, so that they stand in a column, and 0 in a menu
+// without any.
+func (m *menu) endMarkWidth() float32 {
+	widest, seen := float32(0), map[string]bool{}
+	for _, it := range m.items {
+		if it.endMark == "" || seen[it.endMark] {
+			continue
+		}
+		seen[it.endMark] = true
+		m.chip.Text = it.endMark
+		widest = max(widest, preferred(m.chip).Width)
+	}
+	return wholeWidth(widest)
+}
+
+// MarkWordsOf are the marks a panel draws in place of the words a screen reader
+// is told for them, each with those words: in a select's open list, each
+// option's Mark with its MarkWords. A mark told as it is drawn is left out. It
+// is for a test that compares what is drawn with what is told, as uitest's word
+// table does.
+func MarkWordsOf(p unison.Paneler) map[string][]string {
+	m, ok := p.AsPanel().Self.(*menu)
+	if !ok {
+		return nil
+	}
+	marks := map[string][]string{}
+	for _, it := range m.items {
+		if it.endMark != "" && it.endMarkWords != it.endMark {
+			marks[it.endMark] = append(marks[it.endMark], it.endMarkWords)
+		}
+	}
+	return marks
+}
+
+// drawEndMark draws the mark of line i, width wide, halfway down box with its end
+// at right. onAccent says the line is on the accent, which the chip's own ground
+// would let through, so the window's is put under it as in a selected row.
+func (m *menu) drawEndMark(p painter, i int, box geom.Rect, right, width float32, onAccent bool) {
+	size := m.ui.Interface
+	h := float32(size.ChipHeight())
+	at := toWholePixels(m.AsPanel(), geom.NewRect(right-width, box.Y+(box.Height-h)/2, width, h))
+	if onAccent {
+		p.round(at, float32(size.RadiusChip()), m.ui.Theme.Tokens().WindowBackground)
+	}
+	m.chip.Text, m.chip.onHover = m.items[i].endMark, i == m.lit && !onAccent
+	stampAt(p.gc, m.chip, at)
 }
 
 // fullH is the height of every line inside the frame.
@@ -468,19 +527,20 @@ func (m *menu) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	}
 	i := m.ui.Interface
 	w := float32(i.Px(200)) - 2*m.frame()
-	h, marks := float32(0), m.marksRoom()
+	h, marks, endMarks := float32(0), m.marksRoom(), m.endMarkWidth()
 	for _, it := range m.items {
 		h += m.lineHeight(it)
 		if it.Separator {
 			continue
 		}
-		lw, _ := m.words(it, 0).Size()
-		need := marks + lw + float32(i.Px(72))
+		need := marks + m.wordsWidth(it) + float32(i.Px(72))
 		if k := m.shortcut(it); k != nil {
 			kw, _ := k.Size()
 			need += kw
 		} else if len(it.Items) > 0 {
 			need += float32(i.IconSizeSmall())
+		} else if it.endMark != "" {
+			need += endMarks
 		}
 		w = max(w, float32(i.Px(180)), need)
 	}
@@ -518,18 +578,55 @@ func (m *menu) lineAt(where geom.Point) int {
 	return -1
 }
 
-// light lights a line, and shows its explanation beside it.
+// drawWords draws the words of line i from x in the middle of box, cut short to
+// room, and notes whether they were.
+func (m *menu) drawWords(gc *unison.Canvas, i int, box geom.Rect, x, room float32, ink palette.Color) {
+	l := m.wordsIn(m.items[i], max(1, room), ink)
+	words, _, _ := AccessText(m.items[i].Text)
+	m.cut[i] = l.Text() != words
+	_, h := l.Size()
+	l.Draw(gc, x, box.Y+(box.Height-h)/2)
+}
+
+// disclosed is what is shown beside line i while it is lit: its words where
+// they are cut short (PTR-12), and its explanation. The words wait while a
+// submenu is open, which they would lie over.
+func (m *menu) disclosed(i int) string {
+	whole := ""
+	if m.cut[i] && m.sub == nil {
+		whole, _, _ = AccessText(m.items[i].Text)
+	}
+	return joinLines(whole, m.items[i].Explanation)
+}
+
+// light lights a line, and shows what it discloses beside it.
 func (m *menu) light(i int) {
 	if i == m.lit {
 		return
 	}
 	m.lit = i
 	m.MarkForRedraw()
-	if i < 0 || m.items[i].Explanation == "" {
+	m.disclose()
+}
+
+// disclose shows what the lit line discloses, after a moment.
+func (m *menu) disclose() {
+	i := m.lit
+	if i < 0 {
 		m.tip.clear()
 		return
 	}
-	m.tip.tooltip(i, m.items[i].Explanation, func() geom.Rect { return m.lineBox(i) })
+	// A key may light a line as the menu opens, before it is drawn.
+	m.tip.tooltipLater(i, func() string { return m.disclosed(i) }, func() geom.Rect { return m.lineBox(i) })
+}
+
+// submenuChanged takes the words of a lit line cut short away as its submenu
+// opens, and shows them again once it has closed.
+func (m *menu) submenuChanged() {
+	if m.cut[m.lit] {
+		m.tip.clear()
+		m.disclose()
+	}
 }
 
 // ringLit says whether a key lit the line that is lit, which Windows' look
@@ -589,14 +686,17 @@ func (m *menu) openSub(i int, first bool) {
 	sub.parent, sub.previous = m, m.AsPanel()
 	m.sub, m.subLine = sub, i
 	m.light(i)
+	m.submenuChanged()
 	line := func() geom.Rect { return partIn(m, m.lineBox(i)) }
 	outer := func() geom.Rect { return anchorIn(m) }
 	sub.hide = w.Show(&Popup{Panel: sub, Anchor: m, OnEscape: sub.close, OnPressOutside: sub.close,
 		Place: func(bounds geom.Rect, size geom.Size) geom.Rect {
 			// Beside the menu, its first line level with the line it came from
 			// while that fits, or on the other side where there is no room.
-			// At most the maximum height, and never taller than the window.
+			// At most the maximum height, and never taller or wider than the
+			// window.
 			a, o := line(), outer()
+			size.Width = min(size.Width, bounds.Width)
 			over := m.ui.lookPx(func(l tokens.LookMetrics) int { return l.SubmenuOverlap })
 			x, y := o.Right()-over, a.Y-sub.frame()
 			if x+size.Width > bounds.Right() {
@@ -717,8 +817,10 @@ func (m *menu) open(owner unison.Paneler, part geom.Rect) {
 		Place: func(bounds geom.Rect, size geom.Size) geom.Rect {
 			// Below its anchor while the whole menu fits there, otherwise on
 			// the side with more room, at the height that side allows up to
-			// the maximum.
+			// the maximum. It is never wider than the window: its words are cut
+			// there, and not the shortcuts and marks at the far end.
 			a := below()
+			size.Width = min(size.Width, bounds.Width)
 			x := a.X
 			if x+size.Width > bounds.Right() {
 				x = max(bounds.X, bounds.Right()-size.Width)
@@ -775,6 +877,7 @@ func (m *menu) close() {
 	m.hide = nil
 	if p := m.parent; p != nil && p.sub == m {
 		p.sub = nil
+		p.submenuChanged()
 		p.MarkForRedraw()
 	}
 	if focused && m.previous != nil && m.previous.Window() != nil {
@@ -922,7 +1025,7 @@ func (m *menu) draw(gc *unison.Canvas, _ geom.Rect) {
 	radius := float32(i.RadiusControl())
 	p.round(r, radius, t.PopupBackground)
 	p.outline(r, radius, float32(i.Hairline()), t.BorderStrong)
-	snug, marks := float32(i.SpaceSnug()), m.marksRoom()
+	snug, marks, endMarks := float32(i.SpaceSnug()), m.marksRoom(), m.endMarkWidth()
 	// The lines scroll inside the frame: only the view shows.
 	v := m.viewRect()
 	gc.Save()
@@ -973,11 +1076,15 @@ func (m *menu) draw(gc *unison.Canvas, _ geom.Rect) {
 				drawGlyph(gc, ui, g, s, t.TextMuted, geom.NewRect(right-s, box.Y+(box.Height-s)/2, s, s))
 			}
 			right -= s + float32(i.SpaceLoose())
+		} else if it.endMark != "" {
+			if m.travel() > 0 {
+				right -= float32(i.SpaceWide()) // clear of the handle
+			}
+			m.drawEndMark(p, j, box, right, endMarks, false)
+			right -= endMarks + float32(i.SpaceLoose())
 		}
 		x := box.X + marks + float32(menuWordsAt.Of(ui))
-		l := m.words(it, max(1, right-x))
-		_, h := l.Size()
-		l.Draw(gc, x, box.Y+(box.Height-h)/2)
+		m.drawWords(gc, j, box, x, right-x, m.wordsInk(it))
 	}
 	gc.Restore()
 	m.drawHandle(p)
@@ -1013,7 +1120,7 @@ func (m *menu) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 		id := b.AddVirtualChild(i, func(v *accessibility.Node) {
 			v.Role = role.MenuItem
 			v.Name, _, _ = AccessText(it.Text)
-			v.Description = joinWords(it.Explanation, m.ui.shortcutWords(it))
+			v.Description = joinWords(it.endMarkWords, it.Explanation, m.ui.shortcutWords(it))
 			v.Bounds = box
 			v.Disabled = it.Disabled
 			v.Focusable = !it.Disabled

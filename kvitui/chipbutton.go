@@ -107,7 +107,17 @@ func (c *ChipButton) ink(tk tokens.Tokens) palette.Color {
 	case c.Tone == ToneNeutral:
 		return tk.TextSecondary
 	}
-	return c.Tone.words(c.ui)
+	return c.ui.inkOnFace(c.AsPanel(), c.Tone.words(c.ui), c.tint)
+}
+
+// tint is the ground of a chip button in a tone that is not filled, deeper
+// under the pointer and a press.
+func (c *ChipButton) tint() tokens.Tint {
+	share := chipTint
+	if c.pressed || c.lit() {
+		share = chipTintDeep
+	}
+	return tokens.Tint{Color: c.Tone.color(c.ui.Theme.Tokens()), Share: share}
 }
 
 func (c *ChipButton) label(width float32) *text.Layout {
@@ -182,11 +192,8 @@ func (c *ChipButton) draw(gc *unison.Canvas, _ geom.Rect) {
 		}
 		p.round(r, radius, ground)
 	default:
-		share := float32(chipTint)
-		if c.pressed || c.lit() {
-			share = chipTintDeep
-		}
-		p.roundTint(r, radius, tone, share)
+		tint := c.tint()
+		p.roundTint(r, radius, tint.Color, float32(tint.Share))
 	}
 	hair := float32(m.Hairline())
 	switch {

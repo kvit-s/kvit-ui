@@ -490,6 +490,15 @@ drawn there.
 while the strip is disabled, and a screen reader is told it. It does not disable
 the strip by itself, as a `ChipButton`'s does, and can stay set. (CTL-8)
 
+Where a second thing about each option helps to choose, give the option a
+`Mark`: one short word or letter, such as L, M or S for the size of an agent,
+drawn as a neutral `Chip` at the end of its line in the list. Do not draw the
+letter as a `Picture`, which takes the place of the option's own. Always set
+`MarkWords` too ("Large agent"): a screen reader hears it after the label, and
+the system's menu on a Mac, which draws no marks, writes it in parentheses
+there. The closed select never shows the mark, so the label has to name the
+option by itself.
+
 Give every option of a `Select`, `RadioGroup` or `Segmented` a `Value` of its
 own. The control knows the chosen option by its value alone, so where the
 options come from different projects, machines or accounts, the value says

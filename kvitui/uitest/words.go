@@ -241,7 +241,12 @@ func (s *Session) words() ([]Word, []geom.Rect) {
 		keptFrom(n, lines)
 	}
 	out, nodeOf, inTip := withHovers(tree, out, nodeOf, facts.hover)
+	marked := matchMarks(facts.marks, lines)
 	for i := range out {
+		if out[i].Part == "description" && marked[nodeOf[i]] {
+			out[i].Shown = ShownOtherWords
+			continue
+		}
 		showing(&out[i], inTip[i], lines)
 	}
 	// What is not drawn as it is told may be drawn in other words, once

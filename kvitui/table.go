@@ -147,7 +147,7 @@ func NewTable(ui *UI, model TableModel) *Table {
 		OpensColumn: -1, curRow: -1, anchor: -1, hoveredRow: -1, cursor: -1, namedRow: -1,
 		selected: map[int]bool{}, Widths: map[int]int{}}
 	t.Self = t
-	t.stamps = newCellStamps(ui)
+	t.stamps = newCellStamps(ui, t.AsPanel())
 	t.header = newTableHeader(t)
 	t.body = newTableBody(t)
 	t.opens = newTableOpens(t)

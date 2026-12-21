@@ -4,6 +4,7 @@ import (
 	"weak"
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -120,6 +121,24 @@ func (c *Card) watchPointer() {
 	})
 }
 
+// faced is a panel with a face of its own under what it holds: a Card, or a
+// component built on one.
+type faced interface {
+	// faceTint is what the face has over its ground under the pointer or a
+	// press, and nothing at rest.
+	faceTint() tokens.Tint
+}
+
+func (c *Card) faceTint() tokens.Tint {
+	if l, ok := c.ui.systemLook(); ok {
+		return l.subtle(c.Interactive && c.Enabled(), c.pressed, c.over)
+	}
+	if c.Interactive && c.over && !c.Selected {
+		return tokens.Solid(c.ui.Theme.Tokens().HoverTint)
+	}
+	return tokens.Tint{}
+}
+
 func (c *Card) opens() bool { return c.Interactive && !c.NoOpensMark }
 
 func (c *Card) takesPress() bool { return c.Interactive }
@@ -164,7 +183,7 @@ func (c *Card) draw(gc *unison.Canvas, _ geom.Rect) {
 		switch {
 		case c.Selected:
 			ground = t.SelectionTint
-		case c.Interactive && hovered:
+		case c.faceTint().Shown():
 			ground = t.HoverTint
 		}
 		p.round(r, radius, ground)

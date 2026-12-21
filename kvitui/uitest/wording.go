@@ -100,7 +100,7 @@ var (
 		"ProgressRing":   {"Name"},
 		"RadioGroup":     {"Label"},
 		"RadioOption":    {"Label", "Detail"},
-		"Option":         {"Label"},
+		"Option":         {"Label", "Mark", "MarkWords"},
 		"Segmented":      {"Label"},
 		"Slider":         {"Label"},
 		"Stepper":        {"Label"},

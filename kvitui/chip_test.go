@@ -2,6 +2,9 @@ package kvitui_test
 
 import (
 	"image"
+	"maps"
+	"math"
+	"slices"
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
@@ -11,6 +14,7 @@ import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/paintstyle"
+	"github.com/richardwilkes/unison/enums/role"
 )
 
 var chipTones = map[string]kvitui.Tone{
@@ -204,6 +208,295 @@ func TestAChipsGroundCanBeSeenOnEverySurface(t *testing.T) {
 					if ratio := palette.ContrastRatio(got, ground); theme == tokens.HighContrast && ratio < 1.3 {
 						t.Errorf("%s: its ground %s is %.2f:1 from %s, want 1.3:1", where, got, ratio, ground)
 					}
+				}
+			}
+		}
+	}
+}
+
+// toned is a table with a chip of each tone in every row.
+type toned struct{ tones []string }
+
+func (m toned) Rows() int { return 3 }
+
+func (m toned) Columns() []kvitui.TableColumn {
+	out := make([]kvitui.TableColumn, len(m.tones))
+	for i, name := range m.tones {
+		out[i] = kvitui.TableColumn{Title: name, Width: 90, Kind: kvitui.CellChip}
+	}
+	return out
+}
+
+func (m toned) Cell(_, column int) kvitui.CellValue {
+	return kvitui.CellValue{Text: "HHH", Tone: chipTones[m.tones[column]]}
+}
+
+// checkChipShows checks that the chip in r can be told from what is around it,
+// in the high-contrast theme by its lightness, that its words can be read and
+// are in the colour rest, and that it has no outline.
+func checkChipShows(t *testing.T, look kvitui.Look, theme, where string, img image.Image, r geom.Rect, rest palette.Color) {
+	t.Helper()
+	where = look.String() + " look, " + theme + ", " + where
+	ink, box := inkOn(img, r)
+	under := pixel(img, int(r.X)-3, int(r.CenterY()))
+	if d := palette.DeltaE(box, under); d < 5 {
+		t.Errorf("%s: its ground %s is %.1f from %s, want 5", where, box, d, under)
+	}
+	if ratio := palette.ContrastRatio(box, under); theme == tokens.HighContrast && ratio < 1.3 {
+		t.Errorf("%s: its ground %s is %.2f:1 from %s, want 1.3:1", where, box, ratio, under)
+	}
+	if got := palette.ContrastRatio(ink, box); got < 4.45 {
+		t.Errorf("%s: its words, %s on %s, are %.2f:1, want 4.5:1", where, ink, box, got)
+	}
+	if !ink.Equal(rest) {
+		t.Errorf("%s: its words are %s, and %s at rest", where, ink, rest)
+	}
+	r.Y = float32(math.Ceil(float64(r.Y))) // from the first pixel it covers whole
+	if got := edgeLine(img, r); got > 1.01 {
+		t.Errorf("%s: it has an outline %.2f:1 from its ground", where, got)
+	}
+}
+
+// A chip can be told from the row it is on, in a list and in a table, while the
+// pointer is on the row and where the keyboard is, in every tone, theme and
+// look. In the high-contrast theme that is by its lightness, although the grey
+// under the pointer there is nearly as light as a tinted chip. It keeps the
+// colour of its words, which says its tone, and gains no outline.
+func TestAChipCanBeToldFromTheRowItIsOn(t *testing.T) {
+	names := slices.Sorted(maps.Keys(chipTones))
+	const plain, pointed, keyed = 0, 1, 2
+	var rows [3][]*kvitui.Chip
+	var cells [3]*kvitui.Cell
+	var table *kvitui.Table
+	s := uitest.Open(t, uitest.Options{InterfaceSize: tokens.MaxInterfaceSize}, func(ui *kvitui.UI) unison.Paneler {
+		var all []unison.Paneler
+		for i := range rows {
+			parts := []unison.Paneler{kvitui.NewLabel(ui, "Row")}
+			for _, name := range names {
+				c := kvitui.NewChip(ui, "HHH")
+				c.Tone = chipTones[name]
+				rows[i], parts = append(rows[i], c), append(parts, c)
+			}
+			cells[i] = kvitui.NewCell(ui, kvitui.CellChip, kvitui.CellValue{Text: "HHH", Tone: chipTones[names[0]]})
+			row := kvitui.NewListRow(ui, append(parts, cells[i])...)
+			row.Interactive, row.Current = true, i == keyed
+			all = append(all, row)
+		}
+		table = kvitui.NewTable(ui, toned{names})
+		return kvitui.Column(ui, kvitui.SizeSpace, append(all, kvitui.Sized(ui, kvitui.Px(600), kvitui.Px(200), table))...)
+	})
+	at := func(p unison.Paneler) (r geom.Rect) {
+		s.Do(func() { r = rootRect(p) })
+		return r
+	}
+	place := func(row, column int) geom.Rect { return at(rows[row][column]) }
+	// inside is where a cell draws its chip, which is as large as one of the
+	// list's: a near space in, and halfway down.
+	inside := func(cell geom.Rect) geom.Rect {
+		size := place(plain, 0).Size
+		return geom.NewRect(cell.X+float32(s.UI.Interface.SpaceNear()), cell.Y+(cell.Height-size.Height)/2, size.Width, size.Height)
+	}
+	cell := func(row, column int) geom.Rect {
+		for _, n := range s.Nodes(role.Cell) {
+			if n.RowIndex == row && n.ColumnIndex == column && n.Description != "" {
+				return inside(n.Bounds)
+			}
+		}
+		t.Fatalf("no cell at row %d, column %d", row, column)
+		return geom.Rect{}
+	}
+	for _, look := range threeLooks {
+		s.SetLook(look)
+		for _, theme := range tokens.BuiltInThemes() {
+			s.SetTheme(theme)
+			check := func(where string, img image.Image, r geom.Rect, rest palette.Color) {
+				t.Helper()
+				checkChipShows(t, look, theme, where, img, r, rest)
+			}
+			first := place(pointed, 0)
+			s.Screen.MouseMove(geom.NewPoint(first.X-4, first.CenterY()), 0)
+			s.Sync()
+			img := s.Capture()
+			rest := make([]palette.Color, len(names))
+			for i, name := range names {
+				rest[i], _ = inkOn(img, place(plain, i))
+				check("the "+name+" chip in the row under the pointer", img, place(pointed, i), rest[i])
+				check("the "+name+" chip in the row the keyboard is on", img, place(keyed, i), rest[i])
+			}
+			check("the chip of a cell in the row under the pointer", img, inside(at(cells[pointed])), rest[0])
+			check("the chip of a cell in the row the keyboard is on", img, inside(at(cells[keyed])), rest[0])
+			// The keyboard is put on the table's first row without selecting
+			// it. In Kvit's own look its cell then has a ground of its own.
+			s.Screen.MouseMove(cell(pointed, 0).Center(), 0)
+			s.Do(func() { table.FocusRow(0) })
+			for i, name := range names {
+				if i > 0 {
+					s.Screen.KeyPress(unison.KeyRight, 0)
+				}
+				s.Sync()
+				img = s.Capture()
+				check("the "+name+" chip in the table's row under the pointer", img, cell(pointed, i), rest[i])
+				check("the "+name+" chip in the table's cell the keyboard is on", img, cell(0, i), rest[i])
+			}
+			for range names[1:] {
+				s.Screen.KeyPress(unison.KeyLeft, 0)
+			}
+		}
+	}
+}
+
+// A chip can be told from the card it is on while the pointer is on the card,
+// and in the high-contrast theme also while the card is pressed and while it is
+// chosen, as in a row (TestAChipCanBeToldFromTheRowItIsOn). That holds for a chip on the card
+// itself and in a row, a cell and a table on it, which let the card's ground
+// through, and for one on a card inside it, which has a ground of its own.
+func TestAChipCanBeToldFromTheCardItIsOn(t *testing.T) {
+	names := slices.Sorted(maps.Keys(chipTones))
+	var card *kvitui.Card
+	var words *kvitui.Label
+	var resting, on []*kvitui.Chip
+	var inRow, inCard *kvitui.Chip
+	var cell *kvitui.Cell
+	var table *kvitui.Table
+	s := uitest.Open(t, uitest.Options{InterfaceSize: tokens.MaxInterfaceSize}, func(ui *kvitui.UI) unison.Paneler {
+		chips := func(all *[]*kvitui.Chip) unison.Paneler {
+			var row []unison.Paneler
+			for _, name := range names {
+				c := kvitui.NewChip(ui, "HHH")
+				c.Tone = chipTones[name]
+				*all, row = append(*all, c), append(row, c)
+			}
+			return kvitui.Row(ui, kvitui.SizeSpace, row...)
+		}
+		inRow, inCard = kvitui.NewChip(ui, "HHH"), kvitui.NewChip(ui, "HHH")
+		cell = kvitui.NewCell(ui, kvitui.CellChip, kvitui.CellValue{Text: "HHH"})
+		table = kvitui.NewTable(ui, toned{[]string{"neutral"}})
+		words = kvitui.NewLabel(ui, "Joint account")
+		card = kvitui.NewCard(ui, words, chips(&on), kvitui.NewListRow(ui, kvitui.NewLabel(ui, "Row"), inRow), cell,
+			kvitui.Sized(ui, kvitui.Px(200), kvitui.Px(130), table), kvitui.NewCard(ui, kvitui.Left(inCard)))
+		card.Interactive = true
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewCard(ui, chips(&resting)), card)
+	})
+	at := func(p unison.Paneler) (r geom.Rect) {
+		s.Do(func() { r = rootRect(p) })
+		return r
+	}
+	for _, look := range threeLooks {
+		s.SetLook(look)
+		for _, theme := range tokens.BuiltInThemes() {
+			s.SetTheme(theme)
+			check := func(state string) {
+				t.Helper()
+				s.Sync()
+				img := s.Capture()
+				neutral, _ := inkOn(img, at(resting[slices.Index(names, "neutral")]))
+				for i, name := range names {
+					rest, _ := inkOn(img, at(resting[i]))
+					checkChipShows(t, look, theme, "the "+name+" chip on a card "+state, img, at(on[i]), rest)
+				}
+				size := at(inRow).Size
+				inside := func(c geom.Rect) geom.Rect {
+					return geom.NewRect(c.X+float32(s.UI.Interface.SpaceNear()), c.Y+(c.Height-size.Height)/2, size.Width, size.Height)
+				}
+				places := map[string]geom.Rect{"in a row": at(inRow), "in a cell": inside(at(cell)), "on a card": at(inCard)}
+				for _, n := range s.Nodes(role.Cell) {
+					if n.RowIndex == 1 && n.Bounds.In(at(table)) {
+						places["in a table"] = inside(n.Bounds)
+					}
+				}
+				if len(places) != 4 {
+					t.Fatal("the table's cell was not found")
+				}
+				for where, r := range places {
+					checkChipShows(t, look, theme, "the chip "+where+" on a card "+state, img, r, neutral)
+				}
+			}
+			pointer := s.Screen.PanelCenter(words)
+			s.Screen.MouseMove(pointer, 0)
+			check("under the pointer")
+			if theme != tokens.HighContrast {
+				continue
+			}
+			s.Screen.MouseDown(pointer, unison.ButtonLeft, 0)
+			check("being pressed")
+			s.Screen.MouseUp(pointer, unison.ButtonLeft, 0)
+			s.Do(func() { card.Selected = true; card.MarkForRedraw() })
+			check("that is chosen")
+			s.Do(func() { card.Selected = false; card.MarkForRedraw() })
+		}
+	}
+}
+
+// The words of a chip, a chip button and a tag can be read as small text can on
+// a card while the card is held down, whose ground on the Mac is deeper than any
+// other one a mark is on. That holds on the card itself and in a row and a cell
+// on it. The words have their usual colour again once the card is let go.
+func TestTheWordsOfAMarkCanBeReadOnAPressedCard(t *testing.T) {
+	marks := map[string]unison.Paneler{}
+	var words *kvitui.Label
+	var cell *kvitui.Cell
+	s := uitest.Open(t, uitest.Options{InterfaceSize: tokens.MaxInterfaceSize}, func(ui *kvitui.UI) unison.Paneler {
+		var chips, buttons, labels []unison.Paneler
+		for name, tone := range chipTones {
+			chip, button := kvitui.NewChip(ui, "HHH"), kvitui.NewChipButton(ui, "HHH")
+			chip.Tone, button.Tone = tone, tone
+			marks["the "+name+" chip"], marks["the "+name+" chip button"] = chip, button
+			chips, buttons = append(chips, chip), append(buttons, button)
+		}
+		for name, tag := range tags(ui) {
+			marks["the "+name+" tag"] = tag
+			labels = append(labels, tag)
+		}
+		inRow := kvitui.NewChip(ui, "HHH")
+		marks["the chip in a row"] = inRow
+		cell = kvitui.NewCell(ui, kvitui.CellChip, kvitui.CellValue{Text: "HHH"})
+		words = kvitui.NewLabel(ui, "Joint account")
+		card := kvitui.NewCard(ui, words, kvitui.Row(ui, kvitui.SizeSpace, chips...), kvitui.Row(ui, kvitui.SizeSpace, buttons...),
+			kvitui.Row(ui, kvitui.SizeSpace, labels...), kvitui.NewListRow(ui, kvitui.NewLabel(ui, "Row"), inRow), cell)
+		card.Interactive = true
+		return card
+	})
+	for _, look := range threeLooks {
+		s.SetLook(look)
+		for _, theme := range tokens.BuiltInThemes() {
+			s.SetTheme(theme)
+			// inks is the colour of each mark's words and its contrast.
+			inks := func() (ink map[string]palette.Color, contrast map[string]float64) {
+				s.Sync()
+				img := s.Capture()
+				ink, contrast = map[string]palette.Color{}, map[string]float64{}
+				read := func(name string, r geom.Rect) {
+					words, ground := inkOn(img, r)
+					ink[name], contrast[name] = words, palette.ContrastRatio(words, ground)
+				}
+				var size geom.Size
+				for name, m := range marks {
+					var r geom.Rect
+					s.Do(func() { r = rootRect(m) })
+					read(name, r)
+					if name == "the chip in a row" {
+						size = r.Size
+					}
+				}
+				var r geom.Rect
+				s.Do(func() { r = rootRect(cell) })
+				read("the chip in a cell", geom.NewRect(r.X+float32(s.UI.Interface.SpaceNear()), r.Y+(r.Height-size.Height)/2, size.Width, size.Height))
+				return ink, contrast
+			}
+			pointer := s.Screen.PanelCenter(words)
+			s.Screen.MouseMove(geom.NewPoint(0, 0), 0)
+			rest, _ := inks()
+			s.Screen.MouseDown(pointer, unison.ButtonLeft, 0)
+			_, held := inks()
+			s.Screen.MouseUp(pointer, unison.ButtonLeft, 0)
+			after, _ := inks()
+			for name, got := range held {
+				where := look.String() + " look, " + theme + ", " + name
+				if got < 4.5 {
+					t.Errorf("%s on a pressed card: its words are %.2f:1, want 4.5:1", where, got)
+				}
+				if !after[name].Equal(rest[name]) {
+					t.Errorf("%s: its words are %s once the card is let go, and %s before", where, after[name], rest[name])
 				}
 			}
 		}

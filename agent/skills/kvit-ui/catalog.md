@@ -2527,7 +2527,7 @@ func checkStates(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSelect
 
-A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects. In a list with pictures the chosen line has its bullet or tick in a column before them and keeps its own picture; in one with symbols alone the bullet or tick takes the symbol's place. The closed select draws the chosen option's words alone; `ShowPicture` draws its `Picture` before them too, in the field, compact and plain forms, for a choice of things known by their pictures. A logo in one colour goes through `InkPicture`, which has it follow the theme and the words beside it. A screen reader hears the option's label either way. KvitSegmented draws the `Picture` before a segment's words and ignores the `Symbol`. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
+A choice from a list too long to lay out. For two to four self-evident options, KvitSegmented is right instead — a three-item dropdown hides two of the three answers for no reason. Compact draws the same choice as a quiet button with a leading symbol and the chosen value's words, for a filter stating its value such as a period; the field is for a choice on a form. Plain draws it as the value's words and a small arrow, with a ground only under the pointer, for a value repeated down a list, where each row states one answer and few rows get changed. An option's `Symbol`, or its `Picture` in place of it, is drawn before its words on its line in the list, as a KvitMenuItem's is, such as a project's icon in a list of projects. In a list with pictures the chosen line has its bullet or tick in a column before them and keeps its own picture; in one with symbols alone the bullet or tick takes the symbol's place. The closed select draws the chosen option's words alone; `ShowPicture` draws its `Picture` before them too, in the field, compact and plain forms, for a choice of things known by their pictures. A logo in one colour goes through `InkPicture`, which has it follow the theme and the words beside it. A screen reader hears the option's label either way. An option's `Mark` is one short word or letter at the end of its line in the list, drawn as a neutral KvitChip, for a second thing that helps to choose, such as L, M or S for the size of an agent; the marks of one list are one width and stand in a column, the chosen line keeps its own, and words too long for the list are cut before it. `MarkWords` says it in full, such as Large agent, and a screen reader hears that after the label. The system's menu on a Mac draws no marks, so there the line has the words in parentheses after its label. The closed select never draws a mark. KvitSegmented draws the `Picture` before a segment's words and ignores the `Symbol` and the `Mark`. `Commands` are lines after the options, below a separator, that run something rather than choose a value, such as Add account… at the end of a list of accounts, for the reader whose option is not there: choosing one leaves the chosen option and `OnChoose` alone, Up and Down on the closed select and typing pass over it, a screen reader hears it as a menu item rather than an option, and a select with no options but a command still opens to it.
 
 ```go
 func NewSelect(ui *UI, label string, options ...Option) *Select
@@ -2654,6 +2654,31 @@ func selectShowPicture(ui *kvitui.UI) unison.Paneler {
     return kvitui.Column(ui, kvitui.SizeSpace,
         kvitui.Row(ui, kvitui.SizeSpace, kvitui.Width(ui, width, field), kvitui.Width(ui, width, off)),
         kvitui.Row(ui, kvitui.SizeSpace, compact, kvitui.Width(ui, width, plain), kvitui.Width(ui, width, none)))
+}
+```
+
+*The list opened: pictures before the words and a short mark at the end of each line but one*
+
+```go
+func selectMarks(ui *kvitui.UI) unison.Paneler {
+    // Two things about each option help to choose it: its picture before the
+    // words, and a letter at the end of its line, here the size of an agent.
+    // MarkWords says the letter in full to a screen reader. The marks stand in a
+    // column, the chosen line's too, and an option may have none. The closed
+    // select never draws one.
+    agent := kvitui.NewSelect(ui, "Agent",
+        kvitui.Option{Value: "orbit", Label: "Orbit", Picture: svgPicture(), Mark: "L", MarkWords: "Large agent"},
+        kvitui.Option{Value: "comet", Label: "Comet", Picture: kvitui.InkPicture(logoPicture(), nil), Mark: "M", MarkWords: "Medium agent"},
+        kvitui.Option{Value: "comet-mini", Label: "Comet Mini", Picture: kvitui.InkPicture(logoPicture(), nil), Mark: "S", MarkWords: "Small agent"},
+        kvitui.Option{Value: "ask", Label: "Ask each time", Symbol: "question"})
+    agent.Current, agent.ShowPicture = "comet", true
+    // The list, opened as a press on the select opens it, with room below for
+    // it to open in.
+    room := kvitui.Height(ui, kvitui.Px(160), unison.NewPanel())
+    whenShown(room, func() {
+        agent.PerformAccessibilityAction(accessibility.ActionRequest{Action: accessibility.Expand})
+    })
+    return kvitui.Width(ui, kvitui.Px(240), kvitui.Column(ui, kvitui.Px(0), agent, room))
 }
 ```
 
@@ -4301,7 +4326,7 @@ func scrollBarBesideColumn(ui *kvitui.UI) unison.Paneler {
 
 ### KvitMenu
 
-A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time.
+A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole.
 
 ```go
 func (u *UI) ShowMenu(anchor unison.Paneler, title string, items []MenuItem) (closeMenu func())

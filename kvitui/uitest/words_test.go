@@ -2,6 +2,7 @@ package uitest_test
 
 import (
 	"image/png"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,20 @@ import (
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/role"
 )
+
+// untoldWords is a panel that draws words and tells a screen reader nothing.
+func untoldWords(ui *kvitui.UI, words string) *unison.Panel {
+	p := unison.NewPanel()
+	layout := func() *text.Layout {
+		return ui.Fonts.Layout([]text.Span{{Text: words, Style: ui.Mono(ui.Size(kvitui.RoleSmall), ui.Theme.Tokens().TextSecondary)}}, text.Options{})
+	}
+	p.SetSizer(func(geom.Size) (geom.Size, geom.Size, geom.Size) {
+		w, h := layout().Size()
+		return geom.NewSize(w, h), geom.NewSize(w, h), geom.NewSize(w, h)
+	})
+	p.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) { layout().Draw(gc, 0, 0) }
+	return p
+}
 
 // The words of a screen are listed each with what a reviewer needs to judge
 // it: how it is shown, its kind, the heading it sits under, its state and
@@ -35,15 +50,7 @@ func TestWordsListEachStringWithItsContext(t *testing.T) {
 		refresh.Command = &kvitui.Command{Name: "Refresh", Run: func() {}}
 		closer := kvitui.NewIconButton(ui, "x", "Close statements")
 		closer.OnClick = func() {}
-		silent := unison.NewPanel()
-		layout := func() *text.Layout {
-			return ui.Fonts.Layout([]text.Span{{Text: "Drawn without a name", Style: ui.Mono(ui.Size(kvitui.RoleSmall), ui.Theme.Tokens().TextSecondary)}}, text.Options{})
-		}
-		silent.SetSizer(func(geom.Size) (geom.Size, geom.Size, geom.Size) {
-			w, h := layout().Size()
-			return geom.NewSize(w, h), geom.NewSize(w, h), geom.NewSize(w, h)
-		})
-		silent.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) { layout().Draw(gc, 0, 0) }
+		silent := untoldWords(ui, "Drawn without a name")
 		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewSectionHeading(ui, "Statements"), field,
 			kvitui.Left(importer), kvitui.Left(export), kvitui.Left(refresh), kvitui.Left(closer), kvitui.Left(silent))
 	})
@@ -224,6 +231,45 @@ func TestWordsMarkHowEachStringIsShown(t *testing.T) {
 			t.Errorf("%q is listed as drawn and not told to a screen reader", w.Text)
 		}
 	}
+}
+
+// The mark at the end of an option's line is drawn in place of the words a
+// screen reader is told for it, so those words are listed as drawn in other
+// words, whether or not they start with the mark. A mark that is told as it is
+// drawn is listed as drawn. The same letters drawn elsewhere, where a screen
+// reader is told nothing of them, are still listed as a fault.
+func TestWordsKnowAnOptionsMark(t *testing.T) {
+	var sel *kvitui.Select
+	s := uitest.Open(t, uitest.Options{Width: 700, Height: 500}, func(ui *kvitui.UI) unison.Paneler {
+		sel = kvitui.NewSelect(ui, "Size",
+			kvitui.Option{Value: "l", Label: "Orbit", Mark: "L", MarkWords: "Large agent"},
+			kvitui.Option{Value: "xl", Label: "Nova", Mark: "XL", MarkWords: "Extra large"},
+			kvitui.Option{Value: "xs", Label: "Quasar", Mark: "XS", MarkWords: "Tiny agent"},
+			kvitui.Option{Value: "s", Label: "Comet", Mark: "S"},
+			kvitui.Option{Value: "ask", Label: "Ask each time"})
+		return kvitui.Row(ui, kvitui.SizeSpaceWide, kvitui.Width(ui, kvitui.Px(260), sel), kvitui.Left(untoldWords(ui, "XL")))
+	})
+	list := func(when string, want map[string][]string) {
+		t.Helper()
+		got := map[string][]string{}
+		for _, w := range s.Words() {
+			if w.Kind == "Menu Item" || w.Shown == uitest.ShownNotToldTo {
+				got[w.Text] = append(got[w.Text], w.Shown)
+			}
+		}
+		if !maps.EqualFunc(got, want, slices.Equal) {
+			t.Errorf("%s the words are listed as %q, want %q", when, got, want)
+		}
+	}
+	list("with the list closed", map[string][]string{"XL": {uitest.ShownNotToldTo}})
+	s.Do(sel.Focus)
+	s.Screen.KeyPress(unison.KeySpace, 0)
+	s.WaitFor("the list", func() bool { return len(s.Nodes(role.MenuItem)) == 5 })
+	drawn, otherwise := []string{uitest.ShownDrawn}, []string{uitest.ShownOtherWords}
+	list("with the list open", map[string][]string{
+		"Orbit": drawn, "Nova": drawn, "Quasar": drawn, "Comet": drawn, "Ask each time": drawn, "S": drawn,
+		"Large agent": otherwise, "Extra large": otherwise, "Tiny agent": otherwise, "XL": {uitest.ShownNotToldTo},
+	})
 }
 
 // A group renamed between two screens is one changed row saying its old

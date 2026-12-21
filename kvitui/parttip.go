@@ -26,24 +26,38 @@ type partTip struct {
 // every layout so the tooltip follows the part as the owner scrolls. The same
 // key again changes nothing; a nil key or no words takes the tooltip away.
 func (t *partTip) tooltip(key any, words string, box func() geom.Rect) {
+	t.say(key, saying(words), box, placeBeside)
+}
+
+// tooltipLater is tooltip with words asked for as they are about to show, for a
+// part that may not have been drawn yet; none then shows nothing.
+func (t *partTip) tooltipLater(key any, words func() string, box func() geom.Rect) {
 	t.say(key, words, box, placeBeside)
 }
 
 // tooltipUnder is tooltip with the words under the part, for one with another
 // beside it: a mark in a row of marks, a button in a table's header.
 func (t *partTip) tooltipUnder(key any, words string, box func() geom.Rect) {
-	t.say(key, words, box, placeUnder)
+	t.say(key, saying(words), box, placeUnder)
 }
 
-// say is tooltip and tooltipUnder, given how the tooltip is placed.
-func (t *partTip) say(key any, words string, box func() geom.Rect,
+// saying is words as say takes them, nil for none.
+func saying(words string) func() string {
+	if words == "" {
+		return nil
+	}
+	return func() string { return words }
+}
+
+// say is each of these, given how the tooltip is placed.
+func (t *partTip) say(key any, words func() string, box func() geom.Rect,
 	place func(ui *UI, box func() geom.Rect) func(bounds geom.Rect, size geom.Size) geom.Rect,
 ) {
 	if key != nil && key == t.key {
 		return
 	}
 	t.clear()
-	if key == nil || words == "" {
+	if key == nil || words == nil {
 		return
 	}
 	t.key = key
@@ -52,12 +66,16 @@ func (t *partTip) say(key any, words string, box func() geom.Rect,
 		if gen != t.gen {
 			return
 		}
-		t.show(newTooltip(t.ui, words, ""), place(t.ui, func() geom.Rect { return partIn(t.owner, box()) }))
+		say := words()
+		if say == "" {
+			return
+		}
+		t.show(newTooltip(t.ui, say, ""), place(t.ui, func() geom.Rect { return partIn(t.owner, box()) }))
 		unison.InvokeTaskAfter(func() {
 			if gen == t.gen {
 				t.clear()
 			}
-		}, time.Duration(max(3000, len([]rune(words))*60))*time.Millisecond)
+		}, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond)
 	}, 500*time.Millisecond)
 }
 

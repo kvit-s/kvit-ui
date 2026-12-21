@@ -789,8 +789,9 @@ func (r *ListRow) lookGround(l systemLook) geom.Rect {
 	return ground
 }
 
-// rowState is what the row is marked for in a system look. A list that moves a
-// cursor of its own marks the row it is on as a selected row of a list that
+// rowState is what the row is marked for, which a system look draws its ground
+// by and a chip on it is drawn by. In a system look, a list that moves a cursor
+// of its own marks the row it is on as a selected row of a list that
 // holds the keyboard on the Mac, and as one under the pointer, with the ring,
 // on Windows.
 func (r *ListRow) rowState() rowState {

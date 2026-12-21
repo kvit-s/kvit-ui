@@ -107,19 +107,20 @@ func (m *menu) lookSize(l menuShape) geom.Size {
 		w = max(w, m.ownerWidth())
 	}
 	side := m.frameSide() + l.insetX + l.px(l.m.MenuPadding)
-	mark := m.markRoom(l)
+	mark, endMarks := m.markRoom(l), m.endMarkWidth()
 	for _, it := range m.items {
 		h += m.lineHeight(it)
 		if it.Separator {
 			continue
 		}
-		words, _ := m.words(it, 0).Size()
-		need := 2*side + mark + words
+		need := 2*side + mark + m.wordsWidth(it)
 		if k := m.shortcutIn(it, l.shortcutRole(), l.t.TextSecondary); k != nil {
 			kw, _ := k.Size()
 			need += l.px(l.m.MenuGap) + kw
 		} else if len(it.Items) > 0 {
 			need += l.px(l.m.MenuGap) + l.px(l.m.MenuArrowRight)
+		} else if it.endMark != "" {
+			need += l.px(l.m.MenuGap) + endMarks
 		}
 		w = max(w, float32(math.Ceil(float64(need))))
 	}
@@ -131,13 +132,13 @@ func (m *menu) lookSize(l menuShape) geom.Size {
 }
 
 // lineInks are the colours of a line's words, of its tick or symbol, and of
-// its shortcut or arrow.
-func (l menuShape) lineInks(it MenuItem, lit bool) (words, mark, side palette.Color) {
+// its shortcut or arrow. filled says the line has the lit line's ground.
+func (l menuShape) lineInks(it MenuItem, filled bool) (words, mark, side palette.Color) {
 	t := l.t
 	if it.Disabled {
 		return t.TextDisabled, t.TextDisabled, t.TextDisabled
 	}
-	if lit && l.c.OnMenuLit.Shown() {
+	if filled && l.c.OnMenuLit.Shown() {
 		on := l.solid(l.c.OnMenuLit)
 		return on, on, on
 	}
@@ -153,7 +154,7 @@ func (m *menu) drawLook(gc *unison.Canvas, l menuShape) {
 	p := painterFor(gc, m.ui)
 	l.drawSurface(gc, m.ContentRect(false), m.float(l.systemLook))
 	v := m.viewRect()
-	mark, marks := m.markRoom(l), m.marksRoom()
+	mark, marks, endMarks := m.markRoom(l), m.marksRoom(), m.endMarkWidth()
 	gc.Save()
 	gc.ClipRect(v, pathop.Intersect, false)
 	for i, it := range m.items {
@@ -168,25 +169,35 @@ func (m *menu) drawLook(gc *unison.Canvas, l menuShape) {
 			p.fillTint(geom.NewRect(box.X+inset, y, max(0, box.Width-2*inset), h), l.c.Divider.Color, float32(l.c.Divider.Share))
 			continue
 		}
-		m.drawLookLine(p, l, it, box, mark, marks, i == m.lit)
+		m.drawLookLine(p, l, i, box, mark, marks, endMarks)
 	}
 	gc.Restore()
 	m.drawHandle(p)
 }
 
-// drawLookLine draws one line of the menu in box, its words after the room mark
+// drawLookLine draws line i of the menu in box, its words after the room mark
 // wide for its tick and its symbol or picture, of which the first marks is the
-// tick's alone.
-func (m *menu) drawLookLine(p painter, l menuShape, it MenuItem, box geom.Rect, mark, marks float32, lit bool) {
-	gc := p.gc
+// tick's alone, and before a column endMarks wide for a mark at its end.
+func (m *menu) drawLookLine(p painter, l menuShape, i int, box geom.Rect, mark, marks, endMarks float32) {
+	gc, it, lit := p.gc, m.items[i], i == m.lit
 	ground := box.Inset(geom.NewSymmetricInsets(l.insetX, l.insetY))
 	radius := l.px(l.m.MenuLineRadius)
 	chosen := l.pill && it.Checked
-	if lit || chosen {
+	// The chosen line has the lit line's ground, so what is on it is drawn as on
+	// the lit line, in the colour of words on the accent where that is the ground.
+	filled := lit || chosen
+	onAccent := filled && l.c.OnMenuLit.Shown()
+	if filled {
 		p.roundTint(ground, radius, l.c.MenuLit.Color, float32(l.c.MenuLit.Share))
 	}
 	if chosen {
-		l.drawPill(p, ground)
+		pill := l.c.Accent
+		if onAccent {
+			// On the accent the pill is all that tells the chosen line from the
+			// lit one, and one in the accent would not show.
+			pill = l.c.OnMenuLit
+		}
+		l.drawPill(p, ground, pill)
 	}
 	if lit && m.keyed && m.sub == nil && l.m.FocusInner > 0 {
 		// Windows rings the line a key lit, inside the line's own box, until
@@ -195,8 +206,8 @@ func (m *menu) drawLookLine(p painter, l menuShape, it MenuItem, box geom.Rect, 
 		l.drawRing(gc, box.Inset(geom.NewUniformInsets(reach)), radius)
 	}
 	pad := l.px(l.m.MenuPadding)
-	words, inMark, side := l.lineInks(it, lit)
-	m.drawLookMark(p, l, it, geom.NewRect(ground.X+pad, box.Y, mark, box.Height), marks, inMark, lit)
+	words, inMark, side := l.lineInks(it, filled)
+	m.drawLookMark(p, l, it, geom.NewRect(ground.X+pad, box.Y, mark, box.Height), marks, inMark, onAccent)
 	right := ground.Right() - pad
 	if m.travel() > 0 {
 		right -= float32(m.ui.Interface.SpaceWide())
@@ -211,11 +222,12 @@ func (m *menu) drawLookLine(p painter, l menuShape, it MenuItem, box geom.Rect, 
 			drawGlyph(gc, m.ui, g, s, side, geom.NewRect(right-s, box.Y+(box.Height-s)/2, s, s))
 		}
 		right -= s + l.px(l.m.MenuGap)
+	} else if it.endMark != "" {
+		m.drawEndMark(p, i, box, right, endMarks, onAccent)
+		right -= endMarks + l.px(l.m.MenuGap)
 	}
 	x := ground.X + pad + mark
-	lay := m.wordsIn(it, max(1, right-x), words)
-	_, h := lay.Size()
-	lay.Draw(gc, x, box.Y+(box.Height-h)/2)
+	m.drawWords(gc, i, box, x, right-x, words)
 }
 
 // drawListRow draws the ground of a row of a type-ahead's suggestions in box:
@@ -234,26 +246,26 @@ func (s systemLook) drawListRow(p painter, box geom.Rect, chosen, hovered bool) 
 	}
 	p.roundTint(ground, s.px(s.m.MenuLineRadius), lit.Color, float32(lit.Share))
 	if chosen {
-		s.drawPill(p, ground)
+		s.drawPill(p, ground, s.c.Accent)
 	}
 	return chosen && s.c.OnMenuLit.Shown()
 }
 
-// drawPill draws the accent mark at the start of a list's chosen option,
-// whose ground is given, in a look that has one.
-func (s systemLook) drawPill(p painter, ground geom.Rect) {
+// drawPill draws the mark at the start of a list's chosen option, whose ground
+// is given, in a look that has one: in the accent, except on it.
+func (s systemLook) drawPill(p painter, ground geom.Rect, ink tokens.Tint) {
 	if s.m.ListPillWidth == 0 {
 		return
 	}
 	w, h := s.px(s.m.ListPillWidth), s.px(s.m.ListPillHeight)
-	p.roundTint(geom.NewRect(ground.X, ground.Y+(ground.Height-h)/2, w, h), w/2, s.c.Accent.Color, float32(s.c.Accent.Share))
+	p.roundTint(geom.NewRect(ground.X, ground.Y+(ground.Height-h)/2, w, h), w/2, ink.Color, float32(ink.Share))
 }
 
 // drawLookMark draws a line's tick, bullet or dash at the start of column, and
 // its symbol or picture marks further along, or in the mark's place where that is
-// 0. Each is the size it has on the look's controls, and ink is the colour of all
-// but the picture.
-func (m *menu) drawLookMark(p painter, l menuShape, it MenuItem, column geom.Rect, marks float32, ink palette.Color, lit bool) {
+// 0. Each is the size it has on the look's controls. ink is the colour of all but
+// the picture, and onAccent says the line is on the accent.
+func (m *menu) drawLookMark(p painter, l menuShape, it MenuItem, column geom.Rect, marks float32, ink palette.Color, onAccent bool) {
 	s := l.px(l.m.IconSize)
 	at := geom.NewRect(column.X, column.Y+(column.Height-s)/2, s, s)
 	// The chosen line of a list with a pill is marked by that alone.
@@ -270,7 +282,7 @@ func (m *menu) drawLookMark(p painter, l menuShape, it MenuItem, column geom.Rec
 	at.X += marks
 	if hasPicture(it.Picture) {
 		var beside func(palette.Color) palette.Color
-		if lit && l.c.OnMenuLit.Shown() {
+		if onAccent {
 			beside = func(palette.Color) palette.Color { return l.solid(l.c.OnMenuLit) }
 		}
 		drawPicture(p.gc, m.ui, m.AsPanel(), it.Picture, at, beside, it.Disabled)

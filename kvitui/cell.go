@@ -161,7 +161,8 @@ type cellLook struct {
 	// leads draws the text in the link colour: the row's name, which the
 	// reader presses to open the row.
 	leads bool
-	// row is what the row the cell is in is marked for in a system look.
+	// row is what the row the cell is in is marked for in a system look, and in
+	// a table in any look.
 	row rowState
 }
 
@@ -188,8 +189,9 @@ type cellStamps struct {
 	check  *Check
 }
 
-func newCellStamps(ui *UI) *cellStamps {
-	s := &cellStamps{ui: ui, row: newStampRow(), figure: NewFigure(ui, "", ""), chip: NewChip(ui, ""), slug: NewSlug(ui, ""),
+// newCellStamps returns the stamps for the cells drawn in a panel.
+func newCellStamps(ui *UI, in *unison.Panel) *cellStamps {
+	s := &cellStamps{ui: ui, row: newStampRow(in), figure: NewFigure(ui, "", ""), chip: NewChip(ui, ""), slug: NewSlug(ui, ""),
 		dot: NewDot(ui), check: NewCheck(ui, "")}
 	s.slug.Ground = false
 	for _, p := range []unison.Paneler{s.figure, s.chip, s.slug, s.dot} {
@@ -373,8 +375,9 @@ type Cell struct {
 
 // NewCell returns a cell of a kind holding a value.
 func NewCell(ui *UI, kind CellKind, v CellValue) *Cell {
-	c := &Cell{ui: ui, Kind: kind, Value: v, stamps: newCellStamps(ui)}
+	c := &Cell{ui: ui, Kind: kind, Value: v}
 	c.Self = c
+	c.stamps = newCellStamps(ui, c.AsPanel())
 	c.tip = partTip{ui: ui, owner: c}
 	c.card = partTip{ui: ui, owner: c}
 	c.box = NewCheck(ui, "")

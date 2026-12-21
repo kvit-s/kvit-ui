@@ -1,6 +1,8 @@
 package kvitui
 
 import (
+	"cmp"
+
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
@@ -22,7 +24,8 @@ type Option struct {
 	Value string
 	// Label is what the segment, or the select's line, says, in sentence
 	// case: a segment is written in title case on the macOS form (WRD-6). It
-	// is also what a screen reader is told, whatever Symbol or Picture is set.
+	// is also what a screen reader is told, whatever Symbol or Picture is set,
+	// with the MarkWords after it in a Select's list.
 	Label string
 	// Symbol is an optional meaning name drawn before the words of the
 	// option's line in a Select's list, as a MenuItem's is. The closed select
@@ -40,6 +43,29 @@ type Option struct {
 	// it follow the theme and the words beside it. DualList and ChoiceButton's
 	// closed choice ignore it.
 	Picture unison.Drawable
+	// Mark is one short word or letter at the end of the option's line in a
+	// Select's list, where a menu line has its shortcut, for one thing about the
+	// choice that helps to tell it from the others: L, M or S for the size of an
+	// agent. It is drawn as a neutral Chip, on the chosen line too, and the marks
+	// of one list are one width, so that they stand in a column. Words too long
+	// for the list are cut before it. The closed select never draws it, with or
+	// without Select.ShowPicture, and typing finds an option by its Label alone.
+	// Segmented, DualList and ChoiceButton's closed choice ignore it.
+	Mark string
+	// MarkWords says the Mark in full, such as "Large agent": a screen reader is
+	// told it after the Label, or the Mark itself where MarkWords is empty. The
+	// system's own menu on macOS, which draws no marks, writes it in parentheses
+	// after the Label. With no Mark it is not used.
+	MarkWords string
+}
+
+// markSaid is what the option's mark says in words, "" for an option without
+// one.
+func (o Option) markSaid() string {
+	if o.Mark == "" {
+		return ""
+	}
+	return cmp.Or(o.MarkWords, o.Mark)
 }
 
 // Segmented is one choice from two to five short options, all visible: a

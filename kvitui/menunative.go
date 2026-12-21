@@ -78,6 +78,10 @@ func insertNative(m unison.Menu, at int, form Form, items []MenuItem) int {
 func nativeItem(f unison.MenuFactory, form Form, it MenuItem) unison.MenuItem {
 	menuIDs++
 	words, _, _ := AccessText(it.Text)
+	if it.endMarkWords != "" {
+		// unison's menu item has no place for a mark, so the line says it.
+		words += " (" + it.endMarkWords + ")"
+	}
 	key := it.Key
 	if !it.Shortcut.IsZero() {
 		key = it.Shortcut.Binding(form)

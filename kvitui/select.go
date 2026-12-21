@@ -20,9 +20,11 @@ import (
 // the chosen option ticked; Up and Down change the choice without opening it.
 // An option's Symbol or Picture is drawn before its words on its line in the
 // list. The closed select draws the chosen option's words alone, unless
-// ShowPicture is set, which draws its Picture before them. Commands are lines
-// after the options, below a separator, that run something rather than choose
-// a value, such as "Add agent…" at the end of a list of agents.
+// ShowPicture is set, which draws its Picture before them. An option's Mark, a
+// letter or a short word, is drawn at the end of its line in the list and never
+// in the closed select. Commands are lines after the options, below a
+// separator, that run something rather than choose a value, such as "Add
+// agent…" at the end of a list of agents.
 //
 // Compact draws the same choice as a quiet button: the optional Symbol, or the
 // chosen option's picture, before its words, no field outline. It is the
@@ -219,13 +221,19 @@ func (s *Select) step(by int) bool {
 	return true
 }
 
-func (s *Select) open() {
+// listLines are the lines of the list: the options, and the commands after
+// them.
+func (s *Select) listLines() []MenuItem {
 	var items []MenuItem
 	for _, o := range s.Options {
 		items = append(items, MenuItem{Text: PlainMenuText(o.Label), Verbatim: true, Symbol: o.Symbol, Picture: o.Picture,
-			Radio: true, Checked: o.Value == s.Current, OnSelect: func() { s.Choose(o.Value) }})
+			Radio: true, Checked: o.Value == s.Current, OnSelect: func() { s.Choose(o.Value) },
+			endMark: o.Mark, endMarkWords: o.markSaid()})
 	}
-	items = append(items, s.commandLines()...)
+	return append(items, s.commandLines()...)
+}
+
+func (s *Select) open() {
 	if s.Plain && runtime.GOOS == "darwin" {
 		// The system's menu holds the program until it closes, so the ground
 		// that marks the row has to be drawn before it opens.
@@ -239,7 +247,7 @@ func (s *Select) open() {
 			s.MarkForRedraw()
 		}()
 	}
-	s.ui.openMenuAt(s, s.ContentRect(true), s.Label, items, false, true)
+	s.ui.openMenuAt(s, s.ContentRect(true), s.Label, s.listLines(), false, true)
 }
 
 // commandLines are the Commands as the list shows them: after a separator,

@@ -7,6 +7,7 @@ import (
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/paintstyle"
 )
 
@@ -349,6 +350,27 @@ func selectShowPicture(ui *kvitui.UI) unison.Paneler {
 	return kvitui.Column(ui, kvitui.SizeSpace,
 		kvitui.Row(ui, kvitui.SizeSpace, kvitui.Width(ui, width, field), kvitui.Width(ui, width, off)),
 		kvitui.Row(ui, kvitui.SizeSpace, compact, kvitui.Width(ui, width, plain), kvitui.Width(ui, width, none)))
+}
+
+func selectMarks(ui *kvitui.UI) unison.Paneler {
+	// Two things about each option help to choose it: its picture before the
+	// words, and a letter at the end of its line, here the size of an agent.
+	// MarkWords says the letter in full to a screen reader. The marks stand in a
+	// column, the chosen line's too, and an option may have none. The closed
+	// select never draws one.
+	agent := kvitui.NewSelect(ui, "Agent",
+		kvitui.Option{Value: "orbit", Label: "Orbit", Picture: svgPicture(), Mark: "L", MarkWords: "Large agent"},
+		kvitui.Option{Value: "comet", Label: "Comet", Picture: kvitui.InkPicture(logoPicture(), nil), Mark: "M", MarkWords: "Medium agent"},
+		kvitui.Option{Value: "comet-mini", Label: "Comet Mini", Picture: kvitui.InkPicture(logoPicture(), nil), Mark: "S", MarkWords: "Small agent"},
+		kvitui.Option{Value: "ask", Label: "Ask each time", Symbol: "question"})
+	agent.Current, agent.ShowPicture = "comet", true
+	// The list, opened as a press on the select opens it, with room below for
+	// it to open in.
+	room := kvitui.Height(ui, kvitui.Px(160), unison.NewPanel())
+	whenShown(room, func() {
+		agent.PerformAccessibilityAction(accessibility.ActionRequest{Action: accessibility.Expand})
+	})
+	return kvitui.Width(ui, kvitui.Px(240), kvitui.Column(ui, kvitui.Px(0), agent, room))
 }
 
 func selectCommand(ui *kvitui.UI) unison.Paneler {

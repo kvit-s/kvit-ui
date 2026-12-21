@@ -190,6 +190,73 @@ func (u *UI) onRow(p *unison.Panel) (words palette.Color, held, ok bool) {
 	return palette.Color{}, false, false
 }
 
+// onTint reports whether what a panel stands on has the ground of a row or a
+// card under the pointer, or of a row the keyboard is on.
+func (u *UI) onTint(p *unison.Panel) bool {
+	row, face := u.standsOn(p)
+	return row || face != nil && face.faceTint().Shown()
+}
+
+// standsOn is what a panel stands on: a row with the ground of one under the
+// pointer or with the keyboard, or else the face of a card. On a selected row
+// and in a control, which have grounds of their own, it is neither. A row that
+// is not marked has no ground, and lets that of a card it is on through.
+func (u *UI) standsOn(p *unison.Panel) (tintedRow bool, face faced) {
+	for q := p.Parent(); q != nil; q = q.Parent() {
+		switch on := q.Self.(type) {
+		case rowed:
+			if st := on.rowState(); st.selected {
+				return false, nil
+			} else if u.rowTinted(st) {
+				return true, nil
+			}
+			if stamps, ok := on.(*stampRow); ok {
+				q = stamps.on
+			}
+		case faced:
+			return false, on
+		case *Link:
+		case ringed:
+			return false, nil
+		}
+	}
+	return false, nil
+}
+
+// layersRounded is how much nearer to the words on it a ground of several tints
+// may be on the screen, which rounds each of them to one of 256 levels, than it
+// is worked out to be: about one level.
+const layersRounded = 0.01
+
+// inkOnFace is the colour of a mark's words where the mark, whose ground is
+// tint, may be on a card: their own, or while the card is under the pointer or
+// held down, the nearest shade of it that can be read there. The words of marks
+// are chosen for every other ground (markGrounds). A card held down on the Mac
+// is deeper than those, and words chosen for it as well would be stronger at
+// rest for the sake of a moment. In the high-contrast theme a mark has the
+// window's black under it wherever it is.
+func (u *UI) inkOnFace(p *unison.Panel, ink palette.Color, tint func() tokens.Tint) palette.Color {
+	if u.Theme.ResolvedTheme() == tokens.HighContrast {
+		return ink
+	}
+	if _, face := u.standsOn(p); face != nil {
+		if over := face.faceTint(); over.Shown() {
+			ground := tint().Over(over.Over(u.Theme.Tokens().ListBackground))
+			return tokens.Readable(ink, tokens.Tint{Color: ink, Share: layersRounded}.Over(ground))
+		}
+	}
+	return ink
+}
+
+// rowTinted reports whether a row that is not selected has a ground for the
+// state it is in. The Mac look gives one under the pointer none.
+func (u *UI) rowTinted(st rowState) bool {
+	if l, ok := u.systemLook(); ok {
+		return l.rowTint(st).Shown()
+	}
+	return st.hovered
+}
+
 // stateOfRow is the state of the row a panel is in, looking no further up than
 // a control. A link has no ground, so what stands before its words is on the
 // row as they are.
@@ -258,11 +325,13 @@ func (u *UI) chipGround(p painter, panel *unison.Panel, r geom.Rect, radius floa
 // state of the row they are drawn on as the parts of a ListRow do.
 type stampRow struct {
 	unison.Panel
+	// on is the panel the cells are drawn in, which the row is not a child of.
+	on    *unison.Panel
 	state rowState
 }
 
-func newStampRow() *stampRow {
-	s := &stampRow{}
+func newStampRow(on *unison.Panel) *stampRow {
+	s := &stampRow{on: on}
 	s.Self = s
 	return s
 }

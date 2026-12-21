@@ -93,7 +93,7 @@ type inkFrom struct {
 
 // markGrounds are what a chip, a chip button and a tag may be drawn over: the
 // surfaces of a window, and those of a row that is selected or under the
-// pointer.
+// pointer. A card held down is left to inkOnFace.
 func (u *UI) markGrounds() []palette.Color {
 	t := u.Theme.Tokens()
 	if u.Theme.ResolvedTheme() == tokens.HighContrast {
@@ -175,6 +175,10 @@ type Chip struct {
 	// Explanation says in a sentence what the word means and what to do
 	// about it: the tooltip and the accessible description.
 	Explanation string
+	// onHover says the chip is on a ground of the theme's HoverTint, as in the
+	// lit line of a menu. On a row or a card it finds that out for itself
+	// (untinted).
+	onHover bool
 }
 
 // NewChip returns a neutral chip.
@@ -206,9 +210,16 @@ func (c *Chip) ink(tk tokens.Tokens) palette.Color {
 	case c.Strong:
 		return c.ui.labelOn(tone)
 	case c.Tone == ToneNeutral:
-		return tk.TextSecondary
+		return c.ui.inkOnFace(c.AsPanel(), tk.TextSecondary, c.tint)
 	}
-	return c.Tone.words(c.ui)
+	return c.ui.inkOnFace(c.AsPanel(), c.Tone.words(c.ui), c.tint)
+}
+
+// tint is the ground of a chip that is not filled. A neutral chip is tinted as
+// the others are, with the colour of muted text: ChipBackground can hardly be
+// told from a panel's ground without an outline round it.
+func (c *Chip) tint() tokens.Tint {
+	return tokens.Tint{Color: c.Tone.color(c.ui.Theme.Tokens()), Share: float64(c.ui.chipShare())}
 }
 
 func (c *Chip) label() *text.Layout {
@@ -232,6 +243,15 @@ func (c *Chip) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	return size, size, size
 }
 
+// untinted reports whether the chip's ground is the window's black alone, as it
+// is in the high-contrast theme on a row or a card under the pointer and on a
+// row the keyboard is on. The grey and the blue there are nearly as light as a
+// tinted chip, which hardly shows on them, and a tint light enough to be told
+// from them would take contrast from the word. The word keeps its tone.
+func (c *Chip) untinted() bool {
+	return c.ui.Theme.ResolvedTheme() == tokens.HighContrast && (c.onHover || c.ui.onTint(c.AsPanel()))
+}
+
 func (c *Chip) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, tk, m := c.ui, c.ui.Theme.Tokens(), c.ui.Interface
 	p := painterFor(gc, ui)
@@ -241,11 +261,9 @@ func (c *Chip) draw(gc *unison.Canvas, _ geom.Rect) {
 	tone := c.Tone.color(tk)
 	if c.Strong {
 		p.round(r, radius, tone)
-	} else {
-		// A neutral chip is tinted as the others are, with the colour of muted
-		// text: ChipBackground can hardly be told from a panel's ground
-		// without an outline round it.
-		p.roundTint(r, radius, tone, ui.chipShare())
+	} else if !c.untinted() {
+		tint := c.tint()
+		p.roundTint(r, radius, tint.Color, float32(tint.Share))
 	}
 	x := r.X + (r.Width-c.content())/2
 	if c.Symbol != "" {
@@ -348,7 +366,16 @@ func (t *Tag) label() *text.Layout {
 	if t.Tinted {
 		ink = tk.TextPrimary
 	}
+	ink = ui.inkOnFace(t.AsPanel(), ink, t.tint)
 	return ui.Fonts.Layout([]text.Span{{Text: t.Text, Style: ui.Type(RoleCaption, text.Regular, ink)}}, text.Options{})
+}
+
+// tint is the tag's ground: its colour, or a neutral chip's without one.
+func (t *Tag) tint() tokens.Tint {
+	if t.Tinted {
+		return tokens.Tint{Color: t.Tint, Share: float64(t.ui.tagShare(t.Tint))}
+	}
+	return tokens.Tint{Color: ToneNeutral.color(t.ui.Theme.Tokens()), Share: float64(t.ui.chipShare())}
 }
 
 type tagLayout struct{ t *Tag }
@@ -381,11 +408,8 @@ func (t *Tag) draw(gc *unison.Canvas, _ geom.Rect) {
 	r := t.ContentRect(false)
 	radius := float32(t.ui.Interface.RadiusPill())
 	t.ui.chipGround(p, t.AsPanel(), r, radius)
-	if t.Tinted {
-		p.roundTint(r, radius, t.Tint, t.ui.tagShare(t.Tint))
-	} else {
-		p.roundTint(r, radius, ToneNeutral.color(t.ui.Theme.Tokens()), t.ui.chipShare())
-	}
+	tint := t.tint()
+	p.roundTint(r, radius, tint.Color, float32(tint.Share))
 	l := t.label()
 	_, h := l.Size()
 	l.Draw(gc, r.X+(r.Width-tagLayout{t}.content())/2, r.Y+(r.Height-h)/2)

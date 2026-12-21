@@ -25,6 +25,17 @@ func NativeMenuLines(u *UI, std StdMenu, title string) []MenuItem {
 	return u.nativeLines(barKey{std: std, title: title})
 }
 
+// SystemListWords are the lines of a select's list as they are given to the
+// system's own menu, which macOS opens for it.
+func SystemListWords(s *Select) []string {
+	m := nativeMenu(unison.NewInWindowMenuFactory(), s.ui.form, s.Label, s.ui.menuLines(s.listLines(), false, nil))
+	var out []string
+	for i := range m.Count() {
+		out = append(out, m.ItemAtIndex(i).Title())
+	}
+	return out
+}
+
 // SetRingClock makes progress rings read the time from now, and returns what
 // puts the clock back. A test registers the return with t.Cleanup before it
 // starts a headless screen, so it runs once the screen has stopped.

@@ -24,6 +24,9 @@ type panelFacts struct {
 	// panel that is a component, such as Notice or SettingRow; symbol the
 	// name of the symbol it draws; and hover the words of its tooltip.
 	does, component, symbol, hover map[accessibility.NodeID]string
+	// marks are the marks the node's panel draws in place of words, each
+	// with the words a screen reader is told for it.
+	marks map[accessibility.NodeID]map[string][]string
 	// nearOf is where in the source the node's panel and what it sits in
 	// are, which its words' places are ranked by.
 	nearOf map[accessibility.NodeID]panelNear
@@ -110,12 +113,14 @@ func (f panelFacts) near(tree *accessibility.Tree, id accessibility.NodeID, ix *
 // does; for each node whose panel is a component, the component's type,
 // such as Notice or SettingRow; for each node whose panel draws a symbol,
 // the symbol's name; for each node whose panel shows a tooltip of kvit-ui's,
-// its words; and where in the source the components it sits in and their
+// its words; for each node whose panel draws marks in place of words, as a
+// select's list does, the marks; and where in the source the components it sits in and their
 // handlers are.
 func (s *Session) panelFacts() panelFacts {
 	type fact struct {
 		panel                          *unison.Panel
 		does, component, symbol, hover string
+		marks                          map[string][]string
 		near                           panelNear
 	}
 	var found []fact
@@ -180,7 +185,7 @@ func (s *Session) panelFacts() panelFacts {
 				pn.closest = append(pn.closest, handlers[0])
 			}
 			f := fact{panel: p, does: fields.whatItDoes(s.UI, p), component: own, symbol: fields.symbol(),
-				hover: kvitui.TooltipWordsOf(p), near: pn}
+				hover: kvitui.TooltipWordsOf(p), marks: kvitui.MarkWordsOf(p), near: pn}
 			found = append(found, f)
 			for _, c := range p.Children() {
 				walk(c, folders, handlers, files, appType)
@@ -191,6 +196,7 @@ func (s *Session) panelFacts() panelFacts {
 	facts := panelFacts{
 		does: map[accessibility.NodeID]string{}, component: map[accessibility.NodeID]string{},
 		symbol: map[accessibility.NodeID]string{}, hover: map[accessibility.NodeID]string{},
+		marks:  map[accessibility.NodeID]map[string][]string{},
 		nearOf: map[accessibility.NodeID]panelNear{}, onScreen: onScreen, otherDirs: otherDirs, lib: libFolder,
 	}
 	for _, f := range found {
@@ -212,6 +218,9 @@ func (s *Session) panelFacts() panelFacts {
 		}
 		if f.hover != "" {
 			facts.hover[n.ID] = f.hover
+		}
+		if len(f.marks) > 0 {
+			facts.marks[n.ID] = f.marks
 		}
 	}
 	return facts

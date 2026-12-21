@@ -130,7 +130,11 @@ func (b *tableBody) cellAt(where geom.Point) (int, columnPlace) {
 }
 
 func (b *tableBody) cellLook(row, column int) cellLook {
-	return cellLook{selected: b.t.selected[row], leads: column == b.t.OpensColumn, row: b.t.rowState(row)}
+	st := b.t.rowState(row)
+	if b.t.ui.look == LookKvit && row == b.t.curRow && column == b.t.curCol {
+		st.hovered = true // the cell the keyboard is on has a ground too
+	}
+	return cellLook{selected: b.t.selected[row], leads: column == b.t.OpensColumn, row: st}
 }
 
 func (b *tableBody) draw(gc *unison.Canvas, _ geom.Rect) {

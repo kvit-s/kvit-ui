@@ -22,7 +22,8 @@ const (
 	// on the thing it belongs to.
 	ShownHoverRepeats = "on hover, repeats what is drawn"
 	// ShownOtherWords is told to a screen reader, while the thing draws it
-	// in other words, as "+4 −0" for "4 lines added, 0 removed".
+	// in other words, as "+4 −0" for "4 lines added, 0 removed", or as a
+	// mark, as "XL" for "Extra large" at the end of an option's line.
 	ShownOtherWords = "drawn in other words"
 	ShownReader     = "screen reader only"
 	// ShownPartlyDrawn is told to a screen reader, with some of its parts
@@ -221,6 +222,22 @@ func matchOtherWords(tree *accessibility.Tree, w Word, node accessibility.NodeID
 		}
 	}
 	return true
+}
+
+// matchMarks finds the lines that are a mark drawn in place of words, as "XL"
+// at the end of an option's line is for "Extra large": a mark of the panel
+// drawing it, inside a node whose description is the words for it. It marks
+// those lines as used and gives the nodes.
+func matchMarks(marks map[accessibility.NodeID]map[string][]string, lines []*drawnLine) map[accessibility.NodeID]bool {
+	marked := map[accessibility.NodeID]bool{}
+	for _, l := range lines {
+		for _, n := range l.chain {
+			if slices.Contains(marks[n.ID][l.words], l.holder.Description) {
+				l.used, marked[l.holder.ID] = true, true
+			}
+		}
+	}
+	return marked
 }
 
 // linesNear are the lines drawn within an area, in the order they were

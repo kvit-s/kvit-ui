@@ -105,6 +105,10 @@ type MenuItem struct {
 	// of kvit-ui's choosing, for a command line in a select's list, where a
 	// letter typed is meant for an option.
 	noAccessKey bool
+	// endMark is the Mark of an option in a select's list, drawn at the end of
+	// the line as a neutral Chip, and endMarkWords what it says in full, for a
+	// screen reader and the system's own menu.
+	endMark, endMarkWords string
 }
 
 // AccessText splits a menu line's words at the access key: "Open &folder…"
@@ -168,6 +172,10 @@ func PlainMenuText(s string) string { return strings.ReplaceAll(s, "&", "&&") }
 // explanations as tooltips, and the arrow keys, Home, End, Return and
 // Escape. On macOS it is the system's own menu, which draws only
 // the words, the tick and the shortcut.
+//
+// The Kvit menu is as wide as its longest line, and never wider than the
+// window: there the words are cut short, with the shortcut after them still
+// whole, and a cut line shows its words in full in its tooltip.
 //
 // title is what a screen reader calls the menu. It is not drawn, and it stays
 // as written on both forms, so it can be, or have in it, a name the reader
