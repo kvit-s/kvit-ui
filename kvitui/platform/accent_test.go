@@ -3,9 +3,10 @@ package platform
 import "testing"
 
 // Windows' accent palette is read as the two shades WinUI fills controls
-// with, the two it sets links in and the one it draws selected text on. These are the bytes of a PC whose accent is orange, #DA3B01: the
-// darker #C53201 fills controls on light, and the lighter #FE7E34 on dark.
-// A value too short to hold the palette says nothing.
+// with, the two it sets links in and the one it draws selected text on. These
+// are the bytes Windows keeps for one of the colours it offers, the orange
+// #DA3B01: the darker #C53201 fills controls on light, and the lighter #FE7E34
+// on dark. A value too short to hold the palette says nothing.
 func TestWindowsAccentPaletteIsReadAsWinUIsShades(t *testing.T) {
 	b := []byte{
 		0xFE, 0xB1, 0x6C, 0x00, 0xFE, 0x7E, 0x34, 0x00, 0xF4, 0x48, 0x01, 0x00, 0xDA, 0x3B, 0x01, 0x00,

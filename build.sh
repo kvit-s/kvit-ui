@@ -39,14 +39,18 @@ go build ./...
 go build -o build/kvit-ui-gallery ./cmd/kvit-ui-gallery
 
 if [ $test = 1 ]; then
-    unformatted=$(gofmt -l .)
+    # gofmt does not read the ignore line of go.mod, which leaves private/, a
+    # folder that is not published, out of ./...
+    unformatted=$(find . -path ./private -prune -o -name '*.go' -type f -print0 | xargs -0 gofmt -l)
     if [ -n "$unformatted" ]; then
         echo "not formatted with gofmt:" >&2
         echo "$unformatted" >&2
         exit 1
     fi
     go vet ./...
-    go test ./...
+    # The gallery's tests draw every screenshot and take five to eight minutes,
+    # longer on a busy machine; go test stops a package after ten by default.
+    go test -timeout 25m ./...
 fi
 
 if [ $cross = 1 ]; then

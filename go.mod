@@ -22,3 +22,6 @@ require (
 	github.com/yuin/goldmark v1.8.7 // indirect
 	github.com/zeebo/xxh3 v1.1.0 // indirect
 )
+
+// A folder private/, which is not published. ./... leaves it out.
+ignore ./private

@@ -148,7 +148,7 @@ func (ix *sourceIndex) typeFile(folder, name string) string {
 // to the index, each placed by sourcePlace, with the strings the files build
 // from literals and values and the types they declare. A literal that is only
 // compared, a key, an import path or a field's tag is left out. deep reads
-// the folders under dir as well.
+// the folders under dir as well, except those the go.mod in dir ignores.
 func (ix *sourceIndex) readDir(dir string, deep bool) {
 	var found []sourceLiteral
 	type whole struct {
@@ -158,13 +158,14 @@ func (ix *sourceIndex) readDir(dir string, deep bool) {
 	var exact []whole // the literals, and the strings of literals only, said whole
 	types := map[string]string{}
 	funcs := map[string][]funcAt{}
+	ignored := ignoredFolders(dir)
 	_ = filepath.WalkDir(dir, func(file string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
 		if d.IsDir() {
 			name := d.Name()
-			if file != dir && (!deep || name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".") || name == "build") {
+			if file != dir && (!deep || name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".") || name == "build" || ignored(file)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -1212,6 +1213,54 @@ func startsCapital(s string) bool {
 	}
 	r, _ := utf8.DecodeRuneInString(s[i:])
 	return unicode.IsUpper(r)
+}
+
+// ignoredFolders says which folders under root the ignore lines of its go.mod
+// leave out of the module, as the go command leaves them out of ./...: one
+// written ./private is the folder private in root, and one written without
+// the ./ is any folder of that name or path.
+func ignoredFolders(root string) func(folder string) bool {
+	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		return func(string) bool { return false }
+	}
+	var ignored []string
+	block := false
+	for line := range strings.Lines(string(data)) {
+		line, _, _ = strings.Cut(line, "//")
+		words := strings.Fields(line)
+		switch {
+		case len(words) == 0:
+			continue
+		case block && words[0] == ")":
+			block = false
+			continue
+		case !block && words[0] != "ignore":
+			continue
+		case !block:
+			words = words[1:]
+			if len(words) > 0 && words[0] == "(" {
+				block = true
+				continue
+			}
+		}
+		if len(words) > 0 {
+			ignored = append(ignored, strings.TrimSuffix(strings.Trim(words[0], "\"`"), "/"))
+		}
+	}
+	return func(folder string) bool {
+		rel, err := filepath.Rel(root, folder)
+		if err != nil {
+			return false
+		}
+		rel = filepath.ToSlash(rel)
+		return slices.ContainsFunc(ignored, func(name string) bool {
+			if at, ok := strings.CutPrefix(name, "./"); ok {
+				return rel == at
+			}
+			return rel == name || strings.HasSuffix(rel, "/"+name)
+		})
+	}
 }
 
 // The module a source file is in, read from the go.mod above it, by folder.

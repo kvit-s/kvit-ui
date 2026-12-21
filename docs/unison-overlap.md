@@ -7,7 +7,7 @@ it draws its 94 components itself on plain unison panels. This document checks,
 one pair at a time, whether a kvit-ui component could be replaced by the
 nearest unison widget, and what each side has that the other lacks.
 
-It was written on 2026-12-09 against kvit-ui at commit `c957596` and unison
+It was written on 2026-12-09 against kvit-ui as it was then and unison
 v0.108.1. File references without a prefix are kvit-ui files in
 `kvitui/`, the library's folder; `unison/…` means the file in unison's module
 (`$(go env GOMODCACHE)/github.com/richardwilkes/unison@v0.108.1/`).

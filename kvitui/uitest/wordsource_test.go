@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -94,7 +95,9 @@ var push = "Push and archive"
 func writeModule(t *testing.T, files map[string]string) *sourceIndex {
 	t.Helper()
 	root := t.TempDir()
-	files["go.mod"] = "module example.com/app\n"
+	if files["go.mod"] == "" {
+		files["go.mod"] = "module example.com/app\n"
+	}
 	for name, body := range files {
 		file := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
@@ -106,6 +109,44 @@ func writeModule(t *testing.T, files map[string]string) *sourceIndex {
 	}
 	t.Chdir(root)
 	return indexFor(moduleRoot())
+}
+
+// A folder that the module's go.mod ignores is no part of the app, so no word
+// is said to be set there: one written with ./ from the module's root only, and
+// one without at any depth, on a line of its own or in a block.
+func TestSetAtLeavesOutTheFoldersGoModIgnores(t *testing.T) {
+	const label = "package some\n\nvar label = \"Closing balance of the ledger\"\n"
+	for _, c := range []struct{ name, mod, want string }{
+		{"no ignore line", "",
+			"drafts/old/a.go:3, private/a.go:3, ui/drafts/old/a.go:3, ui/ledger.go:3, ui/private/a.go:3"},
+		{"from the root", "ignore ./private // not published\n",
+			"drafts/old/a.go:3, ui/drafts/old/a.go:3, ui/ledger.go:3, ui/private/a.go:3"},
+		{"at any depth", "ignore drafts/old\n",
+			"private/a.go:3, ui/ledger.go:3, ui/private/a.go:3"},
+		{"a block", "ignore (\n\t// not published\n\t./private\n\t\"drafts\"\n)\n\ngodebug default=go1.27\n",
+			"ui/ledger.go:3, ui/private/a.go:3"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ix := writeModule(t, map[string]string{
+				"go.mod":                "module example.com/app\n\ngo 1.27\n\n" + c.mod,
+				"ui/ledger.go":          label,
+				"ui/private/a.go":       label,
+				"ui/drafts/old/a.go":    label,
+				"private/a.go":          label,
+				"private/broken/b.go":   "package broken\n\nfunc oops( {\n",
+				"drafts/old/a.go":       label,
+				"private/notes/plan.md": "# Closing balance of the ledger\n",
+			})
+			var places []string
+			for _, lit := range ix.exact["Closing balance of the ledger"] {
+				places = append(places, lit.where)
+			}
+			slices.Sort(places)
+			if got := strings.Join(places, ", "); got != c.want {
+				t.Errorf("the index has it at %q, want %q", got, c.want)
+			}
+		})
+	}
 }
 
 // "Set at" ranks first the file of the word's own component, then the files

@@ -6,7 +6,7 @@ I recommend keeping the public package and extracting small private functions wh
 
 ## Scope and evidence
 
-This assessment covers revision `f807b27`. I mapped package imports, scanned Go files for repeated sequences, and traced selected features from input through state changes, drawing and accessibility. File paths below start at `kvitui/` unless otherwise indicated.
+This assessment covers the library as it was on 19 December 2026. I mapped package imports, scanned Go files for repeated sequences, and traced selected features from input through state changes, drawing and accessibility. File paths below start at `kvitui/` unless otherwise indicated.
 
 The desktop package has 122 non-test Go files. Excluding files ending in `_gen.go`, it has 35,482 lines including comments and blank lines. The test helpers in `uitest/` have another 7,008. I excluded the patched copy of fontscan, tests and files ending in `_gen.go` from the duplication scan. That also excludes hand-maintained tables with that suffix.
 
@@ -25,7 +25,7 @@ The shared behavior in `control.go`, the group keyboard navigation in `roving.go
 
 ## Verification
 
-The added checks in `menubar_test.go` and `keyboard_test.go` passed before and after extraction. I compared the gallery built from the production files at `f807b27` with the gallery built from the updated files. In both builds a temporary Go overlay replaced PNG saving with a checksum of each rendered image. All 2,016 gallery screenshots and eight comparison pictures matched in name, dimensions and RGBA pixel data. These headless images cover static appearance. Keyboard tests check focus movement separately.
+The added checks in `menubar_test.go` and `keyboard_test.go` passed before and after extraction. I compared the gallery built from the production files as they were before the changes with the gallery built from the updated files. In both builds a temporary Go overlay replaced PNG saving with a checksum of each rendered image. All 2,016 gallery screenshots and eight comparison pictures matched in name, dimensions and RGBA pixel data. These headless images cover static appearance. Keyboard tests check focus movement separately.
 
 ## Changes and recommendations
 
