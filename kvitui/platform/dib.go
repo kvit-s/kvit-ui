@@ -32,14 +32,17 @@ const (
 
 var errDIB = errors.New("platform: not a bitmap this reads")
 
-// dibPNG turns a DIB into PNG bytes; false for anything it cannot read.
+// dibPNG turns a DIB into PNG bytes; false for anything it cannot read. The
+// caller's window waits for it, so the PNG is compressed for speed, at the cost
+// of a somewhat larger file.
 func dibPNG(dib []byte) ([]byte, bool) {
 	picture, err := decodeDIB(dib)
 	if err != nil {
 		return nil, false
 	}
 	var out bytes.Buffer
-	if err = png.Encode(&out, picture); err != nil {
+	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err = encoder.Encode(&out, picture); err != nil {
 		return nil, false
 	}
 	return out.Bytes(), true
@@ -50,6 +53,39 @@ func dibPNG(dib []byte) ([]byte, bool) {
 // picture whose every pixel has transparency 0 is taken as opaque: that byte
 // is unused in a screenshot.
 func decodeDIB(dib []byte) (*image.NRGBA, error) {
+	d, err := readDIBHeader(dib)
+	if err != nil {
+		return nil, err
+	}
+	read := d.quickRow()
+	if read == nil {
+		read = d.anyRow
+	}
+	return d.picture(read), nil
+}
+
+// dibRows is a DIB's header read and checked, and its rows of pixels.
+type dibRows struct {
+	width, height int
+	// Rows run from the bottom up unless topDown.
+	topDown bool
+	depth   uint16
+	// The masks of red, green, blue and transparency, for more than 8 bits a
+	// pixel, and the palette for 8 and fewer.
+	masks   [4]uint32
+	palette [][4]byte
+	// rows is every row, each stride bytes long.
+	rows   []byte
+	stride int
+}
+
+// A rowReader reads one row of a DIB into a picture's line, four bytes a
+// pixel, and answers the bits set in any of its pixels' transparency.
+type rowReader func(line, row []byte) byte
+
+// readDIBHeader reads what comes before a DIB's pixels, and refuses one that
+// is damaged, claims too large a size or is of a kind not read here.
+func readDIBHeader(dib []byte) (*dibRows, error) {
 	if len(dib) < dibHeaderSize {
 		return nil, errDIB
 	}
@@ -130,47 +166,106 @@ func decodeDIB(dib []byte) (*image.NRGBA, error) {
 	if offset+stride*height > int64(len(dib)) {
 		return nil, errDIB
 	}
-	picture := image.NewNRGBA(image.Rect(0, 0, int(width), int(height)))
-	transparent := true
-	for y := range height {
-		row := dib[offset+y*stride:]
-		target := height - 1 - y
-		if topDown {
+	return &dibRows{width: int(width), height: int(height), topDown: topDown, depth: depth, masks: masks,
+		palette: palette, rows: dib[offset : offset+stride*height], stride: int(stride)}, nil
+}
+
+// picture reads every row with read.
+func (d *dibRows) picture(read rowReader) *image.NRGBA {
+	picture := image.NewNRGBA(image.Rect(0, 0, d.width, d.height))
+	var alpha byte
+	for y := range d.height {
+		target := d.height - 1 - y
+		if d.topDown {
 			target = y
 		}
-		line := picture.Pix[target*int64(picture.Stride):]
-		for x := range width {
-			var pixel [4]byte
-			switch depth {
-			case 1, 4, 8:
-				at := x * int64(depth)
-				index := row[at/8] >> (8 - int64(depth) - at%8) & (1<<depth - 1)
-				pixel = palette[index]
-			case 24:
-				pixel = [4]byte{row[3*x+2], row[3*x+1], row[3*x], 0xff}
-			default:
-				var value uint32
-				if depth == 16 {
-					value = uint32(le.Uint16(row[2*x:]))
-				} else {
-					value = le.Uint32(row[4*x:])
-				}
-				pixel = [4]byte{maskedChannel(value, masks[0]), maskedChannel(value, masks[1]),
-					maskedChannel(value, masks[2]), 0xff}
-				if masks[3] != 0 {
-					pixel[3] = maskedChannel(value, masks[3])
-				}
-			}
-			transparent = transparent && pixel[3] == 0
-			copy(line[4*x:], pixel[:])
-		}
+		alpha |= read(picture.Pix[target*picture.Stride:][:picture.Stride], d.rows[y*d.stride:][:d.stride])
 	}
-	if transparent {
+	if alpha == 0 {
 		for i := 3; i < len(picture.Pix); i += 4 {
 			picture.Pix[i] = 0xff
 		}
 	}
-	return picture, nil
+	return picture
+}
+
+// quickRow is the reader for the layouts nearly every program uses, whose
+// pixels are blue, green, red and perhaps transparency, a byte each: they need
+// their bytes put in another order and nothing worked out. It is nil for any
+// other layout, which anyRow reads.
+func (d *dibRows) quickRow() rowReader {
+	switch {
+	case d.depth == 24:
+		return bgrRow
+	case d.depth == 32 && d.masks == [4]uint32{0xff0000, 0xff00, 0xff, 0xff000000}:
+		return bgraRow
+	case d.depth == 32 && d.masks == [4]uint32{0xff0000, 0xff00, 0xff, 0}:
+		return bgrxRow
+	}
+	return nil
+}
+
+// bgrRow reads 24 bits a pixel, all of them opaque.
+func bgrRow(line, row []byte) byte {
+	for ; len(line) >= 4 && len(row) >= 3; line, row = line[4:], row[3:] {
+		line[0], line[1], line[2], line[3] = row[2], row[1], row[0], 0xff
+	}
+	return 0xff
+}
+
+// bgraRow reads 32 bits a pixel, the fourth byte transparency.
+func bgraRow(line, row []byte) byte {
+	le := binary.LittleEndian
+	var all uint32
+	for ; len(line) >= 4 && len(row) >= 4; line, row = line[4:], row[4:] {
+		value := le.Uint32(row)
+		all |= value
+		le.PutUint32(line, value&0xff00ff00|value>>16&0xff|value&0xff<<16)
+	}
+	return byte(all >> 24)
+}
+
+// bgrxRow reads 32 bits a pixel, all of them opaque and the fourth byte unused.
+func bgrxRow(line, row []byte) byte {
+	le := binary.LittleEndian
+	for ; len(line) >= 4 && len(row) >= 4; line, row = line[4:], row[4:] {
+		value := le.Uint32(row)
+		le.PutUint32(line, 0xff000000|value&0xff00|value>>16&0xff|value&0xff<<16)
+	}
+	return 0xff
+}
+
+// anyRow reads a row of any layout.
+func (d *dibRows) anyRow(line, row []byte) byte {
+	le := binary.LittleEndian
+	depth := int(d.depth)
+	var alpha byte
+	for x := range d.width {
+		var pixel [4]byte
+		switch depth {
+		case 1, 4, 8:
+			at := x * depth
+			index := row[at/8] >> (8 - depth - at%8) & (1<<depth - 1)
+			pixel = d.palette[index]
+		case 24:
+			pixel = [4]byte{row[3*x+2], row[3*x+1], row[3*x], 0xff}
+		default:
+			var value uint32
+			if depth == 16 {
+				value = uint32(le.Uint16(row[2*x:]))
+			} else {
+				value = le.Uint32(row[4*x:])
+			}
+			pixel = [4]byte{maskedChannel(value, d.masks[0]), maskedChannel(value, d.masks[1]),
+				maskedChannel(value, d.masks[2]), 0xff}
+			if d.masks[3] != 0 {
+				pixel[3] = maskedChannel(value, d.masks[3])
+			}
+		}
+		alpha |= pixel[3]
+		copy(line[4*x:], pixel[:])
+	}
+	return alpha
 }
 
 // maskedChannel is the bits of value under mask, scaled to 0 to 255.
