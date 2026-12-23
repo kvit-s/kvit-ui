@@ -13,6 +13,7 @@ package phone
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"io"
@@ -52,6 +53,78 @@ type Notification struct {
 	// and a page naming the tag takes it down (data-seen-tag, and
 	// Page.Listing); "" for none.
 	Tag string
+	// Waiting is what still waits as the notification is sent, its own tag
+	// among it: the phone then takes down the notifications of the rest. nil
+	// leaves them up.
+	Waiting *Waiting
+}
+
+// Waiting is what waits for the owner, as an app says it with a notification
+// (Notification.Waiting), at a tab's CountFrom address (SendWaiting) and with
+// a page it draws (Page.Waiting). The phone takes down each notification of
+// the app's whose tag is not in it, so one answered at the PC goes away with
+// the next notification, or as any page is opened. An iPhone lets nothing
+// be taken down without either.
+type Waiting struct {
+	// Tags are the tags (Notification.Tag) whose notifications may stay up.
+	// A notification of something that does not wait, such as a finished
+	// task, stays only while its tag is here as well.
+	Tags []string
+	// Count is how many wait: the tab's count.
+	Count int
+	// OnIcon puts Count on the app's icon on the home screen, and takes it off
+	// for 0. The number stands until the phone is next told, so it is too high
+	// after something is settled at the PC.
+	OnIcon bool
+	// At is when Tags were gathered, now when zero. A notification sent after
+	// it is left up, since it may be of something that waits since.
+	At time.Time
+}
+
+// waitingSent is Waiting as the pages' scripts read it (static/base.js and
+// static/sw.js).
+type waitingSent struct {
+	Count int `json:"count"`
+	// Waiting is the key of each tag, nil for a list left out.
+	Waiting []string `json:"waiting,omitzero"`
+	Badge   *int     `json:"badge,omitempty"`
+	At      int64    `json:"at"`
+}
+
+func (w Waiting) sent() waitingSent {
+	if w.At.IsZero() {
+		w.At = time.Now()
+	}
+	sent := waitingSent{Count: w.Count, Waiting: make([]string, 0, len(w.Tags)), At: w.At.UnixMilli()}
+	for _, tag := range w.Tags {
+		sent.Waiting = append(sent.Waiting, tagKey(tag))
+	}
+	if w.OnIcon {
+		sent.Badge = &w.Count
+	}
+	return sent
+}
+
+// MarshalJSON is w as the pages' scripts read it.
+func (w Waiting) MarshalJSON() ([]byte, error) { return json.Marshal(w.sent()) }
+
+// SendWaiting answers a request for a tab's count (Tab.CountFrom) with what
+// waits.
+func SendWaiting(w http.ResponseWriter, waiting Waiting) {
+	data, _ := json.Marshal(waiting)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(data)
+}
+
+// tagKey is a tag as it is sent in a list, short because a notification
+// holds no more than 4 kB.
+func tagKey(tag string) string {
+	if tag == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(tag))
+	return base64.RawURLEncoding.EncodeToString(sum[:9])
 }
 
 // Notifies is whether any paired phone allowed notifications.
@@ -102,7 +175,8 @@ func (s *Server) Notify(n Notification) int {
 
 // payloadOf is what the service worker is sent for n (static/sw.js): its
 // words cut to what a phone shows, the app's name for a title it has none
-// of, and the first page for a link it has none of.
+// of, and the first page for a link it has none of. A list of what waits
+// that does not fit in a notification is left out, and the count stays.
 func (s *Server) payloadOf(n Notification) []byte {
 	if n.Title == "" {
 		n.Title = s.opts.Name
@@ -110,12 +184,24 @@ func (s *Server) payloadOf(n Notification) []byte {
 	if n.Link == "" {
 		n.Link = "/"
 	}
-	payload, _ := json.Marshal(struct {
-		Title string `json:"title"`
-		Body  string `json:"body"`
-		URL   string `json:"url"`
-		Tag   string `json:"tag,omitempty"`
-	}{cut(n.Title, titleMost), cut(n.Body, bodyMost), n.Link, n.Tag})
+	message := struct {
+		Title   string       `json:"title"`
+		Body    string       `json:"body"`
+		URL     string       `json:"url"`
+		Tag     string       `json:"tag,omitempty"`
+		Key     string       `json:"key,omitempty"`
+		At      int64        `json:"at"`
+		Waiting *waitingSent `json:"waiting,omitempty"`
+	}{cut(n.Title, titleMost), cut(n.Body, bodyMost), n.Link, n.Tag, tagKey(n.Tag), time.Now().UnixMilli(), nil}
+	if n.Waiting != nil {
+		sent := n.Waiting.sent()
+		message.Waiting = &sent
+	}
+	payload, _ := json.Marshal(message)
+	if len(payload) > webpush.MaxPlaintext && message.Waiting != nil {
+		message.Waiting.Waiting = nil
+		payload, _ = json.Marshal(message)
+	}
 	return payload
 }
 

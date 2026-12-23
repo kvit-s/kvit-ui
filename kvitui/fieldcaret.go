@@ -40,6 +40,9 @@ type caretRest struct {
 	// queued is set while a check of how long the field has been left alone
 	// is waiting to run.
 	queued bool
+	// blinks is set once unison's blink timer is running, which its own
+	// drawing of the caret starts and the field losing the keyboard stops.
+	blinks bool
 	// seen is the focus and selection the field was last drawn with.
 	seen caretSeen
 }
@@ -77,6 +80,7 @@ func (f *Field) caretDrawn() {
 	}
 	f.rest.seen = now
 	if !now.live {
+		f.rest.blinks = false
 		return
 	}
 	f.rest.last = time.Now()

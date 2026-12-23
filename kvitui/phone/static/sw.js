@@ -1,12 +1,38 @@
-// The pages' service worker (kvit-ui's phone/static/sw.js, after a line
-// naming the app, appName): it shows the notifications the app sends
+// The pages' service worker (kvit-ui's phone/static/sw.js, after lines naming
+// the app, appName, and holding the page shown while the PC cannot be
+// reached, awayPage, null for none): it shows the notifications the app sends
 // (phone/notify.go) and opens the page one names when it is pressed. It
-// keeps nothing offline: the pages need the PC to answer.
+// keeps no page of the app's: the pages need the PC to answer.
 'use strict';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
+// A page that cannot be asked for, or that Tailscale answers for while the
+// app is not running, has awayPage in its place, which asks again. The app's
+// own pages name themselves with the header Kvit-Phone (phone/gate.go), and
+// are shown whatever they say.
+if (awayPage) {
+  self.addEventListener('fetch', (event) => {
+    const request = event.request;
+    if (request.mode !== 'navigate' || request.method !== 'GET') return;
+    event.respondWith((async () => {
+      try {
+        const answer = await fetch(request);
+        if (![502, 503, 504].includes(answer.status) || answer.headers.has('Kvit-Phone')) return answer;
+      } catch (e) {
+        // Not connected.
+      }
+      return new Response(awayPage, {status: 503,
+        headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}});
+    })());
+  });
+}
+
+// What the app says of what waits (phone.Waiting) comes with each
+// notification: the notifications of what no longer waits are taken down, and
+// the number is put on the app's icon. An iPhone lets neither be done by a
+// push that shows no notification, so they are done as one is shown.
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -14,10 +40,33 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     data = {};
   }
-  const options = {body: data.body || '', data: {url: data.url || '/'}};
+  const own = Date.now() + '-' + Math.random();
+  const options = {body: data.body || '', data: {url: data.url || '/', key: data.key || '', sent: data.at || 0, own}};
   if (data.tag) options.tag = data.tag;
-  event.waitUntil(self.registration.showNotification(data.title || appName, options));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(data.title || appName, options);
+    await settle(data, own).catch(() => {});
+  })());
 });
+
+// settle takes down the notifications the one just shown, own, replaces and
+// those of what no longer waits. A browser replaces a notification by its tag
+// itself, and Safari leaves it up beside the new one. One the app sent after
+// it said what waits is left, since a later push may arrive first.
+async function settle(data, own) {
+  const said = data.waiting || {};
+  if (typeof said.badge === 'number' && self.navigator.setAppBadge) {
+    const put = said.badge > 0 ? self.navigator.setAppBadge(said.badge) : self.navigator.clearAppBadge();
+    if (put) put.catch(() => {});
+  }
+  for (const n of await self.registration.getNotifications()) {
+    const of = n.data || {};
+    if (of.own === own) continue;
+    const replaced = data.tag && n.tag === data.tag && !(of.sent > data.at);
+    const over = Array.isArray(said.waiting) && of.key && of.sent < said.at && !said.waiting.includes(of.key);
+    if (replaced || over) n.close();
+  }
+}
 
 // A pressed notification's page is kept for a minute, where the pages look
 // as they open (base.js), and each page already open is told to go there.

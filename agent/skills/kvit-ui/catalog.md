@@ -2339,7 +2339,7 @@ func NewField(ui *UI) *Field
 | `MaxLength` | `int` | MaxLength is the most characters the field takes, 0 for no limit. |
 | `OnChange` | `func(text string)` | OnChange runs after every change to the text. |
 
-Methods: `Edit`, `Focus`, `SetEnabled`, `SetText`, `Text`.
+Methods: `Edit`, `Focus`, `Paste`, `SetEnabled`, `SetText`, `Text`.
 
 *Resting, filled and in error*
 

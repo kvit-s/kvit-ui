@@ -7,6 +7,7 @@ package phone
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -38,13 +39,14 @@ func ColoursCSS(theme string) string {
 	return b.String()
 }
 
-// writeColours writes each colour of t as a CSS variable.
-func writeColours(b *strings.Builder, t tokens.Tokens) {
+// writeColours writes the colours of t named, or every one when none is, as
+// CSS variables.
+func writeColours(b *strings.Builder, t tokens.Tokens, named ...string) {
 	value := reflect.ValueOf(t)
 	colour := reflect.TypeOf(palette.Color{})
 	for i := 0; i < value.NumField(); i++ {
 		field := value.Type().Field(i)
-		if field.Type != colour {
+		if field.Type != colour || (len(named) > 0 && !slices.Contains(named, field.Name)) {
 			continue
 		}
 		b.WriteString(CSSName(field.Name) + ":" + value.Field(i).Interface().(palette.Color).Hex() + ";")

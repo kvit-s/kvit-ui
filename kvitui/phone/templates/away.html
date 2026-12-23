@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Not connected</title>
+<style>
+{{.Colours}}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--text-primary);
+  background: var(--window-background);
+}
+h1 { margin: 0; font-size: 20px; }
+p { margin: 0; max-width: 320px; color: var(--text-secondary); }
+button {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 16px;
+  font: 600 16px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+}
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<h1>Not connected</h1>
+<p>{{.Name}} on the PC did not answer. Check that the PC is on, and that Tailscale is connected on this phone.</p>
+<button type="button">Try again</button>
+<script>
+'use strict';
+// The page asked for is loaded once it is there: at the press, every few
+// seconds while this one is shown, and as it is shown again.
+let asking = false;
+async function ask() {
+  if (asking || document.visibilityState !== 'visible') return;
+  asking = true;
+  const given = new AbortController();
+  const upTo = setTimeout(() => given.abort(), 15000);
+  try {
+    const answer = await fetch(location.href, {credentials: 'same-origin', cache: 'no-store', signal: given.signal});
+    if (![502, 503, 504].includes(answer.status) || answer.headers.has('Kvit-Phone')) location.reload();
+  } catch (e) {
+    // Not connected.
+  }
+  clearTimeout(upTo);
+  asking = false;
+}
+document.querySelector('button').addEventListener('click', ask);
+document.addEventListener('visibilitychange', ask);
+setInterval(ask, 5000);
+</script>
+</body>
+</html>

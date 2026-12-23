@@ -14,7 +14,9 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 )
 
 //go:embed templates/*.html static
@@ -58,6 +60,10 @@ type Page struct {
 	// about, each row with its notification's tag (data-tag): opening it
 	// takes down every notification whose tag no row has.
 	Listing bool
+	// Waiting is what waits as the page is drawn, for the page to take down
+	// the notifications of the rest and set the number on the app's icon, as
+	// a tab's count does on the other pages (Tab.CountFrom); nil for none.
+	Waiting *Waiting
 	// Head is more of the page's head, such as a script that draws maths.
 	Head template.HTML
 	// Data is what the page's content draws.
@@ -82,7 +88,9 @@ type Tab struct {
 	// CountFrom is an address answering {"count": n}, which the page's
 	// script asks every ten seconds while the page is shown, and when it is
 	// shown again, to keep Count as it stands; "" for none. A tab's own page
-	// does not ask, since it has just drawn what the count counts.
+	// does not ask, since it has just drawn what the count counts. An address
+	// answering with SendWaiting has every page take down the notifications of
+	// what no longer waits as well.
 	CountFrom string
 }
 
@@ -130,7 +138,10 @@ func (s *Server) Problem(w http.ResponseWriter, r *http.Request, status int, tit
 }
 
 // Back sends the phone on to a page of the pages, with what the form did,
-// as a code of Options.Said, or why it did not, in words.
+// as a code of Options.Said, or why it did not, in words. A form with
+// pictures is always answered so: its page stays as it is, with the pictures,
+// after any other answer and after a refusal that comes back to it. The
+// page's script takes both out of its address once it has read them.
 func Back(w http.ResponseWriter, r *http.Request, to, said, refused string) {
 	query := url.Values{}
 	if said != "" {
@@ -151,11 +162,38 @@ func Back(w http.ResponseWriter, r *http.Request, to, said, refused string) {
 
 // FormID is an id for a form to send, made as the page is drawn, so the
 // same form sent twice, after a dropped connection or a second press, can
-// be taken once.
+// be taken once. In a form with a draft (data-draft), a hidden field for it
+// marked data-form-id has the id of the form last sent put back in it when
+// the page is drawn again with the same words, picks and question and no
+// answer to that form has come, and another id once the form is changed.
 func FormID() string {
 	b := make([]byte, 16)
 	rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// Age is how long ago at is, as "2m" (AgeWords), in a <time> element that
+// the page's script writes again as time passes and when the page is shown
+// again.
+func Age(at time.Time) template.HTML {
+	return template.HTML(`<time data-age datetime="` + at.UTC().Format(time.RFC3339) + `">` +
+		AgeWords(time.Since(at)) + `</time>`)
+}
+
+// AgeWords are the words of an age: "now" for less than a minute, then whole
+// minutes, hours and days ("2m", "3h", "5d"), as the page's script writes
+// them. An app with words of its own puts a function for them in place of
+// kvitPhone.ageWords, and draws the <time data-age> element itself.
+func AgeWords(age time.Duration) string {
+	switch {
+	case age < time.Minute:
+		return "now"
+	case age < time.Hour:
+		return strconv.Itoa(int(age/time.Minute)) + "m"
+	case age < 24*time.Hour:
+		return strconv.Itoa(int(age/time.Hour)) + "h"
+	}
+	return strconv.Itoa(int(age/(24*time.Hour))) + "d"
 }
 
 // ---- pairing

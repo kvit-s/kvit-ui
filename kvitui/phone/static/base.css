@@ -358,7 +358,28 @@ textarea, input:not([type]), input[type="text"], input[type="search"], select {
   padding: var(--space-near) var(--space);
   min-height: var(--control);
 }
-textarea { resize: vertical; }
+/* A text box is as many lines tall as its rows say, and grows with its words
+   up to a part of the screen that leaves room for the keyboard; past that it
+   scrolls. field-sizing takes the height from the words, leaving out the
+   rows, so they are its least height here. base.js sizes it in a browser
+   without field-sizing (Safari before 26.2). */
+textarea {
+  --rows: 2;
+  resize: vertical;
+  field-sizing: content;
+  min-height: max(var(--control), calc(var(--rows) * 1.4em + 2 * var(--space-near) + 2px));
+  max-height: 45vh;
+}
+textarea[rows="1"] { --rows: 1; }
+textarea[rows="3"] { --rows: 3; }
+textarea[rows="4"] { --rows: 4; }
+textarea[rows="5"] { --rows: 5; }
+textarea[rows="6"] { --rows: 6; }
+textarea[rows="7"] { --rows: 7; }
+textarea[rows="8"] { --rows: 8; }
+textarea[rows="9"] { --rows: 9; }
+textarea[rows="10"] { --rows: 10; }
+textarea[rows="12"] { --rows: 12; }
 /* Pictures chosen for a form: with the script, each choice is added to a
    list under the field, so the field's own words (the last choice alone)
    are put out of sight. */

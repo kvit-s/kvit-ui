@@ -23,7 +23,7 @@
 <script src="{{asset "app.js"}}" defer></script>
 {{- end}}
 </head>
-<body{{if .Live}} data-live="{{.Live}}"{{end}}{{if .ClearDraft}} data-clear-draft="{{.ClearDraft}}"{{end}}{{if .Refresh}} data-refresh="1"{{end}}{{if .Again}} data-again="1"{{end}}{{if .Listing}} data-listing="1"{{end}}{{if not .Tabs}} class="no-tabs"{{end}}>
+<body{{if .Live}} data-live="{{.Live}}"{{end}}{{if .ClearDraft}} data-clear-draft="{{.ClearDraft}}"{{end}}{{if .Refresh}} data-refresh="1"{{end}}{{if .Again}} data-again="1"{{end}}{{if .Listing}} data-listing="1"{{end}}{{with .Waiting}} data-waiting="{{waiting .}}"{{end}}{{if not .Tabs}} class="no-tabs"{{end}}>
 <header class="bar">
   {{- if .Back}}<a class="back" href="{{.Back}}">Back</a>{{end}}
   {{- if .Icon}}<img class="tile small" src="{{.Icon}}" alt="" width="32" height="32">{{end}}

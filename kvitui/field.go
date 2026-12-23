@@ -200,6 +200,7 @@ func (f *Field) initField(ui *UI, multi bool) {
 	e.DrawCallback = f.draw
 	e.GainedFocusCallback = func() {
 		e.DefaultFocusGained()
+		f.rest.blinks = false
 		f.MarkForLayoutAndRedraw()
 		if w := e.Window(); w != nil {
 			ui.watchWindow(w)
@@ -288,6 +289,22 @@ func (f *Field) initField(ui *UI, multi bool) {
 				return true
 			}
 		}
+		// unison's field cuts, copies and pastes on the keys itself where no
+		// menu has taken them, whatever the commands below allow.
+		if mods&mod.NonSticky == mod.OSMenuCommand() {
+			switch key {
+			case unison.KeyV:
+				if f.ReadOnly || !e.CanPaste() {
+					return false
+				}
+				f.Paste()
+				return true
+			case unison.KeyX, unison.KeyC:
+				if f.Masked || (f.ReadOnly && key == unison.KeyX) {
+					return false
+				}
+			}
+		}
 		if (key == unison.KeyBackspace || key == unison.KeyDelete) && deletesWord(mods) {
 			deleteWord(e, key == unison.KeyDelete)
 			return true
@@ -299,7 +316,21 @@ func (f *Field) initField(ui *UI, multi bool) {
 	}
 	for _, id := range []int{unison.CutItemID, unison.PasteItemID, unison.DeleteItemID} {
 		can, do := e.InstallCmdHandlers(id, nil, nil)
+		if id == unison.PasteItemID {
+			do = func(any) { f.Paste() }
+		}
 		e.InstallCmdHandlers(id, func(v any) bool { return !f.ReadOnly && can(v) }, do)
+	}
+	if multi {
+		// Text a dictation program or a screen reader puts in, as well.
+		e.Accessibility.ActionCallback = func(req accessibility.ActionRequest) bool {
+			lines := text.LineFeeds(req.Value)
+			if (req.Action != accessibility.SetValue && req.Action != accessibility.ReplaceText) || lines == req.Value {
+				return false
+			}
+			req.Value = lines
+			return e.PerformAccessibilityAction(req)
+		}
 	}
 	// A secret is neither copied nor cut out of a masked field.
 	for _, id := range []int{unison.CutItemID, unison.CopyItemID} {
@@ -330,7 +361,7 @@ func (f *Field) initField(ui *UI, multi bool) {
 			{Separator: true},
 			line(StdCut, cut, e.Cut),
 			line(StdCopy, e.CanCopy, e.Copy),
-			line(StdPaste, paste, e.Paste),
+			line(StdPaste, paste, f.Paste),
 			{Separator: true},
 			line(StdSelectAll, e.CanSelectAll, e.SelectAll),
 		}
@@ -383,8 +414,32 @@ func (f *Field) checkLength() {
 // Text is what is typed in the field.
 func (f *Field) Text() string { return f.edit.Text() }
 
-// SetText replaces what is typed in the field.
-func (f *Field) SetText(s string) { f.edit.SetText(s) }
+// SetText replaces what is typed in the field. In a text area every line
+// break in s becomes a line feed (text.LineFeeds).
+func (f *Field) SetText(s string) {
+	if f.area != nil {
+		s = text.LineFeeds(s)
+	}
+	f.edit.SetText(s)
+}
+
+// Paste puts the clipboard's text in the field in place of its selection, as
+// Ctrl+V does. In a text area every line break in it becomes a line feed
+// (text.LineFeeds): unison's field drops a carriage return, which runs a
+// program's progress output ("10%\r20%") together, and draws U+0085 as a
+// character of the line.
+func (f *Field) Paste() {
+	e := f.edit
+	if f.area != nil {
+		if s := unison.ClipboardGetText(); s != "" {
+			start, end := e.Selection()
+			e.PerformAccessibilityAction(accessibility.ActionRequest{Action: accessibility.ReplaceText,
+				Start: start, End: end, Value: text.LineFeeds(s)})
+			return
+		}
+	}
+	e.Paste()
+}
 
 // Edit is unison's field inside, for what the Kvit field does not cover.
 func (f *Field) Edit() *unison.Field { return f.edit }
@@ -473,7 +528,7 @@ func (f *Field) draw(gc *unison.Canvas, dirty geom.Rect) {
 		f.edit.OnBackgroundInk = unison.Transparent
 	}
 	gc.Save()
-	f.edit.DefaultDraw(gc, dirty)
+	f.drawWords(gc, dirty)
 	gc.Restore()
 	// Text drawn by the text layer: a disabled field's words, and the
 	// placeholder. One line is centred on the field; several start at the
@@ -502,7 +557,7 @@ func (f *Field) draw(gc *unison.Canvas, dirty geom.Rect) {
 		}
 		own(shown, t.TextDisabled)
 	}
-	if f.edit.Text() == "" && f.Placeholder != "" {
+	if f.Placeholder != "" && f.edit.Text() == "" {
 		own(f.Placeholder, t.TextFaint)
 	}
 	if f.decorate != nil {

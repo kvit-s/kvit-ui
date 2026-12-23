@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/go-text/typesetting/di"
 	gfont "github.com/go-text/typesetting/font"
@@ -59,7 +60,7 @@ type Span struct {
 // Options shape a whole layout.
 type Options struct {
 	// MaxWidth wraps lines at this width; 0 never wraps, though line breaks in
-	// the text still start new lines.
+	// the text (IsLineBreak) still start new lines.
 	MaxWidth float32
 	// LineHeight multiplies each line's natural height; 0 means 1. The extra
 	// space is shared above and below the text.
@@ -117,6 +118,10 @@ type Layout struct {
 	width  float32
 	height float32
 	fonts  *Fonts
+	// opt and paragraphs are kept for a later layout to take lines from
+	// (reuse.go); paragraphs is nil for a text too short for it.
+	opt   Options
+	paras []paragraph
 }
 
 type line struct {
@@ -127,18 +132,22 @@ type line struct {
 	height        float32
 	width         float32
 	stops         []stop // caret positions, one per rune boundary in the line
+	base          int    // the paragraph's first rune in the whole text
+	span          int    // the paragraph's first span
+	// ascent and descent are what the line's text needs above and below its
+	// baseline, and boxAscent and boxDescent what its boxes do.
+	ascent, descent, boxAscent, boxDescent float32
 }
 
 type placedRun struct {
 	out   shaping.Output // offsets relative to its paragraph
-	base  int            // the paragraph's first rune in the whole text
 	x     float32
 	width float32
-	style int // index into Layout.styles
+	style int // which of its paragraph's spans it is in, 0 the first
 }
 
 type stop struct {
-	index int
+	index int // relative to its paragraph
 	x     float32
 }
 
@@ -165,8 +174,26 @@ type layoutKey struct {
 	opt  Options
 }
 
-// cacheLimit is how many layouts are kept before the cache starts again.
-const cacheLimit = 4096
+const (
+	// cacheLimit is how many layouts are kept before the cache starts again,
+	// and cacheText how many bytes of text they are of. A layout takes over a
+	// hundred bytes for each character, and a text being typed in is another
+	// text at every key.
+	cacheLimit = 4096
+	cacheText  = 1 << 20
+	// longText is how many bytes make a text a long one. The layouts of long
+	// texts are kept apart, those of longKept bytes of text and always the
+	// last one, and the one asked for longest ago is let go of first, so that
+	// typing in a long text does not push out those of the labels around it.
+	longText = 4096
+	longKept = 2 << 20
+)
+
+// longLayout is a layout kept of a long text.
+type longLayout struct {
+	key    layoutKey
+	layout *Layout
+}
 
 // Layout shapes the spans and breaks them into lines. A layout is not changed
 // once made, so a layout of one span is kept and handed out again for the
@@ -174,23 +201,54 @@ const cacheLimit = 4096
 // does not ask for the same text again uses LayoutFresh.
 func (f *Fonts) Layout(spans []Span, opt Options) *Layout {
 	if len(spans) != 1 {
-		return f.layoutFresh(spans, opt)
+		return f.lay(spans, opt, true)
 	}
 	key := layoutKey{spans[0], opt}
-	f.cacheMu.Lock()
-	l, ok := f.cache[key]
-	f.cacheMu.Unlock()
-	if ok {
+	if l := f.kept(key); l != nil {
 		return l
 	}
-	l = f.layoutFresh(spans, opt)
+	l := f.lay(spans, opt, true)
+	f.keep(key, l)
+	return l
+}
+
+// kept is the layout kept for key, nil for none.
+func (f *Fonts) kept(key layoutKey) *Layout {
 	f.cacheMu.Lock()
-	if f.cache == nil || len(f.cache) >= cacheLimit {
-		f.cache = map[layoutKey]*Layout{}
+	defer f.cacheMu.Unlock()
+	if len(key.span.Text) <= longText {
+		return f.cache[key]
+	}
+	for i, long := range f.long {
+		if long.key == key {
+			// The one asked for last is let go of last.
+			f.long = append(slices.Delete(f.long, i, i+1), long)
+			return long.layout
+		}
+	}
+	return nil
+}
+
+func (f *Fonts) keep(key layoutKey, l *Layout) {
+	f.cacheMu.Lock()
+	defer f.cacheMu.Unlock()
+	if len(key.span.Text) > longText {
+		f.long = append(f.long, longLayout{key, l})
+		size, from := 0, len(f.long)-1
+		for i := from; i >= 0; i-- {
+			if size += len(f.long[i].key.span.Text); size > longKept {
+				break
+			}
+			from = i
+		}
+		f.long = slices.Delete(f.long, 0, from)
+		return
+	}
+	if f.cache == nil || len(f.cache) >= cacheLimit || f.cached+len(key.span.Text) > cacheText {
+		f.cache, f.cached = map[layoutKey]*Layout{}, 0
 	}
 	f.cache[key] = l
-	f.cacheMu.Unlock()
-	return l
+	f.cached += len(key.span.Text)
 }
 
 // LayoutFresh shapes the spans and breaks them into lines, as Layout does,
@@ -201,15 +259,18 @@ func (f *Fonts) Layout(spans []Span, opt Options) *Layout {
 // after the caller let go of it, and would push out the layouts that labels
 // and controls ask for again at every size request.
 func (f *Fonts) LayoutFresh(spans []Span, opt Options) *Layout {
-	return f.layoutFresh(spans, opt)
+	return f.lay(spans, opt, false)
 }
 
-func (f *Fonts) layoutFresh(spans []Span, opt Options) *Layout {
+// lay is Layout without the store; again is whether the text may be asked
+// for again with a change in it, so that lines may be taken from the layout
+// before it, and from it.
+func (f *Fonts) lay(spans []Span, opt Options, again bool) *Layout {
 	var l *Layout
 	if opt.Elide && opt.MaxWidth > 0 {
 		l = f.elided(spans, opt)
 	} else {
-		l = f.layout(spans, opt)
+		l = f.layout(spans, opt, again && opt.Align == AlignStart)
 	}
 	l.align(opt)
 	return l
@@ -243,14 +304,21 @@ func (l *Layout) align(opt Options) {
 	}
 }
 
-func (f *Fonts) layout(spans []Span, opt Options) *Layout {
+func (f *Fonts) layout(spans []Span, opt Options, again bool) *Layout {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	l := &Layout{fonts: f}
+	size := 0
+	for _, sp := range spans {
+		size += utf8.RuneCountInString(sp.Text)
+	}
+	l := &Layout{fonts: f, opt: opt, runes: make([]rune, 0, size),
+		starts: make([]int, 0, len(spans)), styles: make([]Style, 0, len(spans))}
 	for _, sp := range spans {
 		l.starts = append(l.starts, len(l.runes))
 		l.styles = append(l.styles, sp.Style)
-		l.runes = append(l.runes, []rune(sp.Text)...)
+		for _, r := range sp.Text {
+			l.runes = append(l.runes, r)
+		}
 	}
 	if len(spans) == 0 {
 		l.starts, l.styles = []int{0}, []Style{{Size: 14}}
@@ -263,21 +331,86 @@ func (f *Fonts) layout(spans []Span, opt Options) *Layout {
 	// Each paragraph, the text between line breaks, is shaped and wrapped on
 	// its own, as go-text's wrapper expects; offsets are shifted back to
 	// positions in the whole text afterwards.
+	paras := l.paragraphs()
+	l.lines = make([]line, 0, len(paras))
+	var old *Layout
+	if again = again && len(paras) >= reuseFrom; again {
+		old = f.earlier(l)
+	}
 	y := float32(0)
-	ps := 0
-	for {
-		pe := ps
-		for pe < len(l.runes) && l.runes[pe] != '\n' {
-			pe++
-		}
-		y = l.layoutParagraph(ps, pe, opt, lineMult, y)
-		if pe >= len(l.runes) {
-			break
-		}
-		ps = pe + 1
+	for i := range paras {
+		p := &paras[i]
+		p.line = len(l.lines)
+		y = l.addParagraph(i, *p, old, len(paras), lineMult, y)
+		p.lines = len(l.lines) - p.line
 	}
 	l.height = y
+	if again {
+		l.paras = paras
+		f.remember(l)
+	}
 	return l
+}
+
+// addParagraph adds the ith paragraph of n, taking its lines from old where
+// they are the same: from the paragraph as far from the start of old, for one
+// above a change, or as far from its end, for one below.
+func (l *Layout) addParagraph(i int, p paragraph, old *Layout, n int, lineMult, y float32) float32 {
+	if old != nil {
+		for _, j := range [...]int{i, i + len(old.paras) - n} {
+			if j >= 0 && j < len(old.paras) && l.sameParagraph(p, old, old.paras[j]) {
+				return l.take(p, old, old.paras[j], lineMult, y)
+			}
+		}
+	}
+	return l.layoutParagraph(p, lineMult, y)
+}
+
+// add puts a line below the ones before it, its top at y, and returns the y
+// below it.
+func (l *Layout) add(ln line, lineMult, y float32) float32 {
+	var baseline float32
+	if len(ln.runs) == 0 {
+		ln.height, baseline = l.lineBox(ln.ascent, ln.descent, lineMult, y, l.opt)
+	} else {
+		ln.height, baseline = l.boxedLineBox(ln.ascent, ln.descent, ln.boxAscent, ln.boxDescent, lineMult, y, l.opt)
+	}
+	ln.top = y
+	ln.baseline = y + baseline
+	l.lines = append(l.lines, ln)
+	l.width = max(l.width, ln.width)
+	return y + ln.height
+}
+
+// IsLineBreak reports whether a layout starts a new line after r: the line
+// feed, the carriage return, which with a line feed right after it is one
+// break, and the other characters Unicode ends a line or a paragraph at: the
+// vertical tab, the form feed, U+001C to U+001E, U+0085, U+2028 and U+2029.
+// go-text shapes a paragraph no further than the first of these that ends
+// one, and its line wrapper then stops the program over the rest, so none of
+// them may reach it.
+func IsLineBreak(r rune) bool {
+	switch r {
+	case '\n', '\r', '\v', '\f', 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029:
+		return true
+	}
+	return false
+}
+
+// LineFeeds is s with every line break in it (IsLineBreak) a line feed, a
+// carriage return and the line feed after it one of them: what an editor
+// keeps of text that comes from outside, such as a program's progress output
+// ("10%\r20%") pasted into it.
+func LineFeeds(s string) string {
+	if !strings.ContainsFunc(s, func(r rune) bool { return r != '\n' && IsLineBreak(r) }) {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if IsLineBreak(r) {
+			return '\n'
+		}
+		return r
+	}, strings.ReplaceAll(s, "\r\n", "\n"))
 }
 
 // lineBox is a line's height and the distance from its top to its baseline.
@@ -299,10 +432,10 @@ func (l *Layout) lineBox(ascent, descent, lineMult, y float32, opt Options) (hei
 	return lineBox(ascent, descent, lineMult)
 }
 
-// layoutParagraph shapes and wraps runes [ps, pe), adds its lines from y
-// down, and returns the y below them.
-func (l *Layout) layoutParagraph(ps, pe int, opt Options, lineMult, y float32) float32 {
-	f := l.fonts
+// layoutParagraph shapes and wraps a paragraph, adds its lines from y down,
+// and returns the y below them.
+func (l *Layout) layoutParagraph(p paragraph, lineMult, y float32) float32 {
+	f, opt, ps, pe := l.fonts, l.opt, p.start, p.end
 	para := l.runes[ps:pe]
 	// Shape each span's part of the paragraph with the span's font query; the
 	// segmenter splits it further by direction, script and whichever font
@@ -315,8 +448,11 @@ func (l *Layout) layoutParagraph(ps, pe int, opt Options, lineMult, y float32) f
 	// that has a glyph for U+0009, when it stands alone in its span (an
 	// indent before a keyword coloured apart from it).
 	var tabUnits []fixed.Int26_6
-	for i, st := range l.styles {
-		start, end := l.starts[i], len(l.runes)
+	// The paragraph's own spans: going through all of them for every
+	// paragraph would take a long text in many colours, such as a file of
+	// code, the square of its length to lay out.
+	for i := p.span; i < p.span+p.spans; i++ {
+		st, start, end := l.styles[i], l.starts[i], len(l.runes)
 		if i+1 < len(l.starts) {
 			end = l.starts[i+1]
 		}
@@ -383,12 +519,9 @@ func (l *Layout) layoutParagraph(ps, pe int, opt Options, lineMult, y float32) f
 	if len(outs) == 0 {
 		// An empty paragraph still takes a line, at the metrics of the style in
 		// force there, so a caret has somewhere to be.
-		st := l.styles[l.styleAt(ps)]
-		ascent, descent := l.emptyMetrics(st)
-		h, baseline := l.lineBox(ascent, descent, lineMult, y, opt)
-		l.lines = append(l.lines, line{start: ps, end: ps, hardEnd: true, top: y, height: h,
-			baseline: y + baseline, stops: []stop{{ps, 0}}})
-		return y + h
+		ascent, descent := l.emptyMetrics(l.styles[p.span])
+		return l.add(line{start: ps, end: ps, hardEnd: true, stops: []stop{{0, 0}}, base: ps, span: p.span,
+			ascent: ascent, descent: descent}, lineMult, y)
 	}
 	maxWidth := math.MaxInt32 >> 7
 	if opt.MaxWidth > 0 {
@@ -400,16 +533,15 @@ func (l *Layout) layoutParagraph(ps, pe int, opt Options, lineMult, y float32) f
 		DisableTrailingWhitespaceTrim: opt.KeepTrailingSpace,
 	}, maxWidth, para, shaping.NewSliceIterator(outs))
 	for n, wl := range wrapped {
-		ln := line{start: math.MaxInt, end: 0, hardEnd: n == len(wrapped)-1}
-		var ascent, descent, boxAscent, boxDescent float32
+		ln := line{start: math.MaxInt, end: 0, hardEnd: n == len(wrapped)-1, base: ps, span: p.span}
 		texts := 0
 		for _, o := range wl {
 			if st := l.styles[l.styleAt(ps+o.Runes.Offset)]; st.Box.on() {
-				boxAscent = max(boxAscent, st.Box.Ascent)
-				boxDescent = max(boxDescent, st.Box.Descent)
+				ln.boxAscent = max(ln.boxAscent, st.Box.Ascent)
+				ln.boxDescent = max(ln.boxDescent, st.Box.Descent)
 			} else {
-				ascent = max(ascent, toF(o.LineBounds.Ascent))
-				descent = max(descent, -toF(o.LineBounds.Descent))
+				ln.ascent = max(ln.ascent, toF(o.LineBounds.Ascent))
+				ln.descent = max(ln.descent, -toF(o.LineBounds.Descent))
 				texts++
 			}
 			ln.start = min(ln.start, ps+o.Runes.Offset)
@@ -418,25 +550,17 @@ func (l *Layout) layoutParagraph(ps, pe int, opt Options, lineMult, y float32) f
 		if texts == 0 {
 			// A line of boxes alone stands on the font of the first one's
 			// style, as an empty line does.
-			ascent, descent = l.emptyMetrics(l.styles[l.styleAt(ln.start)])
+			ln.ascent, ln.descent = l.emptyMetrics(l.styles[l.styleAt(ln.start)])
 		}
 		runs := append(shaping.Line(nil), wl...)
 		sort.SliceStable(runs, func(a, b int) bool { return runs[a].VisualIndex < runs[b].VisualIndex })
-		x := float32(0)
 		for _, o := range runs {
 			w := toF(o.Advance)
-			ln.runs = append(ln.runs, placedRun{out: o, base: ps, x: x, width: w, style: l.styleAt(ps + o.Runes.Offset)})
-			x += w
+			ln.runs = append(ln.runs, placedRun{out: o, x: ln.width, width: w, style: l.styleAt(ps+o.Runes.Offset) - p.span})
+			ln.width += w
 		}
-		h, baseline := l.boxedLineBox(ascent, descent, boxAscent, boxDescent, lineMult, y, opt)
-		ln.height = h
-		ln.top = y
-		ln.baseline = y + baseline
-		ln.width = x
 		ln.stops = l.stopsFor(&ln)
-		l.lines = append(l.lines, ln)
-		l.width = max(l.width, x)
-		y += ln.height
+		y = l.add(ln, lineMult, y)
 	}
 	return y
 }
@@ -561,8 +685,15 @@ func (f *Fonts) elided(spans []Span, opt Options) *Layout {
 	one.Elide, one.MaxWidth = false, 0
 	var flat []Span
 	for _, sp := range spans {
-		// One line: line breaks become spaces.
-		flat = append(flat, Span{Text: strings.ReplaceAll(sp.Text, "\n", " "), Style: sp.Style})
+		// One line: line breaks become spaces, one for one, so that the
+		// offsets into the text stay as they are.
+		one := strings.Map(func(r rune) rune {
+			if IsLineBreak(r) {
+				return ' '
+			}
+			return r
+		}, sp.Text)
+		flat = append(flat, Span{Text: one, Style: sp.Style})
 	}
 	full := f.Layout(flat, one)
 	if full.width <= opt.MaxWidth || full.Len() == 0 {
@@ -721,7 +852,7 @@ func (l *Layout) stopsFor(ln *line) []stop {
 			runes := max(1, g.RuneCount)
 			for k := 0; k <= runes; k++ {
 				frac := w * float32(k) / float32(runes)
-				idx := r.base + g.ClusterIndex + k
+				idx := g.ClusterIndex + k
 				if rtl {
 					pos[idx] = x + w - frac
 				} else {
@@ -734,13 +865,13 @@ func (l *Layout) stopsFor(ln *line) []stop {
 	}
 	out := make([]stop, 0, len(pos))
 	for i, x := range pos {
-		if i >= ln.start && i <= ln.end {
+		if i >= ln.start-ln.base && i <= ln.end-ln.base {
 			out = append(out, stop{i, x})
 		}
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].index < out[b].index })
 	if len(out) == 0 {
-		out = []stop{{ln.start, 0}}
+		out = []stop{{ln.start - ln.base, 0}}
 	}
 	return out
 }
@@ -775,7 +906,7 @@ func (l *Layout) LineStops(i int) []float32 {
 	k := 0
 	x := float32(0)
 	for j := range out {
-		for k < len(ln.stops) && ln.stops[k].index <= ln.start+j {
+		for k < len(ln.stops) && ln.base+ln.stops[k].index <= ln.start+j {
 			x = ln.stops[k].x
 			k++
 		}
@@ -785,12 +916,10 @@ func (l *Layout) LineStops(i int) []float32 {
 }
 
 func (l *Layout) lineFor(index int) int {
-	for i, ln := range l.lines {
-		if index < ln.end || (index == ln.end && ln.hardEnd) || i == len(l.lines)-1 {
-			return i
-		}
-	}
-	return 0
+	return sort.Search(len(l.lines)-1, func(i int) bool {
+		ln := &l.lines[i]
+		return index < ln.end || (index == ln.end && ln.hardEnd)
+	})
 }
 
 // CaretAt is where a caret before rune index goes: its x, and the top and
@@ -800,11 +929,7 @@ func (l *Layout) CaretAt(index int) (x, top, height float32) {
 	ln := l.lines[l.lineFor(index)]
 	x = ln.width
 	for _, s := range ln.stops {
-		if s.index == index {
-			x = s.x
-			break
-		}
-		if s.index > index {
+		if ln.base+s.index >= index {
 			x = s.x
 			break
 		}
@@ -826,11 +951,11 @@ func (l *Layout) IndexAt(x, y float32) int {
 	best, bestD := ln.start, float32(math.MaxFloat32)
 	for _, s := range ln.stops {
 		// A wrapped line's end belongs to the next line.
-		if s.index == ln.end && !ln.hardEnd {
+		if ln.base+s.index == ln.end && !ln.hardEnd {
 			continue
 		}
 		if d := abs(s.x - x); d < bestD {
-			best, bestD = s.index, d
+			best, bestD = ln.base+s.index, d
 		}
 	}
 	return best

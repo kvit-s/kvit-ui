@@ -3,6 +3,7 @@ package kvitui
 import (
 	"time"
 
+	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 )
 
@@ -92,4 +93,14 @@ func (w *Window) WholeTipsTold() (tips []*Tooltip) {
 		}
 	}
 	return tips
+}
+
+// DrawRows draws a text area's rows in view by themselves, as the area does
+// for a text that reaches further, and answers how many different lines it
+// broke and drew, 0 when unison's field draws the area instead.
+func DrawRows(a *TextArea, gc *unison.Canvas, dirty geom.Rect) int {
+	if !a.drawRows(gc, dirty) {
+		return 0
+	}
+	return len(a.rows.broken)
 }

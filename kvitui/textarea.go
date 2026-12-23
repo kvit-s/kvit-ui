@@ -10,7 +10,9 @@ import (
 // TextArea is several lines of text the reader types, or reads and selects: a
 // message, a note, a commit description, a file's own source. Its outline
 // and its error are a Field's, for the same reasons; like a Field, the
-// editing is unison's.
+// editing is unison's. Its lines end with line feeds alone: SetText, a paste
+// and what a screen reader or a dictation program puts in have any other line
+// break made one.
 type TextArea struct {
 	Field
 	// Plain draws a document filling a pane: no ground and no outline, since
@@ -28,6 +30,8 @@ type TextArea struct {
 	// text shown whole inside a scrolling region; FitNone asks for three
 	// rows whatever it holds.
 	Fit TextFit
+
+	rows areaRows
 }
 
 // TextFit is how a text area's size follows its text.

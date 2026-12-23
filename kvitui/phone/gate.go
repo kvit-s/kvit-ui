@@ -48,6 +48,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("X-Frame-Options", "DENY")
+	// The service worker tells the app's answers by it from Tailscale's own
+	// (static/sw.js).
+	w.Header().Set("Kvit-Phone", "1")
 	// same-origin keeps a page's address from other sites. no-referrer would
 	// also make a browser send "Origin: null" with each form the pages post
 	// (the Fetch standard's rule for a form), which sameOrigin must refuse.

@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"weak"
 
 	gfont "github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
@@ -47,6 +48,11 @@ type Fonts struct {
 	// cache holds recent layouts of one span; see Layout.
 	cacheMu sync.Mutex
 	cache   map[layoutKey]*Layout
+	cached  int          // bytes of text in cache
+	long    []longLayout // of long texts, the one asked for last at the end
+	// recent holds the last layouts of texts of many lines, for the next one
+	// to take the lines of that have not changed (reuse.go).
+	recent []weak.Pointer[Layout]
 }
 
 // NewFonts scans the system's fonts, keeping the index in cacheDir so later
@@ -85,10 +91,11 @@ func (f *Fonts) AddFont(data []byte, family string) error {
 	}
 	// A new font can change what an earlier layout would draw with.
 	f.cacheMu.Lock()
-	f.cache = nil
+	f.cache, f.cached, f.long = nil, 0, nil
 	f.cacheMu.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.recent = nil
 	face, err := strippedFace(data, 0)
 	if err != nil {
 		return err

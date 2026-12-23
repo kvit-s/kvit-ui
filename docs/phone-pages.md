@@ -64,6 +64,7 @@ every port on a host. The server rejects forms from another port.
 | `Said` | The words a page says for each code a form sends the phone back with (`"sent": "Sent"`) |
 | `PairHint` | The line under the pairing page's Code field, saying where the PC shows the code |
 | `NotPages` | Starts of the app's paths that are parts of a page (live updates, pictures, counts), which a phone not paired is refused rather than sent to the pairing page for |
+| `Away` | Has the phone show a page saying the PC did not answer, with Try again, in place of the browser's own error. Every page is then asked for through the service worker |
 | `Serving` | Called after the pages start or stop being listened on |
 | `Changed` | Called as what `Status` says changes, so the settings draw it again |
 | `Log` | Writes a line of the app's log; a page taking more than 2 s is logged with its time |
@@ -80,12 +81,14 @@ every port on a host. The server rejects forms from another port.
 | `srv.Render(w, r, page, phone.Page{…})` | Draws and sends a page |
 | `srv.Problem(w, r, status, title, words)` | Draws a page saying why the page asked for cannot be shown |
 | `phone.Back(w, r, to, said, refused)` | Sends the phone on after a form, with what it did or why not |
-| `phone.FormID()` | An id a form sends, so the same form sent twice is taken once |
+| `phone.FormID()` | An id a form sends, so the same form sent twice is taken once. Put it in a hidden field marked `data-form-id` in a form with a draft (see "Forms") |
+| `phone.Age(at)`, `phone.AgeWords(age)` | How long ago something was ("2m"), in a `<time data-age>` element the script keeps up to date; the words alone |
 | `srv.SetOn(on)`, `srv.Follow(settings, key)`, `phone.On(settings, key)` | Turns the pages on and off, or follows a switch in the app's settings |
 | `srv.Status()` | What the settings show: on, listening, the address, what Tailscale lacks (`phone.MissingHTTPS` and the others), the code waiting, the phones paired |
 | `srv.NewCode()`, `srv.Unpair(id)` | Pair phone and Unpair in the settings |
 | `srv.RefreshTailscale()`, `srv.SetUpTailscale(done)` | Reads Tailscale's state; Connect Tailscale, which refuses to replace what Tailscale serves at that port already |
 | `srv.Notify(phone.Notification{…})`, `srv.Notifies()` | Sends a notification to every phone that allowed them, forgetting a subscription the push service says is gone |
+| `phone.SendWaiting(w, phone.Waiting{…})` | Answers a tab's count address with the count and what still waits (see "What still waits") |
 | `phone.NewEvents(w, retry)` | A live updates connection: `Parts` sends parts of the page drawn again, `Changed` says the page changed |
 | `phone.PicturesOf(r, field)`, `phone.PictureAsPNG` | Pictures a form sent, each a PNG of at most 2,560 pixels on its long side |
 | `phone.Unnamed(html)` | The controls in a page's HTML without a name a screen reader says |
@@ -169,7 +172,8 @@ picture's address, drawn as a tile beside the title), `Back`, `Refresh` (a
 Refresh press, and the page asked for again every minute while shown unless
 something is typed or a fold is open), `Said` and `Refused`, `Tabs` (each with
 `Label`, `Link`, `Current`, and a `Count` its `CountFrom` address keeps up to
-date), `Live`, `ClearDraft`, `Listing`, `Head` (more of the page's head, such
+date), `Live`, `ClearDraft`, `Listing`, `Waiting` (what still waits as the
+page is drawn), `Head` (more of the page's head, such
 as a script that draws maths) and `Data`.
 
 `Mark` is an `<svg>` element with a `viewBox` and no `width` or `height`. It is
@@ -191,6 +195,8 @@ a colour of its own or names a variable no theme sets. Its classes:
 | Notices | `p.notice` with `said`, `refused` or `warned` |
 | Question card | `form.compose[data-question=<id>]` holding `fieldset` > `legend` (with `span.chip`) and `label.option` > `input` + `span` > `strong` + `.option-note`, and a `textarea` |
 | Message box | `form.compose[data-message=<id>]` with a `textarea` and a button |
+| Text box | `textarea`, as many lines tall as its `rows`, growing with its words up to 45% of the screen's height; `textarea { field-sizing: fixed; max-height: none; }` in the app's stylesheet keeps one its height |
+| An age | `phone.Age(at)`, or `<time data-age datetime="2026-01-02T15:04:05Z">2m</time>` |
 | Pictures | `label.pictures` > `span` + `input[type=file]`; the script keeps each choice in a list under it |
 | Buttons | `button` (the accent), `.secondary`, `.quiet`, `.danger`; `a.button` for a link drawn as one; `.actions` for a row of them |
 | Folds | `details.fold > summary` |
@@ -200,19 +206,72 @@ a colour of its own or names a variable no theme sets. Its classes:
 | Allow notifications | `{{template "allow-notifications" $}}` |
 
 The script (`phone/static/base.js`) runs on every page before the app's. It
-goes to the page a pressed notification names; keeps what is typed in a
-`form[data-draft]`, field by field (`data-draft-field`), until a page names
-the draft to forget (`Page.ClearDraft`); darkens what is pressed and runs a
-bar under the top bar until the next page comes; shows a press's
-`data-busy` words while its form is sent; makes chosen pictures PNGs of at
-most 2,560 pixels, which also reads the iPhone's HEIC; asks a page drawn for
-a link for again when the phone shows it from its history, or says
-"Changed · Reload" when something is typed in it; opens a page scrolled to
-its question or message box; follows live updates; keeps the tabs' counts;
-and subscribes for notifications. The app's script reaches what it shares
-through `window.kvitPhone`: `typing()`, `whileTyping(check)`,
-`showChanged(words)`, `wire(form)`, `drawAgain(id, html)` and `goTo(address)`.
+goes to the page a pressed notification names; darkens what is pressed and
+runs a bar under the top bar until the next page comes; opens a page scrolled
+to its question or message box; writes ages again as they pass; keeps drafts
+and sends forms (see "Forms"); follows live updates; keeps the tabs' counts;
+and subscribes for notifications.
+
+A page is asked for again by itself when it has `Page.Refresh`, when the
+phone shows it from its history, and when it is shown after a while. The
+script asks for the page first and loads it once it is there. While the PC
+does not answer, the page stays as it is, says "Not connected" at its foot
+and asks again every five seconds. A page in which something was begun (words
+typed, an option picked, a picture chosen, or what the app's own check says)
+is not loaded again, and says "Changed · Reload" instead when it has changed.
+
+The app's script reaches what it shares through `window.kvitPhone`:
+
+| Call | What it does |
+|---|---|
+| `typing()` | Whether something was begun in the page |
+| `whileTyping(check)` | Adds a check of the app's that `typing()` asks |
+| `showChanged(words)` | Shows the line at the foot saying the page changed |
+| `wire(form)` | Readies a form the app drew into the page |
+| `drawAgain(id, html)` | Puts a part in place, as live updates do, leaving the page where it is read |
+| `goTo(address)` | Goes to a page of the pages |
+| `query` | The query the page was opened with, as `URLSearchParams`. The script takes what a form did (`said`, `words`, `refused`, `draft`) out of the address once it has read it, so the app's script reads it here |
+| `keep(form, name, value)`, `kept(form, name)` | Keeps something of the app's with a form's draft, such as passages quoted, as anything JSON holds, and gives it back; `null` forgets it |
+| `ageWords(ms)` | The words of an age, which the app's script may replace with a function of its own |
+
 A part drawn again sends the event `kvit:drawn` from its element.
+
+## Forms
+
+A form with `data-draft="<name>"` keeps what is begun in it on the phone:
+
+- the words of each field with `data-draft-field`;
+- the options picked, for the question the form asks (`data-question`), so a
+  pick is not put into the next question;
+- what the app's script adds with `kvitPhone.keep`, for the same question.
+
+A page that names the draft (`Page.ClearDraft`) has it forgotten as the page
+opens. Only what was sent is forgotten: words typed while the form was being
+sent stay.
+
+A form with `FormID` in a field marked `data-form-id` can be sent again without being taken twice. When the answer to a form
+is lost, the app may have taken it. The page drawn again then has the id of
+the form that was sent, as long as the words, the picks and the question are
+the same, and the app knows the id. Once the form is changed, or refused with
+`phone.Back`, it has another id. Here the app's `Data` has `FormID` from
+`phone.FormID()`:
+
+```html
+<form class="compose" method="post" action="/say" data-message="{{.Data.ID}}" data-draft="{{.Data.ID}}">
+  <input type="hidden" name="id" value="{{.Data.FormID}}" data-form-id>
+  <textarea name="words" data-draft-field="words" aria-label="Message"></textarea>
+  <button type="submit" data-busy="Sending">Send</button>
+</form>
+```
+
+The button shows its `data-busy` words while the form is sent.
+
+A form with pictures is sent by the script, which makes each a PNG of at most
+2,560 pixels, which also reads the iPhone's HEIC. **The app has to answer it
+with a redirect**, as `phone.Back` does. After any other answer, and after a
+refusal that comes back to the same page, the page stays as it is with its
+words and pictures and says "Not sent" at its foot, with the reason: the words
+of the answer's `.notice.refused` or `main .empty`, or "check the connection".
 
 ## Live updates and notifications
 
@@ -222,7 +281,8 @@ connection to it while it is shown. The app's handler makes
 script puts in place of each element's contents (keeping open the
 `details[data-key]` that were open), or `Changed()`, after which the page is
 asked for again. `query` holds values the page's live address is to have the
-next time it connects.
+next time it connects. When the address answers with an error, as while the
+app starts again, the script connects again after five seconds.
 
 Notifications use the Web Push standard (`phone/webpush`): Allow
 notifications has the phone's browser give an address at Apple's push
@@ -233,11 +293,39 @@ newer one with the same tag replaces it, a page with `data-seen-tag="<tag>"`
 takes it down, and a page with `Page.Listing` takes down every notification
 whose tag no `[data-tag]` on the page has. Pressing one opens its `Link`.
 
+### What still waits
+
+An iPhone takes a notification down only when a page is open or another
+notification arrives, so a question answered at the PC stays on the phone.
+`phone.Waiting` has it taken down at the next of those moments, and can put a
+number on the app's icon:
+
+| Field | What it is |
+|---|---|
+| `Tags` | The tags (`Notification.Tag`) whose notifications may stay up. The phone takes down every other notification of the app's that was sent with a tag |
+| `Count` | How many wait, for the tab's count |
+| `OnIcon` | Puts `Count` on the app's icon, and takes the number off for 0 |
+| `At` | When `Tags` were gathered, now when left out. A notification sent after it stays up |
+
+The app gives it in three places, each of them optional:
+
+1. `Notification.Waiting`, with each notification. Its own tag belongs in the
+   list. When the list does not fit in a notification (4 kB, about 200 tags),
+   the notification is sent with the count alone.
+2. The address a tab's `CountFrom` names, answered with
+   `phone.SendWaiting(w, waiting)` in place of `{"count": 3}`.
+3. `Page.Waiting`, with a page the app draws.
+
+Without it, notifications and counts work as described above. The number on
+the icon stands until the phone is next told, so it is too high for a while
+after something is settled at the PC.
+
 ## Tests for an app
 
 `phone/phonetest` gives an app's tests a phone (`Open`, then `Pair`, `Get`,
 `Post`, `PostPictures`), a Tailscale that answers as a signed-in PC
-(`phonetest.Tailscale`), headless Chrome to run the script in (`Browse`),
+(`phonetest.Tailscale`), headless Chrome to run the script in (`Browse`), a
+tab of it to go from page to page in, type and press (`Visit`),
 and pictures of pages at an iPhone's size in both themes (`Shoot`, `Sheet`).
 Headless Chrome is `HEADLESS_SHELL`, or Playwright's in
 `~/.cache/ms-playwright`; a test needing it is skipped without it.

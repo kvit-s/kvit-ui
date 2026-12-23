@@ -18,10 +18,12 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"net/http"
+	"strings"
 
 	"golang.org/x/image/draw"
 
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 )
 
 // asset is a stylesheet or a script every page asks for.
@@ -60,6 +62,10 @@ func (s *Server) prepare() {
 		"asset":    func(name string) string { return "/" + name + "?v=" + s.assets[name].version },
 		"hasAsset": func(name string) bool { _, ok := s.assets[name]; return ok },
 		"appName":  func() string { return s.opts.Name },
+		"waiting": func(w *Waiting) string {
+			data, _ := json.Marshal(w)
+			return string(data)
+		},
 	}
 	s.layout = template.Must(template.New("layout").Funcs(functions).ParseFS(files, "templates/layout.html"))
 	s.pair = template.Must(s.Layout().ParseFS(files, "templates/pair.html"))
@@ -68,7 +74,11 @@ func (s *Server) prepare() {
 	s.icons = map[int][]byte{180: homeIcon(s.opts.Icon, 180), 512: homeIcon(s.opts.Icon, 512)}
 	name, _ := json.Marshal(s.opts.Name)
 	worker, _ := files.ReadFile("static/sw.js")
-	s.worker = append([]byte("const appName = "+string(name)+";\n"), worker...)
+	away := []byte("null")
+	if s.opts.Away {
+		away, _ = json.Marshal(s.awayPage())
+	}
+	s.worker = append([]byte("const appName = "+string(name)+";\nconst awayPage = "+string(away)+";\n"), worker...)
 
 	m := s.mux
 	m.HandleFunc("GET /pair", s.pairPage)
@@ -92,6 +102,27 @@ func (s *Server) prepare() {
 	m.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) { checked(w, js, s.worker) })
 	m.HandleFunc("GET /notify/key", s.notifyKey)
 	m.HandleFunc("POST /notify/subscribe", s.subscribe)
+}
+
+// awayPage is the page the service worker shows while the PC does not
+// answer. It asks nothing of the PC to be drawn, so its colours are in it.
+func (s *Server) awayPage() string {
+	var colours strings.Builder
+	used := []string{"WindowBackground", "TextPrimary", "TextSecondary", "Accent", "OnAccent", "FocusRing"}
+	colours.WriteString(":root{color-scheme:light dark;")
+	writeColours(&colours, tokens.TokensFor(tokens.Light), used...)
+	colours.WriteString("}@media (prefers-color-scheme: dark){:root{")
+	writeColours(&colours, tokens.TokensFor(tokens.Dark), used...)
+	colours.WriteString("}}")
+	page := template.Must(template.ParseFS(files, "templates/away.html"))
+	var b bytes.Buffer
+	if err := page.Execute(&b, struct {
+		Name    string
+		Colours template.CSS
+	}{s.opts.Name, template.CSS(colours.String())}); err != nil {
+		s.logf("page while the PC is away: %v", err)
+	}
+	return b.String()
 }
 
 // checked sends data for the phone to check again each time it is asked

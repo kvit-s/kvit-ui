@@ -51,6 +51,12 @@ type Options struct {
 	// asked for by a phone not paired, they are refused rather than sent on
 	// to the pairing page. "/notify/" is always one.
 	NotPages []string
+	// Away has the phone show a page that says the PC did not answer, with
+	// Try again, where it would show the browser's own error or nothing: as
+	// the app is opened from the home screen while the PC or Tailscale cannot
+	// be reached. The page asks again by itself. Every page is then asked for
+	// through the service worker, which the phone may have to start first.
+	Away bool
 	// Serving is called, on any goroutine, after the pages start or stop
 	// being listened on, for an app that does something only while they are
 	// (asking what waits, for notifications); nil for none.

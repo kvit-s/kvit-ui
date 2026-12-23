@@ -8,9 +8,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -31,14 +33,41 @@ type Store struct {
 	timer       *time.Timer
 	onChange    []func(key string)
 	onWriteFail []func(path string, err error)
+	// damage is the file as Open found it, nil when it was read or missing;
+	// kept is set once it is out of the way of the first write.
+	damage *Damage
+	kept   bool
 }
+
+// Damage is a settings file that was there and could not be read: cut short
+// by a power cut or a full disk, or broken by a slip in editing it by hand.
+// The store then starts empty, and before its first write it keeps the file
+// as it was beside itself, so that it can be repaired.
+type Damage struct {
+	// Path is the settings file.
+	Path string
+	// Err says why it could not be read.
+	Err error
+	// Copy is where the file is kept as it was,
+	// "<Path>.damaged-<date>-<time>"; "" until the store first writes.
+	Copy string
+}
+
+func (d Damage) Error() string {
+	return "settings file " + d.Path + " could not be read: " + d.Err.Error()
+}
+
+// Unwrap is why the file could not be read.
+func (d Damage) Unwrap() error { return d.Err }
 
 // New returns an empty store bound to no file; values set on it are held
 // until Open binds it to one.
 func New() *Store { return &Store{values: map[string]any{}} }
 
-// Open binds the store to a file and loads it. A missing or corrupt file
-// gives an empty store; the file is created on the first write.
+// Open binds the store to a file and loads it. A missing file gives an empty
+// store, and is created on the first write. A file that is there and cannot
+// be read gives an empty store as well, and no error, so that the app still
+// starts; Damaged then says so.
 //
 // If a write to the previous file is pending and fails, Open refuses and the
 // store stays bound to the previous file with its values, since those values
@@ -59,12 +88,89 @@ func (s *Store) Open(path string, discardPending bool) error {
 	s.path = path
 	s.values = map[string]any{}
 	s.dirty = false
-	if data, err := os.ReadFile(path); err == nil {
-		var v map[string]any
-		if json.Unmarshal(data, &v) == nil && v != nil {
-			s.values = v
-		}
+	s.damage, s.kept = nil, false
+	values, err := read(path)
+	switch {
+	case err == nil:
+		s.values = values
+	case !errors.Is(err, fs.ErrNotExist):
+		s.damage = &Damage{Path: path, Err: err}
 	}
+	return nil
+}
+
+// byteOrderMark is what some Windows editors put at the start of a file in
+// UTF-8.
+var byteOrderMark = []byte("\xef\xbb\xbf")
+
+// read is the settings a file holds.
+func read(path string) (map[string]any, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var values map[string]any
+	if err = json.Unmarshal(bytes.TrimPrefix(data, byteOrderMark), &values); err != nil {
+		return nil, err
+	}
+	if values == nil {
+		return nil, errors.New("it holds no settings")
+	}
+	return values, nil
+}
+
+// Damaged is what was wrong with the file the store was opened on, nil when
+// it was read or was not there. An app asks after Open, since a store that
+// starts empty otherwise looks like one never written, and shows the reader
+// what it says. It names the copy of the file once the store has written.
+func (s *Store) Damaged() *Damage {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.damage == nil {
+		return nil
+	}
+	d := *s.damage
+	return &d
+}
+
+// keepDamagedLocked puts the file Open could not read out of the way of the
+// store's first write, beside it: a copy, or the file itself, renamed, where
+// its bytes cannot be read.
+func (s *Store) keepDamagedLocked() error {
+	if s.damage == nil || s.kept {
+		return nil
+	}
+	info, err := os.Stat(s.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		s.kept = true
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	first := s.path + ".damaged-" + time.Now().Format("20060102-150405")
+	name := first
+	for n := 2; ; n++ {
+		if _, err = os.Lstat(name); errors.Is(err, fs.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		name = first + "-" + strconv.Itoa(n)
+	}
+	if data, unread := os.ReadFile(s.path); unread != nil {
+		if !info.Mode().IsRegular() {
+			return unread
+		}
+		err = os.Rename(s.path, name)
+	} else if err = os.WriteFile(name, data, info.Mode().Perm()); err != nil {
+		os.Remove(name)
+	}
+	if err != nil {
+		return err
+	}
+	s.kept, s.damage.Copy = true, name
 	return nil
 }
 
@@ -171,8 +277,10 @@ func (s *Store) stopTimerLocked() {
 }
 
 // writeLocked writes the whole object through a temporary file renamed into
-// place, so a crash leaves the old file or the new one. The dirty flag is
-// cleared only once the bytes are there.
+// place once its bytes are on the disk, so a crash or a power cut leaves the
+// old file or the new one. A file Open could not read is kept beside it
+// first, and while it cannot be, nothing is written over it. The dirty flag
+// is cleared only once the bytes are there.
 func (s *Store) writeLocked() error {
 	s.stopTimerLocked()
 	if s.path == "" {
@@ -186,13 +294,17 @@ func (s *Store) writeLocked() error {
 	if err := enc.Encode(s.values); err != nil {
 		return s.failLocked(err)
 	}
+	if err := s.keepDamagedLocked(); err != nil {
+		return s.failLocked(err)
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".settings-*")
 	if err != nil {
 		return s.failLocked(err)
 	}
 	_, werr := tmp.Write(buf.Bytes())
+	serr := tmp.Sync()
 	cerr := tmp.Close()
-	if err = errors.Join(werr, cerr); err == nil {
+	if err = errors.Join(werr, serr, cerr); err == nil {
 		err = os.Rename(tmp.Name(), s.path)
 	}
 	if err != nil {

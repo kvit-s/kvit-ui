@@ -23,6 +23,7 @@ var (
 
 const (
 	cfDIB   = 8
+	cfHDrop = 15
 	cfDIBV5 = 17
 )
 
@@ -51,6 +52,16 @@ func windowsClipboardPicture() ([]byte, bool) {
 		}
 	}
 	return nil, false
+}
+
+// windowsClipboardFiles skips a headless session for the same reason as
+// windowsClipboardPicture.
+func windowsClipboardFiles() []string {
+	if unison.ActiveHeadlessScreen() != nil || !openClipboard() {
+		return nil
+	}
+	defer procCloseClipboard.Call()
+	return droppedFiles(clipboardBytes(cfHDrop))
 }
 
 // openClipboard opens the clipboard for reading, trying again for a moment

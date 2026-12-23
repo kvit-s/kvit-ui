@@ -206,8 +206,8 @@ func (l *Label) limited(width float32) (body, last *text.Layout) {
 	var head *text.Layout
 	if l.MaxLines > 1 {
 		// The line break that ends the lines kept is not a line of its own.
-		kept := strings.TrimSuffix(string(runes[:start]), "\n")
-		head = l.ui.Fonts.Layout([]text.Span{{Text: kept, Style: l.style()}}, opt)
+		_, end, _, _ := body.LineBounds(l.MaxLines - 2)
+		head = l.ui.Fonts.Layout([]text.Span{{Text: string(runes[:end]), Style: l.style()}}, opt)
 	}
 	opt.Elide = true
 	return head, l.ui.Fonts.Layout([]text.Span{{Text: rest, Style: l.style()}}, opt)

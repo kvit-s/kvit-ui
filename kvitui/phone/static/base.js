@@ -16,6 +16,15 @@
 //   kvitPhone.wire(form)         wires a form the app drew into the page
 //   kvitPhone.drawAgain(id, html) puts a part in place, as live updates do
 //   kvitPhone.goTo(address)      goes to a page of the pages
+//   kvitPhone.query              the query of the address the page was opened
+//                                at, whose words about a form are taken out
+//                                of the address once they have been read
+//   kvitPhone.keep(form, name, value) keeps something more of the app's with
+//                                a form's draft, such as passages quoted, for
+//                                the question the form asks; null forgets it
+//   kvitPhone.kept(form, name)   what was kept so, null for nothing
+//   kvitPhone.ageWords(ms)       the words of an age, which the app's script
+//                                may put a function of its own in place of
 // and a part drawn again sends the event 'kvit:drawn' from its element, for
 // an app that finishes drawing it (maths, diagrams).
 'use strict';
@@ -24,6 +33,22 @@
   const body = document.body;
   const api = {};
   window.kvitPhone = api;
+
+  // ---- what the last form did comes in the page's address (Back in
+  // phone/pages.go), and is taken out of it once it has been read: the page is
+  // asked for again at its address, by Reload, by a live update or by the
+  // phone, and would say it again, forget the next message's draft for the
+  // one that was sent, and open at the top for its notice.
+  api.query = new URLSearchParams(location.search);
+  const answered = api.query.has('said') || api.query.has('refused');
+  if (answered) {
+    const aboutTheForm = new Set(['said', 'words', 'refused', 'draft']);
+    const rest = location.search.slice(1).split('&').filter((part) => !aboutTheForm.has(part.split('=')[0])).join('&');
+    history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+  }
+  // opened is whether the page was opened, rather than asked for again.
+  const navigation = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+  const opened = !navigation || navigation.type === 'navigate';
 
   // ---- the page a pressed notification names. The service worker (sw.js)
   // keeps it, then tells the pages already open; a page that opens after the
@@ -83,30 +108,185 @@
     }).then((r) => {
       registration = r;
       closeSeenNotifications();
+      closeSettled();
       setUpNotifications();
     }).catch(() => {});
   }
 
   // ---- drafts: what is typed in a form (data-draft) is kept, field by field
-  // (data-draft-field), until the page that answers it names the draft to
-  // forget (data-clear-draft)
-  const draftKey = (form, field) => 'draft:' + form.dataset.draft + ':' + field.dataset.draftField;
-  const cleared = body.dataset.clearDraft;
-  if (cleared) {
-    for (let i = localStorage.length - 1; i >= 0; i--) {
+  // (data-draft-field), with the options picked in it and what the app keeps
+  // with it (keep), until the page that answers it names the draft to forget
+  // (data-clear-draft).
+  const draftStart = (form) => 'draft:' + form.dataset.draft + ':';
+  const draftKey = (form, field) => draftStart(form) + field.dataset.draftField;
+  const draftFields = (form) => form.querySelectorAll('[data-draft-field]');
+  const questionOf = (form) => form.dataset.question || '';
+
+  // held is what is kept of the draft whose keys start with start, by key.
+  function held(start) {
+    const found = {};
+    for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith('draft:' + cleared + ':')) localStorage.removeItem(key);
+      if (key.startsWith(start)) found[key] = localStorage.getItem(key);
+    }
+    return found;
+  }
+  const same = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => a[key] === b[key]);
+
+  function putAway(key, value) {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  }
+  const keepWords = (form, field) => putAway(draftKey(form, field), field.value);
+
+  // What is kept beside the words is kept for the question the form asks, so
+  // that it is not put into the next one.
+  function keepBeside(form, name, value) {
+    const nothing = value === null || value === undefined;
+    putAway(draftStart(form) + name, nothing ? '' : JSON.stringify({question: questionOf(form), value}));
+  }
+  function keptBeside(form, name) {
+    try {
+      const found = JSON.parse(localStorage.getItem(draftStart(form) + name));
+      return found && found.question === questionOf(form) ? found.value : null;
+    } catch (e) {
+      return null;
     }
   }
-  for (const form of document.querySelectorAll('form[data-draft]')) {
-    for (const field of form.querySelectorAll('[data-draft-field]')) {
-      const kept = localStorage.getItem(draftKey(form, field));
-      if (kept && !field.value) field.value = kept;
-      field.addEventListener('input', () => {
-        if (field.value) localStorage.setItem(draftKey(form, field), field.value);
-        else localStorage.removeItem(draftKey(form, field));
-      });
+  api.keep = (form, name, value) => {
+    if (!form.dataset.draft) return;
+    const before = localStorage.getItem(draftStart(form) + 'app-' + name);
+    keepBeside(form, 'app-' + name, value);
+    if (localStorage.getItem(draftStart(form) + 'app-' + name) !== before) edited(form);
+  };
+  api.kept = (form, name) => (form.dataset.draft ? keptBeside(form, 'app-' + name) : null);
+
+  // The options of a form: which are picked otherwise than the page drew
+  // them, and which are picked, by the field's name.
+  const choicesOf = (form) => [...form.elements].filter((each) =>
+    each.name && each.matches('input[type="radio"], input[type="checkbox"], select'));
+  function repicked(choice) {
+    if (!choice.matches('select')) return choice.checked !== choice.defaultChecked;
+    const options = [...choice.options];
+    if (choice.multiple || options.some((option) => option.defaultSelected)) {
+      return options.some((option) => option.selected !== option.defaultSelected);
     }
+    return choice.selectedIndex > 0;
+  }
+  const valuesOf = (choice) => (choice.matches('select') ? [...choice.options] : [choice]);
+  const isPicked = (value) => (value.matches('option') ? value.selected : value.checked);
+  function keepPicks(form) {
+    const choices = choicesOf(form);
+    let picks = null;
+    if (choices.some(repicked)) {
+      picks = {};
+      for (const choice of choices) {
+        const picked = valuesOf(choice).filter(isPicked).map((each) => each.value);
+        picks[choice.name] = [...(picks[choice.name] || []), ...picked];
+      }
+    }
+    keepBeside(form, 'picked', picks);
+  }
+  // An option the question no longer has leaves the field as the page drew it.
+  function pickAgain(form) {
+    const picks = keptBeside(form, 'picked');
+    if (!picks) return;
+    for (const [name, picked] of Object.entries(picks)) {
+      const values = choicesOf(form).filter((choice) => choice.name === name).flatMap(valuesOf);
+      if (!picked.every((value) => values.some((each) => each.value === value))) continue;
+      for (const each of values) {
+        if (each.matches('option')) each.selected = picked.includes(each.value);
+        else each.checked = picked.includes(each.value);
+      }
+    }
+  }
+
+  // ---- a form sent and not answered, as when the connection drops, may have
+  // been taken. Its id (the field data-form-id, from FormID) is kept with what
+  // was sent, and put back in the form when the page is drawn again with the
+  // same in it, so that sent again it is taken once. What was sent also says
+  // what of the draft an answer is about, since more may have been typed.
+  const sentKey = (draft) => 'sent:' + draft;
+  const lastSentKey = 'sent-last';
+  const idOf = (form) => form.querySelector('[data-form-id]');
+  // sentIDs are the ids forms on this page have been sent with.
+  const sentIDs = new WeakMap();
+  function sentOf(draft) {
+    try {
+      return JSON.parse(localStorage.getItem(sentKey(draft)));
+    } catch (e) {
+      return null;
+    }
+  }
+  function noteSent(form) {
+    const id = idOf(form);
+    if (id) sentIDs.set(form, id.value);
+    try {
+      const draft = form.dataset.draft || '';
+      sessionStorage.setItem(lastSentKey, draft);
+      if (!draft) return;
+      for (const field of draftFields(form)) keepWords(form, field);
+      keepPicks(form);
+      localStorage.setItem(sentKey(draft), JSON.stringify({id: id ? id.value : '', question: questionOf(form),
+        action: form.getAttribute('action'), held: held(draftStart(form))}));
+    } catch (e) {
+      // Sent all the same, where the phone keeps nothing.
+    }
+  }
+  // edited gives a form that was sent and has changed since an id of its own,
+  // made as FormID makes one: it is another message.
+  function edited(form) {
+    const id = idOf(form);
+    if (!id || form.dataset.sending || sentIDs.get(form) !== id.value) return;
+    sentIDs.delete(form);
+    id.value = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (form.dataset.draft) localStorage.removeItem(sentKey(form.dataset.draft));
+  }
+  function sendAsBefore(form) {
+    const sent = sentOf(form.dataset.draft);
+    const id = idOf(form);
+    if (!sent || !sent.id || !id || Object.keys(sent.held).length === 0) return;
+    if (sent.question !== questionOf(form) || sent.action !== form.getAttribute('action')) return;
+    // What the page shows is what was sent, and not only what is kept.
+    if (!same(sent.held, held(draftStart(form)))) return;
+    if ([...draftFields(form)].some((field) => field.value !== (sent.held[draftKey(form, field)] || ''))) return;
+    id.value = sent.id;
+    sentIDs.set(form, sent.id);
+  }
+
+  // The draft a page names is forgotten once, as the page is opened, and no
+  // more of it than was sent.
+  const cleared = body.dataset.clearDraft;
+  if (cleared) {
+    const sent = sentOf(cleared);
+    for (const [key, value] of Object.entries(held('draft:' + cleared + ':'))) {
+      if (sent ? sent.held[key] === value : opened) localStorage.removeItem(key);
+    }
+    localStorage.removeItem(sentKey(cleared));
+  }
+  if (answered) {
+    const last = sessionStorage.getItem(lastSentKey);
+    if (last) localStorage.removeItem(sentKey(last));
+    sessionStorage.removeItem(lastSentKey);
+  }
+
+  // keepDraft fills a form with its draft, and keeps what changes in it.
+  const drafted = new WeakSet();
+  function keepDraft(form) {
+    if (drafted.has(form)) return;
+    drafted.add(form);
+    if (form.dataset.draft) {
+      for (const field of draftFields(form)) {
+        const kept = localStorage.getItem(draftKey(form, field));
+        if (kept && !field.value) field.value = kept;
+        field.addEventListener('input', () => keepWords(form, field));
+      }
+      pickAgain(form);
+      form.addEventListener('change', () => keepPicks(form));
+      sendAsBefore(form);
+    }
+    form.addEventListener('input', () => edited(form));
+    form.addEventListener('change', () => edited(form));
   }
 
   // ---- sending: the press says what is happening, and pictures go as PNGs
@@ -156,6 +336,7 @@
         URL.revokeObjectURL(picture.address);
         pictures.splice(i, 1);
         drawChosen(form, list);
+        edited(form);
       });
       row.append(small, remove);
       list.append(row);
@@ -206,9 +387,22 @@
     }
   }
 
-  // wire readies a form that posts: its pictures, its press, and sending it
-  // once. A form drawn again by live updates is wired as it arrives.
+  // The reason a page gives for not doing what a form asked, "" for none.
+  async function reasonIn(answer) {
+    try {
+      const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+      const words = page.querySelector('.notice.refused, main .empty');
+      return words ? words.textContent.trim() : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // wire readies a form: its draft, and for one that posts its pictures, its
+  // press, and sending it once. A form drawn again by live updates is wired
+  // as it arrives.
   function wire(form) {
+    keepDraft(form);
     // A search only asks for another page.
     if (form.method !== 'post' || form.dataset.wired) return;
     form.dataset.wired = '1';
@@ -221,6 +415,7 @@
       const pressed = event.submitter;
       const files = form.querySelector('input[type="file"]');
       const pictures = (chosen.get(form) || []).map((picture) => picture.file);
+      noteSent(form);
       if (!files || pictures.length === 0) {
         form.dataset.sending = '1';
         busy(form, true, pressed);
@@ -229,6 +424,16 @@
       event.preventDefault();
       form.dataset.sending = '1';
       busy(form, true, pressed);
+      hideLine('unsent');
+      // Not sent, the page stays as it is, with its words and its pictures.
+      const notSent = (reason) => {
+        delete form.dataset.sending;
+        busy(form, false, pressed);
+        body.classList.remove('leaving');
+        const sent = form.dataset.draft && sentOf(form.dataset.draft);
+        if (sent && !same(sent.held, held(draftStart(form)))) edited(form);
+        showLine('unsent', 'Not sent · ' + (reason || 'check the connection'));
+      };
       try {
         const data = new FormData(form);
         data.delete(files.name);
@@ -238,13 +443,24 @@
           const png = await asPNG(file);
           if (png) data.append(files.name, png, 'picture-' + n + '.png');
         }
-        const response = await fetch(form.action, {method: 'POST', body: data, credentials: 'same-origin'});
-        location.href = response.url;
+        const answer = await fetch(form.action, {method: 'POST', body: data, credentials: 'same-origin'});
+        // A form that was taken, or refused, sends the phone on to a page
+        // (Back). Any other answer has the form's own address, which answers
+        // no more than the form.
+        if (!answer.redirected) {
+          notSent(await reasonIn(answer));
+          return;
+        }
+        const to = new URL(answer.url);
+        const refused = to.searchParams.get('refused');
+        if (refused && to.pathname === location.pathname) {
+          notSent(refused);
+          edited(form);
+          return;
+        }
+        location.href = answer.url;
       } catch (e) {
-        delete form.dataset.sending;
-        busy(form, false, pressed);
-        body.classList.remove('leaving');
-        showChanged('Not sent · check the connection');
+        notSent('');
       }
     });
   }
@@ -275,7 +491,7 @@
     body.classList.remove('leaving');
     if (!event.persisted || !body.dataset.again) return;
     if (typing()) showChanged();
-    else location.reload();
+    else askAgain(showChanged);
   });
 
   // ---- the question a page asks (form[data-question]), or its message box
@@ -287,17 +503,17 @@
   const messageBox = document.querySelector('form[data-message]');
   const answerPlace = question || messageBox;
   const answerPress = document.querySelector('[data-go-to]');
+  // shown is the part of the screen the page's bars leave the page.
+  const topBar = document.querySelector('.bar');
+  const tabs = document.querySelector('.tabs');
+  const shown = () => ({
+    top: topBar ? topBar.getBoundingClientRect().bottom : 0,
+    bottom: tabs ? tabs.getBoundingClientRect().top : window.innerHeight,
+  });
   if (answerPlace) {
-    const topBar = document.querySelector('.bar');
-    const tabs = document.querySelector('.tabs');
     const gap = 12;
     // How much of the question or box shows before the press to it is put away.
     const enough = 40;
-    // shown is the part of the screen the page's bars leave the page.
-    const shown = () => ({
-      top: topBar ? topBar.getBoundingClientRect().bottom : 0,
-      bottom: tabs ? tabs.getBoundingClientRect().top : window.innerHeight,
-    });
     // placeOfAnswer is where the page scrolls to show the question or box: its
     // foot a gap above the foot of the screen, or, taller than the screen, its
     // head a gap under the bar.
@@ -319,8 +535,6 @@
     // press did, or why not, stays at the top, where it says it.
     const seenKey = 'answer-place:' + location.pathname;
     const seen = question ? 'question ' + question.dataset.question : 'message ' + messageBox.dataset.message;
-    const navigation = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
-    const opened = !navigation || navigation.type === 'navigate';
     const shownBefore = sessionStorage.getItem(seenKey) === seen;
     sessionStorage.setItem(seenKey, seen);
     if ((opened || !shownBefore) && !document.querySelector('body > .notice')) {
@@ -374,8 +588,8 @@
     }
   }
 
-  // ---- whether the owner is typing, and the line that says the page changed
-  const changedBar = document.querySelector('.changed');
+  // ---- whether the owner is typing: words in a field, an option picked that
+  // the page did not draw as picked, a picture chosen, or what the app says
   const typingChecks = [];
   api.whileTyping = (check) => typingChecks.push(check);
 
@@ -383,35 +597,139 @@
     const active = document.activeElement;
     if (active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')) return true;
     for (const field of document.querySelectorAll('textarea')) if (field.value) return true;
+    for (const form of document.querySelectorAll('form[data-wired]')) {
+      if ((chosen.get(form) || []).length > 0 || choicesOf(form).some(repicked)) return true;
+    }
     return typingChecks.some((check) => check());
   }
   api.typing = typing;
 
+  // ---- the line at the foot (.changed): the page changed, a form was not
+  // sent, or the PC does not answer. Reload stands in it once the page has
+  // changed, since it throws away what is on the page.
+  const changedBar = document.querySelector('.changed');
+  let line = '';
+  let changed = '';
+
+  function showLine(what, words) {
+    if (!changedBar) return;
+    const reload = changedBar.querySelector('a');
+    if (reload) reload.hidden = !changed;
+    if (what === 'changed') words = changed;
+    else if (changed) words += ' · ';
+    changedBar.firstChild.textContent = words;
+    changedBar.hidden = false;
+    line = what;
+  }
+  // hideLine takes a line down once it no longer holds.
+  function hideLine(what) {
+    if (!changedBar || line !== what) return;
+    line = '';
+    if (changed) showLine('changed');
+    else changedBar.hidden = true;
+  }
   function showChanged(words) {
     if (!changedBar) return;
-    if (words) changedBar.firstChild.textContent = words + ' ';
-    changedBar.hidden = false;
+    if (words) changed = words + ' ';
+    else if (!changed) changed = changedWords;
+    showLine('changed');
   }
+  const changedWords = changedBar ? changedBar.firstChild.textContent : '';
   api.showChanged = showChanged;
 
+  // ---- the page asked for again by itself. It is asked for first, and
+  // loaded once it is there, since the browser would put its own error in
+  // place of a page that can be read. While the PC does not answer, the page
+  // says so and asks again every few seconds. What was begun in the page
+  // meanwhile keeps it, and whenKept is told.
+  let asking = false;
+  let retry = 0;
+  async function askAgain(whenKept) {
+    if (asking) return;
+    asking = true;
+    clearTimeout(retry);
+    const given = new AbortController();
+    const upTo = setTimeout(() => given.abort(), 15000);
+    let there = false;
+    try {
+      const answer = await fetch(location.href, {credentials: 'same-origin', cache: 'no-store', signal: given.signal});
+      // The app's own refusal, as of a page that is gone, is shown (the header
+      // is phone/gate.go's); Tailscale's, while the app is not running, is not.
+      there = answer.ok || (answer.status < 500 && answer.headers.has('Kvit-Phone'));
+    } catch (e) {
+      // Not connected.
+    }
+    clearTimeout(upTo);
+    asking = false;
+    // Shown again, the page asks again.
+    if (document.visibilityState !== 'visible') return;
+    if (!there) {
+      showLine('away', 'Not connected');
+      retry = setTimeout(() => askAgain(whenKept), 5000);
+      return;
+    }
+    hideLine('away');
+    if (reading()) whenKept();
+    else location.reload();
+  }
+
   // ---- live updates (phone/events.go)
+  // steady notes where what the owner looks at stands on the screen as a part
+  // is drawn again: the field being typed in, or else the first thing shown.
+  // It answers a function that scrolls the page by as far as that has moved,
+  // which not every browser does itself (Safari does from version 27).
+  function steady(part) {
+    const {top, bottom} = shown();
+    const active = document.activeElement;
+    let mark = null;
+    if (active && active.matches('textarea, input, select') && !part.contains(active)) {
+      const r = active.getBoundingClientRect();
+      if (r.bottom > top && r.top < bottom) mark = active;
+    }
+    for (let y = top + 1; !mark && y < bottom; y += 8) {
+      const at = document.elementFromPoint(window.innerWidth / 2, y);
+      // In the part itself, what stands above it stays where it is.
+      if (at && part.contains(at)) break;
+      if (at && !at.contains(part)) mark = at;
+    }
+    if (!mark) return () => {};
+    const stood = mark.getBoundingClientRect().top;
+    return () => {
+      const moved = mark.getBoundingClientRect().top - stood;
+      if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
+    };
+  }
+
   // drawAgain puts a part in place, leaving open what was open in it
-  // (details[data-key]), and wires its forms.
+  // (details[data-key]) and the page where it is read, and wires its forms.
   function drawAgain(id, html) {
     const element = document.getElementById(id);
     if (!element || typeof html !== 'string') return;
+    const putBack = steady(element);
     const open = new Set([...element.querySelectorAll('details[open][data-key]')].map((d) => d.dataset.key));
     element.innerHTML = html;
     for (const d of element.querySelectorAll('details[data-key]')) if (open.has(d.dataset.key)) d.open = true;
     for (const form of element.querySelectorAll('form')) wire(form);
+    for (const field of element.querySelectorAll('textarea')) grow(field);
     element.dispatchEvent(new CustomEvent('kvit:drawn', {bubbles: true}));
+    putBack();
   }
   api.drawAgain = drawAgain;
 
   let live = null;
   function follow() {
     if (!body.dataset.live || live) return;
-    live = new EventSource(body.dataset.live);
+    const source = new EventSource(body.dataset.live);
+    live = source;
+    // The browser makes a connection that drops again by itself, and gives up
+    // one that is answered with an error, as while the app starts again.
+    source.addEventListener('error', () => {
+      if (source.readyState !== EventSource.CLOSED || live !== source) return;
+      live = null;
+      setTimeout(() => {
+        if (document.visibilityState === 'visible') follow();
+      }, 5000);
+    });
     live.addEventListener('parts', (event) => {
       const data = JSON.parse(event.data);
       for (const [id, html] of Object.entries(data.parts || {})) drawAgain(id, html);
@@ -441,6 +759,8 @@
   // address (data-count-from) asks for it again after the page is drawn, each
   // time it is shown again and every ten seconds while it is shown, one
   // asking at a time. A tab's own page has just drawn what its count counts.
+  // An address that also says what waits (phone.Waiting) has the notifications
+  // of the rest taken down and the number put on the app's icon.
   let counting = false;
   function countTabs() {
     if (counting) return;
@@ -452,6 +772,7 @@
       .then((answer) => (answer.ok ? answer.json() : null))
       .then((answer) => {
         if (answer && typeof answer.count === 'number') count.textContent = answer.count > 0 ? `(${answer.count})` : '';
+        if (answer) settle(answer);
       })
       .catch(() => {})))
       .finally(() => { counting = false; });
@@ -464,10 +785,14 @@
   // ---- a page with Refresh asks again while it is shown, unless the owner
   // is typing or has opened a fold, which the page drawn again would close
   const loaded = Date.now();
+  const goOn = () => {
+    countTabs();
+    follow();
+  };
   const reading = () => typing() || document.querySelector('details[open]') !== null;
   if (body.dataset.refresh) {
     setInterval(() => {
-      if (document.visibilityState === 'visible' && !reading()) location.reload();
+      if (document.visibilityState === 'visible' && line !== 'away' && !reading()) askAgain(goOn);
     }, 60000);
   }
   document.addEventListener('visibilitychange', () => {
@@ -475,17 +800,59 @@
       unfollow();
       return;
     }
+    drawAges();
     // A notification pressed to bring the app forward goes first.
     openPressed().then((went) => {
       if (went) return;
-      if (body.dataset.refresh && Date.now() - loaded > 30000 && !reading()) {
-        location.reload();
-        return;
-      }
-      countTabs();
-      follow();
+      const due = body.dataset.refresh && Date.now() - loaded > 30000 && !reading();
+      if (due || line === 'away') askAgain(goOn);
+      else goOn();
     });
   });
+
+  // ---- ages: an age drawn in the page ("2m", from phone.Age) is written
+  // again as it passes, and when the page is shown again
+  api.ageWords = (ms) => {
+    const minutes = Math.floor(ms / 60000);
+    if (minutes < 1) return 'now';
+    if (minutes < 60) return minutes + 'm';
+    if (minutes < 24 * 60) return Math.floor(minutes / 60) + 'h';
+    return Math.floor(minutes / (24 * 60)) + 'd';
+  };
+  function drawAges() {
+    for (const each of document.querySelectorAll('time[data-age]')) {
+      const since = Date.now() - Date.parse(each.dateTime);
+      if (Number.isNaN(since)) continue;
+      const words = api.ageWords(Math.max(0, since));
+      if (each.textContent !== words) each.textContent = words;
+    }
+  }
+  setInterval(() => {
+    if (document.visibilityState === 'visible') drawAges();
+  }, 20000);
+
+  // ---- a text box grows with its words, up to the height base.css gives it:
+  // by itself where the browser does that (field-sizing, Safari from 26.2),
+  // and otherwise from here
+  const growsItself = window.CSS && CSS.supports('field-sizing', 'content');
+  function grow(field) {
+    // One that is not shown is measured once it is typed in.
+    if (growsItself || field.offsetHeight === 0) return;
+    const at = window.scrollY;
+    field.style.height = 'auto';
+    field.style.height = field.scrollHeight + field.offsetHeight - field.clientHeight + 'px';
+    if (window.scrollY !== at) window.scrollTo(window.scrollX, at);
+  }
+  if (!growsItself) {
+    const all = () => document.querySelectorAll('textarea').forEach(grow);
+    all();
+    window.addEventListener('resize', all);
+    for (const what of ['input', 'focusin']) {
+      document.addEventListener(what, (event) => {
+        if (event.target.tagName === 'TEXTAREA') grow(event.target);
+      });
+    }
+  }
 
   // ---- notifications
   function keyBytes(base64) {
@@ -539,4 +906,31 @@
       }
     }).catch(() => {});
   }
+
+  // settle takes down the notifications of what no longer waits, and puts
+  // the number that waits on the app's icon, from what the app says of it
+  // (phone.Waiting): with a tab's count, or as it drew the page
+  // (data-waiting). A notification sent after the app said it is left, and so
+  // is one that came without its key.
+  let settled = null;
+  function settle(said) {
+    if (typeof said.badge === 'number' && navigator.setAppBadge) {
+      const put = said.badge > 0 ? navigator.setAppBadge(said.badge) : navigator.clearAppBadge();
+      if (put) put.catch(() => {});
+    }
+    if (!Array.isArray(said.waiting) || (settled && said.at < settled.at)) return;
+    settled = said;
+    closeSettled();
+  }
+  function closeSettled() {
+    if (!settled || !registration || !registration.getNotifications) return;
+    const {waiting, at} = settled;
+    registration.getNotifications().then((list) => {
+      for (const n of list) {
+        const of = n.data || {};
+        if (of.key && of.sent < at && !waiting.includes(of.key)) n.close();
+      }
+    }).catch(() => {});
+  }
+  if (body.dataset.waiting) settle(JSON.parse(body.dataset.waiting));
 })();

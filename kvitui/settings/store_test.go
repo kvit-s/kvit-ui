@@ -122,3 +122,143 @@ func TestAFailedWriteStaysPending(t *testing.T) {
 		t.Errorf("the retry failed: %v", err)
 	}
 }
+
+// A byte order mark, which some Windows editors put at the start of a file,
+// is passed over.
+func TestAByteOrderMarkIsPassedOver(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte("\xef\xbb\xbf{\"theme.id\": \"dark\"}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := open(t, path)
+	if v, _ := s.Value("theme.id"); v != "dark" || s.Damaged() != nil {
+		t.Errorf("the theme is %v, and the damage %v", v, s.Damaged())
+	}
+}
+
+// keptCopies are the files kept beside a settings file.
+func keptCopies(t *testing.T, path string) []string {
+	t.Helper()
+	found, err := filepath.Glob(path + ".damaged-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+// A file that is there and cannot be read, cut short or emptied by a power
+// cut or broken in editing, is kept beside itself before the store writes
+// over it, and the app is told; read and left alone, it stays as it is.
+func TestADamagedFileIsKeptBeforeTheFirstWrite(t *testing.T) {
+	for name, held := range map[string]string{
+		"cut short":     `{"machines": ["north", "south"], "limits": {"day": 4}`,
+		"empty":         "",
+		"not an object": "null",
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if err := os.WriteFile(path, []byte(held), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s := open(t, path)
+			d := s.Damaged()
+			if d == nil || d.Path != path || d.Err == nil || d.Copy != "" {
+				t.Fatalf("opened, the damage is %+v", d)
+			}
+			if data, _ := os.ReadFile(path); string(data) != held || len(keptCopies(t, path)) != 0 {
+				t.Fatal("opening the store changed what is there")
+			}
+			for _, theme := range []string{"dark", "sepia"} {
+				s.SetValue("theme.id", theme)
+				if err := s.Flush(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			kept := keptCopies(t, path)
+			if len(kept) != 1 || s.Damaged().Copy != kept[0] {
+				t.Fatalf("kept %q, and the damage says %q", kept, s.Damaged().Copy)
+			}
+			if data, _ := os.ReadFile(kept[0]); string(data) != held {
+				t.Errorf("the copy holds %q, want %q", data, held)
+			}
+			if info, _ := os.Stat(kept[0]); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+				t.Errorf("the copy can be read by others: %v", info.Mode())
+			}
+			again := open(t, path)
+			if v, _ := again.Value("theme.id"); v != "sepia" || again.Damaged() != nil {
+				t.Errorf("written, the theme is %v and the damage %v", v, again.Damaged())
+			}
+		})
+	}
+}
+
+// Two damaged files kept in one second have a name each.
+func TestEachDamagedFileIsKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	for _, held := range []string{"{one", "{two", "{three"} {
+		if err := os.WriteFile(path, []byte(held), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s := open(t, path)
+		s.SetValue("theme.id", "dark")
+		if err := s.Flush(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if kept := keptCopies(t, path); len(kept) != 3 {
+		t.Errorf("kept %q", kept)
+	}
+}
+
+// A file whose bytes cannot be read at all is kept by its name, and a store
+// that can keep it nowhere writes nothing over it and says so.
+func TestAFileThatCannotBeReadIsNotWrittenOver(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a file the test user cannot read")
+	}
+	dir := filepath.Join(t.TempDir(), "settings")
+	path := filepath.Join(dir, "settings.json")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"machines": ["north"]}`), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	s := open(t, path)
+	if s.Damaged() == nil {
+		t.Fatal("a file that cannot be read is no damage")
+	}
+	failed := make(chan error, 1)
+	s.OnWriteFailed(func(_ string, err error) { failed <- err })
+	os.Chmod(dir, 0o555)
+	defer os.Chmod(dir, 0o755)
+	s.SetValue("theme.id", "dark")
+	if s.Flush() == nil {
+		t.Fatal("a file that could not be kept was written over")
+	}
+	if err := <-failed; err == nil {
+		t.Error("the failed write came with no reason")
+	}
+	os.Chmod(dir, 0o755)
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	kept := keptCopies(t, path)
+	if len(kept) != 1 {
+		t.Fatalf("kept %q", kept)
+	}
+	os.Chmod(kept[0], 0o600)
+	if data, _ := os.ReadFile(kept[0]); string(data) != `{"machines": ["north"]}` {
+		t.Errorf("the file kept holds %q", data)
+	}
+}
+
+// A file that is not there yet is no damage.
+func TestAMissingFileIsNoDamage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	s := open(t, path)
+	s.SetValue("theme.id", "dark")
+	if err := s.Flush(); err != nil || s.Damaged() != nil || len(keptCopies(t, path)) != 0 {
+		t.Errorf("%v, %v, %q", err, s.Damaged(), keptCopies(t, path))
+	}
+}

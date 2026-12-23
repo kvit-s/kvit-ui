@@ -1,6 +1,7 @@
 package text
 
 import (
+	"math"
 	"strings"
 	"sync/atomic"
 
@@ -91,21 +92,41 @@ func (l *Layout) recordLine(gc *unison.Canvas, ln *line, x, y float32) {
 		max(a.Y, b.Y)-min(a.Y, b.Y))})
 }
 
-// Draw draws the layout with its top-left corner at (x, y).
+// reach is further than any glyph of the layout reaches out of its line: two
+// ems of the largest text in it, and as far as text is raised or lowered.
+func (l *Layout) reach() float32 {
+	var most float32
+	for _, st := range l.styles {
+		most = max(most, 2*st.Size+max(st.Rise, -st.Rise))
+	}
+	return most
+}
+
+// Draw draws the layout with its top-left corner at (x, y). Of a layout of
+// several lines it draws those the canvas's clip lets show, so a long text
+// inside a scrolling region costs what the lines in view cost.
 func (l *Layout) Draw(gc *unison.Canvas, x, y float32) {
 	l.fonts.mu.Lock()
 	defer l.fonts.mu.Unlock()
+	top, bottom := float32(math.Inf(-1)), float32(math.Inf(1))
+	if len(l.lines) > 1 {
+		clip, reach := gc.ClipBounds(), l.reach()
+		top, bottom = clip.Y-reach, clip.Bottom()+reach
+	}
 	for i := range l.lines {
 		ln := &l.lines[i]
+		if y+ln.top+ln.height < top || y+ln.top > bottom {
+			continue
+		}
 		l.recordLine(gc, ln, x, y)
 		for _, r := range ln.runs {
-			if bg := l.styles[r.style].Background; bg.A > 0 {
+			if bg := l.styles[ln.span+r.style].Background; bg.A > 0 {
 				rect := geom.NewRect(x+r.x, y+ln.top, r.width, ln.height)
 				gc.DrawRect(rect, bg.Unison().Paint(gc, rect, paintstyle.Fill))
 			}
 		}
 		for _, r := range ln.runs {
-			st := l.styles[r.style]
+			st := l.styles[ln.span+r.style]
 			origin := geom.NewPoint(x+r.x, y+ln.baseline-st.Rise)
 			paint := st.Color.Unison().Paint(gc, geom.Rect{}, paintstyle.Fill)
 			if len(r.out.Glyphs) > 0 && !st.Box.on() {
