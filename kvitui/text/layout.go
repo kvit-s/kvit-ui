@@ -467,10 +467,15 @@ const tabSpaces = 4
 // comes, a tab is the font's glyph for U+0009, which most fonts lack, so it
 // drew as the empty box of a missing character, as wide as that box: two
 // tabs indenting a line of code read "▯▯s.toEnd()". The stops are counted
-// along the paragraph rather than its line, which is the same for the text
-// they are for (code, which does not wrap) and for a tab at the start of any
-// paragraph. A terminal's grid places its own tabs, so a gridded layout has
-// no units and is not changed.
+// along the paragraph rather than its line, since the tabs are given their
+// widths before the paragraph is wrapped. The two are the same on a
+// paragraph's first line, where code has its indent; a tab on a later line is
+// as wide as it would be if the paragraph did not wrap. A terminal's grid
+// places its own tabs, so a gridded layout has no units and is not changed.
+//
+// A tab's width goes into both of its glyph's advances: this package draws
+// and places carets by XAdvance, and go-text's line wrapper measures a run it
+// cuts by Advance.
 func tabStops(outs []shaping.Output, text []rune, units []fixed.Int26_6) {
 	var x fixed.Int26_6
 	for o := range outs {
@@ -494,7 +499,7 @@ func tabStops(outs []shaping.Output, text []rune, units []fixed.Int26_6) {
 				}
 				g.XOffset, g.YOffset, g.Width = 0, 0, 0
 				grew += advance - g.XAdvance
-				g.XAdvance = advance
+				g.XAdvance, g.Advance = advance, advance
 			}
 			at += g.XAdvance
 		}
@@ -527,7 +532,8 @@ var noLigatures = []shaping.FontFeature{
 // onGrid makes every cluster advance by grid for each character in it, so
 // characters land on a terminal's cells whatever the font's own advances
 // are. The glyphs of a cluster keep their places relative to each other;
-// the last one takes up the difference.
+// the last one takes up the difference, in both of its advances, as a tab's
+// glyph does (see tabStops).
 func onGrid(out *shaping.Output, grid float32) {
 	cell := fixed.Int26_6(grid * 64)
 	gs := out.Glyphs
@@ -540,6 +546,7 @@ func onGrid(out *shaping.Output, grid float32) {
 		}
 		want := cell * fixed.Int26_6(max(1, gs[i].RuneCount))
 		gs[end-1].XAdvance += want - natural
+		gs[end-1].Advance = gs[end-1].XAdvance
 		total += want
 		i = end
 	}

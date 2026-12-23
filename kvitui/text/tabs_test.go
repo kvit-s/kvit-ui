@@ -1,6 +1,7 @@
 package text_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui/text"
@@ -54,6 +55,57 @@ func TestATabReachesTheNextStop(t *testing.T) {
 		if x, _, _ := l.CaretAt(9); !near(x, 2*space) {
 			t.Errorf("%s: the indented line's word starts at %.2f, want %.2f", family, x, 2*space)
 		}
+	}
+}
+
+// drawnEnd is where the last character of line i that is not a space or a tab
+// ends, measured from the layout's left edge.
+func drawnEnd(l *text.Layout, i int) float32 {
+	start, end, _, _ := l.LineBounds(i)
+	drawn := strings.TrimRight(string([]rune(l.Text())[start:end]), " \t")
+	return l.LineStops(i)[len([]rune(drawn))]
+}
+
+// A line with tabs in it wraps where its words, drawn, reach the width,
+// wherever the tabs are in it.
+func TestAWrappedLineCountsItsTabsAsDrawn(t *testing.T) {
+	f := sharedFonts(t)
+	const room = 400
+	words := strings.Repeat("a b c d ", 40)
+	for _, family := range []string{text.Monospace, text.SansSerif} {
+		st := text.Style{Family: family, Size: 14, Color: black}
+		for _, spans := range [][]text.Span{
+			{{Text: "\t" + words, Style: st}},
+			{{Text: "\t\t\t" + words, Style: st}},
+			{{Text: "\t\t\t\t\t" + words, Style: st}},
+			{{Text: strings.Repeat("ab\t", 40), Style: st}},
+			{{Text: words + "\t" + words, Style: st}},
+			{{Text: "\tif ", Style: st}, {Text: "x\t\t" + words, Style: st}},
+		} {
+			for _, keep := range []bool{true, false} {
+				l := f.Layout(spans, text.Options{MaxWidth: room, KeepTrailingSpace: keep})
+				if l.LineCount() < 2 {
+					t.Errorf("%s: %.12q did not wrap", family, l.Text())
+				}
+				for i := range l.LineCount() {
+					if right := drawnEnd(l, i); right > room {
+						t.Errorf("%s: line %d of %.12q ends at %.1f, past %d (KeepTrailingSpace %v)",
+							family, i, l.Text(), right, room, keep)
+					}
+				}
+			}
+		}
+	}
+}
+
+// A line that does not wrap is as wide as it is drawn when its last span has a
+// tab among its words.
+func TestALineIsAsWideAsItsTabsAreDrawn(t *testing.T) {
+	f := sharedFonts(t)
+	st := text.Style{Family: text.Monospace, Size: 14, Color: black}
+	l := f.Layout([]text.Span{{Text: "\tif ", Style: st}, {Text: "x\ty", Style: st}}, text.Options{})
+	if w, _ := l.Size(); w != drawnEnd(l, 0) {
+		t.Errorf("the line is %.2f wide and its last character ends at %.2f", w, drawnEnd(l, 0))
 	}
 }
 

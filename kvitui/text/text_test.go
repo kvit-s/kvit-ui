@@ -439,6 +439,34 @@ func TestGridPlacesEveryCharacterOnItsCell(t *testing.T) {
 	}
 }
 
+// A gridded line wraps where its cells reach the width, whatever the font's own
+// advances: on a grid wider than the font's characters it had run past the
+// width, and on a narrower one it had wrapped before reaching it.
+func TestGridWrapsWhereItsCellsReachTheWidth(t *testing.T) {
+	f := sharedFonts(t)
+	const room = 400
+	for _, family := range []string{text.SansSerif, text.Monospace} {
+		st := text.Style{Family: family, Size: 14, Color: black}
+		for _, grid := range []float32{6, 9, 12} {
+			cells := int(room / grid)
+			for _, s := range []string{strings.Repeat("i", 200), strings.Repeat("M", 200)} {
+				l := f.Layout([]text.Span{{Text: s, Style: st}}, text.Options{MaxWidth: room, Grid: grid})
+				if start, end, _, _ := l.LineBounds(0); end-start != cells {
+					t.Errorf("%s: the first line of %.3q on a grid of %v has %d characters, want %d", family, s, grid, end-start, cells)
+				}
+			}
+			for _, s := range []string{strings.Repeat("a b c d ", 40), "\t\t" + strings.Repeat("illi MW ", 40)} {
+				l := f.Layout([]text.Span{{Text: s, Style: st}}, text.Options{MaxWidth: room, Grid: grid})
+				for i := range l.LineCount() {
+					if right := drawnEnd(l, i); right > room {
+						t.Errorf("%s: line %d of %.8q on a grid of %v ends at %.1f, past %d", family, i, s, grid, right, room)
+					}
+				}
+			}
+		}
+	}
+}
+
 // A box is laid out as room of its width, one caret stop at each side, and
 // a line of a fixed pitch grows by what a box needs beyond the pitch.
 func TestBoxKeepsRoomInTheLine(t *testing.T) {
