@@ -240,12 +240,18 @@ func HeadlessShell(t testing.TB) string {
 	return found[len(found)-1]
 }
 
+// headless is the command that runs shell, headless Chrome, with arguments.
+// Chrome keeps the key of its cookies itself (--password-store): it would ask
+// the desktop's keyring for one, and wait for as long as that is locked.
+func headless(shell string, arguments ...string) *exec.Cmd {
+	return exec.Command(shell, append([]string{"--headless", "--disable-gpu", "--no-sandbox", "--password-store=basic"}, arguments...)...)
+}
+
 // Browse opens address in headless Chrome, runs its scripts for five
 // seconds of the page's own time, and answers the page as it stands then.
 func Browse(t testing.TB, address string) string {
 	t.Helper()
-	out, err := exec.Command(HeadlessShell(t), "--headless", "--disable-gpu", "--no-sandbox", "--virtual-time-budget=5000",
-		"--dump-dom", address).CombinedOutput()
+	out, err := headless(HeadlessShell(t), "--virtual-time-budget=5000", "--dump-dom", address).CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}

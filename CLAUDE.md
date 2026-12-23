@@ -28,6 +28,7 @@ so `form.go` is `kvitui/form.go`.
 | `agent/skills` | The `kvit-ui` guide to components, the generated `catalog.md`, the review checklist in `ux-process.md`, examples in `wording.md`, and the `kvit-preview` guide to screenshots |
 | `ux` | The drawing layer for proposing a screen as HTML: `tokens.css`, written by `tools/tokens-to-css`, and the hand-written `frame.css`, `render.sh`, `PATTERN.md` and `visual-language.md` |
 | `kvitui/internal/faultguard` | Keeps a right click in a Windows file dialog from ending the program: such a click loads other programs' menu add-ons into it, and the Go runtime ends the program over a fault that an add-on has already handled. `kvitui.New` turns it on for the whole process; Windows on amd64 only, in assembly. Its test runs only on Windows, and `./build.sh --test` elsewhere skips it: build it with `GOOS=windows go test -c` and run it there |
+| `kvitui/internal/filemove` | Renames a file into place, as the settings and the pairing file are saved, trying again for up to 0.4 s while another program holds it, as a virus scanner does on Windows |
 | `kvitui/text/internal/fontscan` | go-text's `fontscan` package (v0.3.5), which picks the installed font for each character, with one patch (see below) |
 
 The generated files are rebuilt with:

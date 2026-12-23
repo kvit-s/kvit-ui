@@ -36,6 +36,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kvit-s/kvit-ui/kvitui/internal/filemove"
 	"github.com/kvit-s/kvit-ui/kvitui/phone/webpush"
 )
 
@@ -178,7 +179,7 @@ func (s *store) save() error {
 
 // writeAtomically replaces the file at path with data: written to a
 // temporary file in the same folder, flushed to the disk, and renamed over
-// the file. The folder is made if it is not there, readable by its owner
+// the file, which on Windows another program may hold for a moment. The folder is made if it is not there, readable by its owner
 // alone, since the file holds the key notifications are signed with.
 func writeAtomically(path string, data []byte) error {
 	folder := filepath.Dir(path)
@@ -196,7 +197,7 @@ func writeAtomically(path string, data []byte) error {
 		os.Remove(temporary.Name())
 		return err
 	}
-	if err := os.Rename(temporary.Name(), path); err != nil {
+	if err := filemove.Rename(temporary.Name(), path); err != nil {
 		os.Remove(temporary.Name())
 		return err
 	}

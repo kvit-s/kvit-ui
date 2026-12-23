@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/kvit-s/kvit-ui/kvitui/internal/filemove"
 )
 
 // Schema 1 with a push subscription and a second phone without one.
@@ -120,5 +122,23 @@ func TestANotificationsWordsAreCut(t *testing.T) {
 	}
 	if !utf8.ValidString(payload.Body) || len(payload.Body) > bodyMost+len("…") || !strings.HasSuffix(payload.Body, "é…") {
 		t.Fatalf("the body is %d bytes: %q", len(payload.Body), payload.Body)
+	}
+}
+
+// The pairing file is saved when another program holds it for a moment, as
+// a virus scanner does on Windows; a folder in its place stands for that.
+func TestThePairingFileIsSavedOnceItIsLetGo(t *testing.T) {
+	filemove.SetHeldForTesting(func(error) bool { return true })
+	t.Cleanup(func() { filemove.SetHeldForTesting(nil) })
+	path := filepath.Join(t.TempDir(), "phone.json")
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(60*time.Millisecond, func() { os.Remove(path) })
+	if err := writeAtomically(path, []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != "{}" {
+		t.Errorf("the file holds %q", data)
 	}
 }

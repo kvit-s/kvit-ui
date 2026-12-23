@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/kvit-s/kvit-ui/kvitui/internal/filemove"
 )
 
 // WriteDelay coalesces a burst of changes, such as a slider drag, into one
@@ -163,7 +165,7 @@ func (s *Store) keepDamagedLocked() error {
 		if !info.Mode().IsRegular() {
 			return unread
 		}
-		err = os.Rename(s.path, name)
+		err = filemove.Rename(s.path, name)
 	} else if err = os.WriteFile(name, data, info.Mode().Perm()); err != nil {
 		os.Remove(name)
 	}
@@ -278,9 +280,11 @@ func (s *Store) stopTimerLocked() {
 
 // writeLocked writes the whole object through a temporary file renamed into
 // place once its bytes are on the disk, so a crash or a power cut leaves the
-// old file or the new one. A file Open could not read is kept beside it
-// first, and while it cannot be, nothing is written over it. The dirty flag
-// is cleared only once the bytes are there.
+// old file or the new one. The rename is tried again for a moment while
+// another program holds the old file, as a virus scanner does on Windows. A
+// file Open could not read is kept beside it first, and while it cannot be,
+// nothing is written over it. The dirty flag is cleared only once the bytes
+// are there.
 func (s *Store) writeLocked() error {
 	s.stopTimerLocked()
 	if s.path == "" {
@@ -305,7 +309,7 @@ func (s *Store) writeLocked() error {
 	serr := tmp.Sync()
 	cerr := tmp.Close()
 	if err = errors.Join(werr, serr, cerr); err == nil {
-		err = os.Rename(tmp.Name(), s.path)
+		err = filemove.Rename(tmp.Name(), s.path)
 	}
 	if err != nil {
 		os.Remove(tmp.Name())

@@ -142,6 +142,10 @@ func (s *Server) Problem(w http.ResponseWriter, r *http.Request, status int, tit
 // pictures is always answered so: its page stays as it is, with the pictures,
 // after any other answer and after a refusal that comes back to it. The
 // page's script takes both out of its address once it has read them.
+//
+// A form the page's script sent (the header Kvit-Form) is told the page's
+// address in a 204, and not redirected: fetch would follow a redirect itself,
+// and the page would be drawn twice.
 func Back(w http.ResponseWriter, r *http.Request, to, said, refused string) {
 	query := url.Values{}
 	if said != "" {
@@ -157,7 +161,11 @@ func Back(w http.ResponseWriter, r *http.Request, to, said, refused string) {
 			to += "?" + encoded
 		}
 	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	status := http.StatusSeeOther
+	if r.Method == http.MethodPost && r.Header.Get("Kvit-Form") != "" {
+		status = http.StatusNoContent
+	}
+	http.Redirect(w, r, to, status)
 }
 
 // FormID is an id for a form to send, made as the page is drawn, so the

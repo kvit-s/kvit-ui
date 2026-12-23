@@ -2,9 +2,10 @@
 // every page has before the app's own (/app.js). Every page works without
 // it; it adds what a page alone cannot do: going where a pressed
 // notification says, keeping what is typed until it is sent, showing a
-// press at once, making the phone's pictures into PNGs before they are
-// sent, scrolling to a question or the message box, live updates, the tabs'
-// counts, asking again while a list is shown, and Allow notifications.
+// press at once, sending forms so that one not sent stays in its page,
+// making the phone's pictures into PNGs before they are sent, scrolling to a
+// question or the message box, live updates, the tabs' counts, asking again
+// while a list is shown, and Allow notifications.
 //
 // The app's script reaches what it shares through window.kvitPhone:
 //   kvitPhone.typing()           whether the owner is typing in the page
@@ -26,7 +27,9 @@
 //   kvitPhone.ageWords(ms)       the words of an age, which the app's script
 //                                may put a function of its own in place of
 // and a part drawn again sends the event 'kvit:drawn' from its element, for
-// an app that finishes drawing it (maths, diagrams).
+// an app that finishes drawing it (maths, diagrams), and a form that was not
+// sent the event 'kvit:unsent', for an app that changed something as it was
+// pressed.
 'use strict';
 
 (function () {
@@ -361,42 +364,80 @@
   }
 
   // The press says what is happening (data-busy), and the form's presses
-  // wait. A disabled button is not sent with its form, so one that means
-  // something leaves its name and value behind in a field. A press may stand
-  // outside its form, naming it (form="…").
-  function busy(form, on, pressed) {
-    const buttons = [...form.elements].filter((each) => each.matches('button[type="submit"]'));
+  // wait, until what busy answers is called. A disabled button is not sent
+  // with its form, so one that means something leaves its name and value
+  // behind in a field. A press may stand outside its form, naming it
+  // (form="…").
+  function busy(form, pressed) {
+    const buttons = [...form.elements].filter((each) => each.matches('button[type="submit"]') && !each.disabled);
     const button = pressed || buttons[0];
-    if (!button) return;
-    if (on) {
-      button.dataset.words = button.textContent;
-      if (button.dataset.busy) button.textContent = button.dataset.busy;
-      if (button.name) {
-        const kept = document.createElement('input');
-        kept.type = 'hidden';
-        kept.name = button.name;
-        kept.value = button.value;
-        kept.dataset.pressed = '1';
-        form.append(kept);
-      }
-      for (const each of buttons) each.disabled = true;
-    } else {
-      button.textContent = button.dataset.words || button.textContent;
-      for (const kept of form.querySelectorAll('[data-pressed]')) kept.remove();
-      for (const each of buttons) each.disabled = false;
+    if (!button) return () => {};
+    const words = [...button.childNodes];
+    if (button.dataset.busy) button.textContent = button.dataset.busy;
+    const kept = document.createElement('input');
+    if (button.name) {
+      kept.type = 'hidden';
+      kept.name = button.name;
+      kept.value = button.value;
+      form.append(kept);
     }
+    for (const each of buttons) each.disabled = true;
+    return () => {
+      button.replaceChildren(...words);
+      kept.remove();
+      for (const each of buttons) each.disabled = false;
+    };
+  }
+
+  // bodyOf is what a form sends, with its pictures as PNGs, written as the
+  // browser writes it: an app may read it in the form's own way alone.
+  async function bodyOf(form, kind, pictures) {
+    const data = new FormData(form);
+    if (pictures.length > 0) {
+      const {name} = form.querySelector('input[type="file"]');
+      data.delete(name);
+      let n = 0;
+      for (const file of pictures) {
+        n++;
+        const png = await asPNG(file);
+        if (png) data.append(name, png, 'picture-' + n + '.png');
+      }
+      return data;
+    }
+    if (kind === 'multipart/form-data') return data;
+    return new URLSearchParams([...data].map(([name, value]) =>
+      [name, (typeof value === 'string' ? value : value.name).replace(/\r\n?|\n/g, '\r\n')]));
   }
 
   // The reason a page gives for not doing what a form asked, "" for none.
-  async function reasonIn(answer) {
-    try {
-      const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
-      const words = page.querySelector('.notice.refused, main .empty');
-      return words ? words.textContent.trim() : '';
-    } catch (e) {
-      return '';
+  function reasonIn(page) {
+    const words = page.querySelector('.notice.refused, main .empty');
+    return words ? words.textContent.trim() : '';
+  }
+
+  // show puts a page the app answered a form with in place of this one, as
+  // the browser does. The address stays this page's, so that Reload asks for
+  // it and does not send the form again.
+  function show(html) {
+    unfollow();
+    document.open();
+    document.write(html);
+    document.close();
+  }
+
+  // goOnTo loads the page a form is answered with. An address that is this
+  // page's but for its place in it (#…) would only be scrolled to.
+  function goOnTo(to) {
+    if (to.hash && to.href.split('#')[0] === location.href.split('#')[0]) {
+      history.replaceState(history.state, '', to.href);
+      location.reload();
+    } else {
+      location.assign(to.href);
     }
   }
+
+  // sending is whether a form is on its way, or the page that answers it.
+  let sending = false;
 
   // wire readies a form: its draft, and for one that posts its pictures, its
   // press, and sending it once. A form drawn again by live updates is wired
@@ -407,58 +448,77 @@
     if (form.method !== 'post' || form.dataset.wired) return;
     form.dataset.wired = '1';
     keepChosen(form);
+    // The script sends the form, since the browser would put its own error,
+    // or Tailscale's, in place of a page whose form does not arrive.
     form.addEventListener('submit', async (event) => {
       if (form.dataset.sending) {
         event.preventDefault();
         return;
       }
+      if (event.defaultPrevented) return;
       const pressed = event.submitter;
-      const files = form.querySelector('input[type="file"]');
+      // The press may say otherwise than its form where and how it is sent.
+      const said = (what) => (pressed && pressed.getAttribute('form' + what)) || form.getAttribute(what) || '';
+      if (said('method').toLowerCase() !== 'post') return;
       const pictures = (chosen.get(form) || []).map((picture) => picture.file);
       noteSent(form);
-      if (!files || pictures.length === 0) {
-        form.dataset.sending = '1';
-        busy(form, true, pressed);
-        return;
-      }
-      event.preventDefault();
       form.dataset.sending = '1';
-      busy(form, true, pressed);
+      const ready = busy(form, pressed);
       hideLine('unsent');
+      // A page shown elsewhere is the browser's to ask for.
+      if (said('target') && pictures.length === 0) return;
+      event.preventDefault();
+      sending = true;
+      const stay = () => {
+        sending = false;
+        delete form.dataset.sending;
+        ready();
+        body.classList.remove('leaving');
+      };
       // Not sent, the page stays as it is, with its words and its pictures.
       const notSent = (reason) => {
-        delete form.dataset.sending;
-        busy(form, false, pressed);
-        body.classList.remove('leaving');
+        stay();
         const sent = form.dataset.draft && sentOf(form.dataset.draft);
         if (sent && !same(sent.held, held(draftStart(form)))) edited(form);
         showLine('unsent', 'Not sent · ' + (reason || 'check the connection'));
+        form.dispatchEvent(new CustomEvent('kvit:unsent', {bubbles: true}));
       };
       try {
-        const data = new FormData(form);
-        data.delete(files.name);
-        let n = 0;
-        for (const file of pictures) {
-          n++;
-          const png = await asPNG(file);
-          if (png) data.append(files.name, png, 'picture-' + n + '.png');
-        }
-        const answer = await fetch(form.action, {method: 'POST', body: data, credentials: 'same-origin'});
-        // A form that was taken, or refused, sends the phone on to a page
-        // (Back). Any other answer has the form's own address, which answers
-        // no more than the form.
-        if (!answer.redirected) {
-          notSent(await reasonIn(answer));
+        // The header has Back (phone/pages.go) name the page to go on to,
+        // which would otherwise be asked for here and again as it is loaded.
+        const answer = await fetch(new URL(said('action'), location.href), {method: 'POST', credentials: 'same-origin',
+          headers: {'Kvit-Form': '1'}, body: await bodyOf(form, said('enctype').toLowerCase(), pictures)});
+        const address = answer.redirected ? answer.url : answer.headers.get('Location');
+        if (address) {
+          const to = new URL(address, answer.url);
+          const refused = to.searchParams.get('refused');
+          if (refused && pictures.length > 0 && to.pathname === location.pathname) {
+            notSent(refused);
+            edited(form);
+            return;
+          }
+          goOnTo(to);
           return;
         }
-        const to = new URL(answer.url);
-        const refused = to.searchParams.get('refused');
-        if (refused && to.pathname === location.pathname) {
-          notSent(refused);
-          edited(form);
+        // Tailscale answers while the app is not running (phone/gate.go).
+        if (!answer.headers.has('Kvit-Phone')) {
+          notSent('');
           return;
         }
-        location.href = answer.url;
+        const words = await answer.text();
+        if (!(answer.headers.get('Content-Type') || '').startsWith('text/html')) {
+          if (answer.ok && pictures.length === 0) stay();
+          else notSent(answer.ok ? '' : words.trim().slice(0, 200));
+          return;
+        }
+        // A form with pictures is answered with a page to go on to (Back), and
+        // stays after any other answer, as does one the app says why it did
+        // not take. The page is shown where it is the answer: what the form
+        // did, or the form again with what was wrong in it.
+        const page = new DOMParser().parseFromString(words, 'text/html');
+        const reason = reasonIn(page);
+        if (pictures.length > 0 || (!answer.ok && reason && !page.querySelector('main form'))) notSent(reason);
+        else show(words);
       } catch (e) {
         notSent('');
       }
@@ -489,6 +549,7 @@
   // left as it is: asking for it again would send the form again.
   window.addEventListener('pageshow', (event) => {
     body.classList.remove('leaving');
+    if (event.persisted) sending = false;
     if (!event.persisted || !body.dataset.again) return;
     if (typing()) showChanged();
     else askAgain(showChanged);
@@ -589,11 +650,13 @@
   }
 
   // ---- whether the owner is typing: words in a field, an option picked that
-  // the page did not draw as picked, a picture chosen, or what the app says
+  // the page did not draw as picked, a picture chosen, a form being sent, or
+  // what the app says
   const typingChecks = [];
   api.whileTyping = (check) => typingChecks.push(check);
 
   function typing() {
+    if (sending) return true;
     const active = document.activeElement;
     if (active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')) return true;
     for (const field of document.querySelectorAll('textarea')) if (field.value) return true;
@@ -677,7 +740,10 @@
   // steady notes where what the owner looks at stands on the screen as a part
   // is drawn again: the field being typed in, or else the first thing shown.
   // It answers a function that scrolls the page by as far as that has moved,
-  // which not every browser does itself (Safari does from version 27).
+  // which not every browser does itself (Safari does from version 27). A page
+  // is scrolled by whole points, so what one scroll leaves over is kept for
+  // the next (leftOver): the parts would add up to a page that drifts.
+  const leftOver = new WeakMap();
   function steady(part) {
     const {top, bottom} = shown();
     const active = document.activeElement;
@@ -693,10 +759,12 @@
       if (at && !at.contains(part)) mark = at;
     }
     if (!mark) return () => {};
-    const stood = mark.getBoundingClientRect().top;
+    const stood = mark.getBoundingClientRect().top - (leftOver.get(mark) || 0);
     return () => {
       const moved = mark.getBoundingClientRect().top - stood;
-      if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
+      if (Math.abs(moved) > 0.5) window.scrollBy(0, Math.round(moved));
+      const over = mark.getBoundingClientRect().top - stood;
+      leftOver.set(mark, Math.abs(over) < 1 ? over : 0);
     };
   }
 

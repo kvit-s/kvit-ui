@@ -6,6 +6,7 @@ package phone_test
 
 import (
 	"cmp"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -373,7 +374,8 @@ func TestAFormWhoseReplyIsLostIsSentAgainAsItself(t *testing.T) {
 		tab.Go(c.base + "/c/1")
 		tab.Type(messageBox, words)
 		c.answers(c.dropped)
-		tab.Leaves(func() { tab.Press(messageSend) })
+		tab.Press(messageSend)
+		tab.Until(foot, "Not sent · check the connection")
 		c.answers(nil)
 		tab.Go(c.base + "/c/1")
 		tab.Until(inTheBox, words)
@@ -555,10 +557,6 @@ func TestAPageStaysWhileThePCDoesNotAnswer(t *testing.T) {
 		mu.Unlock()
 		c.srv.Render(w, r, page, phone.Page{Title: "Waiting", Refresh: true, Data: "What waits"})
 	})
-	cut := func(w http.ResponseWriter, _ *http.Request) {
-		connection, _, _ := w.(http.Hijacker).Hijack()
-		connection.Close()
-	}
 	tab := c.visit(t, "/", soon)
 	for name, away := range map[string]http.HandlerFunc{"a bad gateway": badGateway, "no connection": cut} {
 		c.answers(away)
@@ -602,7 +600,7 @@ func TestAPageOpenedWhileThePCIsAwaySaysSo(t *testing.T) {
 	tab.Until("document.querySelector('main').innerText.trim()", "The build PC did not answer")
 	c.answers(badGateway)
 	tab.Go(c.base + "/")
-	tab.Until("document.querySelector('h1').textContent + ' ' + document.querySelector('button').textContent", "Not connected Try again")
+	tab.Until("document.body.innerText.trim().split(/\\s*\\n\\s*/).join(' | ')", "Not connected | Try again")
 	tab.Press("button")
 	c.answers(nil)
 	// The first press may still be asking, and load the page by itself.
@@ -647,6 +645,54 @@ func TestThePageStaysWhereItIsReadAsAReplyGrows(t *testing.T) {
 		if at := settledAt("window.scrollY"); at != "400" {
 			t.Errorf("with overflow-anchor %s the page read at 400 was scrolled to %s", anchor, at)
 		}
+	}
+}
+
+// Drawn again many times, each time taller by a part of a point, the reply
+// leaves the box where it was: what one scroll leaves over, since a page is
+// scrolled by whole points on an iPhone, is made up for by the next. Each
+// left the box up to a point away, all in one direction.
+func TestTheMessageBoxDoesNotDrift(t *testing.T) {
+	t.Parallel()
+	const wholePoints = `for (const name of ['scrollTo', 'scrollBy']) {
+  const real = window[name].bind(window);
+  window[name] = (x, y) => (typeof x === 'object' ? real({...x, top: Math.trunc(x.top)}) : real(Math.trunc(x), Math.trunc(y)));
+}
+`
+	for name, before := range map[string]string{"half points": "", "whole points": wholePoints} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := newPC(t, nil)
+			c.conversation(t, func() talk { return talk{Reply: `<div style="height: 1500px"></div>`} }, phone.Page{}, nil)
+			tab := c.visit(t, "/c/1", before)
+			tab.Type(messageBox, "a message")
+			// Touched, the page no longer keeps itself at the box.
+			tab.Eval("void window.dispatchEvent(new Event('touchstart'))")
+			for _, anchor := range []string{"none", "auto"} {
+				for _, taller := range []float64{0.3, 20.7, -0.45} {
+					moved := tab.Eval(fmt.Sprintf(`(async () => {
+  document.documentElement.style.overflowAnchor = '%s';
+  const frame = () => new Promise(requestAnimationFrame);
+  const draw = (tall) => kvitPhone.drawAgain('reply', '<div style="height: ' + tall + 'px"></div>');
+  const top = () => document.querySelector('`+messageBox+`').getBoundingClientRect().top;
+  draw(1500);
+  await frame();
+  const stood = top();
+  let most = 0;
+  for (let i = 1; i <= 25; i++) {
+    draw(1500 + i * %v);
+    await frame();
+    most = Math.max(most, Math.abs(top() - stood));
+  }
+  return most;
+})()`, anchor, taller))
+					// The first of them may begin with half a point left over.
+					if most, err := strconv.ParseFloat(moved, 64); err != nil || most > 1.05 {
+						t.Errorf("with overflow-anchor %s, %v points taller each time, the box moved by up to %s points", anchor, taller, moved)
+					}
+				}
+			}
+		})
 	}
 }
 

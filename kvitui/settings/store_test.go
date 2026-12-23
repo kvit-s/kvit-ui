@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kvit-s/kvit-ui/kvitui/internal/filemove"
 	"github.com/kvit-s/kvit-ui/kvitui/settings"
 )
 
@@ -260,5 +261,54 @@ func TestAMissingFileIsNoDamage(t *testing.T) {
 	s.SetValue("theme.id", "dark")
 	if err := s.Flush(); err != nil || s.Damaged() != nil || len(keptCopies(t, path)) != 0 {
 		t.Errorf("%v, %v, %q", err, s.Damaged(), keptCopies(t, path))
+	}
+}
+
+// heldFor has the renames of a test fail as Windows' do while another
+// program holds the file at path, for as long as given: a folder stands in
+// its place, and a rename that fails for it counts as one of a held file.
+func heldFor(t *testing.T, path string, long time.Duration) {
+	t.Helper()
+	filemove.SetHeldForTesting(func(error) bool { return true })
+	t.Cleanup(func() { filemove.SetHeldForTesting(nil) })
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(long, func() { os.Remove(path) })
+}
+
+// A save goes through when another program, such as a virus scanner, holds
+// the file for a moment, and one held for longer ends soon, since the
+// interface may be waiting for it, and stays pending.
+func TestASaveWaitsForAFileHeldForAMoment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	s := open(t, path)
+	s.OnWriteFailed(func(_ string, err error) { t.Errorf("told of a failed write: %v", err) })
+	heldFor(t, path, 60*time.Millisecond)
+	s.SetValue("theme.id", "dark")
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := open(t, path).Value("theme.id"); v != "dark" {
+		t.Errorf("the theme saved is %v", v)
+	}
+
+	path = filepath.Join(t.TempDir(), "settings.json")
+	s = open(t, path)
+	heldFor(t, path, time.Hour)
+	s.SetValue("theme.id", "dark")
+	began := time.Now()
+	if s.Flush() == nil {
+		t.Fatal("a file held all the while was written over")
+	}
+	if took := time.Since(began); took < filemove.Brief || took > filemove.Brief+time.Second {
+		t.Errorf("the save was given up after %v", took)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".settings-*")); len(left) != 0 {
+		t.Errorf("left behind %q", left)
+	}
+	os.Remove(path)
+	if err := s.Flush(); err != nil {
+		t.Errorf("the next save: %v", err)
 	}
 }

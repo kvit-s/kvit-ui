@@ -7,7 +7,6 @@ import (
 	"image/png"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -85,9 +84,8 @@ func Shoot(t testing.TB, p *Phone, folder string, shots []Shot) map[string][]str
 				t.Fatal(err)
 			}
 			picture := strings.TrimSuffix(file, ".html") + ".png"
-			out, err := exec.Command(shell, "--headless", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-				"--force-device-scale-factor="+strconv.Itoa(ScreenScale), "--screenshot="+picture,
-				"--window-size="+strconv.Itoa(ScreenWide)+","+strconv.Itoa(tall), "file://"+file).CombinedOutput()
+			out, err := headless(shell, "--hide-scrollbars", "--force-device-scale-factor="+strconv.Itoa(ScreenScale),
+				"--screenshot="+picture, "--window-size="+strconv.Itoa(ScreenWide)+","+strconv.Itoa(tall), "file://"+file).CombinedOutput()
 			if err != nil {
 				t.Fatalf("%s: %v\n%s", shot.Name, err, out)
 			}

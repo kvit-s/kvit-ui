@@ -46,8 +46,7 @@ func Visit(t testing.TB, address, before string, cookies ...*http.Cookie) *Tab {
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command(shell, "--headless", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-		"--remote-debugging-pipe", "--user-data-dir="+profile)
+	command := headless(shell, "--hide-scrollbars", "--remote-debugging-pipe", "--user-data-dir="+profile)
 	// Chrome reads what it is asked from file 3 and answers on file 4.
 	asks, to, err := os.Pipe()
 	if err != nil {

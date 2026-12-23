@@ -108,7 +108,7 @@ func (s *Server) prepare() {
 // answer. It asks nothing of the PC to be drawn, so its colours are in it.
 func (s *Server) awayPage() string {
 	var colours strings.Builder
-	used := []string{"WindowBackground", "TextPrimary", "TextSecondary", "Accent", "OnAccent", "FocusRing"}
+	used := []string{"WindowBackground", "TextPrimary", "Accent", "OnAccent", "FocusRing"}
 	colours.WriteString(":root{color-scheme:light dark;")
 	writeColours(&colours, tokens.TokensFor(tokens.Light), used...)
 	colours.WriteString("}@media (prefers-color-scheme: dark){:root{")
@@ -116,10 +116,7 @@ func (s *Server) awayPage() string {
 	colours.WriteString("}}")
 	page := template.Must(template.ParseFS(files, "templates/away.html"))
 	var b bytes.Buffer
-	if err := page.Execute(&b, struct {
-		Name    string
-		Colours template.CSS
-	}{s.opts.Name, template.CSS(colours.String())}); err != nil {
+	if err := page.Execute(&b, struct{ Colours template.CSS }{template.CSS(colours.String())}); err != nil {
 		s.logf("page while the PC is away: %v", err)
 	}
 	return b.String()

@@ -64,7 +64,7 @@ every port on a host. The server rejects forms from another port.
 | `Said` | The words a page says for each code a form sends the phone back with (`"sent": "Sent"`) |
 | `PairHint` | The line under the pairing page's Code field, saying where the PC shows the code |
 | `NotPages` | Starts of the app's paths that are parts of a page (live updates, pictures, counts), which a phone not paired is refused rather than sent to the pairing page for |
-| `Away` | Has the phone show a page saying the PC did not answer, with Try again, in place of the browser's own error. Every page is then asked for through the service worker |
+| `Away` | Has the phone show a page saying "Not connected", with Try again, in place of the browser's own error. Every page is then asked for through the service worker |
 | `Serving` | Called after the pages start or stop being listened on |
 | `Changed` | Called as what `Status` says changes, so the settings draw it again |
 | `Log` | Writes a line of the app's log; a page taking more than 2 s is logged with its time |
@@ -234,7 +234,8 @@ The app's script reaches what it shares through `window.kvitPhone`:
 | `keep(form, name, value)`, `kept(form, name)` | Keeps something of the app's with a form's draft, such as passages quoted, as anything JSON holds, and gives it back; `null` forgets it |
 | `ageWords(ms)` | The words of an age, which the app's script may replace with a function of its own |
 
-A part drawn again sends the event `kvit:drawn` from its element.
+A part drawn again sends the event `kvit:drawn` from its element, and a form
+that was not sent sends `kvit:unsent` (see "Forms").
 
 ## Forms
 
@@ -266,12 +267,29 @@ the same, and the app knows the id. Once the form is changed, or refused with
 
 The button shows its `data-busy` words while the form is sent.
 
-A form with pictures is sent by the script, which makes each a PNG of at most
-2,560 pixels, which also reads the iPhone's HEIC. **The app has to answer it
-with a redirect**, as `phone.Back` does. After any other answer, and after a
-refusal that comes back to the same page, the page stays as it is with its
-words and pictures and says "Not sent" at its foot, with the reason: the words
-of the answer's `.notice.refused` or `main .empty`, or "check the connection".
+The script sends every form that posts, with the fields, the address and the
+encoding the browser would use, and then goes to the page the app names with
+`phone.Back`. When the app does not answer, the page stays as it is with its
+words, and says "Not sent · check the connection" at its foot. The buttons are
+then as they were before the press, and pressing again sends the form again
+under the same id. The page also stays when the app answers with an error and
+says why: the words of the answer's `.notice.refused` or `main .empty`, as
+`srv.Problem` draws them, or the text of an `http.Error`, stand after "Not
+sent". Any other page the app answers with is shown, such as the form drawn
+again with what was wrong in it.
+
+The form sends the event `kvit:unsent` when it was not sent. An app whose
+script changes something as a button is pressed, such as a button that asks for
+a second tap, puts it back then.
+
+A form or button with a `target` is left to the browser, for an answer that is
+no page, such as a file.
+
+In a form with pictures, the script makes each a PNG of at most 2,560 pixels,
+which also reads the iPhone's HEIC. **The app has to answer it with
+`phone.Back`** or another redirect. After any other answer, and after a refusal
+that comes back to the same page, the page stays as it is with its words and
+pictures, and says "Not sent" with the reason.
 
 ## Live updates and notifications
 
