@@ -2,11 +2,13 @@ package kvitui
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
+	"github.com/kvit-s/kvit-ui/kvitui/internal/faultguard"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/platform"
 	"github.com/kvit-s/kvit-ui/kvitui/settings"
@@ -125,7 +127,15 @@ func DefaultSettingsPath(app string) string {
 // New sets up the design values and fonts. It can be called before
 // unison.Start; the theme is applied to unison's colours straight away and
 // again whenever it changes, unless Options.Detached is set.
+//
+// On Windows it also keeps another program's add-on from ending this one, for
+// as long as the program runs: a right click in an open or save dialog loads
+// such add-ons into the program (package faultguard).
 func New(opt Options) (*UI, error) {
+	// The program works without the guard, so it starts all the same.
+	if err := faultguard.Install(); err != nil {
+		slog.Warn("kvitui: a right click in a file dialog may end the program", "error", err)
+	}
 	fonts := opt.Fonts
 	if fonts == nil {
 		var err error
