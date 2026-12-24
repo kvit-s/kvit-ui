@@ -319,6 +319,9 @@ main .notice { margin: 0 0 var(--space); }
    the height of its line. */
 .md .long-word { display: inline-block; }
 .md code.long-word { margin: -1px 0; }
+/* A link's underline is not drawn through an inline-block inside the link, so
+   long code in a link has its own. */
+.md a .long-word { text-decoration: underline; }
 .md th { background: var(--code-panel-background); }
 .md img { max-width: 100%; height: auto; }
 .md figure { margin: var(--space) 0; text-align: center; }

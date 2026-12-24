@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"image"
 	"image/color"
@@ -410,6 +411,57 @@ func TestAPlainPathInATableBreaks(t *testing.T) {
   return words;
 })()`); got != whole {
 			t.Errorf("%s is copied as %q", whole, got)
+		}
+	}
+}
+
+// A link in a table keeps its underline where its words are long enough to
+// break, as code too, so that it is told from other code by more than its
+// colour. Code and a path that are no link have none.
+func TestALongLinkInATableIsUnderlined(t *testing.T) {
+	const path = "maps/preview/stations/walking-distances-by-line-and-month.golden.csv"
+	const address = "https://example.com/" + path
+	cells := []struct {
+		what, html       string
+		long, underlined bool
+	}{
+		{"linked code", `<a href="/x"><code>` + path + `</code></a>`, true, true},
+		{"linked code in bold", `<a href="/x"><strong><code>` + path + `</code></strong></a>`, true, true},
+		{"linked code after words", `<a href="/x">Distances in <code>` + path + `</code></a>`, true, true},
+		{"a linked address", `<a href="/x">` + address + `</a>`, true, true},
+		{"short linked code", `<a href="/x"><code>base.css</code></a>`, false, true},
+		{"code", `<code>` + path + `</code>`, true, false},
+		{"a path", path, true, false},
+	}
+	var tables strings.Builder
+	for _, cell := range cells {
+		tables.WriteString("<table><tr><td>" + cell.html + "</td><td>Published</td></tr></table>")
+	}
+	c := newPC(t, nil)
+	page := pageWith(t, c.srv, `{{define "content"}}<article class="turn reply"><div class="md">{{.Data}}</div></article>{{end}}`)
+	c.srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		c.srv.Render(w, r, page, phone.Page{Title: "Today", Data: template.HTML(tables.String())})
+	})
+	tab := c.visit(t, "/", "")
+	// A browser draws an element's underline under what it holds, except
+	// through a box of its own (an inline-block) inside it.
+	got := strings.Split(tab.Eval(`[...document.querySelectorAll('.md td:first-child')].map((cell) => {
+  const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+  let all = true;
+  while (texts.nextNode()) {
+    let under = false;
+    for (let each = texts.currentNode.parentElement; each !== cell && !under; each = each.parentElement) {
+      const style = getComputedStyle(each);
+      under = style.textDecorationLine.includes('underline');
+      if (style.display !== 'inline') break;
+    }
+    all = all && under;
+  }
+  return !!cell.querySelector('.long-word') + ' ' + all;
+}).join('\n')`), "\n")
+	for i, cell := range cells {
+		if want := fmt.Sprint(cell.long, " ", cell.underlined); got[i] != want {
+			t.Errorf("%s: a box of its own and underlined are %s, want %s", cell.what, got[i], want)
 		}
 	}
 }
