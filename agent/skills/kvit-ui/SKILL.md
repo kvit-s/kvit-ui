@@ -218,6 +218,16 @@ fails an action that changes nothing a reader can see or hear. Call
 `CheckReach` on every screen, with its dialogs and menus open, and
 `CheckResponds` on each step of a scripted task.
 
+`CheckReach` knows that a `Region`, a `Sidebar` and unison's scroll panel
+scroll. When a panel of the app's own scrolls one of its children itself,
+with its own wheel handling and a `NewScrollBar`, give it the method
+`ScrolledChild() *unison.Panel`, returning that child, or nil while it
+scrolls none (`kvitui.Scroller`). The check then lets what is inside the
+child lie out of sight, and still reports the panel itself when it is cut
+off. Prefer a `Region` where one will do. The check takes the panel's word
+for it, so test that the wheel and Tab bring the child's last control into
+view.
+
 ### Labels
 
 **1. A command is a verb that names what happens.** Buttons and menu items

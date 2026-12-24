@@ -88,6 +88,134 @@ func TestTheReachCheckLetsAScrollViewHoldMoreThanItShows(t *testing.T) {
 	s.CheckReach()
 }
 
+// ownScroller is a panel of an app's own that scrolls its card itself: it has
+// the size given, and the card lies in it at the card's own height, moved up
+// by offset. The bar is a second child, at the place given.
+type ownScroller struct {
+	unison.Panel
+	size   geom.Size
+	card   *unison.Panel
+	offset float32
+	bar    *unison.Panel
+	barAt  geom.Rect
+	// silent has the panel name no child, as one that scrolls none does.
+	silent bool
+}
+
+func newOwnScroller(size geom.Size, card *unison.Panel) *ownScroller {
+	o := &ownScroller{size: size, card: card}
+	o.Self = o
+	o.AddChild(card)
+	o.SetLayout(ownScrollerLayout{o})
+	return o
+}
+
+func (o *ownScroller) ScrolledChild() *unison.Panel {
+	if o.silent {
+		return nil
+	}
+	return o.card
+}
+
+var _ kvitui.Scroller = (*ownScroller)(nil)
+
+type ownScrollerLayout struct{ o *ownScroller }
+
+func (l ownScrollerLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	return l.o.size, l.o.size, l.o.size
+}
+
+func (l ownScrollerLayout) PerformLayout(*unison.Panel) {
+	_, p, _ := l.o.card.Sizes(geom.NewSize(l.o.size.Width, 0))
+	l.o.card.SetFrameRect(geom.NewRect(0, -l.o.offset, l.o.size.Width, p.Height))
+	if l.o.bar != nil {
+		l.o.bar.SetFrameRect(l.o.barAt)
+	}
+}
+
+// A panel that scrolls one of its children itself, and names it as a
+// kvitui.Scroller does, is read as a scroll view: what is scrolled out of
+// sight in that child is within reach, above the panel and below it, and what
+// the child's own parts cut off is not. The panel itself, and its other
+// children, are read as everywhere else.
+func TestTheReachCheckLetsAPanelNameTheChildItScrolls(t *testing.T) {
+	small := geom.NewSize(200, 120)
+	drawn := geom.NewRect(4, 4, 46, 30)
+	for _, c := range []struct {
+		name  string
+		build func(ui *kvitui.UI) unison.Paneler
+		want  []string // what each problem says, in order
+	}{
+		{"scrolled out of sight", func(ui *kvitui.UI) unison.Paneler {
+			o := newOwnScroller(small, buttons(ui, 20))
+			o.offset = 200
+			return o
+		}, nil},
+		{"the child itself takes the keyboard", func(ui *kvitui.UI) unison.Paneler {
+			o := newOwnScroller(small, buttons(ui, 20))
+			o.card.SetFocusable(true)
+			o.offset = 200
+			return o
+		}, nil},
+		{"cut off by its own parent in the child", func(ui *kvitui.UI) unison.Paneler {
+			narrow := fixedIn(geom.NewSize(42, 40), markPanel(52, 40, drawn), geom.Point{})
+			return newOwnScroller(small, kvitui.Column(ui, kvitui.SizeSpace, buttons(ui, 20), kvitui.Left(narrow)))
+		}, []string{"its right 10 px cut off by"}},
+		{"the panel cut off by the window", func(ui *kvitui.UI) unison.Paneler {
+			return newOwnScroller(geom.NewSize(200, 4000), buttons(ui, 20))
+		}, []string{"*uitest_test.ownScroller: its bottom"}},
+		{"another child cut off", func(ui *kvitui.UI) unison.Paneler {
+			o := newOwnScroller(small, buttons(ui, 20))
+			o.bar = markPanel(52, 40, drawn)
+			o.barAt = geom.NewRect(158, 0, 52, 40)
+			o.AddChild(o.bar)
+			return o
+		}, []string{"its right 10 px cut off by"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler { return kvitui.Left(c.build(ui)) })
+			defer s.Screen.Stop()
+			var problems []uitest.Problem
+			s.Do(func() { problems = uitest.Reach(s.Window) })
+			if len(problems) != len(c.want) {
+				t.Fatalf("%d problems, want %d: %v", len(problems), len(c.want), problems)
+			}
+			for i, want := range c.want {
+				if got := problems[i].Where + ": " + problems[i].What; !strings.Contains(got, want) {
+					t.Errorf("the problem is %q, want one saying %q", got, want)
+				}
+			}
+		})
+	}
+}
+
+// While such a panel names no child, it is read as any other panel is: the
+// buttons past its edge are out of reach, and where the window cuts it off,
+// they are reported and the panel is not.
+func TestTheReachCheckReadsAPanelThatScrollsNoChildAsAnyOther(t *testing.T) {
+	for _, height := range []float32{120, 4000} {
+		s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+			o := newOwnScroller(geom.NewSize(200, height), buttons(ui, 40))
+			o.silent = true
+			return kvitui.Left(o)
+		})
+		var problems []uitest.Problem
+		s.Do(func() { problems = uitest.Reach(s.Window) })
+		if p := problemFor(problems, "Item 1"); p != "" {
+			t.Errorf("%.0f px high: the first button is in sight, but: %s", height, p)
+		}
+		if p := problemFor(problems, "Item 40"); !strings.Contains(p, "out of sight") {
+			t.Errorf("%.0f px high: the last button is past the edge, and the check says %q", height, p)
+		}
+		for _, p := range problems {
+			if strings.Contains(p.Where, "ownScroller") {
+				t.Errorf("%.0f px high: the panel is reported as a scroll view is: %s", height, p)
+			}
+		}
+		s.Screen.Stop()
+	}
+}
+
 // CheckReach shrinks the window to its floor and gives it its size back,
 // and a known problem keeps a screen that has one passing.
 func TestCheckReachRestoresTheWindowAndTakesKnownProblems(t *testing.T) {
@@ -164,6 +292,44 @@ func TestTheReachCheckReadsPopupsByWhereTheyHang(t *testing.T) {
 	s.Do(func() { problems = uitest.Reach(s.Window) })
 	if p := problemFor(problems, "Tall"); !strings.Contains(p, "its bottom") || !strings.Contains(p, "the window's edge") {
 		t.Errorf("a popup half past the window's bottom edge gave %v", problems)
+	}
+}
+
+// A menu hanging from a button that a panel scrolling its own child has out
+// of sight moves with the button, as one in a region does. Once the panel
+// names no child, nothing brings the button or its menu into view, and the
+// menu is reported with it.
+func TestTheReachCheckLetsAPopupMoveWithAChildAPanelScrolls(t *testing.T) {
+	var own *ownScroller
+	var last *kvitui.Button
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		column := buttons(ui, 40)
+		kids := column.Children()
+		last = kids[len(kids)-1].Self.(*kvitui.Button)
+		own = newOwnScroller(geom.NewSize(200, 120), column)
+		return kvitui.Left(own)
+	})
+	s.Do(func() {
+		if at := last.RectToRoot(last.ContentRect(true)); at.Y < s.Window.Content().FrameRect().Bottom() {
+			t.Errorf("the last button should be below the window, and is at %v", at)
+		}
+		s.Window.Show(&kvitui.Popup{Anchor: last, Panel: kvitui.NewButton(s.UI, "Hanging"),
+			Place: func(bounds geom.Rect, size geom.Size) geom.Rect {
+				return geom.NewRect(bounds.X, bounds.Bottom()-size.Height/2, size.Width, size.Height)
+			}})
+	})
+	s.Sync()
+	var named, silent []uitest.Problem
+	s.Do(func() {
+		named = uitest.Reach(s.Window)
+		own.silent = true
+		silent = uitest.Reach(s.Window)
+	})
+	if len(named) != 0 {
+		t.Errorf("a popup beside a button scrolled out of sight was reported: %v", named)
+	}
+	if p := problemFor(silent, "Hanging"); !strings.Contains(p, "the window's edge") {
+		t.Errorf("a popup past the window's edge, hanging from a button nothing scrolls to, gave %v", silent)
 	}
 }
 

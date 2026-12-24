@@ -15,13 +15,15 @@ import (
 // it, or the window's own edge, cut off where nothing scrolls it into view.
 // Inside a scroll view, a Region's or the Sidebar's, a control may lie outside
 // what is shown, since scrolling brings it in; the scroll view itself must not
-// be cut off. A popup that hangs from something in a scroll view that is out
-// of sight, as a menu pinned beside a sample further down a page does, moves
-// with it and comes into view as it is scrolled to, so it is read only while
-// what it hangs from is in sight. A control cut off is reported once, not
-// with every panel inside it, and not when the part cut off is blank, as it
-// is of a tile whose row is wider than the strip it is in (cutBlank). Call it
-// on the interface's thread, as Session.Do does.
+// be cut off. A panel of an app's own that scrolls one of its children itself
+// is read as a scroll view when it says which child, as a kvitui.Scroller. A
+// popup that hangs from something in a scroll view that is out of sight, as a
+// menu pinned beside a sample further down a page does, moves with it and
+// comes into view as it is scrolled to, so it is read only while what it hangs
+// from is in sight. A control cut off is reported once, not with every panel
+// inside it, and not when the part cut off is blank, as it is of a tile whose
+// row is wider than the strip it is in (cutBlank). Call it on the interface's
+// thread, as Session.Do does.
 func Reach(w *kvitui.Window) []Problem {
 	c := &reachCheck{form: w.UI().Form().String(), popups: map[*unison.Panel]bool{}, viewports: map[*unison.Panel]bool{},
 		moving: map[*unison.Panel]bool{}}
@@ -39,7 +41,8 @@ func Reach(w *kvitui.Window) []Problem {
 }
 
 // scrolled reports whether a panel is inside a scroll view: a Region's or
-// another unison scroll panel's content, or a Sidebar's places.
+// another unison scroll panel's content, a Sidebar's places, or the child a
+// kvitui.Scroller scrolls.
 func scrolled(p *unison.Panel) bool {
 	for q := p; q != nil && q.Parent() != nil; q = q.Parent() {
 		switch v := q.Parent().Self.(type) {
@@ -51,9 +54,22 @@ func scrolled(p *unison.Panel) bool {
 			if rows := v.Rows(); len(rows) > 0 && rows[0].Parent() == q {
 				return true
 			}
+		case kvitui.Scroller:
+			if q == v.ScrolledChild() {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+// scrolledChild is the child a panel says it scrolls itself, as a
+// kvitui.Scroller does, or nil.
+func scrolledChild(p *unison.Panel) *unison.Panel {
+	if v, ok := p.Self.(kvitui.Scroller); ok {
+		return v.ScrolledChild()
+	}
+	return nil
 }
 
 // edges are the bounds within which a panel can be seen: the box its
@@ -110,7 +126,15 @@ func (c *reachCheck) walk(p *unison.Panel, in edges) {
 			next = edges{box: cut, by: p}
 		}
 	}
+	own := scrolledChild(p)
 	for _, child := range p.Children() {
+		if child == own {
+			// The panel moves this child itself, so it may lie anywhere, and
+			// what it holds is bounded by its own box. The panel's other
+			// children, such as the bar, stay where they are.
+			c.walk(child, edges{open: true})
+			continue
+		}
 		c.walk(child, next)
 	}
 }
@@ -122,13 +146,13 @@ func (c *reachCheck) reached(p *unison.Panel) bool {
 }
 
 // holdsMore reports whether a panel holds more than it draws now: a scroll
-// view, a list that scrolls, or a dialog.
+// view, a list that scrolls, a dialog, or a panel that scrolls a child itself.
 func holdsMore(p *unison.Panel) bool {
 	switch p.Self.(type) {
 	case *unison.ScrollPanel, *kvitui.Region, *kvitui.Sidebar, *kvitui.Table, *kvitui.Tree, *kvitui.Dialog:
 		return true
 	}
-	return false
+	return scrolledChild(p) != nil
 }
 
 // maxBlankLook is the most pixels of a control cutBlank draws to look at.
