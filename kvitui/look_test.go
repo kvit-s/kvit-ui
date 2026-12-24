@@ -831,6 +831,56 @@ func TestAStepperHasRoomForItsWidestNumber(t *testing.T) {
 	}
 }
 
+// In Kvit's own look a stepper's number stands in the middle between the minus
+// and the plus, however many digits it has, and with its unit when it has one.
+func TestAStepperNumberIsInTheMiddle(t *testing.T) {
+	for _, size := range []int{tokens.MinInterfaceSize, tokens.DefaultInterfaceSize, tokens.MaxInterfaceSize} {
+		t.Run(fmt.Sprintf("%d px", size), func(t *testing.T) {
+			var weight, days, shown *kvitui.Stepper
+			s := uitest.Open(t, uitest.Options{InterfaceSize: size}, func(ui *kvitui.UI) unison.Paneler {
+				weight = kvitui.NewStepper(ui, "Weight", 0, 10)
+				days = kvitui.NewStepper(ui, "Days to keep", 1, 900)
+				days.Value, days.Unit = 30, "days"
+				shown = kvitui.NewStepper(ui, "Text size", 1, 40)
+				shown.Shown = func(v int) (number, unit string) { return fmt.Sprint(v), "px" }
+				col := kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(weight), kvitui.Left(days), kvitui.Left(shown))
+				col.SetBorder(kvitui.Padding(ui, kvitui.SizeViewMargin))
+				return col
+			})
+			for _, c := range []struct {
+				stepper *kvitui.Stepper
+				value   int
+			}{{weight, 0}, {weight, 1}, {weight, 10}, {days, 1}, {days, 30}, {days, 900}, {shown, 1}, {shown, 14}} {
+				var minus, plus geom.Rect
+				var lines []text.DrawnLine
+				s.Do(func() {
+					c.stepper.Value = c.value
+					c.stepper.MarkForLayoutAndRedraw()
+				})
+				s.Sync()
+				s.Do(func() {
+					kids := c.stepper.Children()
+					minus, plus = rootRect(kids[0]), rootRect(kids[2])
+					text.RecordLines(func(l text.DrawnLine) { lines = append(lines, l) })
+					c.stepper.MarkForRedraw()
+				})
+				s.Capture()
+				s.Do(func() { text.RecordLines(nil) })
+				from, to := plus.X, minus.Right()
+				for _, l := range lines {
+					if l.Where.X >= minus.Right() && l.Where.Right() <= plus.X && l.Where.Y >= minus.Y-1 && l.Where.Bottom() <= minus.Bottom()+1 {
+						from, to = min(from, l.Where.X), max(to, l.Where.Right())
+					}
+				}
+				before, after := from-minus.Right(), plus.X-to
+				if from >= to || max(before-after, after-before) > 1 {
+					t.Errorf("%s at %d is drawn %.1f px after the minus and %.1f px before the plus", c.stepper.Label, c.value, before, after)
+				}
+			}
+		})
+	}
+}
+
 // A stepper's buttons are where the system puts them: the minus and the plus
 // on each side of the number in Kvit's own look; after it in a system look,
 // the up button first, beside the down one on Windows and above it on the

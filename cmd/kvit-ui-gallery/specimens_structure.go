@@ -166,7 +166,7 @@ func regionAroundCard(ui *kvitui.UI) unison.Paneler {
 		words := kvitui.NewLabel(ui, "The March statement is already here. Which of the two should the ledger keep?")
 		words.Wrap = true
 		answers := kvitui.NewRadioGroup(ui, "Statement to keep",
-			kvitui.RadioOption{Value: "new", Label: "The new one", Detail: "Its 42 transactions replace the 40 already here."},
+			kvitui.RadioOption{Value: "new", Label: "The new one", Detail: "Replace the 40 already here with its 42."},
 			kvitui.RadioOption{Value: "old", Label: "The one already here"},
 			kvitui.RadioOption{Value: "both", Label: "Both"})
 		answers.Current = "new"

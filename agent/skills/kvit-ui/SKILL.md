@@ -317,13 +317,16 @@ its default, "Filter…", says nothing. (CTL-15)
 **10. Tooltips are short and add something.** A symbol-only button's Label
 is its tooltip and its screen-reader name: the command, verb first.
 Explanation adds a sentence only when the name cannot say it: why the
-control is disabled, what it opens. Never repeat a visible label, never
-explain how to operate the control. A tooltip opens after its panel; on a
+control is disabled, what it opens. Where it says what the control does it
+is an imperative, never the third person. Never repeat a visible label,
+never explain how to operate the control. A tooltip opens after its panel; on a
 mark in front of the words it belongs to, such as a size chip before a name
 or a drop-down, set `Leading` on what `AddTooltip` returns, so that it opens
-before the mark and not over those words. (WRD-13, HLP-2)
+before the mark and not over those words. (WRD-13, WRD-30, HLP-2)
 
 - "Select every row the current filter shows" → "Select shown rows"
+- "Opens every changed file as one diff." → "Open every changed file as one
+  diff."
 
 ### Symbols or words
 
@@ -574,10 +577,14 @@ which reads right on both systems. (MSG-4, MSG-5, MSG-6, WRD-14, WRD-28)
 
 **26. Explanations stay short.** A setting gets a label and at most one
 short line. A longer explanation goes behind a Hint. A paragraph that is
-always on screen is read once and then ignored. (WRD-22)
+always on screen is read once and then ignored. Under a step, a job, a
+setting or a row, say what it does as an imperative, with no aside about
+cost, timing, which program does the work or how the system works inside,
+and leave the line out when it repeats the screen. (WRD-22, WRD-30)
 
 - a permanent 50-word paragraph under one setting → one line, the rest in a
   Hint
+- "Shows a code to type on the phone." → "Show a code to type on the phone."
 
 **31. Choose the voice by who acts.** In a message, status line, tooltip or
 explanation, make the doer the subject when the reader needs to know who

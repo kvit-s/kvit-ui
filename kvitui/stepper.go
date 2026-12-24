@@ -17,6 +17,9 @@ import (
 // reader adjusts by one or two, which is where a slider is wrong: a slider
 // makes a precise value hard to hit and does not say what the value is.
 //
+// In Kvit's own look the number, with its unit, stands in the middle between
+// the minus and the plus, in a room as wide for every number of the range.
+//
 // In a system look it is drawn as the system draws its own: on Windows a
 // number box's frame with the number and the up and down buttons in it, and
 // on the Mac the number with the two halves of one small button after it, up
@@ -198,7 +201,10 @@ func (s *Stepper) sync() {
 	}
 	parts := []unison.Paneler{s.minus, s.holder, s.plus}
 	s.minus.Symbol, s.plus.Symbol = "minus", "plus"
-	if _, inLook := s.ui.lookMetrics(); inLook {
+	_, inLook := s.ui.lookMetrics()
+	// In a system look stepperLayout places the number as the system does.
+	s.figure.centred = !inLook
+	if inLook {
 		// The systems draw arrows, the up one first, which is also the order
 		// Tab takes them in.
 		parts = []unison.Paneler{s.holder, s.plus, s.minus}

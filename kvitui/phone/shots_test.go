@@ -46,7 +46,7 @@ func TestShotsOfThePages(t *testing.T) {
 	specimenPhone.Pair()
 	specimens := phonetest.Shoot(t, specimenPhone, folder, []phonetest.Shot{
 		{Name: "specimen", Path: "/"},
-		{Name: "specimen-whole", Path: "/", Tall: 2125, Change: func(html string) string {
+		{Name: "specimen-whole", Path: "/", Tall: 2334, Change: func(html string) string {
 			return strings.Replace(html, `<details class="fold" data-key="steps">`, `<details class="fold" data-key="steps" open>`, 1)
 		}},
 	})

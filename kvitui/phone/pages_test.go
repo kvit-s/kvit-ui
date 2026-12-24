@@ -10,7 +10,9 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"net/http"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -20,6 +22,7 @@ import (
 
 	"github.com/kvit-s/kvit-ui/kvitui/phone"
 	"github.com/kvit-s/kvit-ui/kvitui/phone/phonetest"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 )
 
 // pageWith is a page made from srv's layout with content.
@@ -536,6 +539,107 @@ func TestALabelOnTheQuestionCardHasNoOutline(t *testing.T) {
 		}
 		if got := outline.MatchString(rule[1]); got != want {
 			t.Errorf("%s has an outline: %v, want %v", part, got, want)
+		}
+	}
+}
+
+// A field for a date and one for a web address are drawn as the other fields
+// are: as tall as a finger needs, with their words starting in line.
+func TestADateAndAnAddressAreDrawnAsTheOtherFields(t *testing.T) {
+	const fields = `{{define "content"}}<form class="compose">
+<label class="field"><span>Name</span><input type="text" value="12/12/2022"></label>
+<label class="field"><span>Address</span><input type="url" value="12/12/2022"></label>
+<label class="field"><span>Date</span><input type="date" value="2022-12-12"></label>
+<label class="field"><span>Date</span><input type="date"></label>
+</form>{{end}}`
+	c := newPC(t, nil)
+	page := pageWith(t, c.srv, fields)
+	c.srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		c.srv.Render(w, r, page, phone.Page{Title: "Today"})
+	})
+	type box struct{ X, Y, Width, Height float64 }
+	var boxes []box
+	drawn := c.visit(t, "/", "").Eval(`[...document.querySelectorAll('.field input')].map((field) => {
+  const {x, y, width, height} = field.getBoundingClientRect();
+  return {x, y, width, height};
+})`)
+	if err := json.Unmarshal([]byte(drawn), &boxes); err != nil || len(boxes) != 4 {
+		t.Fatalf("the fields are %s: %v", drawn, err)
+	}
+	for i, b := range boxes {
+		if b.Height != 44 || b.X != boxes[0].X || b.Width != boxes[0].Width {
+			t.Errorf("field %d is %v, and the first is %v, want each 44 points tall and as wide", i+1, b, boxes[0])
+		}
+	}
+
+	p := phonetest.Open(t, c.srv, cookie)
+	p.Pair()
+	f, err := os.Open(phonetest.Shoot(t, p, t.TempDir(), []phonetest.Shot{{Name: "fields", Path: "/"}})[tokens.Light][0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	picture, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// wordsAt is how far into a field its first dark dot is, past its outline.
+	wordsAt := func(b box) float64 {
+		for x := int((b.X + 4) * phonetest.ScreenScale); x < int((b.X+b.Width/2)*phonetest.ScreenScale); x++ {
+			for y := int((b.Y + 10) * phonetest.ScreenScale); y < int((b.Y+b.Height-10)*phonetest.ScreenScale); y++ {
+				if color.GrayModel.Convert(picture.At(x, y)).(color.Gray).Y < 128 {
+					return float64(x)/phonetest.ScreenScale - b.X
+				}
+			}
+		}
+		return -1
+	}
+	want := wordsAt(boxes[0])
+	for i, b := range boxes[:3] {
+		if got := wordsAt(b); got < 0 || math.Abs(got-want) > 1.5 {
+			t.Errorf("the words of field %d start %.1f points into it, and the first's %.1f", i+1, got, want)
+		}
+	}
+}
+
+// Safari on the iPhone draws a date as a button of its own, with its words in
+// the middle, until these two rules say otherwise. Chrome does not draw a
+// date's words by the second, so the test above cannot tell when it is gone.
+func TestADateHasTheRulesSafariNeeds(t *testing.T) {
+	srv, _ := newServer(t, nil)
+	_, base := phonetest.Open(t, srv, cookie).Get("/base.css")
+	for _, rule := range []string{`input[type="date"] { appearance: none; }`, `input::-webkit-date-and-time-value { text-align: left; }`} {
+		if !strings.Contains(withoutComments(base), "\n"+rule+"\n") {
+			t.Errorf("base.css has no rule %s", rule)
+		}
+	}
+}
+
+// A small button is one size whether a form's or a link drawn as a button,
+// and is pressed over a finger's 44 points though it is drawn 32 tall.
+func TestASmallButtonIsPressedOverAFingersHeight(t *testing.T) {
+	const buttons = `{{define "content"}}<p style="padding: 40px 0">
+<a class="button small" href="/open">Open</a>
+<button type="button" class="small">Open</button>
+<button type="button" class="small secondary">Open</button>
+</p>{{end}}`
+	c := newPC(t, nil)
+	page := pageWith(t, c.srv, buttons)
+	c.srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		c.srv.Render(w, r, page, phone.Page{Title: "Today"})
+	})
+	got := c.visit(t, "/", "").Eval(`[...document.querySelectorAll('.small')].map((button) => {
+  const box = button.getBoundingClientRect(), middle = box.top + box.height / 2;
+  const pressed = [-23, -21, 21, 23].map((off) => document.elementFromPoint(box.left + box.width / 2, middle + off) === button);
+  return [box.height, Math.round(box.width * 10) / 10, getComputedStyle(button).fontSize, ...pressed].join(' ');
+}).join('\n')`)
+	each := strings.Split(got, "\n")
+	if len(each) != 3 {
+		t.Fatalf("the small buttons are\n%s", got)
+	}
+	for i, one := range each {
+		if one != each[0] || !strings.HasPrefix(one, "32 ") || !strings.HasSuffix(one, " 14px false true true false") {
+			t.Errorf("small button %d is %q, want it 32 points tall like the first, with 14 px words, and pressed over 44", i+1, one)
 		}
 	}
 }

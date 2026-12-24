@@ -176,11 +176,11 @@ func sectionHeadingExplanation(ui *kvitui.UI) unison.Paneler {
 	agents := kvitui.NewSectionHeading(ui, "Agents")
 	agents.CountText, agents.Collapsible = "2 running", true
 	agents.Action, agents.ActionSymbol = "Start agent", "plus"
-	agents.ActionExplanation = "Creates an agent at this project’s root. An agent may change files. Nothing runs until you send its first message."
+	agents.ActionExplanation = "Create an agent at this project’s root."
 	changes := kvitui.NewSectionHeading(ui, "Changes")
 	changes.CountText, changes.Collapsible = "1 · +0 −0", true
 	changes.Action = "Review all"
-	changes.ActionExplanation = "Opens every changed file as one diff."
+	changes.ActionExplanation = "Open every changed file as one diff."
 	return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, agents, changes))
 }
 
@@ -227,7 +227,7 @@ func disclosureOpenAndClosed(ui *kvitui.UI) unison.Paneler {
 func emptyStateWithAction(ui *kvitui.UI) unison.Paneler {
 	empty := kvitui.NewEmptyState(ui, "No transactions yet")
 	empty.Symbol = "wallet"
-	empty.Detail = "Import a statement or add one by hand, and it will appear here."
+	empty.Detail = "Import a statement or add one by hand."
 	empty.Action = "Import statement"
 	return kvitui.FullWidth(empty)
 }
@@ -235,7 +235,7 @@ func emptyStateWithAction(ui *kvitui.UI) unison.Paneler {
 func emptyStateDropTarget(ui *kvitui.UI) unison.Paneler {
 	drop := kvitui.NewEmptyState(ui, "Drop a statement here")
 	drop.Dashed, drop.Symbol = true, "file-arrow-down"
-	drop.Detail = "CSV, OFX and QIF. The file is read on this machine and nothing is sent anywhere."
+	drop.Detail = "CSV, OFX or QIF."
 	drop.Action = "Choose file"
 	return kvitui.FullWidth(drop)
 }

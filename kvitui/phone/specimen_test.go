@@ -17,7 +17,8 @@ const boardMark = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 // each mark, two of them with a drawing before the title, a notice, segments,
 // a reply in Markdown with a quote that holds a list, a wide table and code, a
 // fold, the question card with its options and field for words, pictures to
-// add, the buttons, and the message box.
+// add, the buttons and the small ones, a date and a web address, and the
+// message box.
 const specimen = `{{define "content"}}{{with .Data}}
 <nav class="segments" aria-label="Views">
   <a href="/" aria-current="page">Today</a><a href="/week">This week</a><a href="/later">Later</a>
@@ -75,6 +76,14 @@ const specimen = `{{define "content"}}{{with .Data}}
   <button type="button" class="quiet">Dismiss</button>
   <button type="button" class="danger">Stop</button>
 </p>
+<p class="actions">
+  <a class="button small secondary" href="/map">Open map</a>
+  <button type="button" class="small">Publish</button>
+</p>
+<form class="compose" method="post" action="/release">
+  <label class="field"><span>Release on</span><input type="date" name="on" value="2026-12-24"></label>
+  <label class="field"><span>Web address</span><input type="url" name="address" value="https://example.com/maps"></label>
+</form>
 <form class="compose" method="post" action="/message" data-draft="message">
   <label class="field"><span>Message</span><textarea name="text" rows="3" data-draft-field="text"></textarea></label>
   <button type="submit" data-busy="Sending…">Send</button>

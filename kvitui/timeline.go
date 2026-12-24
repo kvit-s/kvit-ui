@@ -38,7 +38,6 @@ func NewTimeline(ui *UI, label string, entries ...TimelineEntry) *Timeline {
 	t := &Timeline{ui: ui, Label: label, Entries: entries}
 	t.Self = t
 	t.empty = NewEmptyState(ui, "Nothing has happened yet")
-	t.empty.Detail = "Changes will be listed here, newest first, with who made them."
 	t.empty.Symbol = "clock"
 	t.AddChild(t.empty)
 	t.SetLayout(syncing{Layout: timelineLayout{t}, sync: func() { t.empty.Hidden = len(t.Entries) > 0 }})

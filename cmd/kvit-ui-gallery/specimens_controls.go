@@ -84,7 +84,7 @@ func buttonExplanations(ui *kvitui.UI) unison.Paneler {
 	// description. It is read on a disabled button too, which is the case it
 	// exists for.
 	pull := kvitui.NewButton(ui, "Pull")
-	pull.Explanation = "Brings the 2 commits on the remote into this branch."
+	pull.Explanation = "Bring the remote’s 2 commits into this branch."
 	push := kvitui.NewButton(ui, "Push")
 	push.SetEnabled(false)
 	push.Explanation = "Nothing here has been committed yet."
@@ -212,7 +212,7 @@ func chipButtonExplanation(ui *kvitui.UI) unison.Paneler {
 	// cannot be pressed at all.
 	ahead := kvitui.NewChipButton(ui, "1 ahead")
 	ahead.TrailingSymbol = "chevron-right"
-	ahead.Explanation = "Opens the one commit this branch has and the remote does not."
+	ahead.Explanation = "Open the commit the remote does not have."
 	ahead.Focus()
 	behind := kvitui.NewChipButton(ui, "2 behind")
 	behind.UnavailableReason = "The remote has not been fetched yet."

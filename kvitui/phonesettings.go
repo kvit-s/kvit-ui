@@ -80,11 +80,11 @@ func NewPhoneSettings(ui *UI, pages PhonePages, key string) *PhoneSettings {
 	s.serve = NewSettingRow(ui, "Serve pages to your phone", "", s.toggle)
 	s.setUp = NewButton(ui, "Connect Tailscale")
 	s.setUp.BusyText = "Connecting…"
-	s.setUp.Explanation = "Has Tailscale pass the phone's requests to these pages."
+	s.setUp.Explanation = "Let your phone open the pages over Tailscale."
 	s.setUp.OnClick = s.setUpTailscale
 	s.tailscale = NewSettingRow(ui, "Tailscale", "", s.setUp)
 	s.pair = NewButton(ui, "Pair phone")
-	s.pair.Explanation = "Shows a code to type on the phone."
+	s.pair.Explanation = "Show a code to type on the phone."
 	s.pair.OnClick = func() {
 		s.pages.NewCode()
 		s.refresh()
@@ -162,10 +162,10 @@ func (s *PhoneSettings) refresh() {
 		s.serve.Description = "Reached over Tailscale"
 	case st.Problem != "":
 		s.serve.Description = st.Problem
-	case st.Address != "":
-		s.serve.Description = st.Address
 	default:
-		s.serve.Description = "On " + st.Listening
+		// Until Tailscale passes the phone's requests on there is no address,
+		// and nothing is said: a phone cannot open the one on this PC.
+		s.serve.Description = st.Address
 	}
 	s.tailscale.Hidden = !st.On || st.Problem != "" || st.Tailscale == ""
 	s.tailscale.Description = st.Tailscale
@@ -181,7 +181,7 @@ func (s *PhoneSettings) refresh() {
 		}
 	}
 	s.pairing.Hidden = !st.On || st.Problem != ""
-	s.pairing.Description = "Shows a code to type on the phone"
+	s.pairing.Description = "Show a code to type on the phone."
 	if st.Code != "" {
 		minutes := int(time.Until(st.Expires).Round(time.Minute) / time.Minute)
 		s.pairing.Description = "Code " + st.Code + " · " + phoneCount(max(minutes, 0), "minute") + " left"

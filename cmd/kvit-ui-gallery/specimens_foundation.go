@@ -118,7 +118,7 @@ func iconButtonExplanation(ui *kvitui.UI) unison.Paneler {
 	// what pressing this changes, or why it cannot be pressed. Both go to
 	// the tooltip and to the accessible description, in that order.
 	rename := kvitui.NewIconButton(ui, "rename", "Rename")
-	rename.Explanation = "Changes the name of the local branch."
+	rename.Explanation = "Rename the local branch."
 	rename.Focus()
 	archive := kvitui.NewIconButton(ui, "archive", "Archive")
 	archive.Explanation = "The branch has work that has not been pushed."

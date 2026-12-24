@@ -33,6 +33,12 @@ type Figure struct {
 	Role TypeRole
 	// Ink is the value's colour; InkTextPrimary unless set.
 	Ink Ink
+
+	// centred draws the value and its unit in the middle of the room the
+	// figure has, rather than from the room's start. It is worked out as the
+	// figure is drawn, since a value that gains a digit in a room of a fixed
+	// width is not laid out again.
+	centred bool
 }
 
 // NewFigure returns a measured figure in the body role.
@@ -89,6 +95,10 @@ func (f *Figure) draw(gc *unison.Canvas, _ geom.Rect) {
 	b := f.ContentRect(false)
 	value, unit := f.layouts()
 	w, h := value.Size()
+	if f.centred {
+		_, size, _ := f.sizes(geom.Size{})
+		b.X += max(0, (b.Width-size.Width)/2)
+	}
 	value.Draw(gc, b.X, b.Y+(b.Height-h)/2)
 	if unit != nil {
 		_, uh := unit.Size()

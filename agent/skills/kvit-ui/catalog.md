@@ -317,7 +317,7 @@ func iconButtonExplanation(ui *kvitui.UI) unison.Paneler {
     // what pressing this changes, or why it cannot be pressed. Both go to
     // the tooltip and to the accessible description, in that order.
     rename := kvitui.NewIconButton(ui, "rename", "Rename")
-    rename.Explanation = "Changes the name of the local branch."
+    rename.Explanation = "Rename the local branch."
     rename.Focus()
     archive := kvitui.NewIconButton(ui, "archive", "Archive")
     archive.Explanation = "The branch has work that has not been pushed."
@@ -835,7 +835,7 @@ func regionAroundCard(ui *kvitui.UI) unison.Paneler {
         words := kvitui.NewLabel(ui, "The March statement is already here. Which of the two should the ledger keep?")
         words.Wrap = true
         answers := kvitui.NewRadioGroup(ui, "Statement to keep",
-            kvitui.RadioOption{Value: "new", Label: "The new one", Detail: "Its 42 transactions replace the 40 already here."},
+            kvitui.RadioOption{Value: "new", Label: "The new one", Detail: "Replace the 40 already here with its 42."},
             kvitui.RadioOption{Value: "old", Label: "The one already here"},
             kvitui.RadioOption{Value: "both", Label: "Both"})
         answers.Current = "new"
@@ -1295,11 +1295,11 @@ func sectionHeadingExplanation(ui *kvitui.UI) unison.Paneler {
     agents := kvitui.NewSectionHeading(ui, "Agents")
     agents.CountText, agents.Collapsible = "2 running", true
     agents.Action, agents.ActionSymbol = "Start agent", "plus"
-    agents.ActionExplanation = "Creates an agent at this project’s root. An agent may change files. Nothing runs until you send its first message."
+    agents.ActionExplanation = "Create an agent at this project’s root."
     changes := kvitui.NewSectionHeading(ui, "Changes")
     changes.CountText, changes.Collapsible = "1 · +0 −0", true
     changes.Action = "Review all"
-    changes.ActionExplanation = "Opens every changed file as one diff."
+    changes.ActionExplanation = "Open every changed file as one diff."
     return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, agents, changes))
 }
 ```
@@ -1656,7 +1656,7 @@ func NewEmptyState(ui *UI, title string) *EmptyState
 func emptyStateWithAction(ui *kvitui.UI) unison.Paneler {
     empty := kvitui.NewEmptyState(ui, "No transactions yet")
     empty.Symbol = "wallet"
-    empty.Detail = "Import a statement or add one by hand, and it will appear here."
+    empty.Detail = "Import a statement or add one by hand."
     empty.Action = "Import statement"
     return kvitui.FullWidth(empty)
 }
@@ -1668,7 +1668,7 @@ func emptyStateWithAction(ui *kvitui.UI) unison.Paneler {
 func emptyStateDropTarget(ui *kvitui.UI) unison.Paneler {
     drop := kvitui.NewEmptyState(ui, "Drop a statement here")
     drop.Dashed, drop.Symbol = true, "file-arrow-down"
-    drop.Detail = "CSV, OFX and QIF. The file is read on this machine and nothing is sent anywhere."
+    drop.Detail = "CSV, OFX or QIF."
     drop.Action = "Choose file"
     return kvitui.FullWidth(drop)
 }
@@ -1768,9 +1768,9 @@ func chipExplanation(ui *kvitui.UI) unison.Paneler {
     // the rest of it goes: the tooltip and the accessible description.
     stale := kvitui.NewChip(ui, "stale")
     stale.Tone = kvitui.ToneWarning
-    stale.Explanation = "The note changed since this was staged. Update redoes it against the note as it stands now."
+    stale.Explanation = "The note changed since this was staged."
     readOnly := kvitui.NewChip(ui, "read only")
-    readOnly.Explanation = "Another session holds the write lease on this copy, so this turn only reads."
+    readOnly.Explanation = "Another session is editing this copy."
     return kvitui.Row(ui, kvitui.SizeSpaceNear, stale, readOnly)
 }
 ```
@@ -2160,7 +2160,7 @@ func buttonExplanations(ui *kvitui.UI) unison.Paneler {
     // description. It is read on a disabled button too, which is the case it
     // exists for.
     pull := kvitui.NewButton(ui, "Pull")
-    pull.Explanation = "Brings the 2 commits on the remote into this branch."
+    pull.Explanation = "Bring the remote’s 2 commits into this branch."
     push := kvitui.NewButton(ui, "Push")
     push.SetEnabled(false)
     push.Explanation = "Nothing here has been committed yet."
@@ -2312,7 +2312,7 @@ func chipButtonExplanation(ui *kvitui.UI) unison.Paneler {
     // cannot be pressed at all.
     ahead := kvitui.NewChipButton(ui, "1 ahead")
     ahead.TrailingSymbol = "chevron-right"
-    ahead.Explanation = "Opens the one commit this branch has and the remote does not."
+    ahead.Explanation = "Open the commit the remote does not have."
     ahead.Focus()
     behind := kvitui.NewChipButton(ui, "2 behind")
     behind.UnavailableReason = "The remote has not been fetched yet."
@@ -3125,9 +3125,9 @@ func settingRows(ui *kvitui.UI) unison.Paneler {
     size := kvitui.NewStepper(ui, "", 10, 24)
     size.Value, size.Unit = 13, "px"
     return kvitui.Width(ui, kvitui.Px(520), kvitui.Column(ui, kvitui.Px(0),
-        kvitui.FullWidth(kvitui.NewSettingRow(ui, "Reduce motion", "Panels open without sliding.", motion)),
+        kvitui.FullWidth(kvitui.NewSettingRow(ui, "Reduce motion", "Open panels without sliding.", motion)),
         kvitui.FullWidth(kvitui.NewSettingRow(ui, "Theme", "", theme)),
-        kvitui.FullWidth(kvitui.NewSettingRow(ui, "Interface size", "Every part of the window grows with it.", size))))
+        kvitui.FullWidth(kvitui.NewSettingRow(ui, "Interface size", "Scale every part of the window.", size))))
 }
 ```
 
@@ -4618,7 +4618,7 @@ func switchOwnWords(ui *kvitui.UI) unison.Paneler {
     checking.OnText = "Needed for budgets"
     checking.SetEnabled(false)
     checking.SetTooltip(func() string {
-        return "Groceries and Travel read their spending from this account, so it stays synced while they do."
+        return "Groceries and Travel use this account."
     })
     savings := kvitui.NewSwitch(ui, "Sync savings account")
     savings.SmallScope = true

@@ -197,9 +197,10 @@ a colour of its own or names a variable no theme sets. Its classes:
 | Question card | `form.compose[data-question=<id>]` holding `fieldset` > `legend` (with `span.chip`) and `label.option` > `input` + `span` > `strong` + `.option-note`, and a `textarea` |
 | Message box | `form.compose[data-message=<id>]` with a `textarea` and a button |
 | Text box | `textarea`, as many lines tall as its `rows`, growing with its words up to 45% of the screen's height; `textarea { field-sizing: fixed; max-height: none; }` in the app's stylesheet keeps one its height |
+| Fields | `label.field` > `span` + an `input` with no `type` or of the type `text`, `search`, `url` or `date`, a `select` or a `textarea`: each as wide as the page and 44 points tall or more |
 | An age | `phone.Age(at)`, or `<time data-age datetime="2026-01-02T15:04:05Z">2m</time>` |
 | Pictures | `label.pictures` > `span` + `input[type=file]`; the script keeps each choice in a list under it |
-| Buttons | `button` (the accent), `.secondary`, `.quiet`, `.danger`; `a.button` for a link drawn as one; `.actions` for a row of them |
+| Buttons | `button` (the accent), `.secondary`, `.quiet`, `.danger`; `a.button` for a link drawn as one; `.small` on either for one drawn 32 points tall, which is pressed over 44; `.actions` for a row of them |
 | Folds | `details.fold > summary` |
 | Segments | `nav.segments > a`, the current one `aria-current="page"` |
 | Replies | `article.turn.reply` > `.turn-head` + `div.md` (rendered Markdown) |

@@ -124,7 +124,7 @@ Where the current guidance and the Windows 7 guide disagree on behaviour, the cu
 
 ### Other sources
 
-The counts and `extracted.jsonl` cover the three sets of guidelines above. WRD-28 also cites the Apple Style Guide, Microsoft Writing Style Guide and Google developer documentation style guide on the passive voice. These additional sources appear in `rules.md` under **Other sources**.
+The counts and `extracted.jsonl` cover the three sets of guidelines above. WRD-28 also cites the Apple Style Guide, Microsoft Writing Style Guide and Google developer documentation style guide on the passive voice. These additional sources appear in `rules.md` under **Other sources**. WRD-30 (as little prose as possible) comes from none of them: it is the Kvit apps' own rule.
 
 ### Licence of the text quoted from Microsoft
 
@@ -154,7 +154,7 @@ Each record's `url` links the page and section its quote comes from. The quotes 
 | Left out: not applicable (Apple-only services; Windows-only technology such as UAC, the Ribbon, widgets; XAML API choices) | 25 | 29 | 46 | 100 |
 | On Microsoft's Windows 7 checklist | | 458 (131 of them the checklist page's own items) | | |
 
-- Merged rules: 199 (WRD 28, CMD 25, KEY 15, PTR 15, WIN 24, MSG 17, CTL 26, FDB 10, LAY 10, A11Y 8, CON 8, HLP 8, OTH 5). 94 have a separate Windows and macOS form.
-- kvit-ui today: enforces 85, partly covers 82, contradicts 1 (CTL-22, a link underlined only on hover), does not cover 31, counted from the "kvit-ui now" line of each rule in rules.md.
-- Where each rule should be enforced (a rule can have several): a component 143, a test reading one screen's controls 66, a test reading the Go source 24, a test reading every screen of an app 18, a reviewer 123.
+- Merged rules: 200 (WRD 29, CMD 25, KEY 15, PTR 15, WIN 24, MSG 17, CTL 26, FDB 10, LAY 10, A11Y 8, CON 8, HLP 8, OTH 5). 94 have a separate Windows and macOS form.
+- kvit-ui today: enforces 85, partly covers 82, contradicts 1 (CTL-22, a link underlined only on hover), does not cover 32, counted from the "kvit-ui now" line of each rule in rules.md.
+- Where each rule should be enforced (a rule can have several): a component 143, a test reading one screen's controls 67, a test reading the Go source 24, a test reading every screen of an app 18, a reviewer 124.
 - Of the 52 questions, Microsoft's current guidance resolved 11. The other 41 required library design decisions.

@@ -513,6 +513,7 @@ Narrowed, still open above: Q-3 (Windows is now sentence case everywhere, which 
 - A text Close button (`apple-sheets-01`) against the standard symbol (`apple-toolbars-13`): WRD-8 and WIN-6 give each place its form.
 - Nothing essential at the window's bottom edge (`apple-layout-19`) against dialog buttons at the bottom: the rule is about main windows, and dialogs keep their buttons (LAY-5).
 - A safe default first (`win7-exper-first-exper-20`): OTH-4 takes it on every system.
+- Text on a property window that is not phrased as a command (`win7-win-property-win-88`) against one form for every line that says what something does: WRD-30 makes it an imperative in settings too, and WRD-22 keeps the reason behind the Windows rule, that the line never tells the reader which choice to make.
 - Windows text-box prompts as labels against a visible label (WRD-19): a prompt may stand in only in a search field or a toolbar field.
 
 ## Where the Windows form matters on Linux

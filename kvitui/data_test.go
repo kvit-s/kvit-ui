@@ -6,6 +6,7 @@ import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/role"
 )
@@ -87,6 +88,40 @@ func TestATrendSaysWhenItIsEmpty(t *testing.T) {
 	})
 	if n := screen.AccessibilityNodeFor(full); n == nil || n.Description != "3 points, 0 to 2000" {
 		t.Errorf("the trend's node: %+v", n)
+	}
+}
+
+// Nor does it draw one behind those words, which stand where its middle
+// gridline would be: no gridline, and no value beside one.
+func TestAnEmptyTrendDrawsNoAxis(t *testing.T) {
+	for name, empty := range map[string]bool{"empty": true, "with points": false} {
+		t.Run(name, func(t *testing.T) {
+			var trend *kvitui.Trend
+			s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+				trend = kvitui.NewTrend(ui)
+				if !empty {
+					trend.Points = []float64{0.4, 0.4}
+				}
+				col := kvitui.Column(ui, kvitui.SizeSpace, kvitui.Sized(ui, kvitui.Px(320), kvitui.Px(90), trend))
+				col.SetBorder(kvitui.Padding(ui, kvitui.SizeViewMargin))
+				return col
+			})
+			words := drawn(s)
+			if _, says := words["Nothing recorded yet"]; says != empty || (empty && len(words) != 1) {
+				t.Errorf("the trend draws the words %v", words)
+			}
+			var box geom.Rect
+			s.Do(func() { box = rootRect(trend) })
+			img, x, lines := s.Capture(), int(box.Right())-3, 0
+			for y := int(box.Y) + 1; y < int(box.Bottom()); y++ {
+				if !samePixel(img.At(x, y), img.At(x, y-1)) {
+					lines++
+				}
+			}
+			if (lines == 0) != empty {
+				t.Errorf("the colour changes %d times down the trend's side", lines)
+			}
+		})
 	}
 }
 

@@ -24,7 +24,8 @@ for two actions.
 **3. Text says something the user needs.** On-screen text tells the user
 what to do, what happened, or what something is. It does not describe what
 the program does, in the third person, as a narrator would ("Counts each
-day's activity"). It also does not reassure ("Nothing is deleted"), explain
+day's activity"): what a command, a job or a setting does is said as an
+imperative ("Count each day's activity", WRD-30). It also does not reassure ("Nothing is deleted"), explain
 how the system works inside, say what will not happen, or tell how to work
 a control ("Shift+Enter starts a new line"). A status line does not repeat
 what the thing under it already shows. A line under an option is one short
@@ -119,7 +120,7 @@ only a screen reader announces.
 | Edit done when | Edit completion criteria | A field's label may not read as part of a command. |
 | Edit, on a pencil beside one section | Edit dates | Name the section it opens. |
 | Accept, after one item of the group was skipped | Accept remaining | Say that the skipped item stays out. |
-| Stop and send | Send now, with “Interrupts the export.” on hover | The first reads as cancelling the message. |
+| Stop and send | Send now, with “Interrupt the export.” on hover | The first reads as cancelling the message. |
 | An undo arrow for Withdraw | A ✕ for Withdraw | The arrow does not say that the message will not be sent. |
 | Review all, which opens a comparison, beside Review, which starts a check | Open combined changes | Two commands that share a word are taken for two sizes of one thing. |
 
@@ -169,10 +170,10 @@ only a screen reader announces.
 |---|---|---|
 | Individual choices take priority. | Folders with their own schedule keep it. | Say what changing the default does. |
 | The system decides whether the app may show them. Allowed | Show desktop notifications, with a switch | Offer the choice the reader has. |
-| Writes each summary two days before its date. | Prepares questions two days before each summary. | Check the line against what the job does. |
+| Writes each summary two days before its date. | Prepare questions two days before each summary. | Check the line against what the job does. |
 | At an eighth more, a program is ended. | At 28 GB, the system can stop a program. | Give the figure for the current setting. |
 | In the Computers panel. | Open Computers in the status bar to see which disks are low on space. | Say where to go and what is there. |
-| Support can then read it. | Sends the current log and the previous one, if there is one. | Say which files leave the computer. |
+| Support can then read it. | Send the current log and the previous one, if there is one. | Say which files leave the computer. |
 | One paragraph about Check, Remove and Undo | One line for each button | The reader looks for the button they are about to press. |
 
 ## Reviewing the words

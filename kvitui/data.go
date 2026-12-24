@@ -807,14 +807,7 @@ func NewTrend(ui *UI, points ...float64) *Trend {
 	t.Self = t
 	t.empty = NewEmptyState(ui, "Nothing recorded yet")
 	t.AddChild(t.empty)
-	t.SetLayout(syncing{Layout: trendLayout{t}, sync: func() {
-		t.empty.Hidden = t.periods() > 0
-		name := t.Label
-		if name == "" {
-			name = "The series"
-		}
-		t.empty.Detail = name + " will appear here once there is something to plot."
-	}})
+	t.SetLayout(syncing{Layout: trendLayout{t}, sync: func() { t.empty.Hidden = t.periods() > 0 }})
 	t.DrawCallback = t.draw
 	t.MouseMoveCallback = func(where geom.Point, _ mod.Modifiers) bool { t.hover(where); return false }
 	t.MouseEnterCallback = func(where geom.Point, _ mod.Modifiers) bool { t.hover(where); return false }
@@ -877,6 +870,10 @@ func (l trendLayout) PerformLayout(target *unison.Panel) {
 func (t *Trend) draw(gc *unison.Canvas, _ geom.Rect) {
 	ui, tk, m := t.ui, t.ui.Theme.Tokens(), t.ui.Interface
 	pp := painterFor(gc, ui)
+	n := t.periods()
+	if n == 0 {
+		return // the empty state says so, with no axis behind its words
+	}
 	r := t.ContentRect(false)
 	plot := t.plot()
 	lines := max(2, t.Gridlines)
@@ -887,10 +884,6 @@ func (t *Trend) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	if !ui.spillHosted(t.AsPanel()) {
 		t.drawSpill(gc)
-	}
-	n := t.periods()
-	if n == 0 {
-		return
 	}
 	span := t.MaximumY - t.MinimumY
 	toY := func(v float64) float32 {
@@ -965,6 +958,9 @@ func (t *Trend) gridline(plot geom.Rect, i, lines int) float32 {
 // bottom gridline lies on the line below the box. Values are rounded half
 // away from zero.
 func (t *Trend) drawSpill(gc *unison.Canvas) {
+	if t.periods() == 0 {
+		return
+	}
 	ui, m := t.ui, t.ui.Interface
 	r, plot := t.ContentRect(false), t.plot()
 	lines := max(2, t.Gridlines)

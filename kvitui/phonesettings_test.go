@@ -103,6 +103,10 @@ func TestThePhoneSectionServesAndPairs(t *testing.T) {
 	if !srv.Status().On {
 		t.Fatal("the switch did not turn the pages on")
 	}
+	// The address on this PC is not shown: the phone cannot open it.
+	if got := rows(); got[0] != "Serve pages to your phone: " || got[2] != "Pair a phone: Show a code to type on the phone." {
+		t.Fatalf("before Tailscale is set up the section shows %q", got)
+	}
 
 	var setUp *kvitui.Button
 	screen.Do(func() {

@@ -75,9 +75,9 @@ func chipExplanation(ui *kvitui.UI) unison.Paneler {
 	// the rest of it goes: the tooltip and the accessible description.
 	stale := kvitui.NewChip(ui, "stale")
 	stale.Tone = kvitui.ToneWarning
-	stale.Explanation = "The note changed since this was staged. Update redoes it against the note as it stands now."
+	stale.Explanation = "The note changed since this was staged."
 	readOnly := kvitui.NewChip(ui, "read only")
-	readOnly.Explanation = "Another session holds the write lease on this copy, so this turn only reads."
+	readOnly.Explanation = "Another session is editing this copy."
 	return kvitui.Row(ui, kvitui.SizeSpaceNear, stale, readOnly)
 }
 

@@ -12,11 +12,11 @@ How to read a rule:
 
 Ids are stable. WRD-5 was folded into WRD-6 and WIN-21 into WIN-11; their numbers are not reused. Where the Windows 7 guide and the current guidance disagree on behaviour, the Windows form follows the current guidance.
 
-199 rules. kvit-ui enforces 85, partly covers 82, contradicts 1 and does not cover 31, counted from the "kvit-ui now" lines below. 94 have a Windows and a macOS form.
+200 rules. kvit-ui enforces 85, partly covers 82, contradicts 1 and does not cover 32, counted from the "kvit-ui now" lines below. 94 have a Windows and a macOS form.
 
 ## Contents
 
-- [Wording](#wording) (WRD, 28)
+- [Wording](#wording) (WRD, 29)
 - [Commands: menus, toolbars, buttons](#commands-menus-toolbars-buttons) (CMD, 25)
 - [Keyboard](#keyboard) (KEY, 15)
 - [Pointer](#pointer) (PTR, 15)
@@ -185,7 +185,7 @@ A command that switches a state says unmistakably what it does in each state.
 
 ### WRD-13
 
-A tooltip is short, concerns only its control, does not repeat a visible label, and never says how to operate the control (right-click to…). Each control has one tooltip string: its verb-led name, plus an optional Explanation line (decided, Q-23).
+A tooltip is short, concerns only its control, does not repeat a visible label, and never says how to operate the control (right-click to…). Each control has one tooltip string: its verb-led name, plus an optional Explanation line (decided, Q-23), which is an imperative where it says what the control does (WRD-30).
 
 - **Windows:** A tooltip on an unlabelled control is its label: the command name in sentence case, plus the shortcut and any default in parentheses (Bold (Ctrl+B)), and an ellipsis when the command asks for more. A descriptive tip on an item (infotip) is complete sentences in the present tense, with full stops, in short parts. A notification-area icon's tip gives the program's name and, if useful, a short status, without version numbers. The Start menu description is at most 25 words, starts with a specific verb, lists the main tasks in the words people search for, without catch-alls or marketing, in sentence case.
 - **macOS:** A fragment starting with a verb that says what the control does: no articles, no full stop, sentence case, within about 60 characters.
@@ -315,7 +315,7 @@ A multi-step flow is named by its task (Connect to a network), never with the wo
 
 ### WRD-22
 
-A setting has a plain label and at most one short line saying what it does; anything longer goes behind a Hint. Explain only the options that need it, never restating a label; a short note may sit in parentheses after the label or below the control; say when a choice becomes the default for next time. Settings text describes; it does not order people about. Skippable detail goes in a footnote or behind Help.
+A setting has a plain label and at most one short line saying what it does; anything longer goes behind a Hint. Explain only the options that need it, never restating a label; a short note may sit in parentheses after the label or below the control; say when a choice becomes the default for next time. The line says what the setting does, as an imperative (WRD-30), or what the choice affects; it never tells the reader which choice to make. Skippable detail goes in a footnote or behind Help.
 
 - **Windows:** On the Settings page each setting is a row: its label and an optional one-line description at the leading side, its control at the trailing side.
 - **Sources** (23 records, 2 on Microsoft's checklist):
@@ -425,6 +425,16 @@ Labels of the options in one group (check boxes, radio buttons, list options, sl
   - Test, one screen: Fail a radio option name that wraps to a second line or a check box name over two lines at the window's default width.
   - Review: Parallel form; no sentence built around a control.
 - **kvit-ui now:** partly. `uitest.Labels` fails two radio options with one name and a check box or switch named with Don't or Do not other than a don't-show-again option (`uitest/labels.go`); wrapping option names are not measured.
+
+### WRD-30
+
+Put as little prose on screen as possible. The line under a step, a job, a setting or a row, and a tooltip's Explanation, is one short line. Where it says what something does, it is an imperative (Open every changed file as one diff; Show a code to type on the phone), never a narrator's third person (Opens every changed file as one diff; An agent writes each summary). Where it gives a state, the reason a control is disabled or what a choice affects, it is a few words (Nothing waiting; Only a closed account can be archived), and a state that is an action starts with the verb's base form (Wait for the export). It has no aside about cost, timing, which program does the work or how the system works inside (No agent; about a minute a day). Leave out a line or a tooltip that only repeats what the screen already says. Work running now keeps its -ing description (WRD-25), and a warning that something cannot be undone stays, in a few words (This can't be undone).
+
+- **Sources:** none of the three sets; the Kvit apps' own rule. The Windows 7 guide asks for the opposite form on property windows (open-questions.md, "Contradictions settled in the rules").
+- **Enforce:**
+  - Test, one screen: Fail an Explanation, a setting row's description or an empty state's detail that starts with a verb in the third person (Opens, Shows, Creates) or with This, Pressing, An agent or The agent, or that runs past about 12 words; an app lists the lines it keeps.
+  - Review: The line adds something the screen does not say; no aside about cost, timing or the inside of the system.
+- **kvit-ui now:** does not cover it. Not checked. The library's own lines follow it (`phonesettings.go`, `looksetting.go`), an empty timeline and an empty trend say only that they are empty (`timeline.go`, `data.go`), and the gallery's examples are written to it.
 
 ## Commands: menus, toolbars, buttons
 

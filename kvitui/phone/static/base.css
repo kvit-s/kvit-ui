@@ -364,7 +364,7 @@ legend { padding: 0; margin-bottom: var(--space-near); font-weight: 600; }
 .option > span { display: flex; flex-direction: column; }
 .option-note { color: var(--text-secondary); font-size: 14px; }
 .field { display: flex; flex-direction: column; gap: var(--space-snug); font-size: 14px; color: var(--text-secondary); }
-textarea, input:not([type]), input[type="text"], input[type="search"], select {
+textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="date"], select {
   width: 100%;
   font: 16px/1.4 var(--font);
   color: var(--text-primary);
@@ -374,6 +374,10 @@ textarea, input:not([type]), input[type="text"], input[type="search"], select {
   padding: var(--space-near) var(--space);
   min-height: var(--control);
 }
+/* Safari on the iPhone draws a date as a button of its own, with its words in
+   the middle; here it is a field like the others. */
+input[type="date"] { appearance: none; }
+input::-webkit-date-and-time-value { text-align: left; }
 /* A text box is as many lines tall as its rows say, and grows with its words
    up to a part of the screen that leaves room for the keyboard; past that it
    scrolls. field-sizing takes the height from the words, leaving out the
@@ -439,7 +443,17 @@ button.quiet {
   padding: 0 var(--space-near);
 }
 button.danger { background: var(--list-background); color: var(--danger); border-color: var(--danger); }
-.button.small { min-height: 32px; padding: 0 var(--space); font-size: 14px; }
+/* A small one is drawn 32 points tall and is pressed over a finger's 44, by
+   what lies over it, centred on it and part of it. */
+button.small, .button.small { position: relative; min-height: 32px; padding: 0 var(--space); font-size: 14px; }
+button.small::after, .button.small::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - var(--control) / 2);
+  left: 0;
+  right: 0;
+  height: var(--control);
+}
 button:disabled { opacity: .5; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-near); margin: 0 0 var(--space); }

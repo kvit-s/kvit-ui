@@ -20,9 +20,9 @@ func settingRows(ui *kvitui.UI) unison.Paneler {
 	size := kvitui.NewStepper(ui, "", 10, 24)
 	size.Value, size.Unit = 13, "px"
 	return kvitui.Width(ui, kvitui.Px(520), kvitui.Column(ui, kvitui.Px(0),
-		kvitui.FullWidth(kvitui.NewSettingRow(ui, "Reduce motion", "Panels open without sliding.", motion)),
+		kvitui.FullWidth(kvitui.NewSettingRow(ui, "Reduce motion", "Open panels without sliding.", motion)),
 		kvitui.FullWidth(kvitui.NewSettingRow(ui, "Theme", "", theme)),
-		kvitui.FullWidth(kvitui.NewSettingRow(ui, "Interface size", "Every part of the window grows with it.", size))))
+		kvitui.FullWidth(kvitui.NewSettingRow(ui, "Interface size", "Scale every part of the window.", size))))
 }
 
 func settingLook(ui *kvitui.UI) unison.Paneler {
@@ -53,7 +53,7 @@ func settingsPanes(ui *kvitui.UI) []kvitui.SettingsPane {
 	}
 	return []kvitui.SettingsPane{
 		{Name: "General", Symbol: "settings", Content: kvitui.Column(ui, kvitui.Px(0),
-			row("Reduce motion", "Panels open without sliding."), row("Open last vault", ""))},
+			row("Reduce motion", "Open panels without sliding."), row("Open last vault", ""))},
 		{Name: "Accounts", Symbol: "bank", Content: kvitui.Column(ui, kvitui.Px(0),
 			row("Hide closed accounts", ""), row("Group by bank", ""), row("Show balances", "In the sidebar, beside each account."))},
 		{Name: "Privacy", Symbol: "lock", Content: kvitui.Column(ui, kvitui.Px(0),

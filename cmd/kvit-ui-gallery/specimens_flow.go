@@ -149,7 +149,7 @@ func switchOwnWords(ui *kvitui.UI) unison.Paneler {
 	checking.OnText = "Needed for budgets"
 	checking.SetEnabled(false)
 	checking.SetTooltip(func() string {
-		return "Groceries and Travel read their spending from this account, so it stays synced while they do."
+		return "Groceries and Travel use this account."
 	})
 	savings := kvitui.NewSwitch(ui, "Sync savings account")
 	savings.SmallScope = true
