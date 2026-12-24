@@ -178,6 +178,8 @@ func TestAPageAFormIsAnsweredWithIsShown(t *testing.T) {
 	tab.Until("typeof kvitPhone.wire + document.querySelectorAll('form').length", "function0")
 
 	tab.Go(c.base + "/pair?next=/c/1")
+	// Go may take the load of the page shown before for this one's.
+	tab.Until("location.pathname + ' ' + document.readyState", "/pair complete")
 	tab.Type("[name=code]", "WRONGONE")
 	tab.Press("button[type=submit]")
 	tab.Until("(document.querySelector('main .notice.refused') || {}).textContent", "Not the code Test app shows")

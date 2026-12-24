@@ -15,8 +15,9 @@ const boardMark = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 // specimen is a page with every part kvit-ui's stylesheet draws: rows with
 // each mark, two of them with a drawing before the title, a notice, segments,
-// a reply in Markdown, a fold, the question card with its options and field
-// for words, pictures to add, the buttons, and the message box.
+// a reply in Markdown with a quote that holds a list, a wide table and code, a
+// fold, the question card with its options and field for words, pictures to
+// add, the buttons, and the message box.
 const specimen = `{{define "content"}}{{with .Data}}
 <nav class="segments" aria-label="Views">
   <a href="/" aria-current="page">Today</a><a href="/week">This week</a><a href="/later">Later</a>
@@ -49,6 +50,12 @@ const specimen = `{{define "content"}}{{with .Data}}
     <ol><li>Station labels</li><li>Route colours</li><li>Walking distances</li></ol>
     <pre><code>drawMap(routes, stations)</code></pre>
     <blockquote><p>Label every route with its number.</p></blockquote>
+    <p>The plan for the release says:</p>
+    <blockquote><p>Two things are left before the map is <strong>published</strong>:</p>
+    <ol><li>Sign the Windows installer.</li><li>Write the page people download it from.</li></ol>
+    <table><tr><th>Milestone</th><th>My time</th><th>Agent time</th><th>Waits on</th><th>ETA</th></tr>
+    <tr><td>Installer for Windows</td><td>3 h</td><td>12 h</td><td>Signing certificate</td><td>15 Jan</td></tr></table>
+    <pre><code>./build.sh --cross</code></pre></blockquote>
   </div>
 </article>
 <form class="compose" method="post" action="/answer" data-question="14.1" data-draft="answer">

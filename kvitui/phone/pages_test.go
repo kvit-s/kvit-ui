@@ -11,6 +11,8 @@ import (
 	"image/png"
 	"net/http"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -141,6 +143,215 @@ func TestEveryControlHasAName(t *testing.T) {
 	unnamed, _ := phone.Unnamed(planted)
 	if len(unnamed) != 6 {
 		t.Fatalf("found %d of the 6 controls planted without a name: %v", len(unnamed), unnamed)
+	}
+}
+
+// brokenWords answers the words in tables' cells that go on in another line.
+const brokenWords = `(() => {
+  const broken = [];
+  for (const cell of document.querySelectorAll('.md th, .md td')) {
+    const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let words = texts.nextNode(); words; words = texts.nextNode()) {
+      for (const word of words.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(words, word.index);
+        range.setEnd(words, word.index + word[0].length);
+        if (new Set([...range.getClientRects()].map((line) => line.top)).size > 1) broken.push(word[0]);
+      }
+    }
+  }
+  return broken.join(' ');
+})()`
+
+// drawnLines, given a selector, answers what each element it finds says, a line
+// of the answer each, with a space where the phone goes on in another line, by
+// where each character stands.
+const drawnLines = `((selector) => [...document.querySelectorAll(selector)].map((each) => {
+  const texts = document.createTreeWalker(each, NodeFilter.SHOW_TEXT), range = document.createRange();
+  let lines = '', last = null;
+  for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+    for (let i = 0; i < text.length; i++) {
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      const top = range.getBoundingClientRect().top;
+      if (last !== null && Math.abs(top - last) > 2) lines += ' ';
+      last = top;
+      lines += text.data[i];
+    }
+  }
+  return lines;
+}).join('\n'))`
+
+// A quote's first and last blocks add no margin to the quote's own padding,
+// and a table wider than the phone keeps its words whole and scrolls sideways
+// without widening the page.
+func TestQuotesAndWideTablesInAReply(t *testing.T) {
+	c := newPC(t, nil)
+	page := pageWith(t, c.srv, specimen)
+	c.srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		c.srv.Render(w, r, page, specimenPage())
+	})
+	tab := c.visit(t, "/", "")
+	if got := tab.Eval(`innerWidth`); got != strconv.Itoa(phonetest.ScreenWide) {
+		t.Fatalf("the page is %s points wide, not a phone's %d", got, phonetest.ScreenWide)
+	}
+	if got := tab.Eval(`[...document.querySelectorAll('.md blockquote')].map((quote) => {
+  const box = quote.getBoundingClientRect(), style = getComputedStyle(quote);
+  const above = quote.firstElementChild.getBoundingClientRect().top - box.top - parseFloat(style.paddingTop);
+  const below = box.bottom - quote.lastElementChild.getBoundingClientRect().bottom - parseFloat(style.paddingBottom);
+  return Math.round(above) + ' ' + Math.round(below);
+}).join(', ')`); got != "0 0, 0 0" {
+		t.Errorf("the empty points above and below what each quote holds are %s", got)
+	}
+	if got := tab.Eval(brokenWords); got != "" {
+		t.Errorf("the table breaks the words %s", got)
+	}
+	if got := tab.Eval(`(() => { const table = document.querySelector('.md table'); return table.scrollWidth > table.clientWidth; })()`); got != "true" {
+		t.Error("the table does not scroll sideways")
+	}
+	if got := tab.Eval(`document.documentElement.scrollWidth <= innerWidth`); got != "true" {
+		t.Error("the page scrolls sideways")
+	}
+}
+
+// In a table, a long address and a long path written as code break after a
+// slash, and a long name without one inside it, so that a table with one more
+// column fits the phone. A path that fits its column stays whole, as do the
+// words beside it, without making its line taller, and nothing is added to what
+// is copied. A part drawn again by a live update is the same.
+func TestLongAddressesAndPathsInATableBreak(t *testing.T) {
+	const address = "https://example.com/maps/preview/2026/december/stations/walking-distances/index.html"
+	const path = "maps/preview/stations/distances_test.go"
+	const commit = "https://example.com/commit/0123456789abcdef0123456789abcdef01234567"
+	const fits = "maps/static/preview.css"
+	const tables = `<table><tr><th>Address</th><th>State</th></tr><tr><td><a href="` + address + `">` + address + `</a></td><td>Published</td></tr></table>` +
+		`<table><tr><th>File</th><th>State</th></tr><tr><td><code>` + path + `</code></td><td>Published</td></tr></table>` +
+		`<table><tr><th>Commit</th><th>State</th></tr><tr><td><a href="` + commit + `">` + commit + `</a></td><td>Published</td></tr></table>` +
+		`<table><tr><th>Part</th><th>What is left to do</th></tr><tr><td>Style</td><td>Add the rule to <code>` + fits + `</code> and draw it again.</td></tr></table>` +
+		`<table><tr><td><code>` + fits + `</code> first</td></tr><tr><td>The rule first</td></tr></table>`
+	c := newPC(t, nil)
+	page := pageWith(t, c.srv, `{{define "content"}}<article class="turn reply"><div class="md" id="reply">{{.Data}}</div></article>{{end}}`)
+	c.srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		c.srv.Render(w, r, page, phone.Page{Title: "Today", Data: template.HTML(tables)})
+	})
+	tab := c.visit(t, "/", "")
+	for _, drawn := range []string{"opened", "drawn again"} {
+		if drawn == "drawn again" {
+			again, err := json.Marshal(tables)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tab.Eval(`kvitPhone.drawAgain('reply', ` + string(again) + `)`)
+		}
+		if got := tab.Eval(`[...document.querySelectorAll('.md table')].map((table) => table.scrollWidth - table.clientWidth).join(' ')`); got != "0 0 0 0 0" {
+			t.Errorf("%s, the tables are %s points wider than the phone shows", drawn, got)
+		}
+		lines := strings.Split(tab.Eval(drawnLines+`('.md td :is(a, code)')`), "\n")
+		for i, whole := range []string{address, path, commit, fits} {
+			if got := strings.ReplaceAll(lines[i], " ", ""); got != whole {
+				t.Errorf("%s, %s is written %s", drawn, whole, got)
+			}
+		}
+		for _, line := range slices.Concat(strings.Fields(lines[0]), strings.Fields(lines[1])) {
+			if !strings.HasSuffix(line, "/") && !strings.HasSuffix(line, "-") && !strings.HasSuffix(address, line) && !strings.HasSuffix(path, line) {
+				t.Errorf("%s, a line ends inside a name: %q", drawn, line)
+			}
+		}
+		if len(strings.Fields(lines[0])) < 2 || len(strings.Fields(lines[1])) < 2 || len(strings.Fields(lines[2])) < 2 || lines[3] != fits {
+			t.Errorf("%s, the addresses and paths are drawn as\n%s", drawn, strings.Join(lines, "\n"))
+		}
+		if got := tab.Eval(`(() => {
+  const [code, words] = [...document.querySelectorAll('.md table:last-child tr')].map((row) => row.getBoundingClientRect().height);
+  return Math.abs(code - words) < 1;
+})()`); got != "true" {
+			t.Errorf("%s, a line with a path in it is taller than one without", drawn)
+		}
+		if got := tab.Eval(`(() => {
+  const all = document.getSelection();
+  all.selectAllChildren(document.querySelectorAll('.md code')[0]);
+  const words = all.toString();
+  all.removeAllRanges();
+  return words;
+})()`); got != path {
+			t.Errorf("%s, the path is copied as %q", drawn, got)
+		}
+	}
+}
+
+// A long path in a table that is neither a link nor code breaks after a slash
+// too, of either kind, and is copied as it was written. No other long word
+// breaks, and a formula stays as the app draws it, with the words in its cell.
+func TestAPlainPathInATableBreaks(t *testing.T) {
+	const path, windows = "maps/preview/stations/distances_test.go", `D:\maps\preview\stations\distances_test.go`
+	const sentence = "Add the rule to maps/static/preview.css, then draw it."
+	const word = "Donaudampfschifffahrtsgesellschaft"
+	const formula = `\(\frac{alphabetagamma}{deltaepsilon}/x\) as in ` + path
+	const raw = `$$\frac{alphabetagamma}{deltaepsilon}/x$$`
+	var tables strings.Builder
+	for _, cell := range []string{path, windows, sentence, word, formula, raw, "<code>" + path + `</code> for \(a/b\)`} {
+		tables.WriteString("<table><tr><td>" + cell + "</td><td>Published</td></tr></table>")
+	}
+	c := newPC(t, nil)
+	page := pageWith(t, c.srv, `{{define "content"}}<article class="turn reply"><div class="md">{{.Data}}</div></article>{{end}}`)
+	c.srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		c.srv.Render(w, r, page, phone.Page{Title: "Today", Data: template.HTML(tables.String())})
+	})
+	tab := c.visit(t, "/", "")
+	lines := strings.Split(tab.Eval(drawnLines+`('.md td:first-child')`), "\n")
+	for i, want := range []string{"maps/preview/stations/ distances_test.go", `D:\maps\preview\stations\ distances_test.go`} {
+		if lines[i] != want {
+			t.Errorf("a path is drawn as %q, want %q", lines[i], want)
+		}
+	}
+	if !strings.Contains(lines[2], "maps/static/preview.css,") {
+		t.Errorf("a path that fits its column is drawn as %q", lines[2])
+	}
+	for i, untouched := range []string{word, formula, raw} {
+		if got := tab.Eval(`document.querySelectorAll('.md td:first-child')[` + strconv.Itoa(3+i) + `].innerHTML`); got != untouched {
+			t.Errorf("%s has become %s", untouched, got)
+		}
+	}
+	if got := tab.Eval(`document.querySelectorAll('.md td:first-child')[6].querySelectorAll('code wbr').length`); got == "0" {
+		t.Error("code beside a formula has no place to break")
+	}
+	for i, whole := range []string{path, windows, sentence} {
+		if got := tab.Eval(`(() => {
+  const all = document.getSelection();
+  all.selectAllChildren(document.querySelectorAll('.md td:first-child')[` + strconv.Itoa(i) + `]);
+  const words = all.toString();
+  all.removeAllRanges();
+  return words;
+})()`); got != whole {
+			t.Errorf("%s is copied as %q", whole, got)
+		}
+	}
+}
+
+// A message and a quote that end with a list item's second paragraph have no
+// empty strip under it, however deep the item is, and the items above keep
+// the space between them.
+func TestAListItemsSecondParagraphEndsAReply(t *testing.T) {
+	const list = `<ul><li>One<p>its second paragraph</p><ul><li>Two<p class="inner">nested, with a second paragraph</p></li></ul></li>` +
+		`<li>Three<p>its second paragraph</p>`
+	const flat, nested = list + `</li></ul>`, list + `<ul><li>Four<p>nested at the end</p></li></ul></li></ul>`
+	c := newPC(t, nil)
+	page := pageWith(t, c.srv, `{{define "content"}}{{range .Data}}<article class="turn reply"><div class="md">{{.}}</div></article>{{end}}{{end}}`)
+	c.srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		c.srv.Render(w, r, page, phone.Page{Title: "Today", Data: []template.HTML{
+			flat, nested, "<blockquote>" + flat + "</blockquote>", "<blockquote>" + nested + "</blockquote>",
+			"<blockquote>" + nested + "</blockquote><p>After the quote.</p>",
+		}})
+	})
+	tab := c.visit(t, "/", "")
+	if got := tab.Eval(`[...document.querySelectorAll('.turn.reply, .md blockquote')].map((box) => {
+  const style = getComputedStyle(box), inside = box.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth);
+  return Math.round(inside - box.lastElementChild.getBoundingClientRect().bottom);
+}).join(' ')`); got != "0 0 0 0 0 0 0 0" {
+		t.Errorf("the empty points under what each reply and quote ends with are %s", got)
+	}
+	if got := tab.Eval(`[...document.querySelectorAll('.inner')].map((words) =>
+  Math.round(words.closest('ul').parentElement.nextElementSibling.getBoundingClientRect().top - words.getBoundingClientRect().bottom)).join(' ')`); got != "16 16 16 16 16" {
+		t.Errorf("the points between a nested item's second paragraph and the next item are %s", got)
 	}
 }
 

@@ -3,9 +3,10 @@
 // it; it adds what a page alone cannot do: going where a pressed
 // notification says, keeping what is typed until it is sent, showing a
 // press at once, sending forms so that one not sent stays in its page,
-// making the phone's pictures into PNGs before they are sent, scrolling to a
-// question or the message box, live updates, the tabs' counts, asking again
-// while a list is shown, and Allow notifications.
+// making the phone's pictures into PNGs before they are sent, letting long
+// addresses and paths break in a table, scrolling to a question or the message
+// box, live updates, the tabs' counts, asking again while a list is shown, and
+// Allow notifications.
 //
 // The app's script reaches what it shares through window.kvitPhone:
 //   kvitPhone.typing()           whether the owner is typing in the page
@@ -555,6 +556,49 @@
     else askAgain(showChanged);
   });
 
+  // ---- a long address or path in a table may break after each run of slashes
+  // in it (a Windows path's lean the other way), and what is still long, such
+  // as a commit's number, after every twelve characters, never fewer than
+  // twelve from its end. A table's column is as wide as its longest word
+  // (base.css), and would be as wide as all of it. The places are <wbr>, which
+  // add nothing to what is copied or quoted. What is one such word is
+  // .long-word, which keeps it whole when it fits its column. Outside links and
+  // code only a word with a slash in it is one, so that no other word breaks;
+  // and a formula (\(…\), \[…\], $$…$$), which the app may draw later, is left
+  // as it is, with the words around it.
+  const longWords = /([!-~]{17,})/;
+  function withBreaks(word) {
+    const pieces = word.replace(/[^/\\][/\\]+(?=.)|[^/\\]{12}(?=[^/\\]{12})/g, '$&\0').split('\0');
+    return pieces.flatMap((piece, i) => (i ? [document.createElement('wbr'), piece] : [piece]));
+  }
+  function breakPaths(part) {
+    for (const cell of part.querySelectorAll('.md :is(td, th)')) {
+      const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const all = [];
+      while (texts.nextNode()) if (longWords.test(texts.currentNode.data)) all.push(texts.currentNode);
+      for (const text of all) {
+        const inside = text.parentElement.closest('a, code');
+        if (text.parentElement.closest('svg, math')) continue;
+        if (!text.parentElement.closest('code') && /\\[([]|\$\$/.test((inside || cell).textContent)) continue;
+        // Split by its long words, every second part is one.
+        const parts = text.data.split(longWords).flatMap((words, i) => {
+          if (i % 2 === 0 || (!inside && !/[/\\]/.test(words))) return [words];
+          const word = withBreaks(words);
+          if (inside || word.length < 2) return word;
+          const whole = document.createElement('span');
+          whole.className = 'long-word';
+          whole.append(...word);
+          return [whole];
+        });
+        if (parts.some((each) => typeof each !== 'string')) text.replaceWith(...parts.filter((each) => each !== ''));
+      }
+      for (const each of cell.querySelectorAll('a, code')) {
+        if (each.querySelector('wbr') && !/\s/.test(each.textContent)) each.classList.add('long-word');
+      }
+    }
+  }
+  breakPaths(document);
+
   // ---- the question a page asks (form[data-question]), or its message box
   // (form[data-message]), stands under what it answers, which can be long.
   // The page opens scrolled to it, with its foot at the foot of the screen so
@@ -776,6 +820,7 @@
     const putBack = steady(element);
     const open = new Set([...element.querySelectorAll('details[open][data-key]')].map((d) => d.dataset.key));
     element.innerHTML = html;
+    breakPaths(element);
     for (const d of element.querySelectorAll('details[data-key]')) if (open.has(d.dataset.key)) d.open = true;
     for (const form of element.querySelectorAll('form')) wire(form);
     for (const field of element.querySelectorAll('textarea')) grow(field);

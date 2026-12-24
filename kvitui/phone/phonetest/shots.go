@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,7 +36,8 @@ type Shot struct {
 	// taller one shows what is under the screen's foot.
 	Tall int
 	// Script runs the pages' scripts in the picture, which are left out
-	// otherwise, for a page whose script draws part of it.
+	// otherwise, for a page whose script draws part of it, or that has a
+	// table with a long path or address, which base.js lets break.
 	Script bool
 	// Change changes the page's HTML before it is drawn, such as opening a
 	// fold; nil for none.
@@ -47,7 +49,7 @@ var Themes = []string{tokens.Light, tokens.Dark}
 
 var (
 	stylesheet = regexp.MustCompile(`<link rel="stylesheet" href="(/[^"?]+)[^"]*">`)
-	script     = regexp.MustCompile(`<script src="(/[^"?]+)[^"]*"[^>]*></script>`)
+	script     = regexp.MustCompile(`<script src="(/[^"?]+)[^"]*"([^>]*)></script>`)
 	source     = regexp.MustCompile(`src="(/[^"]*)"`)
 )
 
@@ -98,7 +100,10 @@ func Shoot(t testing.TB, p *Phone, folder string, shots []Shot) map[string][]str
 
 // inline puts in the page what it asks the server for: the theme's colours
 // for /theme.css, the other stylesheets, the pictures, and the scripts when
-// they run, since a page drawn from a file asks nothing of the server.
+// they run, since a page drawn from a file asks nothing of the server. A
+// script that waits for the page (defer), as the layout's do, is put at the
+// end of its body, in the order the page asks for them: one written in the page
+// runs where it stands, and in the head it would find no body.
 func (p *Phone) inline(page, theme string, scripts bool) string {
 	page = stylesheet.ReplaceAllStringFunc(page, func(link string) string {
 		path := stylesheet.FindStringSubmatch(link)[1]
@@ -112,19 +117,30 @@ func (p *Phone) inline(page, theme string, scripts bool) string {
 		_, css := p.Get(path)
 		return "<style>" + css + "</style>"
 	})
+	var atTheEnd strings.Builder
 	page = script.ReplaceAllStringFunc(page, func(tag string) string {
 		if !scripts {
 			return ""
 		}
-		_, js := p.Get(script.FindStringSubmatch(tag)[1])
-		return "<script>" + js + "</script>"
+		found := script.FindStringSubmatch(tag)
+		_, js := p.Get(found[1])
+		js = "<script>" + js + "</script>"
+		if slices.Contains(strings.Fields(found[2]), "defer") {
+			atTheEnd.WriteString(js)
+			return ""
+		}
+		return js
 	})
-	return source.ReplaceAllStringFunc(page, func(src string) string {
+	page = source.ReplaceAllStringFunc(page, func(src string) string {
 		path := strings.ReplaceAll(source.FindStringSubmatch(src)[1], "&amp;", "&")
 		response, data := p.Get(path)
 		kind := response.Header.Get("Content-Type")
 		return `src="data:` + kind + `;base64,` + base64.StdEncoding.EncodeToString([]byte(data)) + `"`
 	})
+	if at := strings.LastIndex(page, "</body>"); at >= 0 {
+		return page[:at] + atTheEnd.String() + page[at:]
+	}
+	return page + atTheEnd.String()
 }
 
 // Sheet puts pictures of one size side by side, four to a row, into one

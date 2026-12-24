@@ -155,8 +155,9 @@ The sample page at an iPhone's size (393 × 852 points), light and dark:
 
 Every part the stylesheet draws, from `phone/specimen_test.go`: a drawing
 before the page's title, a notice, segments, rows with each mark and two with a
-drawing before the title, a reply in Markdown with an open fold, the question
-card, the buttons, the message box and the tabs with a count:
+drawing before the title, a reply in Markdown with an open fold and a quote
+holding a list, a wide table and code, the question card, the buttons, the
+message box and the tabs with a count:
 
 ![Every shared part in the light theme](phone-pages/specimen-whole-light.png)
 ![Every shared part in the dark theme](phone-pages/specimen-whole-dark.png)
@@ -207,10 +208,13 @@ a colour of its own or names a variable no theme sets. Its classes:
 
 The script (`phone/static/base.js`) runs on every page before the app's. It
 goes to the page a pressed notification names; darkens what is pressed and
-runs a bar under the top bar until the next page comes; opens a page scrolled
-to its question or message box; writes ages again as they pass; keeps drafts
-and sends forms (see "Forms"); follows live updates; keeps the tabs' counts;
-and subscribes for notifications.
+runs a bar under the top bar until the next page comes; lets a long address or
+path in a table of `div.md` break after its slashes, so that its column is not
+as wide as all of it (not in a cell with a formula, unless it is in a link or
+`code`); opens a page scrolled to its
+question or message box; writes ages again as they pass; keeps drafts and sends
+forms (see "Forms"); follows live updates; keeps the tabs' counts; and
+subscribes for notifications.
 
 A page is asked for again by itself when it has `Page.Refresh`, when the
 phone shows it from its history, and when it is shown after a while. The

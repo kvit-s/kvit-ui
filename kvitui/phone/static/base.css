@@ -304,8 +304,21 @@ main .notice { margin: 0 0 var(--space); }
   border-left: 3px solid var(--quote-bar);
   color: var(--text-secondary);
 }
+.md blockquote > :first-child { margin-top: 0; }
+.md blockquote > :last-child { margin-bottom: 0; }
+/* Nor does what a message or a quote ends with add one from inside its last
+   list: a list item's second paragraph, however deep the item is. */
+:is(.md, .md blockquote) > :is(ol, ul):last-child li:last-child > :last-child:not(li:not(:last-child) *, li > :not(:last-child) *) { margin-bottom: 0; }
+/* A column is at least as wide as its longest word, so a wide table scrolls
+   sideways: with .md's overflow-wrap it would break words to fit instead.
+   base.js gives long addresses and paths places to break at. */
 .md table { border-collapse: collapse; display: block; overflow-x: auto; }
-.md th, .md td { border: 1px solid var(--border); padding: var(--space-snug) var(--space-near); }
+.md th, .md td { border: 1px solid var(--border); padding: var(--space-snug) var(--space-near); overflow-wrap: break-word; }
+/* A long address or path (base.js) goes to the next line whole when it fits
+   there. The code's margin takes back its padding, which an inline-block adds to
+   the height of its line. */
+.md .long-word { display: inline-block; }
+.md code.long-word { margin: -1px 0; }
 .md th { background: var(--code-panel-background); }
 .md img { max-width: 100%; height: auto; }
 .md figure { margin: var(--space) 0; text-align: center; }
