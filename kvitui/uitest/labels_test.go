@@ -723,3 +723,54 @@ func TestACompactSelectReadsAsAValue(t *testing.T) {
 		t.Errorf("one calendar meaning period was reported: %v", app)
 	}
 }
+
+// A command whose words and key follow what it would do now is one command:
+// one key, whatever it reads in each state. A key the app takes from one
+// command and gives to another, both on the screen all along, means one thing
+// at a time and is not reported either. Two commands that each hold the key
+// on a screen of their own still are, and so are two that hold it at once.
+func TestTheAppChecksFollowAKeyFromStateToState(t *testing.T) {
+	run := func() {}
+	key := kvitui.Keys(unison.KeyU, kvitui.ModPrimary|kvitui.ModShift)
+	publish := &kvitui.Command{Name: "Publish and close", Shortcut: key, Run: run}
+	result := &kvitui.Command{Name: "Show result", Run: run}
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewCommandButton(ui, publish), kvitui.NewCommandButton(ui, result))
+	})
+	ready := s.Collect("ready")
+	publish.Name = "Close"
+	nothing := s.Collect("nothing to publish")
+	publish.Shortcut, result.Shortcut = kvitui.Shortcut{}, key
+	published := s.Collect("published")
+	if problems := uitest.App(ready, nothing); found(problems, "KEY-5", "Ctrl+Shift+U") {
+		t.Errorf("one command with two names was reported as two: %v", problems)
+	}
+	if problems := uitest.App(ready, nothing, published); found(problems, "KEY-5", "Ctrl+Shift+U") || found(problems, "CON-1", "two sets of keys") {
+		t.Errorf("a key handed from one command to another was reported: %v", problems)
+	}
+
+	// The same command on two keys is still two sets of keys.
+	result.Shortcut = kvitui.Keys(unison.KeyR, kvitui.ModPrimary|kvitui.ModShift)
+	if problems := uitest.App(published, s.Collect("another key")); !found(problems, "CON-1", "two sets of keys") {
+		t.Errorf("one command on two keys was not reported: %v", problems)
+	}
+	// Both at once.
+	publish.Shortcut, result.Shortcut = key, key
+	both := s.Collect("both")
+	if problems := uitest.App(both); !found(problems, "KEY-5", "Ctrl+Shift+U") {
+		t.Errorf("two commands holding one key at once were not reported: %v", problems)
+	}
+	if problems := uitest.App(ready, published, both); !found(problems, "KEY-5", "Ctrl+Shift+U") {
+		t.Errorf("a key handed over on some screens and held twice on another was not reported: %v", problems)
+	}
+	s.Screen.Stop()
+
+	// A third command holds the key on a screen the first is not on.
+	upload := &kvitui.Command{Name: "Upload copy", Shortcut: key, Run: run}
+	other := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewCommandButton(ui, upload))
+	})
+	if problems := uitest.App(ready, nothing, other.Collect("copies")); !found(problems, "KEY-5", "upload copy") {
+		t.Errorf("two commands with one key on two screens were not reported: %v", problems)
+	}
+}

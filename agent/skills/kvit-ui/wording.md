@@ -31,7 +31,9 @@ what the thing under it already shows. A line under an option is one short
 line that names the decision or the next action ("Review the plan before
 starting."), and it promises only the decision the user will be asked for:
 "which changes to apply" is wrong where the user accepts or refuses one whole
-plan.
+plan. Under a setting, the line says what the choice affects ("Folders with
+their own schedule keep it"). An info button that repeats what the form
+already shows is removed.
 
 **4. Describe progress as activity.** Use “Saving” or “Merging” when the
 program is already doing the work. A command such as “Save outstanding
@@ -40,11 +42,13 @@ work” suggests the reader still needs to act.
 **5. The specific word.** A status gives the actual outcome ("accepted",
 "rejected"), not a word that only says something happened ("decided"). A
 heading agrees with the items under it, and a status line names what is
-actually running. When an action's target depends on what is selected, the
-target is named ("Export to USB drive"). When a list has checkboxes, read
-the action's label with only one of its rows ticked: "them" then seems to
-mean the whole list, and "selected files" says what the action takes. Two
-things that share a name are told apart wherever they appear.
+actually running. One state has one word on every screen: a computer that is
+"Online" in one place is not "Connected" or "Ready" in another. When an
+action's target depends on what is selected, the target is named ("Export to
+USB drive"). When a list has checkboxes, read the action's label with only
+one of its rows ticked: "them" then seems to mean the whole list, and
+"selected files" says what the action takes. Two things that share a name
+are told apart wherever they appear.
 
 In a label, hint or tooltip, name the setting or choice directly. “The
 printer's own” leaves the reader guessing which setting applies. For a
@@ -68,7 +72,9 @@ word ("ETA", "To do").
 
 **8. Short figures.** Numbers are short, in the largest sensible unit
 ("4.18M tokens"), never raw ("646 min", "4176550 tokens"). Use the same
-format throughout an app. If a list shows the age of a message as “3m”,
+format throughout an app. Give the resulting figure ("28 GB") rather than the
+sum that leads to it ("an eighth more than the limit"), and say what a figure
+such as "1/3" counts. If a list shows the age of a message as “3m”,
 give the exact time in a tooltip. Put a count, date or name beside a
 button when it would make the label hard to scan.
 
@@ -77,7 +83,8 @@ applies to this user, in the user's terms, and offers a button that fixes
 it. It never shows a raw network error, an exit code or whichever line a
 program printed first. It never gives a list of causes that might apply, or
 a terse order ("Check the machine again.") the user has to decode. It never
-reports a failure the app has not confirmed.
+reports a failure the app has not confirmed. A command the user has to run is
+written where it can be copied, not in a tooltip.
 
 ## Examples
 
@@ -103,6 +110,18 @@ only a screen reader announces.
 | Save them | Save selected files | Specify what happens when only one file is selected. |
 | Local, Local | Local · Windows, Local · Linux | Make the two options distinguishable. |
 | Conversation transcript on every message | Message | A screen reader announces one item at a time. |
+| Connect server… and Install server… | Add server… | The reader wants one thing, whichever way it is done. |
+| Another computer, as a heading | The computer's name | "Another" leaves the reader asking which one is meant. |
+| File names, Merge conflicts, in a list of jobs | Name files, Resolve merge conflicts | A job is something done, so it starts with a verb. |
+| Memory before exports slow down, GB | Memory for exports, GB | Name the setting. Explain the limit behind an info button. |
+| Confinement | File access | Say what the setting controls. |
+| Make it wait on, Stop waiting | Add dependency, Remove dependency | Name the thing added or removed. |
+| Edit done when | Edit completion criteria | A field's label may not read as part of a command. |
+| Edit, on a pencil beside one section | Edit dates | Name the section it opens. |
+| Accept, after one item of the group was skipped | Accept remaining | Say that the skipped item stays out. |
+| Stop and send | Send now, with “Interrupts the export.” on hover | The first reads as cancelling the message. |
+| An undo arrow for Withdraw | A ✕ for Withdraw | The arrow does not say that the message will not be sent. |
+| Review all, which opens a comparison, beside Review, which starts a check | Open combined changes | Two commands that share a word are taken for two sizes of one thing. |
 
 ### Status and progress
 
@@ -119,6 +138,16 @@ only a screen reader announces.
 | An empty Overdue section with a zero count | Omit the section | In a list of tasks, show only groups with work to do. |
 | 4176550 tokens · 359.6 s | 4.18M tokens · 6.0 min | Use readable units and precision. |
 | 05:33 under a recent message | 3m, with Sent 05:33 on hover | Keep the exact time available. |
+| Connected, Ready and Set up, for one state | Online for a computer, Installed for a program, Signed in for an account | Use one word for each state. |
+| Not set up, beside a version number | Part missing, with the missing file on hover | A program with a version is installed. |
+| The first of two different addresses | Varies by computer | Say that the values differ. |
+| Computers 1/3, counting exports | Export slots 1/3 · 1 queued | Say what the figures count. |
+| 2/0, for a computer without a limit | 2 · no limit | A zero reads as a limit that was passed. |
+| 0 projects · 36 with no stage | 36 projects · 36 without a stage | The total includes every item. |
+| 14 periods, when no day was measured | Last 14 days · none measured | A missing reading is not a zero. |
+| Released, in a preview before publishing | Will resume after publishing | Keep what will happen apart from what has happened. |
+| No replies in this period, in the total and again in each table | The same line, once | One message explains the empty page. |
+| Running, to a screen reader, while a question is open | Waiting for your answer | Announce the state the screen shows. |
 
 ### Messages and errors
 
@@ -130,6 +159,21 @@ only a screen reader announces.
 | File in use | Close March.csv in the editor and try again. | When the app knows the file and program, name both. |
 | Exit code 1 | The file could not be opened. | Explain the effect and keep technical details available separately. |
 | Two copies of an overload error | The service is busy. | Show one message with a Retry button. |
+| Nothing was changed, after the first step saved a file | March.csv was saved. The upload failed. | Say which steps took effect. |
+| Not installed, with the install command on hover | Install failed, with the cause, the command to copy and a Retry button | A failed install looks as if nothing happened, and a tooltip cannot be copied. |
+| Import statements first. | Import one statement first. | Say how little is enough to go on. |
+
+### Settings
+
+| Written | Suggested wording | Reason |
+|---|---|---|
+| Individual choices take priority. | Folders with their own schedule keep it. | Say what changing the default does. |
+| The system decides whether the app may show them. Allowed | Show desktop notifications, with a switch | Offer the choice the reader has. |
+| Writes each summary two days before its date. | Prepares questions two days before each summary. | Check the line against what the job does. |
+| At an eighth more, a program is ended. | At 28 GB, the system can stop a program. | Give the figure for the current setting. |
+| In the Computers panel. | Open Computers in the status bar to see which disks are low on space. | Say where to go and what is there. |
+| Support can then read it. | Sends the current log and the previous one, if there is one. | Say which files leave the computer. |
+| One paragraph about Check, Remove and Undo | One line for each button | The reader looks for the button they are about to press. |
 
 ## Reviewing the words
 
@@ -226,8 +270,16 @@ In a round of interface work (`ux-process.md`):
 If the table leaves a label's meaning unclear, check the picture and the
 source code before recommending a change.
 
-## New examples
+## Adding examples
 
-Keep each app's terminology in its own glossary. For a reusable example,
-describe the original wording, the revision and the reason for it. Use
-fictional data and omit identifying details and private conversations.
+Each app keeps the words its users corrected in `ux/wording-pairs.md`, one
+line for each: the date, the screen, what was written, what it was changed to
+and why, in a few words. Add a line whenever a user corrects on-screen words,
+in a review or at any other time. Keep terms that belong to one app in the
+glossary in its `UX.md`.
+
+At the end of a review, send kvit-ui the examples that apply to more than one
+app, with the review's other lessons (`ux-process.md`, step 8). They are added
+to the tables above. Use fictional data and omit identifying details and
+private conversations. Change a principle only when several examples show that
+it is wrong or missing.

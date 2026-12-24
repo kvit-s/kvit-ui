@@ -19,8 +19,9 @@ import (
 // of sight, as a menu pinned beside a sample further down a page does, moves
 // with it and comes into view as it is scrolled to, so it is read only while
 // what it hangs from is in sight. A control cut off is reported once, not
-// with every panel inside it. Call it on the interface's thread, as
-// Session.Do does.
+// with every panel inside it, and not when the part cut off is blank, as it
+// is of a tile whose row is wider than the strip it is in (cutBlank). Call it
+// on the interface's thread, as Session.Do does.
 func Reach(w *kvitui.Window) []Problem {
 	c := &reachCheck{form: w.UI().Form().String(), popups: map[*unison.Panel]bool{}, viewports: map[*unison.Panel]bool{},
 		moving: map[*unison.Panel]bool{}}
@@ -93,7 +94,7 @@ func (c *reachCheck) walk(p *unison.Panel, in edges) {
 			c.viewports[rows[0].Parent()] = true
 		}
 	}
-	if c.reached(p) && !in.open && !inside(box, in.box) {
+	if c.reached(p) && !in.open && !inside(box, in.box) && !c.cutBlank(p, box, in.box) {
 		c.out = append(c.out, Problem{Rule: "LAY-3", Where: reachName(p), What: cutWhere(box, in), Form: c.form})
 		return
 	}
@@ -117,14 +118,73 @@ func (c *reachCheck) walk(p *unison.Panel, in edges) {
 // reached reports whether a panel is something a reader must be able to get
 // to: a control that takes the keyboard or a press, a scroll view, or a popup.
 func (c *reachCheck) reached(p *unison.Panel) bool {
-	if c.popups[p] || p.Focusable() {
-		return true
-	}
+	return c.popups[p] || p.Focusable() || holdsMore(p)
+}
+
+// holdsMore reports whether a panel holds more than it draws now: a scroll
+// view, a list that scrolls, or a dialog.
+func holdsMore(p *unison.Panel) bool {
 	switch p.Self.(type) {
 	case *unison.ScrollPanel, *kvitui.Region, *kvitui.Sidebar, *kvitui.Table, *kvitui.Tree, *kvitui.Dialog:
 		return true
 	}
 	return false
+}
+
+// maxBlankLook is the most pixels of a control cutBlank draws to look at.
+const maxBlankLook = 16 << 20
+
+// cutBlank reports whether the part of a control that its bounds cut off has
+// nothing drawn in it, so that all there is to read and press is in sight. It
+// draws the control by itself and looks. It never says so of what may show
+// something there later:
+//
+//   - a scroll view, a table, a dialog or a popup, which hold more than they
+//     draw now;
+//   - a control that draws nothing at all now, as one shown only under the
+//     pointer does;
+//   - the end or the bottom of a control that takes typing, which more text
+//     would fill. The margin before its text stays blank.
+func (c *reachCheck) cutBlank(p *unison.Panel, box, bounds geom.Rect) bool {
+	if c.popups[p] || holdsMore(p) || box.Intersect(bounds).Empty() || p.FrameRect().Size != box.Size {
+		return false
+	}
+	if p.RuneTypedCallback != nil && (box.Right() > bounds.Right()+slack || box.Bottom() > bounds.Bottom()+slack) {
+		return false
+	}
+	wide, high := int(math.Ceil(float64(box.Width))), int(math.Ceil(float64(box.Height)))
+	if wide*high > maxBlankLook {
+		return false
+	}
+	const points = 72 // the dots per inch unison counts as one pixel to one
+	drawn, err := unison.NewImageFromDrawing(wide, high, points, func(gc *unison.Canvas) {
+		p.Draw(gc, geom.Rect{Size: box.Size})
+	})
+	if err != nil {
+		return false
+	}
+	pic, err := drawn.ToNRGBA()
+	if err != nil {
+		return false
+	}
+	seen := bounds
+	seen.X -= box.X + slack
+	seen.Y -= box.Y + slack
+	seen.Width += 2 * slack
+	seen.Height += 2 * slack
+	some := false
+	for y := range high {
+		for x := range wide {
+			if pic.NRGBAAt(x, y).A == 0 {
+				continue
+			}
+			if !geom.NewPoint(float32(x)+0.5, float32(y)+0.5).In(seen) {
+				return false
+			}
+			some = true
+		}
+	}
+	return some
 }
 
 // inside reports whether a box lies within bounds, give or take the slack.

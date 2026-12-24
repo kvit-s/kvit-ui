@@ -17,7 +17,9 @@ import (
 // with Collect while the screen is open: the commands it offers, the words
 // and symbols on its controls, and the commands it runs that are on no
 // command surface. Screens taken in different sessions are compared by
-// their words, keys and symbols, since their commands are different objects.
+// their words, keys and symbols, since their commands are different objects;
+// in screens of one session, a command is known again whatever its name and
+// key are by then.
 type Screen struct {
 	// Name says which screen it is, in what the checks report.
 	Name string
@@ -64,6 +66,9 @@ type CommandFact struct {
 	Symbol string
 	// Keys are its shortcuts as each form writes them.
 	Keys map[kvitui.Form][]string
+	// of is the command itself, by which one whose name or key follows what
+	// it would do now is known on another screen of the session.
+	of *kvitui.Command
 }
 
 // NameUse is a word or a symbol and where it is used.
@@ -155,7 +160,7 @@ func Collect(name string, w *kvitui.Window) Screen {
 	}
 	walk(w.Content())
 	for _, c := range cmds {
-		f := CommandFact{Name: c.Label(ui), ID: commandID(ui, c), Std: c.Std, Symbol: c.SymbolName(), Keys: map[kvitui.Form][]string{}}
+		f := CommandFact{Name: c.Label(ui), ID: commandID(ui, c), Std: c.Std, Symbol: c.SymbolName(), Keys: map[kvitui.Form][]string{}, of: c}
 		for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
 			for _, k := range c.Shortcuts(form) {
 				f.Keys[form] = append(f.Keys[form], kvitui.ShortcutTextIn(form, k))
@@ -247,6 +252,12 @@ func symbolMeaning(symbol, name string) string {
 // (KEY-5), a standard command made by hand without its standard key (KEY-2),
 // a command on no command surface (CMD-1), and a menu bar of more than ten
 // menus or an app menu of one or two lines (CMD-2).
+//
+// A command whose name follows its state, "Publish and close" that reads
+// "Close" with nothing to publish, is one command. So is one that has its key
+// in some states only. A key the app takes from one command and gives to
+// another, with both on the screen all along, is not reported either, since
+// it does one thing at a time (keyClashes).
 func App(screens ...Screen) []Problem {
 	var out []Problem
 	add := func(rule, where, what string) {
@@ -287,13 +298,13 @@ func App(screens ...Screen) []Problem {
 	}
 	// CON-1, KEY-5 and KEY-2 on the commands themselves.
 	byName := map[string][]CommandFact{}
-	byKey := map[string][]CommandFact{}
+	keyed := map[*kvitui.Command]bool{}
 	for _, s := range screens {
 		for _, c := range s.Commands {
 			name := s.Form.String() + " form: " + sameName(c.id())
 			byName[name] = append(byName[name], c)
-			for _, k := range c.Keys[s.Form] {
-				byKey[s.Form.String()+" "+k] = append(byKey[s.Form.String()+" "+k], c)
+			if c.of != nil && len(c.Keys) > 0 {
+				keyed[c.of] = true
 			}
 			if c.Std == kvitui.StdNone {
 				if stdNamed(sameName(c.Name)) {
@@ -310,21 +321,19 @@ func App(screens ...Screen) []Problem {
 				break
 			}
 		}
-		for _, c := range cs[1:] {
-			if fmt.Sprint(c.Keys) != fmt.Sprint(cs[0].Keys) {
+		// A command without its key in one state is the command with it in
+		// another.
+		cs = slices.DeleteFunc(slices.Clone(cs), func(c CommandFact) bool { return len(c.Keys) == 0 && keyed[c.of] })
+		for i, c := range cs {
+			if i > 0 && fmt.Sprint(c.Keys) != fmt.Sprint(cs[0].Keys) {
 				add("CON-1", "command "+quote(cs[0].Name), "two sets of keys")
 				break
 			}
 		}
 	}
-	for _, key := range sortedKeys(byKey) {
-		names := map[string]bool{}
-		for _, c := range byKey[key] {
-			names[sameName(c.id())] = true
-		}
-		if len(names) > 1 {
-			add("KEY-5", key, "one key for "+strings.Join(sortedKeys(names), " and "))
-		}
+	clashes := keyClashes(screens)
+	for _, key := range sortedKeys(clashes) {
+		add("KEY-5", key, "one key for "+strings.Join(clashes[key], " and "))
 	}
 	// CON-2: one symbol, one meaning.
 	meanings := map[string]map[string]bool{}
@@ -365,6 +374,106 @@ func App(screens ...Screen) []Problem {
 		}
 	}
 	return out
+}
+
+// keyClashes lists the keys that mean two things in an app, each as its form
+// and the key, with the names of the commands that clash on it. Two commands
+// with one key clash unless the app hands the key from one to the other:
+// wherever one has it, the other is on the screen without it. That cannot
+// come of two commands given the same key by mistake, which hold it at once
+// or each on a screen the other is not on.
+func keyClashes(screens []Screen) map[string][]string {
+	one := sameCommands(screens)
+	// there and holds are the commands on each screen, and those that have
+	// each key there.
+	there := make([]map[string]bool, len(screens))
+	holds := map[string][]map[string]bool{}
+	names := map[string]map[string]bool{}
+	for i, s := range screens {
+		there[i] = map[string]bool{}
+		for _, c := range s.Commands {
+			who := one(s.Form, c)
+			there[i][who] = true
+			for _, k := range c.Keys[s.Form] {
+				key := s.Form.String() + " " + k
+				if holds[key] == nil {
+					holds[key] = make([]map[string]bool, len(screens))
+				}
+				if holds[key][i] == nil {
+					holds[key][i] = map[string]bool{}
+				}
+				holds[key][i][who] = true
+				if names[key+who] == nil {
+					names[key+who] = map[string]bool{}
+				}
+				names[key+who][sameName(c.id())] = true
+			}
+		}
+	}
+	out := map[string][]string{}
+	for key, on := range holds {
+		all := map[string]bool{}
+		for _, holders := range on {
+			for who := range holders {
+				all[who] = true
+			}
+		}
+		whos, clash := sortedKeys(all), map[string]bool{}
+		for i, a := range whos {
+			for _, b := range whos[i+1:] {
+				handed := true
+				for i, holders := range on {
+					if holders[a] && (holders[b] || !there[i][b]) || holders[b] && !there[i][a] {
+						handed = false
+					}
+				}
+				if !handed {
+					for _, who := range []string{a, b} {
+						for n := range names[key+who] {
+							clash[n] = true
+						}
+					}
+				}
+			}
+		}
+		if len(clash) > 0 {
+			out[key] = sortedKeys(clash)
+		}
+	}
+	return out
+}
+
+// sameCommands returns what tells whether two commands read on any of the
+// screens are one, by returning the same words for both: they have one name,
+// or one of them is the other with a name for another state.
+func sameCommands(screens []Screen) func(kvitui.Form, CommandFact) string {
+	named := func(f kvitui.Form, c CommandFact) string { return f.String() + " form: " + sameName(c.id()) }
+	stands := map[string]string{} // the name that stands for a name, if another does
+	root := func(name string) string {
+		for stands[name] != "" {
+			name = stands[name]
+		}
+		return name
+	}
+	type inForm struct {
+		of   *kvitui.Command
+		form kvitui.Form
+	}
+	first := map[inForm]string{}
+	for _, s := range screens {
+		for _, c := range s.Commands {
+			if c.of == nil {
+				continue
+			}
+			name, it := root(named(s.Form, c)), inForm{c.of, s.Form}
+			if was, ok := first[it]; !ok {
+				first[it] = name
+			} else if was = root(was); was != name {
+				stands[name] = was
+			}
+		}
+	}
+	return func(f kvitui.Form, c CommandFact) string { return root(named(f, c)) }
 }
 
 // missingTopic says why a help topic, "budgets#rollover", cannot be opened

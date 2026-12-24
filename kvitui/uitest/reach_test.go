@@ -9,6 +9,8 @@ import (
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/enums/behavior"
+	"github.com/richardwilkes/unison/enums/paintstyle"
 )
 
 // buttons is a column of n buttons, "Item 1" to "Item n".
@@ -162,5 +164,95 @@ func TestTheReachCheckReadsPopupsByWhereTheyHang(t *testing.T) {
 	s.Do(func() { problems = uitest.Reach(s.Window) })
 	if p := problemFor(problems, "Tall"); !strings.Contains(p, "its bottom") || !strings.Contains(p, "the window's edge") {
 		t.Errorf("a popup half past the window's bottom edge gave %v", problems)
+	}
+}
+
+// markPanel is a panel with a mark drawn over the box where says, in its own
+// coordinates.
+func markPanel(width, height float32, where geom.Rect) *unison.Panel {
+	p := unison.NewPanel()
+	p.SetFocusable(true)
+	p.SetLayout(&unison.FlexLayout{Columns: 1})
+	p.SetSizer(func(geom.Size) (minSize, prefSize, maxSize geom.Size) {
+		s := geom.NewSize(width, height)
+		return s, s, s
+	})
+	p.SetFrameRect(geom.NewRect(0, 0, width, height))
+	p.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
+		gc.DrawRect(where, unison.Black.Paint(gc, where, paintstyle.Fill))
+	}
+	return p
+}
+
+// fixedIn puts a panel into a box of its own size at a place in it, past the
+// box's edges where the place says so.
+func fixedIn(box geom.Size, child *unison.Panel, at geom.Point) *unison.Panel {
+	p := unison.NewPanel()
+	p.SetLayout(fixedPlace{size: box, at: at})
+	p.AddChild(child)
+	return p
+}
+
+type fixedPlace struct {
+	size geom.Size
+	at   geom.Point
+}
+
+func (l fixedPlace) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	return l.size, l.size, l.size
+}
+
+func (l fixedPlace) PerformLayout(target *unison.Panel) {
+	c := target.Children()[0]
+	c.SetFrameRect(geom.Rect{Point: l.at, Size: c.FrameRect().Size})
+}
+
+// A control whose cut-off part is blank is all there to be read and pressed,
+// as a tile is whose row is wider than the strip it is in, so it is not
+// reported. One that draws there is, and so is one that draws nothing at all
+// now, a scroll view, whose content may come to be there, and one that text is
+// typed into, which may fill its blank end.
+func TestTheReachCheckLeavesOutAControlWhoseCutPartIsBlank(t *testing.T) {
+	drawn := geom.NewRect(4, 4, 30, 30)
+	for _, c := range []struct {
+		name  string
+		child func() *unison.Panel
+		at    geom.Point
+		want  bool
+	}{
+		{"blank on the right", func() *unison.Panel { return markPanel(52, 40, drawn) }, geom.Point{}, false},
+		{"blank on the left", func() *unison.Panel { return markPanel(52, 40, geom.NewRect(20, 4, 28, 30)) }, geom.NewPoint(-10, 0), false},
+		{"drawn on the right", func() *unison.Panel { return markPanel(52, 40, geom.NewRect(4, 4, 46, 30)) }, geom.Point{}, true},
+		{"drawn at the bottom", func() *unison.Panel { return markPanel(40, 60, geom.NewRect(4, 4, 30, 50)) }, geom.Point{}, true},
+		{"nothing drawn", func() *unison.Panel { return markPanel(52, 40, geom.Rect{}) }, geom.Point{}, true},
+		{"out of sight", func() *unison.Panel { return markPanel(52, 40, drawn) }, geom.NewPoint(60, 0), true},
+		{"typed into, blank before the text", func() *unison.Panel {
+			p := markPanel(52, 40, geom.NewRect(20, 4, 28, 30))
+			p.RuneTypedCallback = func(rune) bool { return true }
+			return p
+		}, geom.NewPoint(-10, 0), false},
+		{"typed into, blank after the text", func() *unison.Panel {
+			p := markPanel(52, 40, drawn)
+			p.RuneTypedCallback = func(rune) bool { return true }
+			return p
+		}, geom.Point{}, true},
+		{"a scroll view", func() *unison.Panel {
+			s := unison.NewScrollPanel()
+			s.SetContent(markPanel(30, 30, drawn), behavior.Unmodified, behavior.Unmodified)
+			s.SetFrameRect(geom.NewRect(0, 0, 52, 40))
+			return s.AsPanel()
+		}, geom.Point{}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := uitest.Open(t, uitest.Options{}, func(*kvitui.UI) unison.Paneler {
+				return kvitui.Left(fixedIn(geom.NewSize(42, 40), c.child(), c.at))
+			})
+			var problems []uitest.Problem
+			s.Do(func() { problems = uitest.Reach(s.Window) })
+			if got := len(problems) > 0; got != c.want {
+				t.Errorf("reported is %v, want %v: %v", got, c.want, problems)
+			}
+			s.Screen.Stop()
+		})
 	}
 }

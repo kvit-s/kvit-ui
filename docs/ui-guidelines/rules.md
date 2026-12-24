@@ -835,8 +835,8 @@ Give new shortcuts only to the few frequent app commands: a simple combination (
 - **Enforce:**
   - Test, all screens of an app: No two commands in an app share a shortcut; a standard key is not bound to another command, and an app with document tabs binds none of the tab keys to anything else.
   - Test, Go source: No shortcut on layout-dependent punctuation or a three-modifier chord.
-  - Review: Letters recall the command; reassignment when an app has many shortcuts.
-- **kvit-ui now:** partly. A window refuses a second command on a key and another command on a standard key, and never binds Ctrl+Q on the Windows form (`commandkeys.go`); `uitest.App` fails one key for two commands across an app's screens (`uitest/app.go`); punctuation that moves between layouts is not flagged.
+  - Review: Letters recall the command; reassignment when an app has many shortcuts; a key the app takes from one command and gives to another while both are on the screen does what the reader expects in each state.
+- **kvit-ui now:** partly. A window refuses a second command on a key and another command on a standard key, and never binds Ctrl+Q on the Windows form (`commandkeys.go`); `uitest.App` fails one key for two commands across an app's screens, counting a command whose name follows its state as one and leaving a key handed from one command to another to a reviewer (`uitest/app.go`); punctuation that moves between layouts is not flagged.
 
 ### KEY-6
 
@@ -2208,7 +2208,7 @@ Lay out by the space the window has, never by which system or screen it is, desi
 - **Enforce:**
   - Component: WidthFloor and HeightFloor are Px(880) and Px(600) (`tokens/interface.go:195`, `tokens/interface.go:203`), set as the window's minimum (`window.go:88-92`).
   - Test, all screens of an app: Open every screen at WidthFloor by HeightFloor and fail any control out of reach or cut off.
-- **kvit-ui now:** enforces it. The width classes are Measures and the window's minimum is `WidthFloor` by `HeightFloor`, Px(880) by Px(600), as decided (`tokens/interface.go`, `window.go`); `uitest.Reach` reads a screen for a control, scroll view, dialog or menu cut off where nothing scrolls it into view, `Session.CheckReach` reads it at the floor for an app's tests, and the gallery's `TestEveryPageFitsTheSmallestWindow` reads every page there (`uitest/reach.go`); a dialog stays a view margin clear of the window's top and bottom, its content scrolling (`dialogmove.go`). Nothing shows a list and its details one at a time on a narrow window.
+- **kvit-ui now:** enforces it. The width classes are Measures and the window's minimum is `WidthFloor` by `HeightFloor`, Px(880) by Px(600), as decided (`tokens/interface.go`, `window.go`); `uitest.Reach` reads a screen for a control, scroll view, dialog or menu cut off where nothing scrolls it into view, `Session.CheckReach` reads it at the floor for an app's tests, and the gallery's `TestEveryPageFitsTheSmallestWindow` reads every page there (`uitest/reach.go`); a control is not failed when the part cut off has nothing drawn in it; a dialog stays a view margin clear of the window's top and bottom, its content scrolling (`dialogmove.go`). Nothing shows a list and its details one at a time on a narrow window.
 
 ### LAY-4
 

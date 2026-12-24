@@ -5,6 +5,11 @@ button, but only a replay can tell you whether that button saves a change
 to the right account. Compare the pictures, the screen reader's view and
 the requests the app sends. Use fictional data in any examples you share.
 
+A review ends with a log of what it found and what it taught (step 8).
+Lessons that apply to more than one app are sent to kvit-ui and added to
+this file or to `wording.md`, so the next review in any app starts from
+them.
+
 ## The app's user description
 
 Use `UX.md` to describe the app's audience and tasks in one or two pages.
@@ -46,13 +51,14 @@ flowchart TD
   D --> E["6. The user picks the fixes"]
   E --> F["7. Fix through kvit-ui's components"]
   F --> C
-  F --> G["8. Record test results"]
+  F --> G["8. Write the log, send the lessons to kvit-ui"]
 ```
 
 **1. Read or write `UX.md`.** If the app has none, write it first, as above.
 
 **2. Choose the tasks.** For each task, list the screens it passes through in
-order, including its empty, failed and still-running states.
+order, including its empty, failed and still-running states. Read the logs of
+earlier reviews too, and take up the findings they left open.
 
 **3. Replay each task, capture its screens and run the checks.** Replay the
 task headless with the app's own test data and stand-in programs, pressing
@@ -70,10 +76,10 @@ stays on that check's list of known problems until it is fixed.
 
 | Check | What it catches |
 |---|---|
-| `Session.CheckLabels` | wording, dialogs, menus, tooltips, access keys, Tab order, disabled buttons that do not say why (R19), and a select, radio group or segmented control with the same value on two options |
-| `Session.CheckReach` | anything cut off at the window's smallest size where nothing scrolls it into view (R06). Confirm each report on the picture |
+| `Session.CheckLabels` | wording, dialogs, menus, tooltips, access keys, Tab order, disabled buttons that do not say why (R19), and a select, radio group or segmented control with the same value on two options. A capitalised name from the test data inside a label ("Keep Garden") can be reported as wrong capitals |
+| `Session.CheckReach` | anything cut off at the window's smallest size where nothing scrolls it into view (R06). A control whose cut-off part is blank is not reported. A scroll view is always reported when it is cut, so where the app hides a scroll view's margin on purpose, look at the picture once and list the report as known. It does not find a floating button that covers text (R31) |
 | `Session.CheckResponds` | an action that changes nothing a screen reader is told about (R16); it says that something changed, not where, so whether the result shows where the user looks is the reviewer's to judge, and whether the right project changed takes the recorded requests described below |
-| `uitest.CheckApp` over `Collect`ed screens | one name, symbol and key per command across the app |
+| `uitest.CheckApp` over `Collect`ed screens | one name, symbol and key per command across the app. A command whose name follows its state, "Publish and close" that reads "Close" with nothing to publish, counts as one. Two commands on different screens with one key are reported and are a fault: a key means one thing across the app. A key that the app takes from one command and gives to another while both are on the screen is not reported, so ask whether a reader would expect what it does in each state |
 | `uitest.CheckRules`, `uitest.CheckGeometry` | colour literals, numeric font sizes, unnamed sizes and forbidden wording in the source |
 
 At each step, also call `Session.WriteWords`, which writes the screen's
@@ -103,10 +109,30 @@ screen-reader tree show the name the user expects, and a press that changes
 the screen passes `Session.CheckResponds`, while a different project is read
 and changed.
 
+Compare the saved files as well as the screens in these cases:
+
+- **A decision that can be made in two places,** such as on a summary page
+  and on the item's own page. Give the same earlier answers on separate
+  copies of the test data, finish in each place, and compare what was saved.
+  In one app, two buttons both called Accept saved different things: one
+  respected an item the user had skipped and the other added it.
+- **A setting.** Restart the app with the saved file, and check that the work
+  the setting is for uses the choice shown.
+- **A job that fails partway.** Check what the earlier steps already changed
+  against what the message says.
+
 **4. Check the test data.** A program that responds immediately may skip
 a waiting state. An empty result may hide an important action. Compare the
 captured state with the code, adjust the test data and repeat the replay
-before reporting a problem.
+before reporting a problem. Other test data that has misled reviewers:
+
+- a stand-in program that changes no files, so a different button is shown;
+- one that fails with an error unlike the real program's;
+- a test clock set earlier than the dates of the sample files, so an item is
+  marked as updated when it is not.
+
+When a problem is found only by reading the code, replay it before showing it
+to the user.
 
 **5. Fresh reviewers.** The review is done by agents that did not build the
 screens, started with nothing but these inputs:
@@ -114,7 +140,9 @@ screens, started with nothing but these inputs:
 - `UX.md`;
 - the review checklist below;
 - each task's pictures in order, with their screen-reader trees;
-- the previous version of each picture, when the screen has changed.
+- the previous version of each picture, when the screen has changed;
+- the decisions in the logs of earlier reviews, so that a finding the user
+  turned down is not raised again unless the screen has changed since.
 
 The reviewer goes through each task in order, because the failures models
 miss span several screens. It compares each new screen with its previous
@@ -136,17 +164,56 @@ string sits, what it does and the state it describes. Include text that only a
 screen reader announces, such as the name of an icon button.
 
 **6. Choose the fixes.** Combine the two reviews and show each finding
-beside the affected screen. Group related choices together. Where the
-choice depends on the layout, show both versions at the same size.
+beside the affected screen. Ask in a few multiple-choice questions, one per
+screen or group of findings, with each option worded as the fix. The user can
+then decide without reading the whole review, or answer with a design of
+their own. An option left unpicked is a finding turned down. Where the choice
+depends on the layout, show both versions at the same size.
 
 **7. Apply and verify the fixes.** Use the library's components. Repeat
 the task, compare the updated pictures and screen-reader output, and
-check the requests again. Mention any decisions made during implementation.
+check the requests and saved files again. Show the user each fixed screen
+beside its previous version, and list the choices made while fixing it, such
+as the word for a state or what a new button sends.
 
-**8. Record test results.** Keep the task, the findings, the decisions
-and the checks with the app. Keep private feedback, real user data and
-pictures of personal work outside public repositories. For a reusable
-library fix, reproduce the problem with a small fictional example.
+**8. Write the log and send the lessons.** Write the log in the app, as
+`ux/rounds/<date>-<subject>.md`. It records:
+
+- each finding by its number in the checklist, and whether the user picked it,
+  turned it down or left it open;
+- for each fix, whether the user kept the first version, asked for a change or
+  had it undone, with the reason if they gave one. Without a reason, do not
+  make a rule of it;
+- how many first versions were kept and how many were not, so that reviews can
+  be compared;
+- what the user pointed out that no entry in the checklist covers, as a
+  sentence a reviewer could check;
+- which checks reported a problem that was not there, and which problems no
+  check found;
+- which steps helped, and which took time and found nothing.
+
+Add the words the user corrected to the app's `ux/wording-pairs.md`, one line
+for each: what was written, what it was changed to and why. Mark the lines
+sent to kvit-ui, so the next review starts after them.
+
+Then send kvit-ui the lessons that apply to more than one app, as a request to
+the kvit-ui project or as an issue on GitHub:
+
+- entries to add to the checklist, or to change;
+- steps of this process to change;
+- examples for `wording.md`;
+- checks to add, and checks that gave false reports;
+- components that are missing or need a change.
+
+Describe each one with a small fictional example that shows the problem.
+kvit-ui is public, so leave names, quotations, usage figures and pictures of
+real work in the app's own log. End the log with a section "Sent to kvit-ui"
+that lists what was sent, or says that nothing applied to other apps. The
+review is finished once that section is written.
+
+In kvit-ui, put a lesson into the step, entry or example it changes, rather
+than in a list of its own. Add a new entry only when no existing one covers
+the problem.
 
 ## Review checklist
 
@@ -177,7 +244,10 @@ from the screen-reader tree (check not built yet).
 
 **R04 Only the choices that apply.** A card, dialog or page offers only
 the actions that mean something for the item in its current state. Actions
-the user rarely takes are folded away. A screen put to the user for
+the user rarely takes are folded away. When a second start would be refused,
+the button opens the run already in progress. The filled button is the next
+step the screen calls for: Retry after a failure, and never "finish" while the
+same screen lists problems to fix. A screen put to the user for
 approval is shown in the state it will normally be seen in. *Caught by:* a
 reviewer.
 
@@ -199,8 +269,10 @@ that scrolls as a whole where panes would serve better.
 **R07 Panes and selection.** Whatever fills the main pane has a visibly
 selected row in the navigation. A pane is named once, in its own title bar,
 with its actions and its close button at the right end of that bar, and
-closing it clears the selection. *Caught by:* a check on the screen-reader
-tree (not built yet).
+closing it clears the selection. When a filter or search hides the selected
+item, its details and its actions go too, so that nobody deletes or reverts
+something they cannot see. *Caught by:* a check on the screen-reader
+tree (not built yet); a replay that selects an item and then filters it out.
 
 **R08 Like items together.** Items of one kind appear in one list, each
 with its state and its own action, rather than split between a list and a
@@ -221,7 +293,9 @@ labels.
 
 **R10 No internal names.** On-screen text uses the words the user would
 use. The code's own names, raw markers left in text, model identifiers and
-descriptions of how the system works inside never appear. *Caught by:* a
+descriptions of how the system works inside never appear. A search or filter
+finds an item by the words shown on its row, not by its internal name.
+*Caught by:* a
 list of the app's internal words in `UX.md`, checked against visible text
 (check not built yet; `CheckRules` takes no app word list today).
 
@@ -230,7 +304,10 @@ reports a failure names the actual cause in the user's terms and offers a
 button that fixes it. It never shows a raw network error or a bare exit
 code, and never reports a failure that did not happen. It names the one
 cause that applies rather than a list of possible ones, and it stays
-explained after a restart. *Caught by:* a reviewer for whether the cause is
+explained after a restart. When a job fails partway, the message says which
+steps already took effect ("March.csv was saved; the upload failed"). The
+cause can be read before the user has to choose between trying again and
+going on regardless. *Caught by:* a reviewer for whether the cause is
 the right one; raw error text and error notices without an action next to
 them could be found on screen (check not built yet).
 
@@ -247,7 +324,12 @@ reviewer for tone and clarity.
 will do and matches what the screen shows. A heading agrees with the states
 listed under it, and a count of the same thing is the same everywhere. A
 name means one thing, two things that share a name can be told apart, and a
-status word gives the specific outcome ("accepted", not "decided").
+status word gives the specific outcome ("accepted", not "decided"). Two
+buttons with the same label do the same thing. A summary of values that differ
+says that they differ ("Varies by computer") rather than showing the first. A
+preview keeps what will happen apart from what has already happened. The line
+under a setting describes what the job does, checked against the code or the
+instructions the job runs with.
 *Caught by:* a reviewer given the whole task; counts that must match can be
 asserted in a replayed task.
 
@@ -268,7 +350,9 @@ can check the screen stays usable while the work runs.
 shows the result where they are looking. An answered item leaves the to-do
 list at once. A sent message shows whether it is waiting, sent or read. A
 toggle shows its state, Copy confirms, and a step shows what it produced.
-An action whose effect happens elsewhere says plainly whether it arrived.
+An action whose effect happens elsewhere says plainly whether it arrived. An
+edit button beside one section opens that section, not the start of the
+document.
 *Caught by:* `Session.CheckResponds` (built) for whether anything changed;
 a reviewer for whether it is the right change in the right place; a replayed
 task that records its requests for whether the right project, machine or
@@ -303,13 +387,23 @@ have an explanation when disabled (built), though it accepts the reason in
 a tooltip, where this entry asks for it on screen; the reviewer checks the
 rest. Other disabled controls are not checked.
 
+**R33 The screen reader agrees with the screen.** What a screen reader is
+told matches what is drawn: the same state (waiting, not running, while a
+question is open), the same numbers, and no "needs you" where nothing waits.
+A pane covered by another page is not announced. A table is given as headings
+and cells and a picture by its description, without raw Markdown or file
+paths. *Caught by:* the word table from `Session.WriteWords`, which marks text
+that is only told to a screen reader or is drawn in other words, and a
+reviewer who compares it with the picture.
+
 ### Reaching the next step
 
 **R20 A way forward from every state.** Every held, failed or skipped
 item has a button on its own row that resumes it or runs it again, and its
 error stays in view until it succeeds. The action that starts the whole job
 stays beside a failure, and a conversation pane has a way to start a new
-conversation. Finished work offers the next steps, and a dashboard answers
+conversation. A list the user can change shows how to add an item and how to
+remove one. Finished work offers the next steps, and a dashboard answers
 how much is done and what to do next. *Caught by:* a replayed task that
 makes a job fail and checks the failed row has an enabled action (not built
 yet); a reviewer for the rest.
@@ -321,7 +415,10 @@ picture, file or command shows it. *Caught by:* a reviewer.
 
 **R22 The app does not decide for the user.** The app does not apply a
 change on the user's behalf without the user confirming it. It does not ask
-again what the user has already decided. A form fills in what the app can
+again what the user has already decided, and does not reverse it: once some
+items of a group are answered, the group's button applies only to the rest
+("Accept remaining"), and a skipped item stays visible with a way to undo the
+skip. A form fills in what the app can
 work out, and an empty field's hint says what leaving it empty does, rather
 than showing an example that looks like a default. *Caught by:* a reviewer.
 
@@ -335,8 +432,9 @@ that draws text, so every place finds paths and links by the same rule.
 
 **R24 Desktop basics.** Text the user may need, such as logs and output,
 can be selected and copied. Pressing the control that opened a dropdown
-closes it, and Enter presses the primary button. A hover card opens anywhere
-over its control, and a tooltip never covers the control it describes. Every
+closes it, and Enter presses the primary button. A hover card or tooltip opens
+anywhere over its control, including over the symbol drawn in it, and a
+tooltip never covers the control it describes. Every
 overlay and panel has a close button and closes on Esc. A picture viewer
 opens at 100% with a way to fit the picture to the window. *Caught by:*
 kvit-ui's components, each with a behaviour test.
@@ -373,7 +471,8 @@ Markdown (check not built yet).
 **R28 Same thing, same look.** One kind of thing looks and behaves alike
 everywhere: annotations, charts side by side, status marks, the icons for
 row actions. Sidebar items each open a page, none a dialog, and documents
-each open in the same place. Where kvit-ui has a control, the app uses it
+each open in the same place. The phone gives the same cause and the same way
+forward as the desktop. Where kvit-ui has a control, the app uses it
 rather than drawing its own. *Caught by:* a reviewer across screens; a
 source check for panels with their own drawing or pointer handling outside
 an allow-list (not built yet).
@@ -388,11 +487,15 @@ the search box and how they return to a list after opening a result.
 across the window, including embedded documents and summaries. Row height
 fits the content, and list items sit closer together than paragraphs. Icons
 are no larger than the text they sit in, things in a row share a line, and
-a status mark sits inside its tile's corner. *Caught by:* `CheckRules` and
-`CheckGeometry` for sizes (built); a reviewer for the rest.
+a status mark sits inside its tile's corner. In a table, each value stays
+under its own heading at every width, also in a row that has an extra button.
+*Caught by:* `CheckRules` and
+`CheckGeometry` for sizes (built); a check that compares the position of each
+table cell with its heading's (not built yet); a reviewer for the rest.
 
 **R31 Drawn cleanly.** Controls are drawn whole and sharp: lines inside
 their outlines and on whole pixels, round marks round at every scale,
-nothing clipped. A page appears complete at once, and a popup for a
+nothing clipped. A floating button stays clear of text and of other buttons at
+the smallest window size. A page appears complete at once, and a popup for a
 selection stays next to that selection. *Caught by:* kvit-ui's drawing, with
 picture tests at several interface sizes.
