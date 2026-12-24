@@ -278,6 +278,93 @@ func TestLongAddressesAndPathsInATableBreak(t *testing.T) {
 	}
 }
 
+// A long name in a table breaks after a hyphen, an underscore or a dot, and
+// inside a word only where the word is as long as a commit's number. A
+// version's number stays whole, and a file's ending stays with what is before
+// it unless the name has nowhere else to break. A name under 24 characters
+// keeps its column as wide as it is.
+func TestLongNamesInATableBreakBetweenTheirWords(t *testing.T) {
+	const state, meaning = "Published", "How much of the conversation the agent reads before it answers"
+	// drawn is the name's lines on the phone, and narrowest its lines where
+	// there is room for none of it, which are all the places it can break at.
+	names := []struct{ name, beside, drawn, narrowest string }{
+		{
+			"projects/maps-ui/planning/2026-12-24-survey-results-plan.md", state,
+			"projects/maps-ui/ planning/2026-12-24- survey-results-plan.md",
+			"projects/ maps- ui/ planning/ 2026- 12- 24- survey- results- plan.md",
+		},
+		{
+			"ui/screens/stations/chart_comparisons_with_days_test.go", state,
+			"ui/screens/stations/ chart_comparisons_with_ days_test.go",
+			"ui/ screens/ stations/ chart_ comparisons_ with_ days_ test.go",
+		},
+		{
+			"maps.preview.stations.walking.distances.settings.json", state,
+			"maps.preview.stations. walking.distances. settings.json",
+			"maps. preview. stations. walking. distances. settings.json",
+		},
+		{
+			"internationalization.conversations", state,
+			"internationalization. conversations",
+			"internationalization. conversations",
+		},
+		{
+			"0123456789abcdef0123456789abcdef01234567", state,
+			"0123456789abcdef01234567 89abcdef01234567",
+			"0123456789ab cdef01234567 89abcdef01234567",
+		},
+		{
+			"maps-preview-for-stations-0.12.3-windows-amd64.zip", state,
+			"maps-preview-for- stations-0.12.3-windows- amd64.zip",
+			"maps- preview- for- stations- 0.12.3- windows- amd64.zip",
+		},
+		{"max_context_tokens", meaning, "max_context_tokens", "max_context_tokens"},
+	}
+	var tables strings.Builder
+	for _, each := range names {
+		tables.WriteString("<table><tr><td><code>" + each.name + "</code></td><td>" + each.beside + "</td></tr></table>")
+	}
+	c := newPC(t, nil)
+	page := pageWith(t, c.srv, `{{define "content"}}<article class="turn reply"><div class="md" id="reply">{{.Data}}</div></article>{{end}}`)
+	c.srv.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		c.srv.Render(w, r, page, phone.Page{Title: "Today", Data: template.HTML(tables.String())})
+	})
+	tab := c.visit(t, "/", "")
+	for _, drawn := range []string{"opened", "drawn again"} {
+		if drawn == "drawn again" {
+			again, err := json.Marshal(tables.String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			tab.Eval(`kvitPhone.drawAgain('reply', ` + string(again) + `)`)
+		}
+		if got := tab.Eval(`[...document.querySelectorAll('.md table')].filter((table) => table.scrollWidth > table.clientWidth).length`); got != "0" {
+			t.Errorf("%s, %s of the tables are wider than the phone shows", drawn, got)
+		}
+		lines := strings.Split(tab.Eval(drawnLines+`('.md code')`), "\n")
+		copied := strings.Split(tab.Eval(`[...document.querySelectorAll('.md code')].map((name) => {
+  const all = document.getSelection();
+  all.selectAllChildren(name);
+  const words = all.toString();
+  all.removeAllRanges();
+  return words;
+}).join('\n')`), "\n")
+		tab.Eval(`document.querySelectorAll('.md code').forEach((name) => { name.style = 'width: 1px; overflow-wrap: normal'; })`)
+		narrowest := strings.Split(tab.Eval(drawnLines+`('.md code')`), "\n")
+		for i, each := range names {
+			if lines[i] != each.drawn {
+				t.Errorf("%s, a name is drawn as %q, want %q", drawn, lines[i], each.drawn)
+			}
+			if narrowest[i] != each.narrowest {
+				t.Errorf("%s, a name can break as %q, want %q", drawn, narrowest[i], each.narrowest)
+			}
+			if copied[i] != each.name {
+				t.Errorf("%s, %s is copied as %q", drawn, each.name, copied[i])
+			}
+		}
+	}
+}
+
 // A long path in a table that is neither a link nor code breaks after a slash
 // too, of either kind, and is copied as it was written. No other long word
 // breaks, and a formula stays as the app draws it, with the words in its cell.

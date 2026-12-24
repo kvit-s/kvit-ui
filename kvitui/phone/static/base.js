@@ -557,18 +557,28 @@
   });
 
   // ---- a long address or path in a table may break after each run of slashes
-  // in it (a Windows path's lean the other way), and what is still long, such
-  // as a commit's number, after every twelve characters, never fewer than
-  // twelve from its end. A table's column is as wide as its longest word
-  // (base.css), and would be as wide as all of it. The places are <wbr>, which
-  // add nothing to what is copied or quoted. What is one such word is
-  // .long-word, which keeps it whole when it fits its column. Outside links and
-  // code only a word with a slash in it is one, so that no other word breaks;
-  // and a formula (\(…\), \[…\], $$…$$), which the app may draw later, is left
-  // as it is, with the words around it.
+  // in it (a Windows path's lean the other way), and a name between them that
+  // is still long, of 24 characters or more, after its hyphens, underscores and
+  // dots. It does not break at the dots of a version's number (0.12.3), nor at
+  // the dot before a file's ending, which would stand alone on a line, unless
+  // it has nowhere else to. Inside a word it breaks only where the word itself
+  // is that long, such as a commit's number: after every twelve characters,
+  // never fewer than twelve from its end. A table's column is as wide as its
+  // longest word (base.css), and would be as wide as all of it. The places are
+  // <wbr>, which add nothing to what is copied or quoted. What is one such word
+  // is .long-word, which keeps it whole when it fits its column. Outside links
+  // and code only a word with a slash in it is one, so that no other word
+  // breaks; and a formula (\(…\), \[…\], $$…$$), which the app may draw later,
+  // is left as it is, with the words around it.
   const longWords = /([!-~]{17,})/;
+  const longNames = /[^/\\]{24,}/g;
+  const inName = /(?!\d\.\d)[^_.-](?:[_-]+(?=[^\W_])|\.+(?=[^\W_]+[_.-]+[^\W_]))|[^_.-]{12}(?=[^_.-]{12})/g;
+  const atAnyDot = /[^_.-]\.+(?=[^\W_])/g;
   function withBreaks(word) {
-    const pieces = word.replace(/[^/\\][/\\]+(?=.)|[^/\\]{12}(?=[^/\\]{12})/g, '$&\0').split('\0');
+    const pieces = word.replace(longNames, (name) => {
+      const broken = name.replace(inName, '$&\0');
+      return broken === name ? name.replace(atAnyDot, '$&\0') : broken;
+    }).replace(/[^/\\][/\\]+(?=.)/g, '$&\0').split('\0');
     return pieces.flatMap((piece, i) => (i ? [document.createElement('wbr'), piece] : [piece]));
   }
   function breakPaths(part) {

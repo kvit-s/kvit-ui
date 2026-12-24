@@ -209,12 +209,19 @@ a colour of its own or names a variable no theme sets. Its classes:
 The script (`phone/static/base.js`) runs on every page before the app's. It
 goes to the page a pressed notification names; darkens what is pressed and
 runs a bar under the top bar until the next page comes; lets a long address or
-path in a table of `div.md` break after its slashes, so that its column is not
-as wide as all of it (not in a cell with a formula, unless it is in a link or
-`code`); opens a page scrolled to its
-question or message box; writes ages again as they pass; keeps drafts and sends
-forms (see "Forms"); follows live updates; keeps the tabs' counts; and
-subscribes for notifications.
+path in a table of `div.md` break, so that its column is not as wide as all of
+it (see below); opens a page scrolled to its question or message box; writes
+ages again as they pass; keeps drafts and sends forms (see "Forms"); follows
+live updates; keeps the tabs' counts; and subscribes for notifications.
+
+A long address or path in a table breaks after its slashes, and a name of 24
+characters or more in it after its hyphens, underscores and dots. It does not
+break inside a version's number (`0.12.3`), nor before a file's ending such as
+`.md`, unless the name has nowhere else to break. A word that is itself 24
+characters or more, such as a commit's number, breaks after every twelve. What
+fits its column stays whole, and nothing is added to what is copied. Outside
+links and `code` only a word with a slash in it breaks, and none does in a cell
+with a formula.
 
 A page is asked for again by itself when it has `Page.Refresh`, when the
 phone shows it from its history, and when it is shown after a while. The
