@@ -526,6 +526,24 @@ run, such as Measure taking all the items, or 5, or 10, use
 own, run as it is chosen (Export as CSV, Export as PDF), use `SplitButton`.
 (CMD-17)
 
+**32. Around a card, a `Region` puts its bar over the card's padding.** A
+`Region` normally keeps a strip beside its content for the bar and takes
+whatever height its layout gives it. When it holds one card that should be as
+tall as it needs and scroll only in a short window, such as a question over a
+reply box, set `Padding` to `kvitui.Px(0)` and these three fields:
+
+- `BarOverContent` lays the bar over the card's right edge and keeps no strip,
+  so the card has the same width whether or not it scrolls. Give the card
+  `SizeViewMargin` of padding, which leaves room for the bar in every look.
+- `FitContent` makes the card's height the largest the region reports.
+- `LeastHeight` is the smallest height it reports, or the card's own when that
+  is less.
+
+A layout of the app's own gets both heights from the region's `Sizes`.
+unison's flex layout reads neither: there, use any `VAlign` but Fill, and set
+the data's `MinSize`. Call `ScrollTo(0)` when the card comes to show something
+else. (CTL-21)
+
 ### Dialogs and messages
 
 **23. Let Dialog place its buttons.** Give Dialog its ConfirmText, and

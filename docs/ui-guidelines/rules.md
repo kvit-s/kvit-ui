@@ -1984,7 +1984,7 @@ Never nest scrolling in the same direction; prefer vertical scrolling to horizon
 - **Enforce:**
   - Test, one screen: Fail a vertical Region inside a vertical Region.
   - Component: ScrollBar in its own strip, hidden when everything fits (exists).
-- **kvit-ui now:** partly. Region scrolls; ScrollBar keeps a strip of its own rather than floating over the content, and is hidden when everything fits (`scrollbar.go:9-15`); nothing checks nesting; there is no annotated scroll bar.
+- **kvit-ui now:** partly. Region scrolls; ScrollBar keeps a strip of its own rather than floating over the content, and is hidden when everything fits (`scrollbar.go:9-15`); around a card, Region's `BarOverContent` lays the bar over the card's own padding, which has to leave it room (`region.go`); nothing checks nesting; there is no annotated scroll bar.
 
 ### CTL-22
 

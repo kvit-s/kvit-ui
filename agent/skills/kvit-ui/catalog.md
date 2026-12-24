@@ -793,7 +793,7 @@ func breadcrumbTrails(ui *kvitui.UI) unison.Paneler {
 
 ### KvitRegion
 
-A body that takes the height left over and scrolls what does not fit. The scroll bar sits beside the content rather than over it, so nothing is ever hidden behind it.
+A body that takes the height left over and scrolls what does not fit. The scroll bar sits beside the content rather than over it, so nothing is ever hidden behind it. Around a card, `BarOverContent` lays the bar over the card's padding instead, so the card has the same width whether or not it scrolls. `FitContent` tells the layout around the region not to stretch it past its content, and `LeastHeight` not to squeeze it under a height.
 
 ```go
 func NewRegion(ui *UI, content unison.Paneler) *Region
@@ -805,6 +805,9 @@ func NewSettingsPage(ui *UI, about *About, panes ...SettingsPane) *Region
 | `Padding` | `Measure` | Padding is the space inside the scrolled area, around the content; the view margin unless set, which is what a body directly inside a window wants. |
 | `Horizontal` | `bool` | Horizontal lets the content be wider than the region and scroll sideways too. |
 | `StripWhenScrolling` | `bool` | StripWhenScrolling keeps no strip for the vertical bar while all the content fits, so the content has the region's whole width until it scrolls: for a region that usually shows everything it holds, as a dialog's content does, whose layout should not change for a bar that is not there. |
+| `BarOverContent` | `bool` | BarOverContent keeps no strip for the vertical bar at any time and lays the bar over the content's right edge while it scrolls, where the content's own padding has to leave it room, so the content has the region's whole width whether or not it scrolls. |
+| `FitContent` | `bool` | FitContent makes the content's height at the width given, with the strip under it when the region is Horizontal, the largest height the region reports, so that a layout with room to spare does not stretch it past what it holds. |
+| `LeastHeight` | `Measure` | LeastHeight is the smallest height the region reports, or the content's height when that is less, for a layout short of room; nil is none. |
 
 Methods: `Position`, `ScrollTo`, `Scrolls`, `ViewHeight`.
 
@@ -818,6 +821,37 @@ func regionScrolling(ui *kvitui.UI) unison.Paneler {
     }
     region := kvitui.NewRegion(ui, kvitui.Column(ui, kvitui.Px(0), rows...))
     return kvitui.Sized(ui, kvitui.Px(480), kvitui.Px(140), region)
+}
+```
+
+*Around a card: as tall as the card, and in less room with the bar over its padding*
+
+```go
+func regionAroundCard(ui *kvitui.UI) unison.Paneler {
+    // One card twice: with room for all of it, and in a height too short for
+    // it. The bar lies over the card's own padding, so the card's words wrap
+    // at the same places in both.
+    question := func() *kvitui.Region {
+        words := kvitui.NewLabel(ui, "The March statement is already here. Which of the two should the ledger keep?")
+        words.Wrap = true
+        answers := kvitui.NewRadioGroup(ui, "Statement to keep",
+            kvitui.RadioOption{Value: "new", Label: "The new one", Detail: "Its 42 transactions replace the 40 already here."},
+            kvitui.RadioOption{Value: "old", Label: "The one already here"},
+            kvitui.RadioOption{Value: "both", Label: "Both"})
+        answers.Current = "new"
+        card := kvitui.NewCard(ui, kvitui.Column(ui, kvitui.SizeSpace, words, answers))
+        card.Padding = kvitui.SizeViewMargin // room for the bar in every look
+        region := kvitui.NewRegion(ui, card)
+        region.Padding = kvitui.Px(0)
+        region.BarOverContent = true
+        region.FitContent = true
+        region.LeastHeight = kvitui.Px(96)
+        return region
+    }
+    whole := kvitui.Width(ui, kvitui.Px(300), question())
+    short := kvitui.Sized(ui, kvitui.Px(300), kvitui.Px(120), question())
+    short.SetLayoutData(&unison.FlexLayoutData{VAlign: align.Start})
+    return kvitui.Row(ui, kvitui.SizeColumnGap, whole, short)
 }
 ```
 

@@ -15,6 +15,11 @@ import (
 // whose height depends on its width, and content that moves aside the moment
 // a list grows past the fold is worse.
 //
+// A region for a card that is as tall as it needs while there is room, and
+// scrolls in a short window, sets BarOverContent, FitContent and LeastHeight,
+// with Padding at Px(0): the bar then lies over the card's own padding, and
+// the card has the same width whether or not it scrolls.
+//
 // It answers the wheel with the distance the wheel was turned, the keys every
 // desktop scrolling view answers (Page Up, Page Down, Home, End and the
 // arrows) when nothing inside wanted them, and it brings whatever the
@@ -35,11 +40,37 @@ type Region struct {
 	// dialog's content does, whose layout should not change for a bar that
 	// is not there.
 	StripWhenScrolling bool
+	// BarOverContent keeps no strip for the vertical bar at any time and lays
+	// the bar over the content's right edge while it scrolls, where the
+	// content's own padding has to leave it room, so the content has the
+	// region's whole width whether or not it scrolls. The bar takes 10 px in
+	// Kvit's own look at the default interface size, 12 in Windows' and 15 in
+	// the Mac's: SizeSpaceLoose of padding is enough for the first two, and
+	// SizeViewMargin for all three. When StripWhenScrolling is set too, this
+	// one counts. When Horizontal is set, this one does not, and both bars
+	// keep their strips: the padding at the content's right edge is then out
+	// of sight until the content is scrolled there, and a bar would lie over
+	// its words.
+	BarOverContent bool
+	// FitContent makes the content's height at the width given, with the
+	// strip under it when the region is Horizontal, the largest height the
+	// region reports, so that a layout with room to spare does not stretch it
+	// past what it holds. unison's flex layout does not read what a panel
+	// reports as its largest size: there, any VAlign but Fill keeps the region
+	// at its content's height.
+	FitContent bool
+	// LeastHeight is the smallest height the region reports, or the content's
+	// height when that is less, for a layout short of room; nil is none.
+	// unison's flex layout does not read this either: a child with VGrab is
+	// squeezed there as far as its FlexLayoutData.MinSize, and one without is
+	// not squeezed.
+	LeastHeight Measure
 
 	scroll     *unison.ScrollPanel
 	holder     *unison.Panel
 	vbar, hbar *unison.ScrollBar
 	sideways   bool // whether the content was set up to scroll sideways
+	over       bool // whether the vertical bar was set up to lie over the content
 	ease       wheelScroll
 }
 
@@ -66,8 +97,13 @@ func NewRegion(ui *UI, content unison.Paneler) *Region {
 		travel: func() (x, y float32) { return r.scroll.Bar(true).MaxValue(), r.scroll.Bar(false).MaxValue() }}
 	r.scroll.MouseWheelCallback = r.wheel
 	r.scroll.KeyDownCallback = r.keyDown
-	r.vbar = NewScrollBar(ui, false)
+	r.vbar = newScrollBar(ui, false, func() bool { return r.over })
 	r.hbar = NewScrollBar(ui, true)
+	// The wheel turned over a bar that lies on the content scrolls the
+	// content, as it does beside the bar.
+	r.vbar.MouseWheelCallback = func(where, delta geom.Point, mods mod.Modifiers) bool {
+		return r.over && r.wheel(where, delta, mods)
+	}
 	r.follow(r.scroll.Bar(false), r.vbar, false)
 	r.follow(r.scroll.Bar(true), r.hbar, true)
 
@@ -87,6 +123,7 @@ func (r *Region) follow(own, shown *unison.ScrollBar, horizontal bool) {
 			previous()
 		}
 		shown.SetRange(own.Value(), own.Extent(), own.Max())
+		r.hideIdleBar()
 	}
 	shown.ChangedCallback = func() {
 		h, v := r.scroll.Position()
@@ -219,8 +256,11 @@ type regionLayout struct{ r *Region }
 
 func (l regionLayout) strips() (right, bottom float32) {
 	w := l.r.ui.scrollStrip()
-	if l.r.Horizontal {
+	switch {
+	case l.r.Horizontal:
 		return w, w
+	case l.r.BarOverContent:
+		return 0, 0
 	}
 	return w, 0
 }
@@ -248,15 +288,51 @@ func (r *Region) applyHorizontal() {
 	r.scroll.SetContent(r.holder, across, behavior.Fill)
 }
 
+// applyBarOver puts the vertical bar in front of the content or beside it, as
+// BarOverContent says. unison draws a panel's first child on top of the rest
+// and gives it the pointer first. The size question and the layout both call
+// it, as they do applyHorizontal.
+func (r *Region) applyBarOver() {
+	over := r.BarOverContent && !r.Horizontal
+	if over == r.over {
+		return
+	}
+	r.over = over
+	if over {
+		r.AddChildAtIndex(r.vbar, 0)
+	} else {
+		r.AddChildAtIndex(r.vbar, 1)
+		r.vbar.Hidden = false
+	}
+}
+
+// hideIdleBar takes a bar that lies over the content away while it has
+// nothing to scroll: it would draw nothing there and still take the pointer.
+func (r *Region) hideIdleBar() {
+	if r.over {
+		r.vbar.Hidden = idleScrollBar(r.vbar)
+	}
+}
+
 func (l regionLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	r := l.r
 	right, bottom := l.strips()
-	l.r.applyHorizontal()
-	if l.r.StripWhenScrolling && !l.r.Horizontal {
+	r.applyHorizontal()
+	r.applyBarOver()
+	if r.StripWhenScrolling && !r.Horizontal {
 		right = 0
 	}
-	_, p, _ := l.r.holder.Sizes(geom.NewSize(max(0, hint.Width-right), 0))
-	return geom.NewSize(right, bottom), geom.NewSize(p.Width+right, p.Height+bottom),
-		geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)
+	_, p, _ := r.holder.Sizes(geom.NewSize(max(0, hint.Width-right), 0))
+	minSize = geom.NewSize(right, bottom)
+	prefSize = geom.NewSize(p.Width+right, p.Height+bottom)
+	maxSize = geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)
+	if r.FitContent {
+		maxSize.Height = prefSize.Height
+	}
+	if r.LeastHeight != nil {
+		minSize.Height = max(bottom, min(prefSize.Height, float32(r.LeastHeight.Of(r.ui))))
+	}
+	return minSize, prefSize, maxSize
 }
 
 func (l regionLayout) PerformLayout(target *unison.Panel) {
@@ -267,8 +343,14 @@ func (l regionLayout) PerformLayout(target *unison.Panel) {
 	}
 	area := geom.NewRect(b.X, b.Y, max(0, b.Width-right), max(0, b.Height-bottom))
 	l.r.applyHorizontal()
+	l.r.applyBarOver()
 	l.r.scroll.SetFrameRect(area)
-	l.r.vbar.SetFrameRect(geom.NewRect(area.Right(), b.Y, right, area.Height))
+	bar := geom.NewRect(area.Right(), b.Y, right, area.Height)
+	if l.r.over {
+		bar.Width = min(l.r.ui.scrollStrip(), b.Width)
+		bar.X = b.Right() - bar.Width
+	}
+	l.r.vbar.SetFrameRect(bar)
 	l.r.hbar.Hidden = !l.r.Horizontal
 	l.r.hbar.SetFrameRect(geom.NewRect(b.X, area.Bottom(), area.Width, bottom))
 	// The scroll panel sets its bars' ranges as it lays out; the visible
@@ -277,4 +359,5 @@ func (l regionLayout) PerformLayout(target *unison.Panel) {
 	for _, pair := range [][2]*unison.ScrollBar{{l.r.scroll.Bar(false), l.r.vbar}, {l.r.scroll.Bar(true), l.r.hbar}} {
 		pair[1].SetRange(pair[0].Value(), pair[0].Extent(), pair[0].Max())
 	}
+	l.r.hideIdleBar()
 }

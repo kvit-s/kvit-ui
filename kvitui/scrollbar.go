@@ -20,6 +20,13 @@ import (
 // colour under the pointer or while dragged. In a system look it is drawn as
 // the system's (scrolllook.go), the strip as wide as the system's bar.
 func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
+	return newScrollBar(ui, horizontal, func() bool { return false })
+}
+
+// newScrollBar is NewScrollBar for a bar that lies over what it scrolls
+// whenever onContent says so. Kvit's own look then draws the handle alone:
+// the ground of the strip would hide the content's edge, as a card's outline.
+func newScrollBar(ui *UI, horizontal bool, onContent func() bool) *unison.ScrollBar {
 	b := unison.NewScrollBar(horizontal)
 	b.ThumbIndent = 0
 	var hovered, dragging bool
@@ -43,7 +50,7 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 	})
 	b.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
 		fit()
-		if b.Extent() >= b.Max()*0.999 {
+		if idleScrollBar(b) {
 			return
 		}
 		if l, ok := ui.systemLook(); ok {
@@ -53,7 +60,9 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 		}
 		t := ui.Theme.Tokens()
 		p := painterFor(gc, ui)
-		p.fill(b.ContentRect(true), t.PanelBackground)
+		if !onContent() {
+			p.fill(b.ContentRect(true), t.PanelBackground)
+		}
 		thumb := b.Thumb()
 		if thumb.Empty() {
 			return
@@ -86,7 +95,7 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 		return b.DefaultMouseExit()
 	}
 	b.MouseDownCallback = func(where geom.Point, button, clicks int, mods mod.Modifiers) bool {
-		if b.Extent() >= b.Max()*0.999 {
+		if idleScrollBar(b) {
 			return false
 		}
 		if look.press(where) {
@@ -111,6 +120,10 @@ func NewScrollBar(ui *UI, horizontal bool) *unison.ScrollBar {
 	}
 	return b
 }
+
+// idleScrollBar reports whether a bar has nothing to scroll, when it draws
+// nothing and takes no press.
+func idleScrollBar(b *unison.ScrollBar) bool { return b.Extent() >= b.Max()*0.999 }
 
 // scrollBarInset keeps the handle a tight space in from both long edges of
 // its strip, and in a system look clear of the arrows at its ends.

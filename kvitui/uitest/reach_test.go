@@ -88,6 +88,24 @@ func TestTheReachCheckLetsAScrollViewHoldMoreThanItShows(t *testing.T) {
 	s.CheckReach()
 }
 
+// So are the buttons of a card in a region with its bar over the card's
+// padding, squeezed to its least height: all but the first are scrolled out of
+// sight.
+func TestTheReachCheckLetsARegionAroundACardHoldMoreThanItShows(t *testing.T) {
+	var region *kvitui.Region
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		region = kvitui.NewRegion(ui, kvitui.NewCard(ui, buttons(ui, 40)))
+		region.Padding, region.BarOverContent, region.FitContent, region.LeastHeight = kvitui.Px(0), true, true, kvitui.Px(96)
+		return kvitui.Sized(ui, kvitui.Px(300), kvitui.Px(96), region)
+	})
+	s.Do(func() {
+		if !region.Scrolls() {
+			t.Error("forty buttons in 96 px do not scroll")
+		}
+	})
+	s.CheckReach()
+}
+
 // ownScroller is a panel of an app's own that scrolls its card itself: it has
 // the size given, and the card lies in it at the card's own height, moved up
 // by offset. The bar is a second child, at the place given.

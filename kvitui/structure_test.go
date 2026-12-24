@@ -7,7 +7,10 @@ import (
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/platform"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -672,6 +675,264 @@ func TestARegionScrollsBesideItsBarAndAnswersTheWheelAndKeys(t *testing.T) {
 		box := region.RectFromRoot(last.RectToRoot(last.ContentRect(true)))
 		if box.Bottom() > region.FrameRect().Height {
 			t.Errorf("the focused row ends at %.1f, below the region (scrolled to %.1f)", box.Bottom(), y)
+		}
+	})
+}
+
+// heldWithin is a layout that gives its one child a height, held between the
+// least and the largest height the child reports at the width there is.
+type heldWithin struct{ height float32 }
+
+func (heldWithin) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	size := geom.NewSize(300, 600)
+	return size, size, size
+}
+
+func (l heldWithin) PerformLayout(target *unison.Panel) {
+	r, c := target.ContentRect(false), target.Children()[0]
+	least, _, most := c.Sizes(geom.NewSize(r.Width, 0))
+	c.SetFrameRect(geom.NewRect(r.X, r.Y, r.Width, max(least.Height, min(most.Height, l.height))))
+}
+
+// cardRegion is a region set as one holding a card is, around a card of
+// buttons, in a panel 300 px wide that gives the region the height the
+// function sets.
+type cardRegion struct {
+	*kvitui.Region
+	card    *kvitui.Card
+	buttons []*kvitui.Button
+	host    *unison.Panel
+}
+
+func newCardRegion(ui *kvitui.UI, buttons int) *cardRegion {
+	c := &cardRegion{host: unison.NewPanel()}
+	words := kvitui.NewLabel(ui, "A bank statement for March is already here. Which of the two should the ledger keep?")
+	words.Wrap = true
+	parts := []unison.Paneler{words}
+	for i := range buttons {
+		b := kvitui.NewButton(ui, "Answer "+strconv.Itoa(i+1))
+		c.buttons = append(c.buttons, b)
+		parts = append(parts, b)
+	}
+	c.card = kvitui.NewCard(ui, kvitui.Column(ui, kvitui.SizeSpace, parts...))
+	c.Region = kvitui.NewRegion(ui, c.card)
+	c.Padding, c.BarOverContent, c.FitContent, c.LeastHeight = kvitui.Px(0), true, true, kvitui.Px(96)
+	c.host.SetLayout(heldWithin{unison.DefaultMaxSize})
+	c.host.AddChild(c.Region)
+	return c
+}
+
+// give lays the region out in a height, within the limits it reports. Call it
+// on the interface's thread.
+func (c *cardRegion) give(height float32) {
+	c.host.SetLayout(heldWithin{height})
+	c.host.MarkForLayoutRecursively()
+	c.host.ValidateLayout()
+}
+
+// bar is the region's vertical bar, the first of its children while it lies
+// over the content.
+func (c *cardRegion) bar(t *testing.T) *unison.ScrollBar {
+	t.Helper()
+	// Not fatal: that would end the interface's thread, where this is called.
+	b, ok := c.Region.Children()[0].Self.(*unison.ScrollBar)
+	if !ok {
+		t.Error("the bar is not in front of the content")
+		return unison.NewScrollBar(false)
+	}
+	return b
+}
+
+// A region whose bar lies over its content gives the content the same width
+// whether or not it scrolls, in every look and at every interface size. The
+// bar is at the content's right edge while it scrolls and gone while it does
+// not, so a press there reaches the content. Without the option the content
+// gives up the bar's strip as it starts to scroll.
+func TestARegionWithItsBarOverTheContentKeepsTheContentsWidth(t *testing.T) {
+	for _, look := range threeLooks {
+		t.Run(look.String(), func(t *testing.T) {
+			var c *cardRegion
+			s := uitest.Open(t, uitest.Options{Look: look}, func(ui *kvitui.UI) unison.Paneler {
+				ui.Theme.SetReducedMotion(true)
+				c = newCardRegion(ui, 8)
+				return kvitui.Left(c.host)
+			})
+			strips := map[kvitui.Look]int{kvitui.LookKvit: 10, kvitui.LookWindows: 12, kvitui.LookMac: 15}
+			for _, size := range []int{tokens.DefaultInterfaceSize, 20} {
+				s.SetInterfaceSize(size)
+				s.Do(func() {
+					strip := float32(s.UI.Interface.Px(strips[look]))
+					c.give(unison.DefaultMaxSize)
+					full := c.FrameRect().Height
+					if bar := c.bar(t); c.Scrolls() || !bar.Hidden {
+						t.Errorf("at %d px, with room for all of it, it scrolls is %v and the bar is hidden %v", size, c.Scrolls(), bar.Hidden)
+					}
+					if w := c.card.FrameRect(); w.Width != 300 || w.Height != full {
+						t.Errorf("at %d px the card is %v in a region 300 by %.1f", size, w, full)
+					}
+					c.give(full - 40)
+					if w := c.card.FrameRect(); w.Width != 300 || w.Height != full {
+						t.Errorf("at %d px the card is %v once it scrolls, and was 300 by %.1f", size, w, full)
+					}
+					bar := c.bar(t)
+					if want := geom.NewRect(300-strip, 0, strip, full-40); !c.Scrolls() || bar.Hidden || bar.FrameRect() != want {
+						t.Errorf("at %d px, 40 px short, it scrolls is %v; the bar is hidden %v at %v, want %v", size, c.Scrolls(), bar.Hidden, bar.FrameRect(), want)
+					}
+					// The other option gives the bar a strip as soon as the
+					// content scrolls, unless both are set.
+					c.StripWhenScrolling = true
+					c.give(full - 40)
+					if w := c.card.FrameRect().Width; w != 300 {
+						t.Errorf("at %d px, with both options, the card is %.1f wide", size, w)
+					}
+					c.BarOverContent = false
+					c.give(full - 40)
+					if w := c.card.FrameRect().Width; w != 300-strip {
+						t.Errorf("at %d px, with the bar beside it, the card is %.1f wide, want %.1f", size, w, 300-strip)
+					}
+					c.give(unison.DefaultMaxSize)
+					if b := c.Children()[1].Self.(*unison.ScrollBar); b.Hidden {
+						t.Errorf("at %d px the bar is still hidden in a strip of its own", size)
+					}
+					c.BarOverContent, c.StripWhenScrolling = true, false
+				})
+			}
+		})
+	}
+}
+
+// A region that scrolls sideways keeps its strips whatever BarOverContent
+// says, and is as tall as its content and the strip under it.
+func TestARegionThatScrollsSidewaysKeepsItsStrips(t *testing.T) {
+	var region *kvitui.Region
+	var host *unison.Panel
+	screen, ui := session(t, func(ui *kvitui.UI) []unison.Paneler {
+		region = kvitui.NewRegion(ui, kvitui.Sized(ui, kvitui.Px(500), kvitui.Px(120), unison.NewPanel()))
+		region.Padding, region.Horizontal = kvitui.Px(0), true
+		region.BarOverContent, region.FitContent, region.LeastHeight = true, true, kvitui.Px(96)
+		host = unison.NewPanel()
+		host.SetLayout(heldWithin{5000})
+		host.AddChild(region)
+		return []unison.Paneler{host}
+	})
+	strip := float32(ui.Interface.SpaceWide())
+	screen.Do(func() {
+		if h := region.FrameRect().Height; h != 120+strip {
+			t.Errorf("the region is %.1f high around content 120 high and a strip of %.1f", h, strip)
+		}
+		host.SetLayout(heldWithin{1})
+		host.MarkForLayoutRecursively()
+		host.ValidateLayout()
+		if h := region.FrameRect().Height; h != 96 {
+			t.Errorf("squeezed, the region is %.1f high, want its least height, 96", h)
+		}
+		vertical, across := region.Children()[1].FrameRect(), region.Children()[2].FrameRect()
+		if want := geom.NewRect(300-strip, 0, strip, 96-strip); vertical != want {
+			t.Errorf("the vertical bar is at %v, want %v", vertical, want)
+		}
+		if want := geom.NewRect(0, 96-strip, 300-strip, strip); across != want {
+			t.Errorf("the horizontal bar is at %v, want %v", across, want)
+		}
+	})
+}
+
+// With FitContent and LeastHeight a layout that reads a panel's limits
+// neither stretches the region past its content nor squeezes it under its
+// least height, which is the content's own when that is less. Both follow the
+// interface size, and with neither set a region has no limits.
+func TestARegionIsHeldBetweenItsLeastHeightAndItsContents(t *testing.T) {
+	var long, short *cardRegion
+	screen, ui := session(t, func(ui *kvitui.UI) []unison.Paneler {
+		long, short = newCardRegion(ui, 8), newCardRegion(ui, 0)
+		return []unison.Paneler{long.host, short.host}
+	})
+	for _, size := range []int{tokens.DefaultInterfaceSize, 20} {
+		screen.Do(func() {
+			ui.Interface.SetFontSize(size)
+			least := float32(ui.Interface.Px(96))
+			for _, c := range []struct {
+				name        string
+				region      *cardRegion
+				least, most float32
+			}{
+				{"a tall card", long, least, height(long.card)},
+				{"a card shorter than the least height", short, height(short.card), height(short.card)},
+			} {
+				c.region.give(5000)
+				if h := c.region.FrameRect().Height; h != c.most {
+					t.Errorf("at %d px, %s given 5000 px is %.1f high, want its content's %.1f", size, c.name, h, c.most)
+				}
+				c.region.give(1)
+				if h := c.region.FrameRect().Height; h != c.least {
+					t.Errorf("at %d px, %s given 1 px is %.1f high, want %.1f", size, c.name, h, c.least)
+				}
+			}
+			if height(short.card) >= least || height(long.card) <= least {
+				t.Errorf("the cards are %.1f and %.1f high, want one on each side of %.1f", height(short.card), height(long.card), least)
+			}
+		})
+	}
+	screen.Do(func() {
+		long.FitContent, long.LeastHeight = false, nil
+		if least, _, most := long.Sizes(geom.NewSize(300, 0)); least.Height != 0 || most.Height != unison.DefaultMaxSize {
+			t.Errorf("with neither set the region reports from %.1f to %.1f", least.Height, most.Height)
+		}
+	})
+}
+
+// height is the height a panel asks for at 300 px wide.
+func height(p unison.Paneler) float32 {
+	_, pref, _ := p.AsPanel().Sizes(geom.NewSize(300, 0))
+	return pref.Height
+}
+
+// The bar over the content takes the pointer: its handle is dragged, and the
+// wheel turned over it scrolls. It leaves the card's outline in sight under
+// it, and Tab brings the last button into view.
+func TestABarOverTheContentIsWorkedWithThePointer(t *testing.T) {
+	var c *cardRegion
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		ui.Theme.SetReducedMotion(true)
+		c = newCardRegion(ui, 8)
+		c.host.SetLayout(heldWithin{150})
+		return kvitui.Left(c.host)
+	})
+	at := func() (y float32) { s.Do(func() { _, y = c.Position() }); return y }
+	bar := c.bar(t)
+	s.Screen.MouseDown(s.Screen.PanelPoint(bar, geom.NewPoint(5, 10)), unison.ButtonLeft, 0)
+	s.Screen.MouseMove(s.Screen.PanelPoint(bar, geom.NewPoint(5, 40)), 0)
+	s.Screen.MouseUp(s.Screen.PanelPoint(bar, geom.NewPoint(5, 40)), unison.ButtonLeft, 0)
+	s.Sync()
+	if y := at(); y <= 0 {
+		t.Errorf("dragging the handle down left the view at %.1f", y)
+	}
+	s.Do(func() { c.ScrollTo(0) })
+	s.Screen.Wheel(s.Screen.PanelPoint(bar, geom.NewPoint(5, 100)), geom.NewPoint(0, -1), 0)
+	s.Sync()
+	if y, want := at(), float32(platform.WheelScrollLines()*s.UI.Interface.RowHeightSlim()); y != want {
+		t.Errorf("a notch of the wheel over the bar scrolled %.1f, want %.1f", y, want)
+	}
+	var edge palette.Color
+	s.Do(func() { edge = s.UI.Theme.Tokens().Border })
+	if got := colourAt(s, bar, 9, 100); !sameColour(got, edge) {
+		t.Errorf("the card's edge under the bar is %s, want its outline, %s", got, edge)
+	}
+	last := c.buttons[len(c.buttons)-1]
+	s.Do(func() {
+		c.ScrollTo(0)
+		c.buttons[0].RequestFocus()
+	})
+	for range len(c.buttons) - 1 {
+		s.Screen.KeyPress(unison.KeyTab, 0)
+	}
+	s.Sync()
+	s.Do(func() {
+		if !last.Focused() {
+			t.Error("Tab did not reach the last button")
+		}
+		box := c.RectFromRoot(rootRect(last))
+		if box.Y < 0 || box.Bottom() > c.FrameRect().Height {
+			t.Errorf("the last button is from %.1f to %.1f in a region %.1f high", box.Y, box.Bottom(), c.FrameRect().Height)
 		}
 	})
 }

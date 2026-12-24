@@ -158,9 +158,10 @@ var catalog = []entry{
 	{
 		name:    "KvitRegion",
 		group:   "Structure",
-		summary: "A body that takes the height left over and scrolls what does not fit. The scroll bar sits beside the content rather than over it, so nothing is ever hidden behind it.",
+		summary: "A body that takes the height left over and scrolls what does not fit. The scroll bar sits beside the content rather than over it, so nothing is ever hidden behind it. Around a card, `BarOverContent` lays the bar over the card's padding instead, so the card has the same width whether or not it scrolls. `FitContent` tells the layout around the region not to stretch it past its content, and `LeastHeight` not to squeeze it under a height.",
 		specimens: []specimen{
 			{caption: "Scrolling a column of rows", build: regionScrolling},
+			{caption: "Around a card: as tall as the card, and in less room with the bar over its padding", build: regionAroundCard},
 		},
 	},
 	{

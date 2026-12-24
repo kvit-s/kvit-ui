@@ -8,6 +8,7 @@ import (
 
 	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/richardwilkes/unison"
+	"github.com/richardwilkes/unison/enums/align"
 )
 
 func breadcrumbTrails(ui *kvitui.UI) unison.Paneler {
@@ -155,6 +156,33 @@ func regionScrolling(ui *kvitui.UI) unison.Paneler {
 	}
 	region := kvitui.NewRegion(ui, kvitui.Column(ui, kvitui.Px(0), rows...))
 	return kvitui.Sized(ui, kvitui.Px(480), kvitui.Px(140), region)
+}
+
+func regionAroundCard(ui *kvitui.UI) unison.Paneler {
+	// One card twice: with room for all of it, and in a height too short for
+	// it. The bar lies over the card's own padding, so the card's words wrap
+	// at the same places in both.
+	question := func() *kvitui.Region {
+		words := kvitui.NewLabel(ui, "The March statement is already here. Which of the two should the ledger keep?")
+		words.Wrap = true
+		answers := kvitui.NewRadioGroup(ui, "Statement to keep",
+			kvitui.RadioOption{Value: "new", Label: "The new one", Detail: "Its 42 transactions replace the 40 already here."},
+			kvitui.RadioOption{Value: "old", Label: "The one already here"},
+			kvitui.RadioOption{Value: "both", Label: "Both"})
+		answers.Current = "new"
+		card := kvitui.NewCard(ui, kvitui.Column(ui, kvitui.SizeSpace, words, answers))
+		card.Padding = kvitui.SizeViewMargin // room for the bar in every look
+		region := kvitui.NewRegion(ui, card)
+		region.Padding = kvitui.Px(0)
+		region.BarOverContent = true
+		region.FitContent = true
+		region.LeastHeight = kvitui.Px(96)
+		return region
+	}
+	whole := kvitui.Width(ui, kvitui.Px(300), question())
+	short := kvitui.Sized(ui, kvitui.Px(300), kvitui.Px(120), question())
+	short.SetLayoutData(&unison.FlexLayoutData{VAlign: align.Start})
+	return kvitui.Row(ui, kvitui.SizeColumnGap, whole, short)
 }
 
 func viewHeadWithControls(ui *kvitui.UI) unison.Paneler {
