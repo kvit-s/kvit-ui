@@ -128,11 +128,11 @@ func (t *Toast) Shown() {
 		return
 	}
 	gen := t.gen
-	unison.InvokeTaskAfter(func() {
+	later(t, t.Timeout, func(t *Toast) {
 		if gen == t.gen {
 			t.dismiss()
 		}
-	}, t.Timeout)
+	})
 }
 
 func (t *Toast) dismiss() {

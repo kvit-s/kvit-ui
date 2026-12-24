@@ -103,7 +103,7 @@ func (f *Field) queueCaretCheck(after time.Duration) {
 		return
 	}
 	f.rest.queued = true
-	unison.InvokeTaskAfter(f.checkCaret, after)
+	later(f, after, (*Field).checkCaret)
 }
 
 // checkCaret makes the caret rest once the field holding the keyboard has

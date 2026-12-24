@@ -204,10 +204,10 @@ func (s *PhoneSettings) tick() {
 		return
 	}
 	s.ticking = true
-	unison.InvokeTaskAfter(func() {
+	later(s, 30*time.Second, func(s *PhoneSettings) {
 		s.ticking = false
 		s.refresh()
-	}, 30*time.Second)
+	})
 }
 
 // showPhones makes a row for each phone paired, with Unpair.
