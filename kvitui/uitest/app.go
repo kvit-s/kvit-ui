@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"weak"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/richardwilkes/unison"
@@ -20,6 +21,11 @@ import (
 // their words, keys and symbols, since their commands are different objects;
 // in screens of one session, a command is known again whatever its name and
 // key are by then.
+//
+// A Screen does not keep its window: once the window is closed it is let go
+// of, with its panels and what its commands hold, however long the Screen is
+// held. A test can so collect hundreds of windows and compare them at the
+// end.
 type Screen struct {
 	// Name says which screen it is, in what the checks report.
 	Name string
@@ -66,9 +72,13 @@ type CommandFact struct {
 	Symbol string
 	// Keys are its shortcuts as each form writes them.
 	Keys map[kvitui.Form][]string
-	// of is the command itself, by which one whose name or key follows what
-	// it would do now is known on another screen of the session.
-	of *kvitui.Command
+	// of says which command it is, by which one whose name or key follows
+	// what it would do now is known on another screen of the session. It is
+	// only ever compared. It is weak because a command's Run, Enabled and
+	// Checked hold its window, which a Screen does not keep; weak pointers to
+	// one command stay equal, and to two commands different, after the
+	// commands are gone.
+	of weak.Pointer[kvitui.Command]
 }
 
 // NameUse is a word or a symbol and where it is used.
@@ -160,7 +170,7 @@ func Collect(name string, w *kvitui.Window) Screen {
 	}
 	walk(w.Content())
 	for _, c := range cmds {
-		f := CommandFact{Name: c.Label(ui), ID: commandID(ui, c), Std: c.Std, Symbol: c.SymbolName(), Keys: map[kvitui.Form][]string{}, of: c}
+		f := CommandFact{Name: c.Label(ui), ID: commandID(ui, c), Std: c.Std, Symbol: c.SymbolName(), Keys: map[kvitui.Form][]string{}, of: weak.Make(c)}
 		for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
 			for _, k := range c.Shortcuts(form) {
 				f.Keys[form] = append(f.Keys[form], kvitui.ShortcutTextIn(form, k))
@@ -298,12 +308,12 @@ func App(screens ...Screen) []Problem {
 	}
 	// CON-1, KEY-5 and KEY-2 on the commands themselves.
 	byName := map[string][]CommandFact{}
-	keyed := map[*kvitui.Command]bool{}
+	keyed := map[weak.Pointer[kvitui.Command]]bool{}
 	for _, s := range screens {
 		for _, c := range s.Commands {
 			name := s.Form.String() + " form: " + sameName(c.id())
 			byName[name] = append(byName[name], c)
-			if c.of != nil && len(c.Keys) > 0 {
+			if c.of != (weak.Pointer[kvitui.Command]{}) && len(c.Keys) > 0 {
 				keyed[c.of] = true
 			}
 			if c.Std == kvitui.StdNone {
@@ -456,13 +466,13 @@ func sameCommands(screens []Screen) func(kvitui.Form, CommandFact) string {
 		return name
 	}
 	type inForm struct {
-		of   *kvitui.Command
+		of   weak.Pointer[kvitui.Command]
 		form kvitui.Form
 	}
 	first := map[inForm]string{}
 	for _, s := range screens {
 		for _, c := range s.Commands {
-			if c.of == nil {
+			if c.of == (weak.Pointer[kvitui.Command]{}) {
 				continue
 			}
 			name, it := root(named(s.Form, c)), inForm{c.of, s.Form}
