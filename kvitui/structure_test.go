@@ -1011,6 +1011,166 @@ func TestARegionPlacedWithoutBeingMeasuredScrollsSideways(t *testing.T) {
 	})
 }
 
+// lastWidth is content that, asked for its size with no width, answers with
+// the width it last had and the height it has at a usual one, as an editor's
+// document does: 20 px for every 1000 px of its width or part of them.
+type lastWidth struct{ p *unison.Panel }
+
+func (l lastWidth) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	at, w := hint.Width, hint.Width
+	if at <= 0 {
+		at, w = 280, l.p.FrameRect().Width
+	}
+	h := float32(int((1000+at-1)/at)) * 20
+	return geom.NewSize(0, h), geom.NewSize(w, h), geom.NewSize(unison.DefaultMaxSize, h)
+}
+
+func (l lastWidth) PerformLayout(*unison.Panel) {}
+
+// regionContents are contents whose size asked with no width has a height
+// that they do not have at the width in the same answer.
+var regionContents = map[string]func(ui *kvitui.UI) *unison.Panel{
+	"a row of a fixed width over wrapped words": func(ui *kvitui.UI) *unison.Panel {
+		words := kvitui.NewLabel(ui, "The March statement is already here, and the one you dropped has two more transactions. Which of the two should the ledger keep?")
+		words.Wrap = true
+		return kvitui.Stack(ui, kvitui.Px(8), kvitui.Width(ui, kvitui.Px(300), kvitui.NewLabel(ui, "Statements")), words)
+	},
+	"content that answers its last width": func(*kvitui.UI) *unison.Panel {
+		p := unison.NewPanel()
+		p.SetLayout(lastWidth{p})
+		return p
+	},
+}
+
+// heightAt is the height a panel asks for at a width.
+func heightAt(p unison.Paneler, width float32) float32 {
+	_, pref, _ := p.AsPanel().Sizes(geom.NewSize(width, 0))
+	return pref.Height
+}
+
+// A region reports the height its content has at the width the region gives
+// it, and lays the content out at that height: with the bar over the content,
+// with a strip only while it scrolls, and with a strip and padding.
+func TestARegionMeasuresItsContentAtTheWidthItHas(t *testing.T) {
+	for name, build := range regionContents {
+		for way, set := range map[string]func(r *kvitui.Region){
+			"bar over the content":   func(r *kvitui.Region) { r.Padding, r.BarOverContent = kvitui.Px(0), true },
+			"strip when it scrolls":  func(r *kvitui.Region) { r.Padding, r.StripWhenScrolling = kvitui.Px(0), true },
+			"strip and view margins": func(*kvitui.Region) {},
+		} {
+			t.Run(name+", "+way, func(t *testing.T) {
+				var region *kvitui.Region
+				var content *unison.Panel
+				screen, ui := session(t, func(ui *kvitui.UI) []unison.Paneler {
+					content = build(ui)
+					region = kvitui.NewRegion(ui, content)
+					region.FitContent = true
+					set(region)
+					return []unison.Paneler{region}
+				})
+				screen.Do(func() {
+					var beside, around float32
+					if !region.BarOverContent && !region.StripWhenScrolling {
+						beside, around = float32(ui.Interface.SpaceWide()), 2*float32(ui.Interface.ViewMargin())
+					}
+					for _, inside := range []float32{300, 300, 400, 400, 300} {
+						_, pref, most := region.Sizes(geom.NewSize(inside+beside+around, 0))
+						want := heightAt(content, inside)
+						if pref.Height != want+around || most.Height != want+around {
+							t.Errorf("around content %v wide, the region asks for %v and at most %v, and needs %v",
+								inside, pref.Height, most.Height, want+around)
+						}
+						region.SetFrameRect(geom.NewRect(0, 0, inside+beside+around, pref.Height))
+						region.ValidateLayout()
+						if box := content.FrameRect(); box.Width != inside || box.Height != want || region.Scrolls() {
+							t.Errorf("the content is %v, want %v by %v, and the region scrolls is %v",
+								box.Size, inside, want, region.Scrolls())
+						}
+						// Any shorter and there is something to scroll.
+						region.SetFrameRect(geom.NewRect(0, 0, inside+beside+around, pref.Height-10))
+						region.ValidateLayout()
+						if !region.Scrolls() {
+							t.Errorf("around content %v wide, a region 10 px short of %v does not scroll", inside, pref.Height)
+						}
+					}
+				})
+			})
+		}
+	}
+}
+
+// A region that scrolls sideways measures its content at the width it gives
+// it, the content's own or the view's where that is wider, and says the
+// height of that.
+func TestARegionThatScrollsSidewaysMeasuresItsContentAtItsOwnWidth(t *testing.T) {
+	for name, build := range regionContents {
+		t.Run(name, func(t *testing.T) {
+			var region *kvitui.Region
+			var content *unison.Panel
+			screen, ui := session(t, func(ui *kvitui.UI) []unison.Paneler {
+				content = build(ui)
+				region = kvitui.NewRegion(ui, content)
+				region.Padding, region.Horizontal, region.FitContent = kvitui.Px(0), true, true
+				return []unison.Paneler{region}
+			})
+			screen.Do(func() {
+				strip := float32(ui.Interface.SpaceWide())
+				// The content's own width, then the view's, which is wider.
+				// Content that answers its last width has the widest it was
+				// given from then on.
+				content.SetFrameRect(geom.NewRect(0, 0, 300, 0))
+				for _, c := range []struct{ view, across float32 }{{200, 300}, {200, 300}, {400, 400}} {
+					_, pref, _ := region.Sizes(geom.NewSize(c.view+strip, 0))
+					want := heightAt(content, c.across)
+					if pref != geom.NewSize(c.view+strip, want+strip) {
+						t.Errorf("in a view %v wide, the region asks for %v, want %v by %v", c.view, pref, c.view+strip, want+strip)
+					}
+					region.SetFrameRect(geom.NewRect(0, 0, c.view+strip, pref.Height))
+					region.MarkForLayoutRecursively()
+					region.ValidateLayout()
+					if box := content.FrameRect(); box.Width != c.across || box.Height != want || region.Scrolls() {
+						t.Errorf("in a view %v wide the content is %v, want %v by %v, and the region scrolls is %v",
+							c.view, box.Size, c.across, want, region.Scrolls())
+					}
+				}
+			})
+		})
+	}
+}
+
+// A region asked for its size with no width answers with its content's own
+// width and the height at that width, so a column the content's width gives
+// the region the height it needs. Neither the content's layout data nor its
+// being hidden changes the room it gets.
+func TestARegionAskedWithNoWidthAnswersTheHeightAtTheWidthItAnswers(t *testing.T) {
+	var region *kvitui.Region
+	var content, column *unison.Panel
+	screen, _ := session(t, func(ui *kvitui.UI) []unison.Paneler {
+		content = regionContents["a row of a fixed width over wrapped words"](ui)
+		content.SetLayoutData(kvitui.StackData{Own: true, End: true, Left: kvitui.Px(20)})
+		region = kvitui.NewRegion(ui, content)
+		region.Padding, region.BarOverContent = kvitui.Px(0), true
+		column = kvitui.Column(ui, kvitui.Px(0), region)
+		return []unison.Paneler{column}
+	})
+	screen.Do(func() {
+		for _, hidden := range []bool{false, true} {
+			content.Hidden = hidden
+			want := geom.NewSize(300, heightAt(content, 300))
+			if _, pref, _ := region.Sizes(geom.Size{}); pref != want {
+				t.Errorf("hidden %v: asked with no width, the region asks for %v, want %v", hidden, pref, want)
+			}
+			laid(column, 300, 500)
+			if got := region.FrameRect().Size; got != want {
+				t.Errorf("hidden %v: in a column 300 px wide the region is %v, want %v", hidden, got, want)
+			}
+			if got := content.FrameRect(); got != (geom.Rect{Size: want}) {
+				t.Errorf("hidden %v: the content is at %v, want the region's whole box, %v", hidden, got, want)
+			}
+		}
+	})
+}
+
 func TestAStatusBarKeepsWhatDoesNotFitBehindACount(t *testing.T) {
 	groups := []kvitui.StatusGroup{
 		{Label: "Waiting on you", Facts: []kvitui.StatusFact{{Text: "3 reviews", Symbol: "question"}, {Text: "1 conflict", Symbol: "warning"}}},

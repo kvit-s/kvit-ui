@@ -161,7 +161,7 @@ func NewDialog(ui *UI, title string, content ...unison.Paneler) *Dialog {
 	d.detail = NewLabel(ui, "")
 	d.detail.Ink, d.detail.Wrap = InkTextSecondary, true
 	d.body = unison.NewPanel()
-	d.body.SetLayout(&unison.FlexLayout{Columns: 1})
+	d.body.SetLayout(oneColumn())
 	for _, c := range content {
 		if c.AsPanel().LayoutData() == nil {
 			c.AsPanel().SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, HGrab: true})

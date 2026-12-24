@@ -88,6 +88,7 @@ kerning, emoji sequences or right-to-left ordering.
 - **Fields drive children through a `syncing` layout,** which copies the fields into child panels before every size question and layout.
 - **unison's layout rules:** a panel with a layout ignores its sizer, so a fixed size must be a layout (`Width`, `Sized`, `Height`, `AtLeast`); and a flex layout told to fill stretches a child past its maximum size, so a child that must keep its width says so (`Left`, or the wrappers above).
   A flex layout also gives a hidden child its room and its gap, so an optional part is taken out of the children (`showOnly`) rather than hidden.
+  And it keeps the height a child answers when asked with no width, where the width in that answer is the width there is, which cuts off wrapped words under something of a fixed width. A component that holds an app's content is laid out by `oneColumn` or `spaced` instead (`flex.go`), which are unison's flex layout with that put right.
 - **Drawing past the box.** unison clips each panel's drawing to its box.
   A component that has to, as a trend's axis values and a gauge's pace tick
   do, implements `drawSpill` and draws it itself only when `UI.spillHosted`

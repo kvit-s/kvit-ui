@@ -190,10 +190,12 @@ func (p *Popover) open(anchor unison.Paneler, place func(bounds geom.Rect, size 
 	p.previous = w.CurrentFocus()
 	sized := func(bounds geom.Rect, size geom.Size) geom.Rect {
 		if p.Width != nil {
-			width := orZero(p.ui, p.Width)
-			_, pref, _ := p.Sizes(geom.NewSize(width, 0))
-			size = geom.NewSize(width, pref.Height)
+			size.Width = orZero(p.ui, p.Width)
 		}
+		// The height is the one at that width: words that wrap answer with
+		// the height of one line when asked with no width.
+		_, pref, _ := p.Sizes(geom.NewSize(size.Width, 0))
+		size.Height = pref.Height
 		return place(bounds, size)
 	}
 	popup := &Popup{Panel: p, Place: sized, Anchor: anchor, HoldsKeyboard: true, Modal: modal}

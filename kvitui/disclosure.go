@@ -59,7 +59,7 @@ func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure 
 	t.DrawCallback = t.draw
 	d.trigger = t
 	d.body = newSpillClip()
-	d.body.SetLayout(&unison.FlexLayout{Columns: 1})
+	d.body.SetLayout(oneColumn())
 	for _, p := range content {
 		if p.AsPanel().LayoutData() == nil {
 			p.AsPanel().SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, HGrab: true})

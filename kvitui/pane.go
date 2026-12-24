@@ -53,7 +53,7 @@ func NewPane(ui *UI, title string, content ...unison.Paneler) *Pane {
 		}
 	}
 	p.body = unison.NewPanel()
-	p.body.SetLayout(&unison.FlexLayout{Columns: 1})
+	p.body.SetLayout(oneColumn())
 	for _, c := range content {
 		if c.AsPanel().LayoutData() == nil {
 			c.AsPanel().SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, VAlign: align.Fill, HGrab: true, VGrab: true})

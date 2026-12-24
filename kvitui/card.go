@@ -84,7 +84,7 @@ func (c *Card) initCard(ui *UI, content ...unison.Paneler) {
 		c.AddChild(p)
 	}
 	c.SetBorder(cardInsets{c})
-	c.SetLayout(syncing{Layout: &unison.FlexLayout{Columns: 1}, sync: func() {
+	c.SetLayout(syncing{Layout: oneColumn(), sync: func() {
 		c.SetFocusable(c.Interactive)
 		c.watchPointer()
 	}})

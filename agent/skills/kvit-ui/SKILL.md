@@ -544,6 +544,12 @@ unison's flex layout reads neither: there, use any `VAlign` but Fill, and set
 the data's `MinSize`. Call `ScrollTo(0)` when the card comes to show something
 else. (CTL-21)
 
+`Region`, `Stack`, `Column`, `Row`, `Line`, `Card`, `ListRow`, `Disclosure`,
+`Popover`, `Pane` and `Dialog` give what they hold the height it has at the
+width it gets. unison's own `FlexLayout` does not always: it can cut off wrapped
+words under something as wide as the panel, and give an editor a wrong height.
+In a panel of the app's own, use one of the first five instead.
+
 ### Dialogs and messages
 
 **23. Let Dialog place its buttons.** Give Dialog its ConfirmText, and

@@ -11,9 +11,10 @@ import (
 
 // spaced is a flex layout whose gap is a Measure, applied on every layout,
 // so the gap follows the interface size rather than keeping the value it had
-// when the panel was built.
+// when the panel was built. It measures its children as flex does.
 type spaced struct {
 	unison.FlexLayout
+	measured   flexMeasured
 	ui         *UI
 	gap        Measure
 	horizontal bool
@@ -31,13 +32,13 @@ func (s *spaced) apply() {
 // LayoutSizes implements unison.Layout.
 func (s *spaced) LayoutSizes(target *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	s.apply()
-	return s.FlexLayout.LayoutSizes(target, hint)
+	return s.measured.sizes(&s.FlexLayout, target, hint)
 }
 
 // PerformLayout implements unison.Layout.
 func (s *spaced) PerformLayout(target *unison.Panel) {
 	s.apply()
-	s.FlexLayout.PerformLayout(target)
+	s.measured.place(&s.FlexLayout, target)
 }
 
 // Row lays panels out side by side, a gap apart, centred on one line. The

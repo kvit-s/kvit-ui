@@ -3,7 +3,6 @@ package kvitui
 import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
-	"github.com/richardwilkes/unison/enums/align"
 	"github.com/richardwilkes/unison/enums/behavior"
 	"github.com/richardwilkes/unison/enums/mod"
 )
@@ -75,14 +74,15 @@ type Region struct {
 }
 
 // NewRegion returns a region scrolling content, with the view margin around
-// it.
+// it. The content gets the width there is inside the margin, or a wider one of
+// its own with Horizontal, and the height it asks for at that width, whatever
+// its layout data says.
 func NewRegion(ui *UI, content unison.Paneler) *Region {
 	r := &Region{ui: ui, Padding: SizeViewMargin}
 	r.Self = r
 	r.holder = unison.NewPanel()
 	r.holder.SetBorder(regionPadding{r})
-	r.holder.SetLayout(&unison.FlexLayout{Columns: 1})
-	content.AsPanel().SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, HGrab: true})
+	r.holder.SetLayout(regionContent{r})
 	r.holder.AddChild(content)
 	r.holder.FocusChangeInHierarchyCallback = func(_, to *unison.Panel) { r.reveal(to) }
 
@@ -250,6 +250,49 @@ func (p regionPadding) Insets() geom.Insets {
 
 func (p regionPadding) Draw(*unison.Canvas, geom.Rect) {}
 
+// regionContent lays the content out inside the padding, at the width there
+// is and the height the content asks for at that width. The content's layout
+// data is not read.
+//
+// The height is always asked for at the width the content gets. Some content
+// asked with no width answers with a height it does not have at the width in
+// the same answer: wrapped words under something of a fixed width answer that
+// width and the height of one line, and an editor may answer the width it
+// last had. unison's flex layout asks with no width first and keeps that
+// height when the width in the answer is the width there is.
+type regionContent struct{ r *Region }
+
+// measure is the width the content gets in a room so wide, and its height at
+// that width. The content fills the room. In a region that scrolls sideways,
+// it gets the width it asks for where that is wider. When the room is 0, no
+// width was given, and it gets the width it asks for.
+func (l regionContent) measure(content *unison.Panel, room float32) geom.Size {
+	width := room
+	if room <= 0 || l.r.Horizontal {
+		_, own, _ := content.Sizes(geom.Size{})
+		width = max(room, own.Width)
+	}
+	_, p, _ := content.Sizes(geom.NewSize(width, 0))
+	return geom.NewSize(width, p.Height)
+}
+
+func (l regionContent) LayoutSizes(target *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	in := insetsOf(target).Size()
+	for _, c := range target.Children() {
+		prefSize = l.measure(c, max(0, hint.Width-in.Width))
+	}
+	prefSize = prefSize.Add(in)
+	return geom.NewSize(in.Width, prefSize.Height), prefSize, unison.MaxSize(prefSize)
+}
+
+func (l regionContent) PerformLayout(target *unison.Panel) {
+	r := target.ContentRect(false)
+	for _, c := range target.Children() {
+		_, p, _ := c.Sizes(geom.NewSize(r.Width, 0))
+		c.SetFrameRect(geom.NewRect(r.X, r.Y, r.Width, p.Height))
+	}
+}
+
 // regionLayout puts the scrolled area beside the strip its vertical bar
 // takes, and above the horizontal bar's strip when it scrolls sideways.
 type regionLayout struct{ r *Region }
@@ -274,8 +317,10 @@ func (l regionLayout) fits(b geom.Rect) bool {
 
 // applyHorizontal sets the scroll panel's width rule to what Horizontal says:
 // the content follows the view's width, or keeps a wider width of its own and
-// scrolls sideways. Both the size question and the layout call it, since a
-// parent that places the region by its frame alone never asks its size.
+// scrolls sideways. The holder is told the view's width either way, and
+// answers with the height at the width the content gets. Both the size
+// question and the layout call this, since a parent that places the region by
+// its frame alone never asks its size.
 func (r *Region) applyHorizontal() {
 	if r.Horizontal == r.sideways {
 		return
@@ -283,7 +328,7 @@ func (r *Region) applyHorizontal() {
 	r.sideways = r.Horizontal
 	across := behavior.Follow
 	if r.sideways {
-		across = behavior.Fill
+		across = behavior.HintedFill
 	}
 	r.scroll.SetContent(r.holder, across, behavior.Fill)
 }
@@ -325,6 +370,10 @@ func (l regionLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, pre
 	_, p, _ := r.holder.Sizes(geom.NewSize(max(0, hint.Width-right), 0))
 	minSize = geom.NewSize(right, bottom)
 	prefSize = geom.NewSize(p.Width+right, p.Height+bottom)
+	if r.Horizontal && hint.Width > 0 {
+		// Content wider than the region scrolls sideways in the width given.
+		prefSize.Width = hint.Width
+	}
 	maxSize = geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)
 	if r.FitContent {
 		maxSize.Height = prefSize.Height
