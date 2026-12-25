@@ -251,6 +251,47 @@ build/app
 	}
 }
 
+// A script on Linux builds the tests that it then runs on Windows.
+func TestAScriptBuildsATestProgramForWindows(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("there is no go command here")
+	}
+	lines, err := filepath.Abs("testroom.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	if err := os.Mkdir(project+"/build", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(testBinary(t), project+"/build/testroom"); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"go.mod":       "module example.com/project\n\ngo 1.27\n",
+		"main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestNothing(*testing.T) {}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(project, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// With -work go says which folder it builds the program in.
+	said, err := bash(t, project, `. "$LINES_FILE"
+GOOS=windows GOARCH=amd64 build_test_program -work -o build/project.test.exe .
+echo "afterwards: ${GOTMPDIR-}"
+`, "LINES_FILE="+lines, actVariable+"=1", "TESTROOM_DIR="+t.TempDir(), "GOTMPDIR=", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0").CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, said)
+	}
+	if in := "WORK=" + project + "/build/.go/"; !strings.HasPrefix(string(said), in) || !strings.HasSuffix(string(said), "afterwards: \n") {
+		t.Errorf("it should say %s… and then no folder: %s", in, said)
+	}
+	// Programs for Windows start with these letters.
+	if program, err := os.ReadFile(project + "/build/project.test.exe"); err != nil || !bytes.HasPrefix(program, []byte("MZ")) {
+		t.Errorf("no program for Windows, %v", err)
+	}
+}
+
 // bash is a script that stops at the first error, as projects' scripts do.
 func bash(t *testing.T, folder, script string, environment ...string) *exec.Cmd {
 	program, err := exec.LookPath("bash")

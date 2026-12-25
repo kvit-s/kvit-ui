@@ -165,6 +165,14 @@ not run the tests, so run `./build.sh --test` before committing work
 
   When the script builds a program with `-o`, a stop can leave half of that file, which go takes for up to date in every later run. `build_program -o build/app ./cmd/app`, from the same file, is `go build` through testroom without that: go works on the program in `build/.go`, on the project's own disk, where it renames the finished file. The function makes that folder, which can stay: all that is left in it is an empty `testroom-…` folder. A `go vet ./...` or `go list ./...` can run at the same time, since go's searches pass over a folder whose name starts with a dot. The file is still copied when `-o` names a folder on another disk, as `KVIT_WIN_DIR` can here. The function sets `GOTMPDIR` for its own command alone. Do not set it for `go test`, whose results count it.
 
+  `build_test_program` is the same for `go test -c`, which builds a package's tests into a program without running them, such as tests for Windows that are built on Linux and run there afterwards:
+
+  ```sh
+  GOOS=windows GOARCH=amd64 build_test_program -o build/windows-amd64/pty.test.exe ./pty
+  ```
+
+  It sets `GOTMPDIR` too. That does not matter for `go test -c`, which runs no tests and so keeps no result.
+
   **Programs other than go** can be run through testroom too, such as the checks of a part that is written in TypeScript:
 
   ```sh

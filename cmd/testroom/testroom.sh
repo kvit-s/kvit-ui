@@ -60,3 +60,13 @@ build_program() {
     mkdir -p build/.go
     GOTMPDIR=$PWD/build/.go build/testroom go build "$@"
 }
+
+# build_test_program is go test -c, which builds the tests of a package into a program and
+# does not run them, such as build_test_program -o build/pty.test ./pty. With GOOS=windows
+# GOARCH=amd64 in front, the program is for Windows. It works as build_program does, and for
+# the same reasons. Setting GOTMPDIR is wrong for go test, which keeps the tests' results
+# under it, but go test -c runs no tests and keeps no result.
+build_test_program() {
+    mkdir -p build/.go
+    GOTMPDIR=$PWD/build/.go build/testroom go test -c "$@"
+}
