@@ -5,7 +5,8 @@ package platform
 // org.kde.StatusNotifierWatcher; its menu is a com.canonical.dbusmenu at
 // /MenuBar, which the desktop draws itself; and a notification is
 // org.freedesktop.Notifications' Notify, whose click comes back as its
-// ActionInvoked signal with the "default" action.
+// ActionInvoked signal with the "default" action. An urgent one is sent as
+// critical, which a server leaves on the screen until it is closed.
 //
 // A session without a StatusNotifierWatcher, or with one that has no host
 // drawing the items, has no notification area: GNOME without its
@@ -40,6 +41,9 @@ const (
 	// busTimeout bounds each call the tray waits for, so a wedged desktop
 	// service cannot stall the app.
 	busTimeout = 2 * time.Second
+	// urgentSound is the sound of an urgent notification, a name from the
+	// freedesktop.org sound naming specification.
+	urgentSound = "dialog-warning"
 )
 
 // sniIconSizes are the sizes the icon is offered at; the desktop picks.
@@ -65,6 +69,7 @@ type sniTray struct {
 	name     string // the bus name the item is registered under; "" while hidden
 	revision uint32 // the menu's, which grows with every change
 	posted   map[uint32]string
+	calls    []func() // to the notification server, the first of them running
 }
 
 // newTrayBackend connects to the session bus and finds the desktop's
@@ -370,62 +375,125 @@ func (t *sniTray) hide() {
 	}
 }
 
+// call makes a call to the notification server once the ones before it have
+// been answered, off the UI thread, as the server may take its time. The
+// order matters: a notification is withdrawn by the number the server answers
+// it with, so withdrawing one just posted has to wait for that.
+func (t *sniTray) call(f func()) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.calls = append(t.calls, f)
+	if len(t.calls) == 1 {
+		go t.makeCalls()
+	}
+}
+
+func (t *sniTray) makeCalls() {
+	for {
+		t.mu.Lock()
+		f := t.calls[0]
+		t.mu.Unlock()
+		f()
+		t.mu.Lock()
+		t.calls = t.calls[1:]
+		left := len(t.calls)
+		t.mu.Unlock()
+		if left == 0 {
+			return
+		}
+	}
+}
+
+// open is the numbers of the notifications still open that were posted with
+// the ID.
+func (t *sniTray) open(id string) []uint32 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var numbers []uint32
+	for number, appID := range t.posted {
+		if appID == id {
+			numbers = append(numbers, number)
+		}
+	}
+	return numbers
+}
+
 // notify sends the notification with a "default" action, which is what a
-// click on its body invokes. The call is made off the UI thread, as the
-// server may take its time answering.
+// click on its body invokes.
 func (t *sniTray) notify(n Notification) {
 	t.mu.Lock()
 	app := t.title(t.state)
 	t.mu.Unlock()
-	go func() {
+	t.call(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), busTimeout)
 		defer cancel()
-		// The urgency of the notification's kind: low for information and
-		// success, normal for the rest; nothing is critical (MSG-12).
-		urgency := byte(1)
-		if n.Kind == NotifyInformation || n.Kind == NotifySuccess {
-			urgency = 0
+		// An urgent one takes the place of one still open with its ID, which
+		// would otherwise stay beside it.
+		var replaces uint32
+		if n.Urgent && n.ID != "" {
+			for _, number := range t.open(n.ID) {
+				replaces = max(replaces, number)
+			}
 		}
-		hints := map[string]dbus.Variant{"desktop-entry": dbus.MakeVariant(t.id), "urgency": dbus.MakeVariant(urgency),
-			"suppress-sound": dbus.MakeVariant(true)}
+		hints, expire := t.hints(n)
 		var id uint32
 		err := t.conn.Object(notifyName, notifyPath).CallWithContext(ctx, notifyName+".Notify", 0,
-			app, uint32(0), "", n.Title, n.Message, []string{"default", "Open"}, hints, int32(-1)).Store(&id)
+			app, replaces, "", n.Title, n.Message, []string{"default", "Open"}, hints, expire).Store(&id)
 		if err == nil {
 			t.mu.Lock()
 			t.posted[id] = n.ID
 			t.mu.Unlock()
 		}
-	}()
+	})
+}
+
+// hints are what the server is told about the notification, and how long it
+// is to show it for in milliseconds: -1 is as long as the server likes, and 0
+// is until it is closed. The urgency is low for information and success and
+// normal for the rest, all of them silent; an urgent one is critical, with a
+// sound where the server plays them (MSG-10, MSG-12).
+func (t *sniTray) hints(n Notification) (hints map[string]dbus.Variant, expire int32) {
+	hints = map[string]dbus.Variant{"desktop-entry": dbus.MakeVariant(t.id)}
+	if n.Urgent {
+		hints["urgency"] = dbus.MakeVariant(byte(2))
+		hints["sound-name"] = dbus.MakeVariant(urgentSound)
+		return hints, 0
+	}
+	urgency := byte(1)
+	if n.Kind == NotifyInformation || n.Kind == NotifySuccess {
+		urgency = 0
+	}
+	hints["urgency"] = dbus.MakeVariant(urgency)
+	hints["suppress-sound"] = dbus.MakeVariant(true)
+	return hints, -1
 }
 
 // withdraw closes every notification still open that was posted with the
-// ID, with org.freedesktop.Notifications' CloseNotification, off the UI
-// thread as notify is. The server answers with NotificationClosed, which
-// listen takes them out of posted for.
+// ID, with org.freedesktop.Notifications' CloseNotification.
 func (t *sniTray) withdraw(id string) {
-	t.mu.Lock()
-	var open []uint32
-	for n, appID := range t.posted {
-		if appID == id {
-			open = append(open, n)
-		}
-	}
-	t.mu.Unlock()
-	if len(open) == 0 {
-		return
-	}
-	go func() {
+	t.call(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), busTimeout)
 		defer cancel()
-		for _, n := range open {
-			_ = t.conn.Object(notifyName, notifyPath).CallWithContext(ctx, notifyName+".CloseNotification", 0, n).Err
+		for _, n := range t.open(id) {
+			if t.conn.Object(notifyName, notifyPath).CallWithContext(ctx, notifyName+".CloseNotification", 0, n).Err == nil {
+				t.mu.Lock()
+				delete(t.posted, n)
+				t.mu.Unlock()
+			}
 		}
-	}()
+	})
 }
 
+// close waits a moment for the notification server, so that a notification
+// withdrawn just before the app quits is gone.
 func (t *sniTray) close() {
 	t.hide()
+	done := make(chan struct{})
+	t.call(func() { close(done) })
+	select {
+	case <-done:
+	case <-time.After(busTimeout):
+	}
 	t.conn.Close()
 }
 

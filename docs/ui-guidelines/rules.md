@@ -1606,7 +1606,7 @@ An empty view says what would be there and gives the action that fills it; it is
 
 ### MSG-10
 
-A desktop notification is for something that happened in the background, not the result of what the reader just did: one fact, once, silently, never private data, never continuously changing information such as progress, never an advertisement on any system (decided, Q-31), and none while the app's window is in front. Notify only what may change what the reader does. Assume it may go unseen: nothing, first-run information included, depends on it, and what must not be ignored is not a notification.
+A desktop notification is for something that happened in the background, not the result of what the reader just did: one fact, once, silently, never private data, never continuously changing information such as progress, never an advertisement on any system (decided, Q-31), and none while the app's window is in front. Notify only what may change what the reader does. The one exception is an urgent notification (MSG-12): it has a sound, stays on the screen until the reader closes it, and comes even while the app's window is in front, since a window in front does not say that anybody is at the screen. Assume that any notification may go unseen: nothing, first-run information included, depends on it, and what must not be ignored is not left to a notification alone. An urgent one is shown in the app's window as well, because the reader's own settings can hold it back.
 
 - **Windows:** An ignorable failure of background work unrelated to the current task (a sync that failed) may be an action-failure notification with the error symbol, and a problem that matters while other programs are in use is shown on the tray icon (MSG-17). Windows holds notifications back for a new system's first hours.
 - **macOS:** No errors in notifications; a failure is shown in the window and, if needed, as a badge (MSG-14).
@@ -1614,9 +1614,9 @@ A desktop notification is for something that happened in the background, not the
   - Apple: [notifications](https://developer.apple.com/design/human-interface-guidelines/notifications) 1, 2, 3, 4, 5, 6
   - Windows 7: [mess-error](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-error) 4, 5; [exper-first-exper](https://learn.microsoft.com/en-us/windows/win32/uxguide/exper-first-exper) 27; [vis-std-icons](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-std-icons) 9; [mess-notif](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-notif) 11, 1, 3, 4, 7, 8, 14, 23, 16, 49; [win-dialog-box](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-dialog-box) 78; [top-violations](https://learn.microsoft.com/en-us/windows/win32/uxguide/top-violations) 65\*
 - **Enforce:**
-  - Component: Tray.Notify skips when a Kvit window is active, or the app decides (`platform/tray.go:269-283`); the Windows backend sets NIIF_NOSOUND.
-  - Review: A notification for the result of the reader's own command; progress in a notification.
-- **kvit-ui now:** enforces it. `UI.Notify` posts nothing while one of the app's windows is in front (`notify.go`); the Windows balloon is posted with NIIF_NOSOUND and Linux's with suppress-sound (`platform/tray_windows.go`, `platform/tray_linux.go`).
+  - Component: UI.Notify skips when a Kvit window is active, unless the notification is urgent; every backend posts without a sound, unless the notification is urgent.
+  - Review: A notification for the result of the reader's own command; progress in a notification; an urgent notification about something the app's window does not show.
+- **kvit-ui now:** enforces it. `UI.Notify` posts nothing but an urgent notification while one of the app's windows is in front (`notify.go`); unless `Notification.Urgent` is set, the Windows balloon is posted with NIIF_NOSOUND, Linux's notification with suppress-sound and the Mac's without a sound (`platform/tray_windows.go`, `platform/tray_linux.go`, `platform/tray_darwin.go`).
 
 ### MSG-11
 
@@ -1636,20 +1636,23 @@ A notification's title is short and specific without the app's name; the body is
 
 Give each notification an honest kind and urgency, and the timing that goes with it: success, failure and information once, when the work ends, and dropped if it cannot be shown then; a problem the reader must solve when it starts, then at most daily, withdrawn once fixed; an optional task at most once a day, three times in all. Hold back a failure that may fix itself within seconds, and avoid the burst at logon. People choose which kinds they get. Never advertise features or offers in a notification, on any system (decided, Q-31).
 
-- **Windows:** Informational (FYI) notifications stay off until the reader turns them on, from the tray icon's menu.
+A notification is urgent only when the reader must act by a set time and something is lost if they do not, such as a run that will be skipped unless it starts by 12:15. It says the time and what is lost. A failure, a problem without a time, or news that merely matters is not urgent and stays silent. The app withdraws an urgent notification as soon as it no longer applies, because the reader has acted or the time has passed: nothing else takes it off the screen. Any other notification of a problem goes by itself, and is still withdrawn once the problem is solved, for the desktop's list of past notifications.
+
+- **Windows:** Informational (FYI) notifications stay off until the reader turns them on, from the tray icon's menu. An urgent notification is a toast of the "reminder" kind, which Windows keeps on the screen; the reader can turn off these toasts, their sound, or reminders during Do Not Disturb in Windows' notification settings.
+- **macOS:** An urgent notification has a sound; whether it stays is the reader's choice in System Settings (Alerts stay, Banners go).
 - **Sources** (21 records, 3 on Microsoft's checklist):
   - Apple: [managing-notifications](https://developer.apple.com/design/human-interface-guidelines/managing-notifications) 1, 4, 5, 6, 7, 8, 9
   - Windows 7: [exper-first-exper](https://learn.microsoft.com/en-us/windows/win32/uxguide/exper-first-exper) 26\*; [top-violations](https://learn.microsoft.com/en-us/windows/win32/uxguide/top-violations) 68\*; [mess-notif](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-notif) 9\*, 10, 17, 18, 19, 20, 21, 35, 15, 50; [winenv-notification](https://learn.microsoft.com/en-us/windows/win32/uxguide/winenv-notification) 40, 6
 - **Enforce:**
   - Component: Notification gains a Kind (success, failure, event, task, information) and an Urgency mapped per platform, and Tray gains Withdraw(id) for a notification that no longer applies.
-  - Review: A notification repeated more often than its kind allows; an advertisement.
-- **kvit-ui now:** partly. A notification has a `Kind` (information, success, failure, problem, task), shown with the matching symbol on Windows and urgency on Linux, and `Tray.Withdraw` takes one that no longer applies off the screen by its ID: the balloon on Windows, `CloseNotification` on Linux, and Notification Centre's delivered and pending lists on macOS (`platform/tray.go`, `platform/tray_windows.go`, `platform/tray_linux.go`, `platform/tray_darwin.go`). Informational notifications are not held back until the reader turns them on, and nothing limits how often a kind is posted.
+  - Review: A notification repeated more often than its kind allows; an advertisement; an urgent notification without a time to act by, or one that nothing withdraws.
+- **kvit-ui now:** partly. A notification has a `Kind` (information, success, failure, problem, task), shown with the matching symbol on Windows and urgency on Linux. `Urgent` gives one a sound and keeps it on the screen: a toast on Windows (`platform/toast_windows.go`), or the balloon with its sound where Windows will not show the toast; critical urgency without a timeout on Linux; and a sound on macOS. `Tray.Withdraw` takes one that no longer applies off the screen by its ID: the toast or the balloon on Windows, `CloseNotification` on Linux, and Notification Centre's delivered and pending lists on macOS (`platform/tray.go`, `platform/tray_windows.go`, `platform/tray_linux.go`, `platform/tray_darwin.go`). Informational notifications are not held back until the reader turns them on, and nothing limits how often a kind is posted.
 
 ### MSG-13
 
 Clicking a notification opens the window where the reader acts or reads more, and shows more than the notification said. Notification buttons, where the platform has them, offer quick common tasks, never Open, and avoid destructive ones.
 
-- **Windows:** No buttons: the notification is clicked as a whole and opens a window for the action, never performing it; a clickable one ends its body with "Click to <do something>." or "Click for more information."
+- **Windows:** No buttons: the notification is clicked as a whole and opens a window for the action, never performing it; a clickable one ends its body with "Click to <do something>." or "Click for more information." An urgent notification (MSG-12) has Windows' own Dismiss button, since Windows keeps a toast on the screen only when it has a button.
 - **macOS:** Buttons for quick tasks may act without opening the app.
 - **Sources** (9 records):
   - Apple: [notifications](https://developer.apple.com/design/human-interface-guidelines/notifications) 15, 16, 17, 18, 13
@@ -1657,7 +1660,7 @@ Clicking a notification opens the window where the reader acts or reads more, an
 - **Enforce:**
   - Component: Tray.OnNotificationClick (exists) brings the app's window forward; buttons only in the macOS backend.
   - Review: A click that rephrases the notification.
-- **kvit-ui now:** partly. A click comes back to OnNotificationClick with the notification's ID (`platform/tray.go:76-78`); notifications have no buttons (`platform/tray.go:62-69`); the Linux backend offers only the default action, labelled Open (`platform/tray_linux.go:385-386`).
+- **kvit-ui now:** partly. A click comes back to OnNotificationClick with the notification's ID (`platform/tray.go:76-78`); notifications have no buttons but the Dismiss of an urgent one on Windows (`platform/toast.go`); the Linux backend offers only the default action, labelled Open (`platform/tray_linux.go:385-386`).
 
 ### MSG-14
 
@@ -1694,7 +1697,7 @@ Choose a message's type by what the reader must do: an error for a problem that 
   - Component: Dialog gains a Tone (none by default) that draws the symbol beside the title; Field's message gains the small error symbol; Toast and Notice keep Tone and drop the info symbol where the tone is neutral.
   - Test, one screen: Fail a Dialog with the warning tone whose buttons do not include a Destructive confirm or a Cancel, and a Field in error without its symbol.
   - Review: Type chosen by severity instead of by what happened.
-- **kvit-ui now:** partly. Toast and Notice keep their Tone and pick a symbol by it, but draw the information symbol for the neutral tone as for info (`feedback.go`); Dialog has no tone or symbol (`dialog.go`); Field's message is a caption in the danger colour with no symbol (`field.go`); no test checks a warning dialog's buttons or a field in error. The Windows balloon shows the error symbol for a failure, the warning symbol for a problem, and the information symbol for every other kind (`platform/tray_windows.go`).
+- **kvit-ui now:** partly. Toast and Notice keep their Tone and pick a symbol by it, but draw the information symbol for the neutral tone as for info (`feedback.go`); Dialog has no tone or symbol (`dialog.go`); Field's message is a caption in the danger colour with no symbol (`field.go`); no test checks a warning dialog's buttons or a field in error. The Windows balloon shows the error symbol for a failure, the warning symbol for a problem, and the information symbol for every other kind (`platform/tray_windows.go`); the toast of an urgent notification shows no symbol (`platform/toast.go`).
 
 ### MSG-17
 

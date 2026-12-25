@@ -36,3 +36,21 @@ func TestTheTrayMenuIsAllowedToBeDark(t *testing.T) {
 		t.Error("Windows does not let the process be drawn dark after the tray asked")
 	}
 }
+
+// A balloon is silent unless the notification is urgent, which is one only
+// where Windows will not show its toast.
+func TestOnlyAnUrgentBalloonHasASound(t *testing.T) {
+	for _, c := range []struct {
+		n    Notification
+		want uint32
+	}{
+		{Notification{}, niifInfo | niifNoSound},
+		{Notification{Kind: NotifyFailure}, niifError | niifNoSound},
+		{Notification{Kind: NotifyProblem}, niifWarning | niifNoSound},
+		{Notification{Kind: NotifyProblem, Urgent: true}, niifWarning},
+	} {
+		if got := balloonFlags(c.n); got != c.want {
+			t.Errorf("%+v: flags %#x, want %#x", c.n, got, c.want)
+		}
+	}
+}

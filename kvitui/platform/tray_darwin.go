@@ -37,7 +37,9 @@ const (
 	// a picture twice as large for Retina screens.
 	statusIconPoints = 18
 
+	unAuthorizationOptionSound    = 1 << 1
 	unAuthorizationOptionAlert    = 1 << 2
+	unPresentationOptionSound     = 1 << 1
 	unPresentationOptionList      = 1 << 3
 	unPresentationOptionBanner    = 1 << 4
 	unDefaultActionIdentifier     = "com.apple.UNNotificationDefaultActionIdentifier"
@@ -165,10 +167,11 @@ func registerMacClasses() {
 		delegate, err := objc.RegisterClass(notificationDelegateClassName, objc.GetClass("NSObject"), protocols, nil, []objc.MethodDef{
 			{
 				// A notification arriving while the app is in front is
-				// shown all the same, as a banner.
+				// shown all the same, as a banner, with the sound of one
+				// that has a sound.
 				Cmd: sel("userNotificationCenter:willPresentNotification:withCompletionHandler:"),
 				Fn: func(_ objc.ID, _ objc.SEL, _, _ objc.ID, completion objc.Block) {
-					callBlock(completion, unPresentationOptionBanner|unPresentationOptionList)
+					callBlock(completion, unPresentationOptionBanner|unPresentationOptionList|unPresentationOptionSound)
 				},
 			},
 			{
@@ -249,7 +252,8 @@ func (t *macTray) available() bool { return true }
 
 func (t *macTray) authorization() Authorization { return t.auth }
 
-// requestAuthorization puts up macOS's question. A false answer can mean
+// requestAuthorization puts up macOS's question. It asks for sounds too,
+// which only an urgent notification has. A false answer can mean
 // either denied or not yet decided, so the stored answer is read again
 // afterwards.
 func (t *macTray) requestAuthorization() {
@@ -264,7 +268,7 @@ func (t *macTray) requestAuthorization() {
 			}
 			t.refresh()
 		})
-		t.center.Send(sel("requestAuthorizationWithOptions:completionHandler:"), uint64(unAuthorizationOptionAlert), block)
+		t.center.Send(sel("requestAuthorizationWithOptions:completionHandler:"), uint64(unAuthorizationOptionAlert|unAuthorizationOptionSound), block)
 		block.Release()
 	})
 }
@@ -354,7 +358,9 @@ func (t *macTray) hide() {
 }
 
 // notify posts the notification with its ID in userInfo, so a click on it
-// can say which it was.
+// can say which it was. An urgent one has a sound. Whether it stays on the
+// screen is the reader's choice in System Settings: Apple's time-sensitive
+// level, which asks for more, needs an entitlement the apps do not have.
 func (t *macTray) notify(n Notification) {
 	if t.center == 0 {
 		return
@@ -363,6 +369,9 @@ func (t *macTray) notify(n Notification) {
 		content := class("UNMutableNotificationContent").Send(sel("alloc")).Send(sel("init"))
 		content.Send(sel("setTitle:"), nsString(n.Title))
 		content.Send(sel("setBody:"), nsString(n.Message))
+		if n.Urgent {
+			content.Send(sel("setSound:"), class("UNNotificationSound").Send(sel("defaultSound")))
+		}
 		content.Send(sel("setUserInfo:"), class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"),
 			nsString(n.ID), nsString(activationKey)))
 		// The request is named by the notification's ID, so Withdraw can

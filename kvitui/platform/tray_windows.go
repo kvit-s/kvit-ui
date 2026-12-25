@@ -7,7 +7,8 @@ package platform
 // through a queue and a posted message (do). The menu is a popup menu shown
 // with TrackPopupMenuEx, and a notification is the icon's balloon (NIF_INFO),
 // which Windows 10 and 11 show as a toast; clicking it sends
-// NIN_BALLOONUSERCLICK. The icon is made from the picture's pixels at the
+// NIN_BALLOONUSERCLICK. An urgent notification is a toast of the app's own
+// (toast_windows.go), since a balloon cannot be kept on the screen. The icon is made from the picture's pixels at the
 // size Windows draws small icons (SM_CXSMICON). The menu is drawn dark or
 // light as Windows' app mode is set (followMenuTheme).
 
@@ -21,6 +22,7 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
+	"github.com/richardwilkes/toolbox/v2/errs"
 	"golang.org/x/sys/windows"
 )
 
@@ -240,11 +242,13 @@ type winTray struct {
 	balloon   string    // the ID of the notification last shown
 	pending   string    // a balloon click waiting out balloonWait
 	clickedAt time.Time // the last click on the icon
+	toasts    winToasts // the urgent notifications
 }
 
 // newTrayBackend starts the tray's thread and waits for its window.
 func newTrayBackend(events trayEvents) trayBackend {
 	t := &winTray{events: events, done: make(chan struct{})}
+	t.toasts = winToasts{do: t.do, clicked: events.notificationClicked, failed: t.showBalloon}
 	ready := make(chan struct{})
 	go t.run(ready)
 	<-ready
@@ -439,42 +443,69 @@ func (t *winTray) remove() {
 	t.added = false
 }
 
-// notify shows the notification as the icon's balloon. A balloon without
-// text is not shown, so a notification with a title alone shows the title
-// as its text.
+// notify shows the notification as the icon's balloon, or an urgent one as a
+// toast that stays; where Windows will not take the toast, an urgent one is a
+// balloon too, with its sound.
 func (t *winTray) notify(n Notification) {
 	t.do(func() {
 		if !t.added {
 			return
 		}
-		title, text := n.Title, n.Message
-		if text == "" {
-			title, text = "", title
+		if n.Urgent {
+			err := t.toasts.show(n, t.state.icons)
+			if err == nil {
+				return
+			}
+			errs.Log(errs.NewWithCause("an urgent notification is shown as the tray icon's balloon", err))
 		}
-		d := t.data()
-		d.Flags = nifInfo
-		// Silent, as a desktop notification is (MSG-10), with the symbol of
-		// its kind.
-		d.InfoFlags = niifInfo | niifNoSound
-		switch n.Kind {
-		case NotifyFailure:
-			d.InfoFlags = niifError | niifNoSound
-		case NotifyProblem:
-			d.InfoFlags = niifWarning | niifNoSound
-		}
-		copyUTF16(d.InfoTitle[:], title)
-		copyUTF16(d.Info[:], text)
-		t.balloon = n.ID
-		shellNotifyIcon(nimModify, &d)
+		t.showBalloon(n)
 	})
 }
 
-// withdraw takes the balloon away while it shows the notification: a
-// balloon with no text is how Windows is told to stop showing one. A toast
-// already moved to the notification centre stays there, as Shell_NotifyIcon
-// offers no way to reach it.
+// showBalloon shows the notification as the icon's balloon. A balloon without
+// text is not shown, so a notification with a title alone shows the title
+// as its text. Tray thread.
+func (t *winTray) showBalloon(n Notification) {
+	if !t.added {
+		return
+	}
+	title, text := n.Title, n.Message
+	if text == "" {
+		title, text = "", title
+	}
+	d := t.data()
+	d.Flags = nifInfo
+	d.InfoFlags = balloonFlags(n)
+	copyUTF16(d.InfoTitle[:], title)
+	copyUTF16(d.Info[:], text)
+	t.balloon = n.ID
+	shellNotifyIcon(nimModify, &d)
+}
+
+// balloonFlags are the symbol of the notification's kind, and silence unless
+// it is urgent (MSG-10).
+func balloonFlags(n Notification) uint32 {
+	flags := uint32(niifInfo)
+	switch n.Kind {
+	case NotifyFailure:
+		flags = niifError
+	case NotifyProblem:
+		flags = niifWarning
+	}
+	if !n.Urgent {
+		flags |= niifNoSound
+	}
+	return flags
+}
+
+// withdraw takes an urgent notification off the screen and out of the
+// notification centre, and the balloon away while it shows the notification:
+// a balloon with no text is how Windows is told to stop showing one. A
+// balloon already moved to the notification centre stays there, as
+// Shell_NotifyIcon offers no way to reach it.
 func (t *winTray) withdraw(id string) {
 	t.do(func() {
+		t.toasts.withdraw(id)
 		if !t.added || t.balloon != id {
 			return
 		}
@@ -490,6 +521,7 @@ func (t *winTray) withdraw(id string) {
 func (t *winTray) close() {
 	t.do(func() {
 		t.remove()
+		t.toasts.close()
 		if t.icon != 0 {
 			procDestroyIcon.Call(t.icon)
 			t.icon = 0

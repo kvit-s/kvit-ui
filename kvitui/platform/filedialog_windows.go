@@ -68,6 +68,10 @@ func mustGUID(s string) windows.GUID {
 // to its table of methods.
 type comObject struct{ methods *[32]uintptr }
 
+// call calls a method. The directive has the compiler keep what the arguments
+// point to in place until the call returns, as it does for a LazyProc's Call.
+//
+//go:uintptrescapes
 func (o *comObject) call(method int, args ...uintptr) uintptr {
 	r, _, _ := syscall.SyscallN(o.methods[method], append([]uintptr{uintptr(unsafe.Pointer(o))}, args...)...)
 	return r

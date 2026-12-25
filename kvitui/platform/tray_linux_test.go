@@ -116,8 +116,11 @@ func startWatcher(t *testing.T) *fakeWatcher {
 // fakeNotifier is the desktop's notification server.
 type fakeNotifier struct {
 	conn *dbus.Conn
-	mu   sync.Mutex
-	got  []notified
+	// slow is how long Notify takes to answer.
+	slow   time.Duration
+	mu     sync.Mutex
+	got    []notified
+	closed []uint32
 }
 
 type notified struct {
@@ -126,14 +129,24 @@ type notified struct {
 	actions            []string
 	desktopEntry       string
 	expire             int32
+	replaces           uint32
+	hints              map[string]any
 }
 
-func (f *fakeNotifier) Notify(app string, _ uint32, _, summary, body string, actions []string,
+func (f *fakeNotifier) Notify(app string, replaces uint32, _, summary, body string, actions []string,
 	hints map[string]dbus.Variant, expire int32,
 ) (uint32, *dbus.Error) {
+	time.Sleep(f.slow)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	n := notified{id: uint32(len(f.got) + 7), app: app, summary: summary, body: body, actions: actions, expire: expire}
+	n := notified{id: uint32(len(f.got) + 7), app: app, summary: summary, body: body, actions: actions, expire: expire,
+		replaces: replaces, hints: map[string]any{}}
+	if replaces != 0 {
+		n.id = replaces
+	}
+	for name, v := range hints {
+		n.hints[name] = v.Value()
+	}
 	if v, ok := hints["desktop-entry"]; ok {
 		n.desktopEntry, _ = v.Value().(string)
 	}
@@ -145,7 +158,12 @@ func (f *fakeNotifier) GetCapabilities() ([]string, *dbus.Error) {
 	return []string{"actions", "body"}, nil
 }
 
-func (f *fakeNotifier) CloseNotification(uint32) *dbus.Error { return nil }
+func (f *fakeNotifier) CloseNotification(id uint32) *dbus.Error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closed = append(f.closed, id)
+	return nil
+}
 
 func (f *fakeNotifier) GetServerInformation() (string, string, string, string, *dbus.Error) {
 	return "fake", "kvit", "1", "1.2", nil
@@ -157,10 +175,18 @@ func (f *fakeNotifier) received() []notified {
 	return slices.Clone(f.got)
 }
 
-func startNotifier(t *testing.T) *fakeNotifier {
+func (f *fakeNotifier) closedOnes() []uint32 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.closed)
+}
+
+func startNotifier(t *testing.T) *fakeNotifier { return startSlowNotifier(t, 0) }
+
+func startSlowNotifier(t *testing.T, slow time.Duration) *fakeNotifier {
 	t.Helper()
 	conn := connect(t)
-	f := &fakeNotifier{conn: conn}
+	f := &fakeNotifier{conn: conn, slow: slow}
 	if err := conn.Export(f, notifyPath, notifyName); err != nil {
 		t.Fatal(err)
 	}
@@ -363,4 +389,56 @@ func TestLinuxTrayOverDBus(t *testing.T) {
 	// Shown again, it registers again.
 	tray.Show()
 	eventually(t, "the second registration", func() bool { return len(watcher.registered()) == 2 })
+}
+
+// An urgent notification is critical, never expires and has a sound; every
+// other one is silent and goes when the server likes, as before (MSG-10,
+// MSG-12).
+func TestLinuxOnlyAnUrgentNotificationStaysAndSounds(t *testing.T) {
+	privateBus(t)
+	startWatcher(t)
+	notifier := startNotifier(t)
+	tray := newSystemTray(func(f func()) { f() })
+	defer tray.Close()
+	tray.Show()
+	tray.Post(Notification{Title: "Backup finished", Kind: NotifySuccess})
+	tray.Post(Notification{Title: "Sync stopped", Kind: NotifyProblem})
+	tray.Post(Notification{Title: "The backup must start by 12:15", ID: "backup", Kind: NotifyProblem, Urgent: true})
+	eventually(t, "the notifications", func() bool { return len(notifier.received()) == 3 })
+	for i, want := range []struct {
+		urgency byte
+		expire  int32
+		silent  any
+		sound   any
+	}{{0, -1, true, nil}, {1, -1, true, nil}, {2, 0, nil, urgentSound}} {
+		n := notifier.received()[i]
+		if n.hints["urgency"] != want.urgency || n.expire != want.expire || n.hints["suppress-sound"] != want.silent ||
+			n.hints["sound-name"] != want.sound {
+			t.Errorf("%q: expires %d, hints %v; want %+v", n.summary, n.expire, n.hints, want)
+		}
+	}
+}
+
+// An urgent notification withdrawn before the server has answered it is
+// closed all the same, also when others follow it and when the app quits at
+// once. Posted again, it takes the place of the one still open.
+func TestLinuxAnUrgentNotificationIsWithdrawnWhateverTheOrder(t *testing.T) {
+	privateBus(t)
+	startWatcher(t)
+	notifier := startSlowNotifier(t, 50*time.Millisecond)
+	tray := newSystemTray(func(f func()) { f() })
+	tray.Show()
+	urgent := Notification{Title: "The backup must start by 12:15", ID: "backup", Kind: NotifyProblem, Urgent: true}
+	tray.Post(urgent)
+	tray.Post(urgent)
+	tray.Post(Notification{Title: "Backup finished", ID: "other", Kind: NotifySuccess})
+	tray.Withdraw("backup")
+	tray.Close()
+	got := notifier.received()
+	if len(got) != 3 || got[0].replaces != 0 || got[1].replaces != got[0].id || got[2].replaces != 0 {
+		t.Fatalf("the server got %+v", got)
+	}
+	if closed := notifier.closedOnes(); !slices.Equal(closed, []uint32{got[0].id}) {
+		t.Errorf("closed %v, want only %d", closed, got[0].id)
+	}
 }

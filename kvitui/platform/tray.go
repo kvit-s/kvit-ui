@@ -2,9 +2,10 @@ package platform
 
 // The icon in the desktop's notification area, its menu, and the desktop's
 // own notifications, which unison has no equivalent of. Each system has its
-// own backend: Shell_NotifyIcon on Windows (tray_windows.go),
-// StatusNotifierItem and dbusmenu over D-Bus on Linux (tray_linux.go), and
-// NSStatusItem with UNUserNotificationCenter on macOS (tray_darwin.go).
+// own backend: Shell_NotifyIcon on Windows (tray_windows.go), with a toast
+// for an urgent notification (toast_windows.go), StatusNotifierItem and
+// dbusmenu over D-Bus on Linux (tray_linux.go), and NSStatusItem with
+// UNUserNotificationCenter on macOS (tray_darwin.go).
 // Elsewhere, and on a Linux desktop without a StatusNotifierWatcher (WSLg has
 // none), the tray reports that it is unavailable and shows nothing, while
 // the app can still ask for everything.
@@ -86,7 +87,8 @@ const (
 )
 
 // Notification is a message posted to the desktop: one fact, about
-// something that happened in the background, posted silently (MSG-10).
+// something that happened in the background, posted silently unless it is
+// urgent (MSG-10).
 type Notification struct {
 	Title   string
 	Message string
@@ -95,6 +97,23 @@ type Notification struct {
 	ID string
 	// Kind is what the notification is about: information unless set.
 	Kind NotificationKind
+	// Urgent is for something the reader must act on by a set time and
+	// loses something by missing, and for nothing else (MSG-12): the
+	// desktop plays a sound and keeps the notification on the screen until
+	// the reader closes or clicks it or the app withdraws it. Without it a
+	// notification is silent and goes by itself.
+	//
+	// Give an urgent one an ID and Withdraw it once it no longer applies,
+	// since nothing else takes it away: one still showing when the app
+	// quits stays, and a click on it then reaches nobody. The app's next
+	// run can withdraw it on Windows and macOS, and not on Linux. Posting
+	// another urgent one with the ID puts it in the first one's place.
+	//
+	// The reader's own settings come first: they can turn off the app's
+	// notifications or its sounds, or hold both back with Do Not Disturb.
+	// On macOS they also choose whether it stays (Alerts) or goes by itself
+	// (Banners).
+	Urgent bool
 }
 
 // Tray is the app's icon in the notification area, its menu, and the

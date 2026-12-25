@@ -458,8 +458,8 @@ func TestProgressCanBeStoppedAndPaused(t *testing.T) {
 }
 
 // The undo stack names Undo and Redo for the edit they reverse (FDB-7,
-// WRD-11); a notification is not posted while a Kvit window is in front
-// (MSG-10); a help link opens its topic in the form's way (HLP-6); a
+// WRD-11); a notification is not posted while a Kvit window is in front,
+// unless it is urgent (MSG-10); a help link opens its topic in the form's way (HLP-6); a
 // selectable label copies its text (CTL-18).
 func TestUndoNotifyHelpAndCopy(t *testing.T) {
 	var help *kvitui.HelpLink
@@ -484,9 +484,13 @@ func TestUndoNotifyHelpAndCopy(t *testing.T) {
 		t.Errorf("after Undo the amount is %d and Redo says %q", amount, redo.Label(ui))
 	}
 	tray := platform.NewTestTray(platform.Authorized)
+	tray.Show()
 	screen.Do(func() {
 		if ui.Notify(tray, platform.Notification{Title: "Sync finished"}) {
 			t.Error("a notification was posted while the window was in front")
+		}
+		if !ui.Notify(tray, platform.Notification{Title: "The backup must start by 12:15", ID: "backup", Urgent: true}) {
+			t.Error("an urgent notification was held back because the window was in front")
 		}
 	})
 	links := nodes(screen, w, role.Link)
