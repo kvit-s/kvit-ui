@@ -48,9 +48,12 @@ if [ $test = 1 ]; then
         exit 1
     fi
     go vet ./...
-    # The gallery's tests draw every screenshot and take five to eight minutes,
-    # longer on a busy machine; go test stops a package after ten by default.
-    go test -timeout 25m ./...
+    # testroom starts each package's tests once the memory that all projects' tests
+    # share has room for them. The wait counts toward go test's -timeout, so that one
+    # is long. testroom's own is the limit for the tests: the gallery's draw every
+    # screenshot and take five to eight minutes, longer on a busy machine.
+    go build -o build/testroom ./cmd/testroom
+    go test -timeout 3h -exec "'$PWD/build/testroom' -timeout 25m" ./...
 fi
 
 if [ $cross = 1 ]; then
