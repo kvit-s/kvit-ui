@@ -35,8 +35,12 @@ for a in "$@"; do
 done
 
 mkdir -p build
-go build ./...
-go build -o build/kvit-ui-gallery ./cmd/kvit-ui-gallery
+# testroom runs the go commands below. When this script is stopped, it ends them with all
+# they started and removes their files. It also keeps git status, which they run for the
+# version, from changing .git: tests that list this folder would run again.
+go build -buildvcs=false -o build/testroom ./cmd/testroom
+build/testroom go build ./...
+build/testroom go build -o build/kvit-ui-gallery ./cmd/kvit-ui-gallery
 
 if [ $test = 1 ]; then
     # gofmt does not read the ignore line of go.mod, which leaves private/, a
@@ -47,27 +51,26 @@ if [ $test = 1 ]; then
         echo "$unformatted" >&2
         exit 1
     fi
-    go vet ./...
+    build/testroom go vet ./...
     # testroom starts each package's tests once the memory that all projects' tests
-    # share has room for them. The wait counts toward go test's -timeout, so that one
-    # is long. testroom's own is the limit for the tests: the gallery's draw every
-    # screenshot and take five to eight minutes, longer on a busy machine.
-    go build -o build/testroom ./cmd/testroom
-    go test -timeout 3h -exec "'$PWD/build/testroom' -timeout 25m" ./...
+    # share has room for them. The limit is for the tests, without that wait: the
+    # gallery's draw every screenshot and take five to eight minutes, longer on a busy
+    # machine.
+    build/testroom -timeout 25m go test ./...
 fi
 
 if [ $cross = 1 ]; then
     for target in windows/amd64 darwin/arm64 darwin/amd64 linux/amd64; do
         os=${target%/*} arch=${target#*/} ext=
         [ "$os" = windows ] && ext=.exe
-        GOOS=$os GOARCH=$arch go build -o "build/$os-$arch/kvit-ui-gallery$ext" ./cmd/kvit-ui-gallery
+        GOOS=$os GOARCH=$arch build/testroom go build -o "build/$os-$arch/kvit-ui-gallery$ext" ./cmd/kvit-ui-gallery
     done
 fi
 
 if [ $win = 1 ]; then
     dest=${KVIT_WIN_DIR:-build/windows-amd64}
     mkdir -p "$dest"
-    GOOS=windows GOARCH=amd64 go build -o "$dest/kvit-ui-gallery.exe" ./cmd/kvit-ui-gallery
+    GOOS=windows GOARCH=amd64 build/testroom go build -o "$dest/kvit-ui-gallery.exe" ./cmd/kvit-ui-gallery
     if [ $smoke = 0 ]; then
         "$dest/kvit-ui-gallery.exe" &
         disown

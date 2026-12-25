@@ -7,9 +7,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"strconv"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,10 +21,18 @@ var (
 	// told to, and ended after as long again. go test does the same a minute after its own
 	// limit, which with testroom is much later.
 	stopAfter = 20 * time.Second
+	// killAfter is how long after a signal such as SIGTERM the tests are ended when they
+	// go on: the code they test may take that signal itself.
+	killAfter = 2 * time.Second
 	// outputAfter is how long the output is read on after the test program ended, when
 	// something it started still holds it open.
 	outputAfter = time.Minute
 )
+
+// markVariable is the environment variable by which testroom finds what the tests started
+// (endMarked). It has a mark for each testroom that the program is in, so that one also
+// finds what a testroom among its tests started.
+const markVariable = "TESTROOM_MARKS"
 
 // memory is what testroom knows of the memory for its tests. It is nil where there is no
 // limit to read.
@@ -59,6 +67,7 @@ type run struct {
 }
 
 func (r *run) run() int {
+	removeKilled(testsFilesIn())
 	if r.memory == nil {
 		code, _ := r.once()
 		return code
@@ -93,12 +102,16 @@ func (r *run) once() (code int, again bool) {
 	limit, cut := timeLimit(r.args, r.limit, time.Since(r.began))
 	args := keepResult(withLimit(r.args, limit))
 
-	env, scratch := append(os.Environ(), testlist.Inside+"=1"), ""
+	mark := fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
+	env := append(os.Environ(), testlist.Inside+"=1", markVariable+"="+os.Getenv(markVariable)+" "+mark)
+	var files *scratch
 	if r.memory != nil {
-		scratch = makeScratch()
+		files = makeScratch(testsFilesIn())
 	}
-	if scratch != "" {
-		env = append(env, "TMPDIR="+scratch)
+	if files != nil {
+		// Tests would put their temporary files in GOTMPDIR where it is set.
+		env = slices.DeleteFunc(env, func(v string) bool { return strings.HasPrefix(v, "GOTMPDIR=") })
+		env = append(env, "TMPDIR="+files.path)
 	}
 
 	// Without a look at the memory the output goes straight on. Otherwise it is kept until
@@ -115,7 +128,7 @@ func (r *run) once() (code int, again bool) {
 		}
 		reader, writer, err := os.Pipe()
 		if err != nil {
-			clearScratch(scratch, true)
+			files.clear(true)
 			r.note("%v", err)
 			return 1, false
 		}
@@ -136,7 +149,7 @@ func (r *run) once() (code int, again bool) {
 		defer output.Close()
 	}
 	if err != nil {
-		clearScratch(scratch, true)
+		files.clear(true)
 		r.note("%v", err)
 		return 1, false
 	}
@@ -154,14 +167,20 @@ func (r *run) once() (code int, again bool) {
 	if limit > 0 && !runsOn(args) {
 		over = time.After(limit + stopAfter)
 	}
-	stopped, late := false, false
+	var kill <-chan time.Time
+	var stopped os.Signal
+	late := false
 	for running := true; running; {
 		select {
 		case err = <-done:
 			running = false
 		case s := <-r.stop:
-			stopped = true
+			if stopped == nil {
+				stopped, kill = s, time.After(killAfter)
+			}
 			_ = cmd.Process.Signal(s)
+		case <-kill:
+			_ = cmd.Process.Kill()
 		case <-over:
 			if late || cmd.Process.Signal(syscall.SIGQUIT) != nil {
 				_ = cmd.Process.Kill()
@@ -175,34 +194,45 @@ func (r *run) once() (code int, again bool) {
 	if gaveBack {
 		r.memory.endLeftovers()
 	}
+	if s := endedBy(cmd.ProcessState); s == syscall.SIGINT || s == syscall.SIGTERM || s == syscall.SIGHUP {
+		// Ctrl+C reaches the tests too, which can end before testroom has the signal.
+		stopped = s
+	}
+	readOn := outputAfter
+	if stopped != nil {
+		endMarked(mark)
+		readOn = min(readOn, time.Second)
+	}
 
 	complete := true
 	if r.memory != nil {
 		select {
 		case <-copied:
-		case <-time.After(outputAfter):
+		case <-time.After(readOn):
 			complete = false
 			_ = output.SetReadDeadline(time.Now())
 			<-copied
 		}
 		r.memory.ended(cmd.ProcessState, err == nil)
 	}
-	if gaveBack && err != nil && !stopped && !late {
-		clearScratch(scratch, true)
+	if gaveBack && err != nil && stopped == nil && !late {
+		files.clear(true)
 		r.note("memory ran short, so the tests were ended after %s, to start again when there is room", short(lasted))
 		return 0, true
 	}
 	signal := endedBy(cmd.ProcessState)
-	if signal == syscall.SIGKILL && !stopped && !late && !r.killed && !printsAsItGoes(args) && r.memory != nil && r.memory.wasShort(time.Now()) {
+	if signal == syscall.SIGKILL && stopped == nil && !late && !r.killed && !printsAsItGoes(args) && r.memory != nil && r.memory.wasShort(time.Now()) {
 		// Kvit Works and Linux end large programs too when memory is short.
 		r.killed = true
-		clearScratch(scratch, true)
+		files.clear(true)
 		r.note("something else ended the tests after %s while memory was short, so they start again when there is room", short(lasted))
 		return 0, true
 	}
 
 	_, _ = r.out.Write(kept.Bytes())
-	if left := clearScratch(scratch, err == nil); left != "" {
+	// Nobody looks for why tests failed that were stopped. SIGQUIT is for finding out what
+	// tests are doing, and go test sends it to tests that hang.
+	if left := files.clear(err == nil || stopped != nil && stopped != syscall.SIGQUIT); left != "" {
 		r.note("what the failed tests left of their temporary files is in %s", left)
 	}
 	if late {
@@ -212,12 +242,12 @@ func (r *run) once() (code int, again bool) {
 		r.note("the wait for memory left the tests %s of go test's time limit; give go test a longer -timeout", short(limit))
 	}
 	if !complete {
-		r.note("something the tests started still held their output open %s after they ended", outputAfter)
+		r.note("something the tests started still held their output open %s after they ended", readOn)
 	}
 	switch {
 	case signal != 0:
 		r.note("the tests were ended by a signal: %v", signal)
-		return 128 + int(signal), false
+		return signalCode(signal), false
 	case err != nil:
 		return max(1, cmd.ProcessState.ExitCode()), false
 	case !complete:
@@ -251,40 +281,12 @@ func endedBy(state *os.ProcessState) syscall.Signal {
 	return 0
 }
 
-// makeScratch makes a folder for the test program's temporary files, "" when it cannot.
-// Where /tmp is a folder in memory, what a program that is ended leaves there keeps its
-// memory, so testroom has to know what to remove. The name is short because the path of a
-// Unix socket, which tests make there, can have no more than 107 bytes. It is not "tr" and
-// a number: Kvit Works' test runner names its own folders so, and removes each one there
-// that no runner has locked.
-func makeScratch() string {
-	for i := range int64(10000) {
-		folder := filepath.Join(os.TempDir(), "room"+strconv.FormatInt(i, 36))
-		err := os.Mkdir(folder, 0o700)
-		if err == nil {
-			return folder
-		}
-		if !errors.Is(err, os.ErrExist) {
-			break
-		}
+// signalCode is the exit code for something that a signal ended, as shells have it.
+func signalCode(s os.Signal) int {
+	if s, ok := s.(syscall.Signal); ok {
+		return 128 + int(s)
 	}
-	return ""
-}
-
-// clearScratch removes the folder with all that is in it, or only when it is empty, and
-// returns its path when it is still there. What failed tests left may say why they did.
-func clearScratch(folder string, all bool) string {
-	if folder == "" {
-		return ""
-	}
-	if all {
-		_ = os.RemoveAll(folder)
-		return ""
-	}
-	if os.Remove(folder) != nil {
-		return folder
-	}
-	return ""
+	return 1
 }
 
 // short is a length of time to the second.

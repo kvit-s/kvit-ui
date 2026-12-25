@@ -1,0 +1,99 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// scratch is the folder for a test program's temporary files. Where /tmp is a folder in
+// memory, what a program that is ended leaves there keeps its memory, so testroom has to
+// know what to remove.
+//
+// testroom has the folder locked for as long as the tests run, and marked with the sticky
+// bit, which means nothing for a folder that only its owner can write in. When it keeps the
+// folder of failed tests, it takes the mark off. A folder with the mark that nobody has
+// locked is one whose testroom was killed, and the next testroom removes it (removeKilled).
+type scratch struct {
+	path string
+	// lock is nil where folders cannot be locked, and the folder then has no mark.
+	lock *os.File
+}
+
+// scratchName is how the names of the folders begin. They are short because the path of a
+// Unix socket, which tests make there, can have no more than 107 bytes. They are not "tr"
+// and a number: Kvit Works' test runner names its own folders so, and removes each one there
+// that no runner has locked.
+const scratchName = "room"
+
+// makeScratch makes a folder, nil when it cannot.
+func makeScratch(in string) *scratch {
+	for i := range int64(10000) {
+		path := filepath.Join(in, scratchName+strconv.FormatInt(i, 36))
+		err := os.Mkdir(path, 0o700)
+		if err == nil {
+			s := &scratch{path: path, lock: openOwn(path)}
+			if s.lock != nil && lockAlone(s.lock) {
+				_ = s.lock.Chmod(0o700 | os.ModeSticky)
+			}
+			return s
+		}
+		if !errors.Is(err, os.ErrExist) {
+			break
+		}
+	}
+	return nil
+}
+
+// clear removes the folder with all that is in it, or only when it is empty, and returns its
+// path when it is still there. What failed tests left may say why they did.
+func (s *scratch) clear(all bool) (kept string) {
+	if s == nil {
+		return ""
+	}
+	if s.lock != nil {
+		defer s.lock.Close()
+	}
+	if all {
+		_ = os.RemoveAll(s.path)
+		return ""
+	}
+	if os.Remove(s.path) == nil {
+		return ""
+	}
+	if s.lock != nil {
+		_ = s.lock.Chmod(0o700)
+	}
+	return s.path
+}
+
+// removeKilled removes the folders of tests whose testroom was killed.
+func removeKilled(in string) {
+	entries, _ := os.ReadDir(in)
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), scratchName) {
+			continue
+		}
+		path := filepath.Join(in, entry.Name())
+		// One without the mark may be about to be locked by the testroom that made it.
+		if is, err := os.Lstat(path); err != nil || is.Mode()&os.ModeSticky == 0 {
+			continue
+		}
+		folder := openOwn(path)
+		if folder == nil {
+			continue
+		}
+		if lockAlone(folder) {
+			// Before the lock its testroom may have ended after all, and kept the folder, or
+			// removed it, and another may have made a new one of that name.
+			was, err := folder.Stat()
+			is, gone := os.Lstat(path)
+			if err == nil && gone == nil && was.Mode()&os.ModeSticky != 0 && os.SameFile(was, is) {
+				_ = os.RemoveAll(path)
+			}
+		}
+		folder.Close()
+	}
+}

@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -16,9 +18,16 @@ import (
 // does what the variable playVariable says.
 const playVariable = "TESTROOM_TEST_PLAYS"
 
+// actVariable makes this test binary testroom for go test too, which starts it with nothing
+// but testroom's own arguments.
+const actVariable = "TESTROOM_TEST_ACTS"
+
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == "as-testroom" {
 		os.Exit(command(os.Args[2:]))
+	}
+	if os.Getenv(actVariable) != "" {
+		os.Exit(command(os.Args[1:]))
 	}
 	if part := os.Getenv(playVariable); part != "" {
 		play(part)
@@ -42,6 +51,11 @@ func play(part string) {
 		case "sleep":
 			d, _ := time.ParseDuration(value)
 			time.Sleep(d)
+		case "outlives":
+			fmt.Println(outlives(os.Getppid()))
+		case "ignore":
+			// Code that takes the signals itself, as an app's may.
+			signal.Notify(make(chan os.Signal, 1), os.Interrupt, syscall.SIGTERM)
 		case "leave":
 			// A file among the temporary ones, as a test that is ended leaves it.
 			if err := os.WriteFile(os.TempDir()+"/"+value, []byte("left"), 0o600); err != nil {
@@ -111,7 +125,7 @@ func TestTheTestsGetTestroomsOwnTimeLimit(t *testing.T) {
 }
 
 func TestWithoutAProgramItSaysHowItIsUsed(t *testing.T) {
-	if said, code := testroom(t); code != 2 || !strings.Contains(said, "usage: go test") {
+	if said, code := testroom(t); code != 2 || !strings.Contains(said, "usage: testroom -timeout 25m go test") {
 		t.Fatalf("%d, %q", code, said)
 	}
 }

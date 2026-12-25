@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -138,6 +139,36 @@ func TestWhatFailedTestsLeaveIsKept(t *testing.T) {
 	}
 }
 
+func TestStoppedTestsAreEndedAndLeaveNothing(t *testing.T) {
+	onlyWithALimit(t)
+	defer func(d time.Duration) { killAfter = d }(killAfter)
+	killAfter = 300 * time.Millisecond
+	stopWith := func(s os.Signal, part string) (code int, left []string, notes string) {
+		temporary := t.TempDir()
+		t.Setenv("TMPDIR", temporary)
+		var out, noted bytes.Buffer
+		r := &run{args: playing(t, part), began: time.Now(), memory: &pretend{t: t}, stop: make(chan os.Signal, 1), out: &out, notes: &noted}
+		go func() {
+			for len(leftIn(t, temporary)) == 0 {
+				time.Sleep(10 * time.Millisecond)
+			}
+			r.stop <- s
+		}()
+		code = r.run()
+		return code, leftIn(t, temporary), noted.String()
+	}
+	if code, left, notes := stopWith(syscall.SIGTERM, "ignore,leave=picture,sleep=1m"); code != 128+9 || len(left) != 0 {
+		t.Errorf("tests that take the signal themselves: exit code %d, left %v, notes %q", code, left, notes)
+	}
+	if code, left, notes := stopWith(syscall.SIGTERM, "leave=picture,sleep=1m"); code != 128+15 || len(left) != 0 {
+		t.Errorf("tests that end: exit code %d, left %v, notes %q", code, left, notes)
+	}
+	// go test sends this one to tests that hang.
+	if code, left, notes := stopWith(syscall.SIGQUIT, "leave=picture,sleep=1m"); code != 2 || len(left) != 1 {
+		t.Errorf("tests that are asked what they do: exit code %d, left %v, notes %q", code, left, notes)
+	}
+}
+
 func TestTestsThatDoNotEndAtTheirLimitAreEnded(t *testing.T) {
 	defer func(d time.Duration) { stopAfter = d }(stopAfter)
 	stopAfter = 300 * time.Millisecond
@@ -186,8 +217,8 @@ func TestNoOtherRunnerTakesTheTemporaryFolderForItsOwn(t *testing.T) {
 	t.Setenv("TMPDIR", temporary)
 	t.Setenv("TMP", temporary)
 	for range 40 {
-		if folder := makeScratch(); filepath.Dir(folder) != temporary {
-			t.Fatalf("the folder is %q", folder)
+		if folder := makeScratch(testsFilesIn()); folder == nil || filepath.Dir(folder.path) != temporary {
+			t.Fatalf("the folder is %v", folder)
 		}
 	}
 	if taken, _ := filepath.Glob(filepath.Join(temporary, "tr[0-9]*")); len(taken) != 0 {

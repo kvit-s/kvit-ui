@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/url"
@@ -192,19 +193,48 @@ func (p *pollFd) kill() {
 // a signal that testroom cannot pass on.
 func attributes() *syscall.SysProcAttr { return &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL} }
 
-// endLeftovers ends the programs that the test program had started when watch ended it,
-// which would go on and keep their memory. Linux gives them to testroom when it asks for
-// that beforehand (prctl(2), PR_SET_CHILD_SUBREAPER). watch asks only then, so that
-// during the tests a program whose parent has ended is given to the process it would be
-// given to without testroom.
-func (r *room) endLeftovers() {
+func (r *room) endLeftovers() { endLeftovers(time.Now()) }
+
+// endMarked ends the programs that have a mark in their environment: all that the tests
+// started, since testroom gave it to them. It is for tests that a signal ended, which may
+// have come to them before testroom could ask for what they started (adoptOrphans).
+func endMarked(mark string) {
 	for range 100 {
+		left := false
+		environments, _ := filepath.Glob("/proc/[0-9]*/environ")
+		for _, name := range environments {
+			data, _ := os.ReadFile(name)
+			if pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(name))); bytes.Contains(data, []byte(mark)) {
+				left = true
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
+		}
+		if !left {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// endLeftovers ends the programs that came to testroom because it asked for them
+// (adoptOrphans): those that the test program or the go command had started when testroom
+// ended it, which would go on and keep their memory. They are asked to end until a time,
+// and ended after it.
+func endLeftovers(until time.Time) {
+	asked := map[int]bool{}
+	for time.Now().Before(until.Add(2 * time.Second)) {
 		left := children()
 		if len(left) == 0 {
 			break
 		}
+		late := !time.Now().Before(until)
 		for _, pid := range left {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
+			if late {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			} else if !asked[pid] {
+				_ = syscall.Kill(pid, syscall.SIGTERM)
+				asked[pid] = true
+			}
 			_, _ = syscall.Wait4(pid, nil, syscall.WNOHANG, nil)
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -212,6 +242,10 @@ func (r *room) endLeftovers() {
 	adoptOrphans(false)
 }
 
+// adoptOrphans has Linux give testroom the programs whose parent has ended, among those it
+// started and those they did (prctl(2), PR_SET_CHILD_SUBREAPER). testroom asks only once it
+// ends them, so that during the tests such a program is given to the process it would be
+// given to without testroom.
 func adoptOrphans(adopt bool) {
 	const setChildSubreaper = 36
 	on := uintptr(0)
@@ -219,6 +253,27 @@ func adoptOrphans(adopt bool) {
 		on = 1
 	}
 	_, _, _ = syscall.RawSyscall(syscall.SYS_PRCTL, setChildSubreaper, on, 0)
+}
+
+// tookOver reports whether testroom's parent is not the program that started it, but the one
+// Linux gave testroom to when that ended before testroom could ask for its number. A
+// process is in the session of the one that started it, unless it began one of its own.
+func tookOver(parent int) bool {
+	session := func(pid int) uintptr {
+		id, _, _ := syscall.RawSyscall(syscall.SYS_GETSID, uintptr(pid), 0, 0)
+		return id
+	}
+	own := session(0)
+	return own != uintptr(os.Getpid()) && session(parent) != own
+}
+
+// ignoresHangup reports whether a process ignores SIGHUP, the lowest bit of its SigIgn.
+func ignoresHangup(pid int) bool {
+	status, _ := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/status")
+	_, ignored, _ := strings.Cut(string(status), "SigIgn:")
+	ignored, _, _ = strings.Cut(ignored, "\n")
+	signals, _ := strconv.ParseUint(strings.TrimSpace(ignored), 16, 64)
+	return signals&1 != 0
 }
 
 // children are the processes this one has started or been given that have not been waited

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -131,6 +133,42 @@ func TestWhatATestProgramStartedIsEndedWithIt(t *testing.T) {
 		_ = syscall.Kill(pid, syscall.SIGKILL)
 		t.Fatalf("what it started goes on: %v", err)
 	}
+}
+
+// Ctrl+C ends the tests themselves, often before testroom has the signal.
+func TestWhatStoppedTestsStartedIsEnded(t *testing.T) {
+	var out, noted bytes.Buffer
+	r := &run{args: playing(t, "start=1m,sleep=1m"), began: time.Now(), memory: &endsBySignal{&pretend{}}, stop: make(chan os.Signal, 1), out: &out, notes: &noted}
+	if code := r.run(); code != 128+2 {
+		t.Fatalf("exit code %d, notes %q", code, noted.String())
+	}
+	_, after, _ := strings.Cut(out.String(), "started process ")
+	number, _, _ := strings.Cut(after, "\n")
+	pid, err := strconv.Atoi(number)
+	if err != nil {
+		t.Fatalf("%q", out.String())
+	}
+	status, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+	if err == nil && !strings.Contains(string(status), "State:\tZ") {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+		t.Fatal("what they started goes on")
+	}
+}
+
+// endsBySignal is a memory that interrupts the test program once it has started another.
+type endsBySignal struct{ *pretend }
+
+func (e *endsBySignal) watch(process *os.Process) bool {
+	within(10*time.Second, func() bool {
+		started, _ := filepath.Glob(fmt.Sprintf("/proc/%d/task/*/children", process.Pid))
+		return slices.ContainsFunc(started, func(list string) bool {
+			text, _ := os.ReadFile(list)
+			return len(text) > 0
+		})
+	})
+	time.Sleep(100 * time.Millisecond)
+	_ = process.Signal(os.Interrupt)
+	return false
 }
 
 func TestATestProgramEndsWithItsTestroom(t *testing.T) {

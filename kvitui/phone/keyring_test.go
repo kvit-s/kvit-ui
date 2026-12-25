@@ -4,6 +4,7 @@ package phone_test
 
 import (
 	"bufio"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -33,7 +34,8 @@ func TestAPageIsVisitedWhileTheKeyringIsLocked(t *testing.T) {
 	if err != nil {
 		t.Skip("no dbus-daemon")
 	}
-	bus := exec.Command(daemon, "--session", "--nofork", "--nopidfile", "--print-address")
+	// Without an address its socket is in /tmp and stays there.
+	bus := exec.Command(daemon, "--session", "--nofork", "--nopidfile", "--print-address", "--address=unix:dir="+os.TempDir())
 	said, err := bus.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
