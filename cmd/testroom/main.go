@@ -7,6 +7,9 @@
 //	build/testroom -timeout 25m go test ./...
 //	build/testroom npx vitest run
 //
+// A script builds it with the function in testroom.sh instead of the first line, so that
+// nothing is left when it is stopped there.
+//
 // go test then starts every test program through testroom too. It can also be told to
 // without the testroom in front, which leaves out what is said below of go commands:
 //

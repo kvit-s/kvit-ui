@@ -104,74 +104,154 @@ func TestGoesOn(t *testing.T) {
 }
 
 // When there is no testroom that works yet, plain go builds it, which leaves its folder
-// behind when a signal ends it. The lines that remove it are copied from CLAUDE.md into
-// other projects.
+// behind when a signal ends it.
 func TestAScriptStoppedWhileItBuildsTheFirstTestroomLeavesNothing(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("there is no bash here")
-	}
 	remove, err := exec.LookPath("rm")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"build.sh", "CLAUDE.md"} {
-		t.Run(name, func(t *testing.T) {
-			text, err := os.ReadFile("../../" + name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			lines := regexp.MustCompile(`(?ms)^ *\[ -s build/testroom \].*?^ *\)$`).FindString(string(text))
-			if lines == "" {
-				t.Fatal("it has no lines that build testroom")
-			}
-			project, temporary, programs := t.TempDir(), t.TempDir(), t.TempDir()
-			if err := os.Mkdir(project+"/build", 0o700); err != nil {
-				t.Fatal(err)
-			}
-			for file, text := range map[string]string{
-				// An earlier stop left it empty.
-				project + "/build/testroom": "",
-				programs + "/go": `#!/bin/sh
+	project, temporary, programs := t.TempDir(), t.TempDir(), t.TempDir()
+	if err := os.Mkdir(project+"/build", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for file, text := range map[string]string{
+		// An earlier stop left it empty.
+		project + "/build/testroom": "",
+		programs + "/go": `#!/bin/sh
 mkdir "${GOTMPDIR:-$TMPDIR}/go-build1" && touch "$STARTED" && sleep 60
 `,
-				// Another Ctrl+C, and the end of the terminal.
-				programs + "/rm": `#!/bin/sh
+		// Another Ctrl+C, and the end of the terminal.
+		programs + "/rm": `#!/bin/sh
 [ ! -e "$STARTED" ] || { kill -INT 0; kill -HUP 0; }
 exec "$REMOVE" "$@"
 `,
-			} {
-				if err := os.WriteFile(file, []byte(text), 0o700); err != nil {
-					t.Fatal(err)
-				}
-			}
-			started := programs + "/started"
-			var said bytes.Buffer
-			cmd := exec.Command("bash", "-c", "set -euo pipefail\n"+lines+"\necho went on")
-			cmd.Dir = project
-			cmd.Env = append(os.Environ(), "PATH="+programs+":"+os.Getenv("PATH"), "TMPDIR="+temporary, "GOTMPDIR=", "STARTED="+started, "REMOVE="+remove)
-			cmd.Stdout, cmd.Stderr = &said, &said
-			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-			if err := cmd.Start(); err != nil {
-				t.Fatal(err)
-			}
-			if !within(time.Minute, func() bool { _, err := os.Stat(started); return err == nil }) {
-				t.Error("the build did not start")
-			}
-			// As Ctrl+C does.
-			if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
-				t.Error(err)
-			}
-			_ = cmd.Wait()
-			if strings.Contains(said.String(), "went on") {
-				t.Errorf("the script went on: %s", &said)
-			}
-			for _, folder := range []string{temporary, project + "/build"} {
-				if left, _ := filepath.Glob(folder + "/*"); len(left) != 0 {
-					t.Errorf("left behind: %v; %s", left, &said)
-				}
-			}
-		})
+	} {
+		if err := os.WriteFile(file, []byte(text), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
+	lines, err := filepath.Abs("testroom.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := programs + "/started"
+	var said bytes.Buffer
+	cmd := bash(t, project, `. "$LINES_FILE"; build_testroom; echo went on`,
+		"LINES_FILE="+lines, "PATH="+programs+":"+os.Getenv("PATH"), "TMPDIR="+temporary, "GOTMPDIR=", "STARTED="+started, "REMOVE="+remove)
+	cmd.Stdout, cmd.Stderr = &said, &said
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if !within(time.Minute, func() bool { _, err := os.Stat(started); return err == nil }) {
+		t.Error("the build did not start")
+	}
+	// As Ctrl+C does.
+	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
+		t.Error(err)
+	}
+	_ = cmd.Wait()
+	if strings.Contains(said.String(), "went on") {
+		t.Errorf("the script went on: %s", &said)
+	}
+	for _, folder := range []string{temporary, project + "/build"} {
+		if left, _ := filepath.Glob(folder + "/*"); len(left) != 0 {
+			t.Errorf("left behind: %v; %s", left, &said)
+		}
+	}
+}
+
+// The lines that other projects have in their scripts load testroom.sh from the kvit-ui that
+// their go.mod names, which is read-only in Go's module cache.
+func TestAnotherProjectBuildsTheTestroomThatGoModNames(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("there is no go command here")
+	}
+	guide, err := os.ReadFile("../../CLAUDE.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := regexp.MustCompile(`(?ms)^ *testroom=\$\(go list .*?^ *build_testroom$`).FindString(string(guide))
+	if lines == "" {
+		t.Fatal("CLAUDE.md has no lines that build testroom")
+	}
+	functions, err := os.ReadFile("testroom.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Two versions of kvit-ui whose testroom says which one it is of, and runs a command.
+	folder := t.TempDir()
+	files := map[string]string{
+		"project/go.mod": "module example.com/project\n\ngo 1.27\n\nrequire github.com/kvit-s/kvit-ui v0.0.0\n\nreplace github.com/kvit-s/kvit-ui => ../first\n",
+	}
+	for _, version := range []string{"first", "second"} {
+		files[version+"/go.mod"] = "module github.com/kvit-s/kvit-ui\n\ngo 1.27\n"
+		files[version+"/cmd/testroom/testroom.sh"] = string(functions)
+		files[version+"/cmd/testroom/main.go"] = `package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+)
+
+func main() {
+	fmt.Fprintln(os.Stderr, "` + version + `")
+	if len(os.Args) > 1 {
+		if err := os.WriteFile("built-by-` + version + `", nil, 0o600); err != nil {
+			panic(err)
+		}
+		if err := exec.Command(os.Args[1], os.Args[2:]...).Run(); err != nil {
+			os.Exit(1)
+		}
+	}
+}
+`
+	}
+	for name, text := range files {
+		path := filepath.Join(folder, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		mode := os.FileMode(0o400)
+		if name == "project/go.mod" {
+			mode = 0o600
+		}
+		if err := os.WriteFile(path, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	project := filepath.Join(folder, "project")
+	cmd := bash(t, project, lines+`
+build/testroom
+[ ! -e built-by-first ]
+go mod edit -replace github.com/kvit-s/kvit-ui=../second
+build_testroom
+build/testroom
+[ -e built-by-first ]
+echo 'package main; func main() {}' > main.go
+build_program -o build/app .
+build/app
+[ -e built-by-second ]
+`, "GOFLAGS=", "GOWORK=off", "GOPROXY=off", "GOTMPDIR=")
+	said, err := cmd.CombinedOutput()
+	if err != nil || string(said) != "first\nsecond\nsecond\n" {
+		t.Errorf("%v: %s", err, said)
+	}
+	if left, _ := filepath.Glob(project + "/build/*"); len(left) != 2 {
+		t.Errorf("in build/: %v", left)
+	}
+}
+
+// bash is a script that stops at the first error, as projects' scripts do.
+func bash(t *testing.T, folder, script string, environment ...string) *exec.Cmd {
+	program, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("there is no bash here")
+	}
+	cmd := exec.Command(program, "-c", "set -euo pipefail\n"+script)
+	cmd.Dir, cmd.Env = folder, append(os.Environ(), environment...)
+	return cmd
 }
 
 func TestTestroomOutlivesItsParentOnlyUnderNohupOfItsOwn(t *testing.T) {
