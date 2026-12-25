@@ -115,7 +115,8 @@ func TestWhatATestProgramStartedIsEndedWithIt(t *testing.T) {
 		}
 		said += string(buf[:n])
 	}
-	_, number, _ := strings.Cut(strings.TrimSpace(said), "started process ")
+	_, number, _ := strings.Cut(said, "started process ")
+	number, _, _ = strings.Cut(number, "\n") // The started one says something too.
 	pid, err := strconv.Atoi(number)
 	if err != nil {
 		t.Fatalf("%q", said)

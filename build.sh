@@ -42,11 +42,16 @@ mkdir -p build
 # nothing either. go builds it alone when there is none yet, or when that one does not work,
 # and then also says what is wrong with the code. A stop while go copies the file can leave
 # half of it, which go would take for up to date, so the old one goes first. An empty one
-# would do nothing and report success for every command below.
-[ -s build/testroom ] && build/testroom go build -buildvcs=false -o build/testroom ./cmd/testroom 2>/dev/null || {
+# would do nothing and report success for every command below. go alone leaves its folder
+# behind when it is stopped, so it gets one that the trap removes (CLAUDE.md).
+[ -s build/testroom ] && build/testroom go build -buildvcs=false -o build/testroom ./cmd/testroom 2>/dev/null || (
+    trap '' HUP
+    tmp=$PWD/build/new.$$
+    trap 'trap "" INT TERM; rm -rf "$tmp"' EXIT
     rm -f build/testroom
-    go build -buildvcs=false -o build/testroom ./cmd/testroom
-}
+    mkdir -p "$tmp"
+    GOTMPDIR=$tmp go build -buildvcs=false -o build/testroom ./cmd/testroom
+)
 
 # gallery FILE builds the gallery. go works on it in build/ rather than in /tmp, which can
 # be on another disk. From there it would copy the finished file, and take the half that a

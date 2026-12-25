@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -96,6 +98,77 @@ func TestGoesOn(t *testing.T) {
 			below, _ := filepath.Glob(temporary + "/*/*")
 			if len(left) != 1 || !strings.HasPrefix(filepath.Base(left[0]), buildFolderName) || len(below) != 0 {
 				t.Errorf("left behind: %v, %v", left, below)
+			}
+		})
+	}
+}
+
+// When there is no testroom that works yet, plain go builds it, which leaves its folder
+// behind when a signal ends it. The lines that remove it are copied from CLAUDE.md into
+// other projects.
+func TestAScriptStoppedWhileItBuildsTheFirstTestroomLeavesNothing(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("there is no bash here")
+	}
+	remove, err := exec.LookPath("rm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"build.sh", "CLAUDE.md"} {
+		t.Run(name, func(t *testing.T) {
+			text, err := os.ReadFile("../../" + name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := regexp.MustCompile(`(?ms)^ *\[ -s build/testroom \].*?^ *\)$`).FindString(string(text))
+			if lines == "" {
+				t.Fatal("it has no lines that build testroom")
+			}
+			project, temporary, programs := t.TempDir(), t.TempDir(), t.TempDir()
+			if err := os.Mkdir(project+"/build", 0o700); err != nil {
+				t.Fatal(err)
+			}
+			for file, text := range map[string]string{
+				// An earlier stop left it empty.
+				project + "/build/testroom": "",
+				programs + "/go": `#!/bin/sh
+mkdir "${GOTMPDIR:-$TMPDIR}/go-build1" && touch "$STARTED" && sleep 60
+`,
+				// Another Ctrl+C, and the end of the terminal.
+				programs + "/rm": `#!/bin/sh
+[ ! -e "$STARTED" ] || { kill -INT 0; kill -HUP 0; }
+exec "$REMOVE" "$@"
+`,
+			} {
+				if err := os.WriteFile(file, []byte(text), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			started := programs + "/started"
+			var said bytes.Buffer
+			cmd := exec.Command("bash", "-c", "set -euo pipefail\n"+lines+"\necho went on")
+			cmd.Dir = project
+			cmd.Env = append(os.Environ(), "PATH="+programs+":"+os.Getenv("PATH"), "TMPDIR="+temporary, "GOTMPDIR=", "STARTED="+started, "REMOVE="+remove)
+			cmd.Stdout, cmd.Stderr = &said, &said
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			if !within(time.Minute, func() bool { _, err := os.Stat(started); return err == nil }) {
+				t.Error("the build did not start")
+			}
+			// As Ctrl+C does.
+			if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
+				t.Error(err)
+			}
+			_ = cmd.Wait()
+			if strings.Contains(said.String(), "went on") {
+				t.Errorf("the script went on: %s", &said)
+			}
+			for _, folder := range []string{temporary, project + "/build"} {
+				if left, _ := filepath.Glob(folder + "/*"); len(left) != 0 {
+					t.Errorf("left behind: %v; %s", left, &said)
+				}
 			}
 		})
 	}
