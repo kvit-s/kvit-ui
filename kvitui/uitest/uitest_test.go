@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -43,6 +44,30 @@ func TestASessionOpensInTheThemeAndSizeAskedFor(t *testing.T) {
 	s.Do(func() { h = save.FrameRect().Height })
 	if want := float32(s.UI.Interface.ControlHeight()); h != want {
 		t.Errorf("at 12 px the button is %v tall, want %v", h, want)
+	}
+}
+
+// Every window of a test process draws with one set of fonts, so a run of many
+// windows reads the system's fonts once, except one given a set of its own.
+func TestASessionDrawsWithTheSharedFontsUnlessGivenOthers(t *testing.T) {
+	shared, err := uitest.SharedFonts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := text.NewFonts("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name        string
+		given, want *text.Fonts
+	}{{"none given", nil, shared}, {"its own", own, own}} {
+		t.Run(c.name, func(t *testing.T) {
+			s := uitest.Open(t, uitest.Options{Fonts: c.given}, func(ui *kvitui.UI) unison.Paneler { return kvitui.NewLabel(ui, "Rent") })
+			if s.UI.Fonts != c.want {
+				t.Error("the session draws with another set of fonts")
+			}
+		})
 	}
 }
 

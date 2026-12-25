@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -11,11 +13,22 @@ import (
 	"github.com/richardwilkes/unison/enums/role"
 )
 
+// sharedFonts are the fonts every window of these tests draws with
+// (uitest.SharedFonts), for a test that calls kvitui.New itself.
+func sharedFonts(t *testing.T) *text.Fonts {
+	t.Helper()
+	fonts, err := uitest.SharedFonts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fonts
+}
+
 // session opens a headless window holding the panels build returns, laid
 // out in a row, and returns the screen.
 func session(t *testing.T, build func(ui *kvitui.UI) []unison.Paneler) (*unison.HeadlessScreen, *kvitui.UI) {
 	t.Helper()
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -204,7 +204,7 @@ func (s *PhoneSettings) tick() {
 		return
 	}
 	s.ticking = true
-	later(s, 30*time.Second, func(s *PhoneSettings) {
+	Later(s, 30*time.Second, func(s *PhoneSettings) {
 		s.ticking = false
 		s.refresh()
 	})

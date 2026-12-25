@@ -128,7 +128,7 @@ func (t *Toast) Shown() {
 		return
 	}
 	gen := t.gen
-	later(t, t.Timeout, func(t *Toast) {
+	Later(t, t.Timeout, func(t *Toast) {
 		if gen == t.gen {
 			t.dismiss()
 		}

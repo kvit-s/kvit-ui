@@ -626,7 +626,7 @@ func moverAtASecondPress(t *testing.T, ends bool) {
 }
 
 func TestDialogButtonOrderFollowsTheForm(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -643,7 +643,7 @@ func TestDialogButtonOrderFollowsTheForm(t *testing.T) {
 }
 
 func TestAWindowTellsListenersWhereThePointerIs(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -748,7 +748,7 @@ func TestAWindowTellsListenersWhereThePointerIs(t *testing.T) {
 // The window's own watch of the pointer, which opens the sidebar's rail,
 // goes on working with a listener registered over it.
 func TestTheRailStillOpensWithAPointerListener(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

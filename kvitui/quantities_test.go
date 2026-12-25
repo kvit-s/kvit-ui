@@ -9,7 +9,7 @@ import (
 )
 
 func TestAFigureSaysWhatWasMeasured(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

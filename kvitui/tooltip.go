@@ -272,7 +272,7 @@ func (t *Tooltip) update(wait bool) {
 		}
 		// For long enough to read: at least three seconds, and longer for
 		// more words.
-		later(t, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(t *Tooltip) {
+		Later(t, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(t *Tooltip) {
 			if gen == t.gen && !t.Stays {
 				t.Hide()
 			}

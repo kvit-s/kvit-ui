@@ -304,7 +304,7 @@ func TestTheWindowTitlesAndKeepsItsDocument(t *testing.T) {
 // the screen (WIN-14).
 func TestAWindowIsPutBackWhereItWasLeft(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ui.json")
-	ui, err := kvitui.New(kvitui.Options{SettingsPath: path, IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{SettingsPath: path, IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

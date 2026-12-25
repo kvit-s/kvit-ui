@@ -82,7 +82,7 @@ func titles(b *kvitui.MenuBar) []string {
 // The standard commands go in the standard menus at their standard places,
 // in each form, without being told where (CMD-2 to CMD-8).
 func TestAMenuBarPlacesTheStandardCommands(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -801,7 +801,7 @@ func TestAMenuMadeByAFunctionShowsItsLinesAsItOpens(t *testing.T) {
 // two windows with different folders show their own, and a window without
 // a bar in front, such as a dialog, leaves those of the window last in front.
 func TestTheSystemMenuBarShowsTheLinesOfTheWindowInFront(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

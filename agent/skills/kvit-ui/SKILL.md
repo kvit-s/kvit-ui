@@ -644,6 +644,12 @@ a screen needs something the vocabulary does not have, that is a component
 to add to `kvit-ui` rather than a shape to draw in the application — say
 so rather than building it there.
 
+A screen that does something again after seconds or minutes, such as saying how
+old a figure is, asks for it with `kvitui.Later(d, time.Minute, func(d *Dialog) { … })`
+rather than `unison.InvokeTaskAfter`. unison keeps the function until it runs,
+and with it the closed dialog, its window and everything they hold. `Later`
+holds `d` weakly, so the function must reach it only through its argument.
+
 **4. Finish with a screenshot run in four themes.** `./build.sh --shots` in
 the application, or `./build.sh --shots` here for the components. Look at the
 high-contrast pass in particular: it is where a distinction resting on hue

@@ -23,7 +23,7 @@ const letGoWithin = 6 * time.Second
 // in the window asked for a task many seconds ahead: a field's caret coming to
 // rest, a toast or a tooltip going away, a pairing code's minutes counted
 // down. An application has one interface and would not notice, but a test run
-// makes one for each test, with its fonts, and all those of the last seconds
+// makes one for each test, with its window, and all those of the last seconds
 // would be in memory together.
 func TestAWaitingTaskDoesNotKeepTheInterface(t *testing.T) {
 	t.Cleanup(kvitui.SetCaretRestAfter(time.Minute))
@@ -112,6 +112,35 @@ func TestAWaitingTaskDoesNotKeepTheInterface(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 		}
 	}
+}
+
+// A task asked for with Later runs with what it was asked for while that is in
+// use, and is dropped, without keeping it, once it is not.
+func TestLaterRunsOnlyForWhatIsStillInUse(t *testing.T) {
+	const wait = 200 * time.Millisecond
+	type owner struct{ held [64]byte }
+	var ran []*owner
+	note := func(o *owner) { ran = append(ran, o) }
+	kept := &owner{}
+	var gone weak.Pointer[owner]
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler { return kvitui.NewLabel(ui, "Rent") })
+	s.Do(func() {
+		dropped := &owner{}
+		gone = weak.Make(dropped)
+		kvitui.Later(dropped, wait, note)
+		// Asked for after the other, so it has had its turn when this ran.
+		kvitui.Later(kept, wait+50*time.Millisecond, note)
+	})
+	runtime.GC()
+	if gone.Value() != nil {
+		t.Error("a task that waits keeps what it was asked for")
+	}
+	s.WaitFor("the task to run", func() bool { return len(ran) > 0 })
+	s.Do(func() {
+		if len(ran) != 1 || ran[0] != kept {
+			t.Errorf("%d tasks ran, want the one whose owner is in use", len(ran))
+		}
+	})
 }
 
 // codeWaiting is an app's pages with a pairing code that waits for a phone.

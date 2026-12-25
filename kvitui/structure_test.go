@@ -22,7 +22,7 @@ import (
 // The view head's count is grouped by the reader's locale and uses a real
 // plural.
 func TestTheViewHeadCountsInTheReadersLocale(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1248,7 +1248,7 @@ func TestAStatusBarKeepsWhatDoesNotFitBehindACount(t *testing.T) {
 }
 
 func TestTheWindowCollapsesItsSidebarAndOpensTheRailOverTheBody(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

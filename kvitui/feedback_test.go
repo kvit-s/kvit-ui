@@ -15,7 +15,7 @@ import (
 // the panels build returns in a padded column as its body.
 func windowSession(t *testing.T, build func(ui *kvitui.UI) []unison.Paneler) (*unison.HeadlessScreen, *kvitui.UI, *kvitui.Window) {
 	t.Helper()
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,7 +18,7 @@ import (
 
 // An app that does not choose a look draws in Kvit's own, on every system.
 func TestAnAppThatDoesNotChooseDrawsInKvitsOwnLook(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestAnAppThatDoesNotChooseDrawsInKvitsOwnLook(t *testing.T) {
 // Choosing a look tells what follows the design values, once for each
 // change, as a change of theme or size does.
 func TestChoosingALookTellsWhatFollowsTheDesignValues(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestEachLookSetsTextInItsOwnTypeRamp(t *testing.T) {
 		{kvitui.LookMac, 10, 13, 22, text.Bold, text.Bold, tokens.MacMetrics().Family},
 	} {
 		for _, size := range []int{tokens.DefaultInterfaceSize, 2 * tokens.DefaultInterfaceSize} {
-			ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+			ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 			if err != nil {
 				t.Fatal(err)
 			}

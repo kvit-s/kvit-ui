@@ -14,7 +14,7 @@ import (
 )
 
 func TestTheThemeReachesUnison(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestTheThemeReachesUnison(t *testing.T) {
 // listeners are still told, it draws with the windows' fonts, and its tokens
 // are the light theme's.
 func TestADetachedInterfaceLeavesTheWindowsAlone(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestADetachedInterfaceLeavesTheWindowsAlone(t *testing.T) {
 func TestChoicesPersistAcrossRuns(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ui.json")
 	{
-		ui, err := kvitui.New(kvitui.Options{SettingsPath: path, IgnoreDesktop: true})
+		ui, err := kvitui.New(kvitui.Options{SettingsPath: path, IgnoreDesktop: true, Fonts: sharedFonts(t)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +163,7 @@ func TestChoicesPersistAcrossRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ui, err := kvitui.New(kvitui.Options{SettingsPath: path, IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{SettingsPath: path, IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestChoicesPersistAcrossRuns(t *testing.T) {
 // it had drawn a focus ring in held every one of them, with all its panels,
 // for the life of the program.
 func TestAClosedWindowIsNotKeptByTheUI(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestAClosedWindowIsNotKeptByTheUI(t *testing.T) {
 // control under the pointer has a tooltip task waiting that would then
 // never run, holding the control until the process ends.
 func TestAClosedKvitWindowIsNotKeptByTheUI(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestAClosedKvitWindowIsNotKeptByTheUI(t *testing.T) {
 // A disclosure that is no longer used is not kept by the UI for its body,
 // which clips the spills of what is inside it.
 func TestADisclosureNoLongerUsedIsNotKeptByTheUI(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func TestADisclosureNoLongerUsedIsNotKeptByTheUI(t *testing.T) {
 // of a conversation is made and thrown away many times over the UI's life,
 // and a UI that kept a hook holding each one held every editor ever made.
 func TestAHookWhoseOwnerHasGoneIsNotKeptByTheUI(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +336,7 @@ func TestAHookWhoseOwnerHasGoneIsNotKeptByTheUI(t *testing.T) {
 // change of theme or size between: a person may never change either while
 // a long session makes and throws away thousands of editors.
 func TestHooksWhoseOwnerHasGoneAreLetGoWithoutAChange(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

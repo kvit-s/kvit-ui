@@ -9,10 +9,12 @@ import (
 	"image"
 	"os"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -38,6 +40,10 @@ type Options struct {
 	// Look is how the components are drawn: Kvit's own look unless set, on
 	// every system, so a test of the Windows or the Mac look runs anywhere.
 	Look kvitui.Look
+	// Fonts are the fonts the window draws with: SharedFonts unless set. A
+	// test that adds a font, or that checks a closed window's fonts are let
+	// go of, gives a set of its own, made with text.NewFonts.
+	Fonts *text.Fonts
 }
 
 // ScaleVariable is an environment variable naming the backing scale of the
@@ -77,13 +83,31 @@ type Session struct {
 	testData map[string]bool
 }
 
+var sharedFonts = sync.OnceValues(func() (*text.Fonts, error) { return text.NewFonts("") })
+
+// SharedFonts are one set of the system's fonts for every window of a test
+// process, read when they are first asked for. Open draws with them, and a
+// test that calls kvitui.New itself gives them to it as Options.Fonts: a set
+// read for each window takes 10 to 16 MB and is slow to be let go of, so a
+// process that opens hundreds of windows would grow by gigabytes. This set is
+// kept until the process ends, and a font added to it is there for every test
+// after, so a test that either would disturb makes its own (Options.Fonts).
+func SharedFonts() (*text.Fonts, error) { return sharedFonts() }
+
 // Open starts a headless screen with a Kvit window showing what build
 // returns, and stops it when the test ends. What is built is placed as a page
 // places its content: in a column a view margin in from the window's edges,
 // taking its own height. A screen reader's view is on.
 func Open(t testing.TB, opt Options, build func(ui *kvitui.UI) unison.Paneler) *Session {
 	t.Helper()
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	fonts := opt.Fonts
+	if fonts == nil {
+		var err error
+		if fonts, err = SharedFonts(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, Fonts: fonts})
 	if err != nil {
 		t.Fatal(err)
 	}

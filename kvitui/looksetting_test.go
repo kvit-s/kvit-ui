@@ -18,7 +18,7 @@ import (
 // keptIn is an interface whose settings are in a file, as an app's are.
 func keptIn(t *testing.T, file string) *kvitui.UI {
 	t.Helper()
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, SettingsPath: file})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, SettingsPath: file, Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestAnUnknownSavedLookCountsAsNone(t *testing.T) {
 // Where the system has no look of its own there is nothing to choose: no
 // row, and a choice saved on another system changes nothing and stays.
 func TestLinuxHasNoLookToChoose(t *testing.T) {
-	ui, err := kvitui.New(kvitui.Options{})
+	ui, err := kvitui.New(kvitui.Options{Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

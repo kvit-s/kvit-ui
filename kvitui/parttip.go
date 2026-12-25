@@ -71,7 +71,7 @@ func (t *partTip) say(key any, words func() string, box func() geom.Rect,
 			return
 		}
 		t.show(newTooltip(t.ui, say, ""), place(t.ui, func() geom.Rect { return partIn(t.owner, box()) }))
-		later(t, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(t *partTip) {
+		Later(t, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(t *partTip) {
 			if gen == t.gen {
 				t.clear()
 			}

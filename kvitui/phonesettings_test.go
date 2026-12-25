@@ -21,7 +21,7 @@ import (
 // forgets the phone.
 func TestThePhoneSectionServesAndPairs(t *testing.T) {
 	folder := t.TempDir()
-	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, SettingsPath: filepath.Join(folder, "ui.json")})
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true, SettingsPath: filepath.Join(folder, "ui.json"), Fonts: sharedFonts(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

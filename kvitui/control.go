@@ -244,7 +244,7 @@ func (c *control) showTip() {
 	hide := w.Show(&Popup{Panel: newTooltip(c.ui, say, ""), Place: PlaceBeside(c.ui, c), Anchor: c, Passive: true})
 	c.tipHide = hide
 	gen := c.tipGen
-	later(c, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(c *control) {
+	Later(c, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(c *control) {
 		if gen == c.tipGen {
 			c.hideTip()
 		}

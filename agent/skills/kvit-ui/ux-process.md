@@ -66,7 +66,9 @@ what the user presses, in a window of the user's usual size. Screens set
 up directly in a chosen state (an app's screenshot mode) do not serve: they
 are set up rather than reached, and they miss the states between, such as
 work running, failing, or just answered. A `Session` over the app's own
-window comes from `uitest.Attach`. At each step, save the picture
+window comes from `uitest.Attach`. Where the app's test helper calls
+`kvitui.New`, give it the fonts of `uitest.SharedFonts` as `Options.Fonts`,
+so that a run of many windows loads the PC's fonts once. At each step, save the picture
 (`Session.Capture`) and what a screen reader is told (`Session.Tree`), at
 the app's usual window size and at its smallest. Move the pointer off every
 control first, so no hover or tooltip is in the picture. On every screen a
