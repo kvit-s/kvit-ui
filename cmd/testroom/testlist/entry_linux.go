@@ -2,7 +2,6 @@ package testlist
 
 import (
 	"os"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -13,8 +12,8 @@ type Entry struct {
 	register *register
 	limits   []shortage
 	me       program
-	// holds is the /proc/PID/statm of the running program.
-	holds *readAgain
+	// running is the program with all that it started, once Follow has said which it is.
+	running processes
 	// lastShort is when memory was last seen short.
 	lastShort time.Time
 }
@@ -89,7 +88,7 @@ func (e *Entry) TryStart(now time.Time) bool {
 	}
 	defer e.register.lock()()
 	if e.me.running() {
-		e.unfollow()
+		e.running.close()
 		e.me.Started, e.me.Holds, e.me.Noted = 0, 0, 0
 		for i := range e.limits {
 			e.limits[i].since, e.limits[i].place = time.Time{}, 0
@@ -121,18 +120,12 @@ func (e *Entry) note(now time.Time) {
 	_ = e.register.note(e.me)
 }
 
-// Follow says which process the test program became, from which Look reads what it holds.
+// Follow says which process the test program became. Look reads what that one holds, and all
+// that it has started.
 func (e *Entry) Follow(pid int) {
-	if e == nil {
-		return
+	if e != nil {
+		e.running.follow(pid)
 	}
-	e.unfollow()
-	e.holds = open("/proc/" + strconv.Itoa(pid) + "/statm")
-}
-
-func (e *Entry) unfollow() {
-	e.holds.close()
-	e.holds = nil
 }
 
 // Look looks at the memory once while the program runs, and reports whether the program
@@ -144,7 +137,8 @@ func (e *Entry) unfollow() {
 // none: it reads and writes files that are open already, in memory it has already. With
 // 128 KB of new memory at each look, looks came up to 2.6 s late in a shortage of a
 // minute, and an earlier program, which opened its files at each look, stood still with
-// the tests.
+// the tests. What the program has started since the look before is found by a goroutine that
+// Look never waits for.
 func (e *Entry) Look(now time.Time) (giveBack bool) {
 	if e == nil {
 		return false
@@ -166,13 +160,14 @@ func (e *Entry) Look(now time.Time) (giveBack bool) {
 		settling = settling || lasted < settleWithin
 		giveBack = giveBack || goesOn && l.place > 0 && lasted >= giveBackAfter+time.Duration(l.place-1)*nextAfter
 	}
+	holds := e.running.look()
 	if isShort {
 		e.lastShort = now
 	}
 	if isShort && !settling {
 		return giveBack
 	}
-	if holds := e.held(); holds/mb != e.me.Holds/mb {
+	if holds/mb != e.me.Holds/mb {
 		e.me.Holds = holds
 		e.note(now)
 	}
@@ -187,15 +182,13 @@ func (e *Entry) Look(now time.Time) (giveBack bool) {
 	return false
 }
 
-// held is what the test program holds in memory: the second figure of its statm, in
-// pages.
-func (e *Entry) held() int64 {
-	text := e.holds.text()
-	for len(text) > 0 && text[0] != ' ' {
-		text = text[1:]
+// Most is the most memory, in bytes, that the program and all it started held together at a
+// look since Follow. The first look sees nothing of what it started.
+func (e *Entry) Most() int64 {
+	if e == nil {
+		return 0
 	}
-	pages, _ := number(text)
-	return pages * int64(os.Getpagesize())
+	return e.running.most
 }
 
 // WasShort reports whether memory was short a moment ago.
@@ -213,7 +206,7 @@ func (e *Entry) NeedsAtLeast(bytes int64) {
 // Close takes the program off the list, and closes the files that the Entry read.
 func (e *Entry) Close() {
 	if e != nil {
-		e.unfollow()
+		e.running.close()
 		for i := range e.limits {
 			e.limits[i].close()
 		}

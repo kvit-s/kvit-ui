@@ -3,6 +3,7 @@ package main
 import (
 	"debug/buildinfo"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -99,13 +100,63 @@ func inBuildFolder(program string) bool {
 	return strings.HasPrefix(filepath.Base(filepath.Dir(filepath.Dir(program))), "go-build")
 }
 
-// testsName is the package a test program tests, by its import path, so that every copy
-// of a project shares what is remembered about it. When the program does not say, it is
-// the folder the tests run in.
-func testsName(program string) string {
-	if info, err := buildinfo.ReadFile(program); err == nil && strings.HasSuffix(info.Path, ".test") {
-		return strings.TrimSuffix(info.Path, ".test")
+// isTests reports whether a command line starts a test program that Go built, rather than
+// any other program, such as npm. Only the first knows the flags that this file is about.
+func isTests(args []string) bool {
+	return testedPackage(args[0]) != "" || strings.HasSuffix(strings.TrimSuffix(args[0], ".exe"), ".test")
+}
+
+// testedPackage is the import path of the package that a test program tests, "" when the
+// program does not say.
+func testedPackage(program string) string {
+	info, err := buildinfo.ReadFile(program)
+	if err != nil || !strings.HasSuffix(info.Path, ".test") {
+		return ""
+	}
+	return strings.TrimSuffix(info.Path, ".test")
+}
+
+// nameOf is what a program is remembered by and what the list calls it, the same in every
+// copy of a project, so that all of them share what is remembered. For tests it is the
+// package's import path. When they do not say, it is the folder they run in, and for another
+// program that folder with the command line.
+func nameOf(args []string) string {
+	if tested := testedPackage(args[0]); tested != "" {
+		return tested
 	}
 	folder, _ := os.Getwd()
-	return filepath.ToSlash(folder)
+	if folder = inModule(folder); isTests(args) {
+		return folder
+	}
+	return folder + " " + commandLine(args)
+}
+
+// inModule is a folder by the Go module it is in, such as example.com/app/web, whatever is in
+// it. Outside of any module it is the folder's own path.
+func inModule(folder string) string {
+	for top := folder; ; top = filepath.Dir(top) {
+		if module := modulePath(filepath.Join(top, "go.mod")); module != "" {
+			below, _ := filepath.Rel(top, folder)
+			return path.Join(module, filepath.ToSlash(below))
+		}
+		if top == filepath.Dir(top) {
+			return filepath.ToSlash(folder)
+		}
+	}
+}
+
+// modulePath is the path that a go.mod gives its module, "" when there is none.
+func modulePath(file string) string {
+	text, _ := os.ReadFile(file)
+	for line := range strings.Lines(string(text)) {
+		if words := strings.Fields(line); len(words) > 1 && words[0] == "module" {
+			return strings.Trim(words[1], "\"`")
+		}
+	}
+	return ""
+}
+
+// commandLine is a command line as one line of text.
+func commandLine(args []string) string {
+	return strings.Join(strings.Fields(strings.Join(args, " ")), " ")
 }

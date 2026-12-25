@@ -19,6 +19,9 @@ func (e *Entry) Follow(pid int) {}
 // Look reports that the program keeps its memory.
 func (e *Entry) Look(now time.Time) (giveBack bool) { return false }
 
+// Most is 0 here.
+func (e *Entry) Most() int64 { return 0 }
+
 // WasShort reports that memory was not short.
 func (e *Entry) WasShort(now time.Time) bool { return false }
 

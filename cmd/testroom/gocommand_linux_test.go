@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -132,14 +133,22 @@ func within(limit time.Duration, done func() bool) bool {
 }
 
 // runningWith are the command lines of the processes with a variable in their environment.
-func runningWith(variable string) []string {
-	var all []string
+func runningWith(variable string) (all []string) {
+	for _, pid := range pidsWith(variable) {
+		line, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+		all = append(all, strings.ReplaceAll(string(line), "\x00", " "))
+	}
+	return all
+}
+
+// pidsWith are the processes with a variable in their environment.
+func pidsWith(variable string) (all []int) {
 	environments, _ := filepath.Glob("/proc/[0-9]*/environ")
 	for _, name := range environments {
 		data, _ := os.ReadFile(name)
 		if slices.Contains(strings.Split(string(data), "\x00"), variable) {
-			line, _ := os.ReadFile(filepath.Dir(name) + "/cmdline")
-			all = append(all, strings.ReplaceAll(string(line), "\x00", " "))
+			pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(name)))
+			all = append(all, pid)
 		}
 	}
 	return all

@@ -13,7 +13,7 @@ func TestTheFoldersOfKilledTestsAreRemovedAndNoOthers(t *testing.T) {
 	}
 	in := t.TempDir()
 	made := func() *scratch {
-		s := makeScratch(in)
+		s := makeScratch(in, "1-1")
 		if s == nil || s.lock == nil {
 			t.Fatalf("the folder is %v", s)
 		}

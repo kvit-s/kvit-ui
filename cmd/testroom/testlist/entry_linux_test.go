@@ -96,7 +96,7 @@ func TestAShortageEndsProgramsOneAfterAnother(t *testing.T) {
 		if err := os.WriteFile(statm, fmt.Appendf(nil, "999999 %d 5 0 0 0 0\n", holds*mb/int64(os.Getpagesize())), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		r.holds = open(statm)
+		r.running.all = []process{{statm: open(statm).file}}
 		entries = append(entries, r)
 	}
 	at := time.Now()
@@ -172,7 +172,8 @@ func TestLookingAtTheMemoryTakesNone(t *testing.T) {
 	if !r.TryStart(time.Now()) || !other.TryStart(time.Now()) {
 		t.Fatal("they did not start")
 	}
-	r.holds = open("/proc/self/statm")
+	// The test answers for the search, which does take memory.
+	r.running = processes{all: []process{{0, openStatm(os.Getpid())}, {1, openStatm(os.Getpid())}}, ask: make(chan []process, 1), found: make(chan []process, 1)}
 	at := time.Now()
 	r.Look(at)
 	if len(r.register.list) != 1 {
@@ -182,8 +183,12 @@ func TestLookingAtTheMemoryTakesNone(t *testing.T) {
 		// In the first seconds of a shortage it does the most.
 		r.me.Holds = 0
 		r.Look(at.Add(time.Second))
+		r.running.found <- <-r.running.ask
 	}); got != 0 {
 		t.Errorf("a look takes new memory %.0f times", got)
+	}
+	if len(r.running.all) != 2 || r.Most() == 0 {
+		t.Errorf("it looked at %d processes, which held %d", len(r.running.all), r.Most())
 	}
 }
 
@@ -303,7 +308,7 @@ func TestWithoutAnEntryAProgramStartsAtOnce(t *testing.T) {
 	}
 	e.Follow(os.Getpid())
 	e.NeedsAtLeast(needs)
-	if !e.TryStart(time.Now()) || e.Look(time.Now()) || e.WasShort(time.Now()) {
+	if !e.TryStart(time.Now()) || e.Look(time.Now()) || e.WasShort(time.Now()) || e.Most() != 0 {
 		t.Error("it is held back")
 	}
 	e.Close()

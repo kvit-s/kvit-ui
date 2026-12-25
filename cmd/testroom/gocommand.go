@@ -53,7 +53,9 @@ func (g *goCommand) run() (code int, stopped os.Signal) {
 		}
 		return g.fail(err), nil
 	}
-	removeKilled(builds)
+	if ended := removeKilled(builds); ended > 0 {
+		fmt.Fprintf(g.notes, "testroom: %s\n", endedKilled(ended))
+	}
 	args := throughTestroom(g.args, self, g.limit)
 	cmd := exec.Command(goProgram, args[1:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr

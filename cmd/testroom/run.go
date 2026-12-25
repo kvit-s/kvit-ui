@@ -22,7 +22,8 @@ var (
 	// limit, which with testroom is much later.
 	stopAfter = 20 * time.Second
 	// killAfter is how long after a signal such as SIGTERM the tests are ended when they
-	// go on: the code they test may take that signal itself.
+	// go on: the code they test may take that signal itself. Another program has as long
+	// after its time limit.
 	killAfter = 2 * time.Second
 	// outputAfter is how long the output is read on after the test program ended, when
 	// something it started still holds it open.
@@ -52,22 +53,48 @@ type memory interface {
 	close()
 }
 
-// run is one call of testroom: a test program, which starts again when it had to give its
-// memory back.
+// stoppedWaiting says that a signal came before there was memory for the program.
+type stoppedWaiting struct{ by os.Signal }
+
+func (s stoppedWaiting) Error() string {
+	return fmt.Sprintf("a signal ended testroom while it waited for memory: %v", s.by)
+}
+
+// run is one call of testroom: a test program of Go's, or another program, which starts
+// again when it had to give its memory back.
 type run struct {
-	args   []string
-	limit  time.Duration
-	began  time.Time
-	memory memory
-	stop   chan os.Signal
+	args []string
+	// command is the command line of a program that is not a test program, "" for one that
+	// is. Such a program does not end itself at the time limit.
+	command string
+	limit   time.Duration
+	began   time.Time
+	memory  memory
+	stop    chan os.Signal
 	// out is where the tests' output goes, and notes what testroom says itself.
 	out, notes io.Writer
 	// killed says that something else ended the tests while memory was short.
 	killed bool
+	// stopped is the signal that ended the run, nil when none did.
+	stopped os.Signal
+}
+
+// what is what testroom calls the program in its notes.
+func (r *run) what() string {
+	const longest = 60
+	if r.command == "" {
+		return "the tests"
+	}
+	if letters := []rune(r.command); len(letters) > longest {
+		return string(letters[:longest]) + "…"
+	}
+	return r.command
 }
 
 func (r *run) run() int {
-	removeKilled(testsFilesIn())
+	if ended := removeKilled(testsFilesIn()); ended > 0 {
+		r.note("%s", endedKilled(ended))
+	}
 	if r.memory == nil {
 		code, _ := r.once()
 		return code
@@ -81,10 +108,14 @@ func (r *run) run() int {
 		came := time.Now()
 		if err := r.memory.enter(r.stop, until); err != nil {
 			r.note("%v", err)
+			if s, ok := errors.AsType[stoppedWaiting](err); ok {
+				r.stopped = s.by
+				return signalCode(s.by)
+			}
 			return 1
 		}
 		if waited := time.Since(came); waited > time.Second {
-			r.note("the tests waited %s for memory", short(waited))
+			r.note("%s waited %s for memory", r.what(), short(waited))
 		}
 		if code, again := r.once(); !again {
 			return code
@@ -96,17 +127,25 @@ func (r *run) note(format string, args ...any) {
 	fmt.Fprintf(r.notes, "testroom: "+format+"\n", args...)
 }
 
-// once runs the test program to its end, and returns the exit code to pass on, or again
-// when it was ended for its memory and has to start again.
+// once runs the program to its end, and returns the exit code to pass on, or again when it
+// was ended for its memory and has to start again.
 func (r *run) once() (code int, again bool) {
-	limit, cut := timeLimit(r.args, r.limit, time.Since(r.began))
-	args := keepResult(withLimit(r.args, limit))
+	args, limit, cut := r.args, r.limit, false
+	// Tests end themselves at their limit, and are told to when they are late. Another
+	// program is told at the limit.
+	lateAfter, killLate, late := limit, killAfter, false
+	tell := syscall.SIGTERM
+	if r.command == "" {
+		limit, cut = timeLimit(args, r.limit, time.Since(r.began))
+		args = keepResult(withLimit(args, limit))
+		lateAfter, killLate, tell = limit+stopAfter, stopAfter, syscall.SIGQUIT
+	}
 
 	mark := fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
 	env := append(os.Environ(), testlist.Inside+"=1", markVariable+"="+os.Getenv(markVariable)+" "+mark)
 	var files *scratch
 	if r.memory != nil {
-		files = makeScratch(testsFilesIn())
+		files = makeScratch(testsFilesIn(), mark)
 	}
 	if files != nil {
 		// Tests would put their temporary files in GOTMPDIR where it is set.
@@ -165,11 +204,10 @@ func (r *run) once() (code int, again bool) {
 	go func() { done <- cmd.Wait() }()
 	var over <-chan time.Time
 	if limit > 0 && !runsOn(args) {
-		over = time.After(limit + stopAfter)
+		over = time.After(lateAfter)
 	}
 	var kill <-chan time.Time
 	var stopped os.Signal
-	late := false
 	for running := true; running; {
 		select {
 		case err = <-done:
@@ -182,11 +220,11 @@ func (r *run) once() (code int, again bool) {
 		case <-kill:
 			_ = cmd.Process.Kill()
 		case <-over:
-			if late || cmd.Process.Signal(syscall.SIGQUIT) != nil {
+			if late || cmd.Process.Signal(tell) != nil {
 				_ = cmd.Process.Kill()
 			}
 			late = true
-			over = time.After(stopAfter)
+			over = time.After(killLate)
 		}
 	}
 	lasted := time.Since(began)
@@ -194,30 +232,45 @@ func (r *run) once() (code int, again bool) {
 	if gaveBack {
 		r.memory.endLeftovers()
 	}
-	if s := endedBy(cmd.ProcessState); s == syscall.SIGINT || s == syscall.SIGTERM || s == syscall.SIGHUP {
+	if s := endedBy(cmd.ProcessState); !late && (s == syscall.SIGINT || s == syscall.SIGTERM || s == syscall.SIGHUP) {
 		// Ctrl+C reaches the tests too, which can end before testroom has the signal.
 		stopped = s
 	}
+	if stopped == nil {
+		// A program that takes Ctrl+C itself, as npx does, can end before testroom has seen
+		// the signal.
+		select {
+		case stopped = <-r.stop:
+		default:
+		}
+	}
 	readOn := outputAfter
-	if stopped != nil {
+	if gaveBack || stopped != nil || late {
 		endMarked(mark)
 		readOn = min(readOn, time.Second)
 	}
 
 	complete := true
 	if r.memory != nil {
-		select {
-		case <-copied:
-		case <-time.After(readOn):
-			complete = false
-			_ = output.SetReadDeadline(time.Now())
-			<-copied
+		given := time.After(readOn)
+		for reading := true; reading; {
+			select {
+			case <-copied:
+				reading = false
+			case stopped = <-r.stop:
+				endMarked(mark)
+				given = time.After(time.Second)
+			case <-given:
+				complete, reading = false, false
+				_ = output.SetReadDeadline(time.Now())
+				<-copied
+			}
 		}
 		r.memory.ended(cmd.ProcessState, err == nil)
 	}
 	if gaveBack && err != nil && stopped == nil && !late {
 		files.clear(true)
-		r.note("memory ran short, so the tests were ended after %s, to start again when there is room", short(lasted))
+		r.note("memory ran short, so testroom ended %s after %s, to start again when there is room", r.what(), short(lasted))
 		return 0, true
 	}
 	signal := endedBy(cmd.ProcessState)
@@ -225,30 +278,36 @@ func (r *run) once() (code int, again bool) {
 		// Kvit Works and Linux end large programs too when memory is short.
 		r.killed = true
 		files.clear(true)
-		r.note("something else ended the tests after %s while memory was short, so they start again when there is room", short(lasted))
+		r.note("something else ended %s after %s while memory was short, and testroom starts again when there is room", r.what(), short(lasted))
 		return 0, true
 	}
 
 	_, _ = r.out.Write(kept.Bytes())
 	// Nobody looks for why tests failed that were stopped. SIGQUIT is for finding out what
-	// tests are doing, and go test sends it to tests that hang.
-	if left := files.clear(err == nil || stopped != nil && stopped != syscall.SIGQUIT); left != "" {
+	// tests are doing, and go test sends it to tests that hang. Another program leaves
+	// things there that do not say why it failed, such as npm its cache.
+	if left := files.clear(err == nil || stopped != nil && stopped != syscall.SIGQUIT || r.command != ""); left != "" {
 		r.note("what the failed tests left of their temporary files is in %s", left)
 	}
 	if late {
-		r.note("the tests did not end at their time limit of %s, so testroom ended them", limit)
+		r.note("the time limit of %s was over, so testroom ended %s", limit, r.what())
 	}
 	if err != nil && cut && lasted >= limit {
 		r.note("the wait for memory left the tests %s of go test's time limit; give go test a longer -timeout", short(limit))
 	}
 	if !complete {
-		r.note("something the tests started still held their output open %s after they ended", readOn)
+		r.note("something that %s started still held the output open %s after the end", r.what(), readOn)
 	}
+	r.stopped = stopped
 	switch {
 	case signal != 0:
-		r.note("the tests were ended by a signal: %v", signal)
+		if !late {
+			r.note("a signal ended %s: %v", r.what(), signal)
+		}
 		return signalCode(signal), false
-	case err != nil:
+	case stopped != nil && r.command != "":
+		return signalCode(stopped), false
+	case err != nil || late:
 		return max(1, cmd.ProcessState.ExitCode()), false
 	case !complete:
 		return 1, false

@@ -81,13 +81,57 @@ func TestATestProgramSaysWhichPackageItTests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := testsName(program); got != "github.com/kvit-s/kvit-ui/cmd/testroom" {
+	if got := nameOf([]string{program, "-test.v"}); got != "github.com/kvit-s/kvit-ui/cmd/testroom" {
 		t.Errorf("this one tests %q", got)
 	}
 	folder := t.TempDir()
 	t.Chdir(folder)
 	folder, _ = os.Getwd()
-	if got := testsName("none.test"); got != filepath.ToSlash(folder) {
+	folder = filepath.ToSlash(folder)
+	if got := nameOf([]string{"none.test", "-test.v"}); got != folder {
 		t.Errorf("one that does not say tests %q", got)
+	}
+	if got, want := nameOf([]string{"npm", "run", "a\n  b"}), folder+" npm run a b"; got != want {
+		t.Errorf("another program is %q, want %q", got, want)
+	}
+}
+
+// Each piece of work on a project has a copy of its own, in a folder of another name.
+func TestAProgramIsTheSameInEveryCopyOfAProject(t *testing.T) {
+	name := func(goMod, below string) string {
+		top := t.TempDir()
+		if goMod != "" {
+			if err := os.WriteFile(filepath.Join(top, "go.mod"), []byte(goMod), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		folder := filepath.Join(top, below)
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		t.Chdir(folder)
+		return nameOf([]string{"npm", "test"})
+	}
+	const goMod = "// The app.\nmodule example.com/app // with a page\n\ngo 1.27\n"
+	for _, c := range []struct{ goMod, below, want string }{
+		{goMod, "", "example.com/app npm test"},
+		{goMod, "web", "example.com/app/web npm test"},
+		{goMod, "web", "example.com/app/web npm test"},
+		{"module \"example.com/quoted\"\n", "web/admin", "example.com/quoted/web/admin npm test"},
+	} {
+		if got := name(c.goMod, c.below); got != c.want {
+			t.Errorf("in %q of %q it is %q", c.below, c.goMod, got)
+		}
+	}
+	if a, b := name("", "web"), name("", "web"); a == b {
+		t.Errorf("two folders outside of a module are both %q", a)
+	}
+}
+
+func TestOnlyTestProgramsKnowTheFlagsOfOne(t *testing.T) {
+	for program, want := range map[string]bool{testBinary(t): true, "a.test": true, "a.test.exe": true, "npm": false, "/usr/bin/a.tester": false} {
+		if isTests([]string{program}) != want {
+			t.Errorf("%s: %v", program, !want)
+		}
 	}
 }

@@ -173,7 +173,7 @@ func TestTestsThatDoNotEndAtTheirLimitAreEnded(t *testing.T) {
 	defer func(d time.Duration) { stopAfter = d }(stopAfter)
 	stopAfter = 300 * time.Millisecond
 	said, notes, code, _ := runWith(t, &pretend{}, 200*time.Millisecond, playing(t, "sleep=1m"))
-	if code == 0 || !strings.Contains(notes, "did not end at their time limit of 200ms") {
+	if code == 0 || !strings.Contains(notes, "the time limit of 200ms was over") {
 		t.Fatalf("exit code %d, notes %q", code, notes)
 	}
 	// Go prints what every goroutine is doing when it is told to end this way.
@@ -186,7 +186,7 @@ func TestSomethingThatHoldsTheOutputOpenFailsTheTests(t *testing.T) {
 	defer func(d time.Duration) { outputAfter = d }(outputAfter)
 	outputAfter = 300 * time.Millisecond
 	said, notes, code, _ := runWith(t, &pretend{}, 0, playing(t, "start=5s"))
-	if code != 1 || !strings.Contains(notes, "held their output open") || !strings.Contains(said, "started process") {
+	if code != 1 || !strings.Contains(notes, "held the output open") || !strings.Contains(said, "started process") {
 		t.Fatalf("exit code %d, notes %q, output %q", code, notes, said)
 	}
 }
@@ -217,7 +217,7 @@ func TestNoOtherRunnerTakesTheTemporaryFolderForItsOwn(t *testing.T) {
 	t.Setenv("TMPDIR", temporary)
 	t.Setenv("TMP", temporary)
 	for range 40 {
-		if folder := makeScratch(testsFilesIn()); folder == nil || filepath.Dir(folder.path) != temporary {
+		if folder := makeScratch(testsFilesIn(), "1-1"); folder == nil || filepath.Dir(folder.path) != temporary {
 			t.Fatalf("the folder is %v", folder)
 		}
 	}

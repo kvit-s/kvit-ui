@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -37,6 +38,9 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// held is the memory that a playing program holds until it ends.
+var held [][]byte
+
 // play is a test program. It prints how it was started, and then does its part, whose
 // steps are separated by commas.
 func play(part string) {
@@ -60,6 +64,12 @@ func play(part string) {
 			// A file among the temporary ones, as a test that is ended leaves it.
 			if err := os.WriteFile(os.TempDir()+"/"+value, []byte("left"), 0o600); err != nil {
 				panic(err)
+			}
+		case "hold":
+			// So many megabytes of memory.
+			megabytes, _ := strconv.Atoi(value)
+			for range megabytes {
+				held = append(held, bytes.Repeat([]byte{1}, 1<<20))
 			}
 		case "start":
 			// A program that goes on after this one, with its output still open.
@@ -125,7 +135,7 @@ func TestTheTestsGetTestroomsOwnTimeLimit(t *testing.T) {
 }
 
 func TestWithoutAProgramItSaysHowItIsUsed(t *testing.T) {
-	if said, code := testroom(t); code != 2 || !strings.Contains(said, "usage: testroom -timeout 25m go test") {
+	if said, code := testroom(t); code != 2 || !strings.Contains(said, "usage: testroom -timeout 25m go test") || !strings.Contains(said, "exec ../build/testroom npm run build") {
 		t.Fatalf("%d, %q", code, said)
 	}
 }

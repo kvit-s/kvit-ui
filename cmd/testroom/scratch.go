@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -14,11 +15,12 @@ import (
 //
 // testroom has the folder locked for as long as the tests run, and marked with the sticky
 // bit, which means nothing for a folder that only its owner can write in. When it keeps the
-// folder of failed tests, it takes the mark off. A folder with the mark that nobody has
-// locked is one whose testroom was killed, and the next testroom removes it (removeKilled).
+// folder of failed tests, it takes the bit off. A folder with the bit that nobody has locked
+// is one whose testroom was killed. The next testroom removes it, and ends what the killed
+// one had started, which it knows from the mark that the folder has too (removeKilled).
 type scratch struct {
 	path string
-	// lock is nil where folders cannot be locked, and the folder then has no mark.
+	// lock is nil where folders cannot be locked, and the folder then has no sticky bit.
 	lock *os.File
 }
 
@@ -28,14 +30,16 @@ type scratch struct {
 // that no runner has locked.
 const scratchName = "room"
 
-// makeScratch makes a folder, nil when it cannot.
-func makeScratch(in string) *scratch {
+// makeScratch makes a folder, nil when it cannot. mark is what the programs have in their
+// environment that get the folder (markVariable).
+func makeScratch(in, mark string) *scratch {
 	for i := range int64(10000) {
 		path := filepath.Join(in, scratchName+strconv.FormatInt(i, 36))
 		err := os.Mkdir(path, 0o700)
 		if err == nil {
 			s := &scratch{path: path, lock: openOwn(path)}
 			if s.lock != nil && lockAlone(s.lock) {
+				putMark(path, mark)
 				_ = s.lock.Chmod(0o700 | os.ModeSticky)
 			}
 			return s
@@ -69,15 +73,18 @@ func (s *scratch) clear(all bool) (kept string) {
 	return s.path
 }
 
-// removeKilled removes the folders of tests whose testroom was killed.
-func removeKilled(in string) {
+// removeKilled removes the folders of tests and other programs whose testroom was killed. It
+// ends what is still running of those first, and returns how many processes that were.
+// Something that a program left running on purpose goes on, since its testroom was not
+// killed and removed the folder itself.
+func removeKilled(in string) (ended int) {
 	entries, _ := os.ReadDir(in)
 	for _, entry := range entries {
 		if !strings.HasPrefix(entry.Name(), scratchName) {
 			continue
 		}
 		path := filepath.Join(in, entry.Name())
-		// One without the mark may be about to be locked by the testroom that made it.
+		// One without the bit may be about to be locked by the testroom that made it.
 		if is, err := os.Lstat(path); err != nil || is.Mode()&os.ModeSticky == 0 {
 			continue
 		}
@@ -91,9 +98,16 @@ func removeKilled(in string) {
 			was, err := folder.Stat()
 			is, gone := os.Lstat(path)
 			if err == nil && gone == nil && was.Mode()&os.ModeSticky != 0 && os.SameFile(was, is) {
+				ended += endMarked(markOn(path))
 				_ = os.RemoveAll(path)
 			}
 		}
 		folder.Close()
 	}
+	return ended
+}
+
+// endedKilled says how many processes removeKilled has ended.
+func endedKilled(ended int) string {
+	return fmt.Sprintf("ended %d processes that went on after their testroom was killed", ended)
 }

@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"hash/fnv"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -17,16 +20,17 @@ import (
 	"github.com/kvit-s/kvit-ui/cmd/testroom/testlist"
 )
 
-// unknownNeeds is what the tests of a package are taken to need the first time. The largest
-// packages of Kvit's apps held 0.8 to 1.4 GB, and too low a figure starts so many that
-// memory runs short.
+// unknownNeeds is what the tests of a package, or another program, are taken to need the
+// first time. The largest packages of Kvit's apps held 0.8 to 1.4 GB, and too low a figure
+// starts so many that memory runs short.
 const unknownNeeds = 1000 << 20
 
 // room is the memory for one test program.
 type room struct {
 	entry entry
 	// needs is the most memory the package's tests held, peak the file that keeps it, and
-	// whole says that this run has all of them.
+	// whole says that this run has all of them. Of another program nobody knows whether it
+	// has as much to do in every run.
 	needs int64
 	peak  string
 	whole bool
@@ -41,6 +45,7 @@ type entry interface {
 	TryStart(now time.Time) bool
 	Follow(pid int)
 	Look(now time.Time) (giveBack bool)
+	Most() int64
 	WasShort(now time.Time) bool
 	NeedsAtLeast(bytes int64)
 	Close()
@@ -48,7 +53,7 @@ type entry interface {
 
 func openMemory(folder string, args []string) (memory, error) {
 	r := newRoom(folder, args)
-	on, err := testlist.Join(folder, testlist.Tests{Name: testsName(args[0]), Needs: r.needs, Stays: printsAsItGoes(args)})
+	on, err := testlist.Join(folder, testlist.Tests{Name: nameOf(args), Needs: r.needs, Stays: printsAsItGoes(args)})
 	if on == nil {
 		return nil, err
 	}
@@ -58,11 +63,24 @@ func openMemory(folder string, args []string) (memory, error) {
 
 // newRoom is a room that is not on the list yet.
 func newRoom(folder string, args []string) *room {
-	r := &room{needs: unknownNeeds, peak: filepath.Join(folder, "peak-"+url.PathEscape(testsName(args[0]))), whole: wholePackage(args)}
+	r := &room{needs: unknownNeeds, peak: filepath.Join(folder, peakFile(nameOf(args))), whole: isTests(args) && wholePackage(args)}
 	if peak := r.remembered(); peak > 0 {
 		r.needs = peak
 	}
 	return r
+}
+
+// peakFile is the name of the file that keeps the most memory a program held. A command line
+// can be longer than the name of a file may be, so a long one ends in a checksum.
+func peakFile(name string) string {
+	const longest = 200
+	file := "peak-" + url.PathEscape(name)
+	if len(file) <= longest {
+		return file
+	}
+	sum := fnv.New32a()
+	_, _ = io.WriteString(sum, name)
+	return fmt.Sprintf("%s-%08x", file[:longest], sum.Sum32())
 }
 
 func (r *room) enter(stop <-chan os.Signal, until time.Time) error {
@@ -77,7 +95,7 @@ func (r *room) enter(stop <-chan os.Signal, until time.Time) error {
 		}
 		select {
 		case s := <-stop:
-			return fmt.Errorf("the tests were still waiting for memory when testroom was ended by a signal: %v", s)
+			return stoppedWaiting{s}
 		case <-time.After(testlist.LookEvery):
 		}
 	}
@@ -122,17 +140,20 @@ func (r *room) follow(process *os.Process) error {
 
 func (r *room) wasShort(now time.Time) bool { return r.entry.WasShort(now) }
 
-// ended remembers the most the test program held. What a package's whole tests held when
-// they passed is what they need, also when that is less than before. Some of them say only
-// that the package needs at least that, but a project may always run a large package in
-// parts. So each part that passes and held less brings the figure down by a tenth. Tests
-// that failed may have ended early, and only bring it up.
+// ended remembers the most the program held. Linux says exactly what the largest process
+// held, and the looks, twice a second, what all of them held together.
+//
+// What a package's whole tests held when they passed is what they need, also when that is
+// less than before. Some of them say only that the package needs at least that, but a
+// project may always run a large package in parts. So each part that passes and held less
+// brings the figure down by a tenth, and so does another program, which may have found most
+// of its work done. A program that failed may have ended early, and only brings it up.
 func (r *room) ended(state *os.ProcessState, passed bool) {
 	usage, ok := state.SysUsage().(*syscall.Rusage)
 	if !ok {
 		return
 	}
-	peak, before := usage.Maxrss*1024, r.remembered()
+	peak, before := max(usage.Maxrss*1024, r.entry.Most()), r.remembered()
 	r.entry.NeedsAtLeast(peak)
 	switch {
 	case passed && r.whole:
@@ -195,25 +216,55 @@ func attributes() *syscall.SysProcAttr { return &syscall.SysProcAttr{Pdeathsig: 
 
 func (r *room) endLeftovers() { endLeftovers(time.Now()) }
 
-// endMarked ends the programs that have a mark in their environment: all that the tests
+// endMarked ends the processes that have a mark in their environment: all that the tests
 // started, since testroom gave it to them. It is for tests that a signal ended, which may
-// have come to them before testroom could ask for what they started (adoptOrphans).
-func endMarked(mark string) {
+// have come to them before testroom could ask for what they started (adoptOrphans), and for
+// those of a testroom that was killed. One of those may have started this testroom, which then
+// ends once that one has (stopSignals). It returns how many processes it ended.
+func endMarked(mark string) int {
+	ended := map[int]bool{}
 	for range 100 {
 		left := false
 		environments, _ := filepath.Glob("/proc/[0-9]*/environ")
 		for _, name := range environments {
 			data, _ := os.ReadFile(name)
-			if pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(name))); bytes.Contains(data, []byte(mark)) {
+			if pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(name))); pid != os.Getpid() && hasMark(data, mark) {
 				left = true
-				_ = syscall.Kill(pid, syscall.SIGKILL)
+				if syscall.Kill(pid, syscall.SIGKILL) == nil {
+					ended[pid] = true
+				}
 			}
 		}
 		if !left {
-			return
+			break
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	return len(ended)
+}
+
+// hasMark reports whether an environment has a mark among its marks. None has an empty one.
+func hasMark(environment []byte, mark string) bool {
+	for variable := range bytes.SplitSeq(environment, []byte{0}) {
+		if marks, ok := bytes.CutPrefix(variable, []byte(markVariable+"=")); ok && slices.Contains(strings.Fields(string(marks)), mark) {
+			return true
+		}
+	}
+	return false
+}
+
+// markAttribute is the extended attribute in which a folder for temporary files has the mark
+// of the programs that use it. The tests do not see it when they list the folder. Where the
+// file system has no such attributes, nothing is known of what a killed testroom left.
+const markAttribute = "user.testroom.mark"
+
+func putMark(folder, mark string) { _ = syscall.Setxattr(folder, markAttribute, []byte(mark), 0) }
+
+// markOn is the mark on a folder, "" for none.
+func markOn(folder string) string {
+	var buf [64]byte
+	n, _ := syscall.Getxattr(folder, markAttribute, buf[:])
+	return string(buf[:max(0, n)])
 }
 
 // endLeftovers ends the programs that came to testroom because it asked for them

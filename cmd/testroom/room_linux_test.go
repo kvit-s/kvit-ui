@@ -19,12 +19,13 @@ import (
 type place struct {
 	starts, giveBack atomic.Bool
 	pid              int
-	needs            int64
+	needs, most      int64
 }
 
 func (p *place) TryStart(time.Time) bool  { return p.starts.Load() }
 func (p *place) Follow(pid int)           { p.pid = pid }
 func (p *place) Look(time.Time) bool      { return p.giveBack.Load() }
+func (p *place) Most() int64              { return p.most }
 func (p *place) WasShort(time.Time) bool  { return false }
 func (p *place) NeedsAtLeast(bytes int64) { p.needs = bytes }
 func (p *place) Close()                   {}
