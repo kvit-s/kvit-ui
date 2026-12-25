@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -61,7 +62,7 @@ func (s *scratch) clear(all bool) (kept string) {
 		defer s.lock.Close()
 	}
 	if all {
-		_ = os.RemoveAll(s.path)
+		removeAll(s.path)
 		return ""
 	}
 	if os.Remove(s.path) == nil {
@@ -71,6 +72,23 @@ func (s *scratch) clear(all bool) (kept string) {
 		_ = s.lock.Chmod(0o700)
 	}
 	return s.path
+}
+
+// removeAll removes a folder with all that is in it, also where a test had made a folder that
+// it cannot write in, to see what a program does then, and was ended before it could undo that.
+func removeAll(path string) {
+	if os.RemoveAll(path) == nil {
+		return
+	}
+	_ = filepath.WalkDir(path, func(path string, entry fs.DirEntry, _ error) error {
+		if entry != nil && entry.IsDir() {
+			if info, err := entry.Info(); err == nil {
+				_ = os.Chmod(path, info.Mode()|0o700)
+			}
+		}
+		return nil
+	})
+	_ = os.RemoveAll(path)
 }
 
 // removeKilled removes the folders of tests and other programs whose testroom was killed. It
@@ -99,7 +117,7 @@ func removeKilled(in string) (ended int) {
 			is, gone := os.Lstat(path)
 			if err == nil && gone == nil && was.Mode()&os.ModeSticky != 0 && os.SameFile(was, is) {
 				ended += endMarked(markOn(path))
-				_ = os.RemoveAll(path)
+				removeAll(path)
 			}
 		}
 		folder.Close()

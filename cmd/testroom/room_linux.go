@@ -216,27 +216,37 @@ func attributes() *syscall.SysProcAttr { return &syscall.SysProcAttr{Pdeathsig: 
 
 func (r *room) endLeftovers() { endLeftovers(time.Now()) }
 
-// endMarked ends the processes that have a mark in their environment: all that the tests
-// started, since testroom gave it to them. It is for tests that a signal ended, which may
-// have come to them before testroom could ask for what they started (adoptOrphans), and for
-// those of a testroom that was killed. One of those may have started this testroom, which then
-// ends once that one has (stopSignals). It returns how many processes it ended.
+// endStarted ends what the tests started, for tests that testroom or a signal ended, and
+// returns once it has ended: a program that goes on, as headless Chrome does for a moment,
+// would make the tests' folder again after testroom removed it. Most of it has come to
+// testroom (adoptOrphans). The tests may have ended before testroom asked for it, as Ctrl+C
+// reaches both at once, and the rest is found by what it shows (startedWith).
+func endStarted(mark, folder string) {
+	defer adoptOrphans(false)
+	endAll(func() []int { return append(children(), startedWith(mark, folder)...) })
+}
+
+// endMarked ends the processes that have a mark in their environment, for those of a testroom
+// that was killed, and returns how many it ended. One of those may have started this testroom,
+// which then ends once that one has (stopSignals).
 func endMarked(mark string) int {
+	return endAll(func() []int { return startedWith(mark, "") })
+}
+
+// endAll ends processes until there are no more of them, or for two seconds, and returns how
+// many it ended.
+func endAll(find func() []int) int {
 	ended := map[int]bool{}
 	for range 100 {
-		left := false
-		environments, _ := filepath.Glob("/proc/[0-9]*/environ")
-		for _, name := range environments {
-			data, _ := os.ReadFile(name)
-			if pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(name))); pid != os.Getpid() && hasMark(data, mark) {
-				left = true
-				if syscall.Kill(pid, syscall.SIGKILL) == nil {
-					ended[pid] = true
-				}
-			}
-		}
-		if !left {
+		left := find()
+		if len(left) == 0 {
 			break
+		}
+		for _, pid := range left {
+			if syscall.Kill(pid, syscall.SIGKILL) == nil {
+				ended[pid] = true
+			}
+			_, _ = syscall.Wait4(pid, nil, syscall.WNOHANG, nil)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -265,6 +275,41 @@ func markOn(folder string) string {
 	var buf [64]byte
 	n, _ := syscall.Getxattr(folder, markAttribute, buf[:])
 	return string(buf[:max(0, n)])
+}
+
+// startedWith are the processes other than testroom that have a mark in their environment,
+// which testroom gave the tests, or that use the tests' folder, "" for none. Chrome writes
+// over the memory that its environment is read from, so only the folder tells it.
+func startedWith(mark, folder string) []int {
+	var found []int
+	processes, _ := filepath.Glob("/proc/[0-9]*")
+	for _, process := range processes {
+		pid, _ := strconv.Atoi(filepath.Base(process))
+		environment, _ := os.ReadFile(process + "/environ")
+		if pid != os.Getpid() && hasMark(environment, mark) || uses(pid, folder) {
+			found = append(found, pid)
+		}
+	}
+	return found
+}
+
+// uses reports whether a process names something in a folder in its command line, works in
+// the folder or has a file open there. It has to be in testroom's session, as what the tests
+// start is, unless it began one of its own: somebody may look at the files from another
+// terminal. testroom has the folder open itself.
+func uses(pid int, folder string) bool {
+	if folder == "" || pid == os.Getpid() || session(pid) != session(0) {
+		return false
+	}
+	process := "/proc/" + strconv.Itoa(pid)
+	if line, _ := os.ReadFile(process + "/cmdline"); bytes.Contains(line, []byte(folder+"/")) {
+		return true
+	}
+	links, _ := filepath.Glob(process + "/fd/*")
+	return slices.ContainsFunc(append(links, process+"/cwd"), func(link string) bool {
+		to, _ := os.Readlink(link)
+		return to == folder || strings.HasPrefix(to, folder+"/")
+	})
 }
 
 // endLeftovers ends the programs that came to testroom because it asked for them
@@ -310,12 +355,14 @@ func adoptOrphans(adopt bool) {
 // Linux gave testroom to when that ended before testroom could ask for its number. A
 // process is in the session of the one that started it, unless it began one of its own.
 func tookOver(parent int) bool {
-	session := func(pid int) uintptr {
-		id, _, _ := syscall.RawSyscall(syscall.SYS_GETSID, uintptr(pid), 0, 0)
-		return id
-	}
 	own := session(0)
 	return own != uintptr(os.Getpid()) && session(parent) != own
+}
+
+// session is the session a process is in, testroom's own for 0.
+func session(pid int) uintptr {
+	id, _, _ := syscall.RawSyscall(syscall.SYS_GETSID, uintptr(pid), 0, 0)
+	return id
 }
 
 // ignoresHangup reports whether a process ignores SIGHUP, the lowest bit of its SigIgn.

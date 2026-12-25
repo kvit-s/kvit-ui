@@ -80,6 +80,19 @@ func play(part string) {
 				panic(err)
 			}
 			fmt.Printf("started process %d\n", cmd.Process.Pid)
+		case "return":
+			// A program that goes on after this one, as headless Chrome does for a moment, and
+			// then makes its folder again. Its environment does not show who started it, and its
+			// command line names the folder only when it is told to.
+			script, folder := `mkdir -p "$FOLDER"; sleep 0.5; mkdir -p "$FOLDER"`, os.TempDir()+"/profile"
+			cmd := exec.Command("sh", "-c", script)
+			if value == "named" {
+				cmd.Args = append(cmd.Args, "sh", folder)
+			}
+			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "FOLDER=" + folder}
+			if err := cmd.Start(); err != nil {
+				panic(err)
+			}
 		}
 	}
 	os.Exit(0)

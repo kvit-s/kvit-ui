@@ -20,6 +20,18 @@ func TestTheFoldersOfKilledTestsAreRemovedAndNoOthers(t *testing.T) {
 		if err := os.WriteFile(s.path+"/picture", nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
+		// A test of what a program does when it cannot save makes such a folder.
+		if err := os.MkdirAll(s.path+"/disk/full", 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for _, folder := range []string{"/disk/full", "/disk"} {
+			if err := os.WriteFile(s.path+folder+"/file", nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(s.path+folder, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
 		return s
 	}
 	running, failed, killed, passed := made(), made(), made(), made()
@@ -50,4 +62,8 @@ func TestTheFoldersOfKilledTestsAreRemovedAndNoOthers(t *testing.T) {
 		t.Error(err)
 	}
 	running.clear(true)
+	if _, err := os.Lstat(running.path); err == nil {
+		t.Error("the folder of tests that ended is still there")
+	}
+	removeAll(failed.path) // t.TempDir cannot
 }

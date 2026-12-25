@@ -157,6 +157,119 @@ func TestWhatStoppedTestsStartedIsEnded(t *testing.T) {
 	}
 }
 
+// Headless Chrome shows no mark in its environment, and writes its profile as it ends.
+func TestWhatEndedTestsStartedDoesNotMakeTheirFolderAgain(t *testing.T) {
+	for _, c := range []struct {
+		name, part string
+		memory     func(*pretend) memory
+		stop       bool
+		code       int
+	}{
+		{"testroom has the signal first", "return=unnamed,sleep=1m", func(p *pretend) memory { return p }, true, 128 + 15},
+		{"the tests have it first", "return=named,sleep=1m", func(p *pretend) memory { return &endsBySignal{p} }, false, 128 + 2},
+		{"they start again after a wait", "return=named,sleep=1s", func(p *pretend) memory { return &endsOnce{p} }, false, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			temporary := t.TempDir()
+			t.Setenv("TMPDIR", temporary)
+			var out, noted bytes.Buffer
+			r := &run{args: playing(t, c.part), began: time.Now(), memory: c.memory(&pretend{t: t, short: true}), stop: make(chan os.Signal, 1), out: &out, notes: &noted}
+			if c.stop {
+				go func() {
+					within(10*time.Second, func() bool { return len(leftIn(t, temporary)) > 0 })
+					r.stop <- syscall.SIGTERM
+				}()
+			}
+			if code := r.run(); code != c.code {
+				t.Fatalf("exit code %d, notes %q", code, noted.String())
+			}
+			if within(time.Second, func() bool { left, _ := os.ReadDir(temporary); return len(left) > 0 }) {
+				t.Errorf("the folder is there again, with %v", leftIn(t, temporary))
+			}
+		})
+	}
+}
+
+// endsOnce is a memory that is short when something else ends the test program, which waits a
+// second before it starts again.
+type endsOnce struct{ *pretend }
+
+func (e *endsOnce) enter(stop <-chan os.Signal, until time.Time) error {
+	if e.starts == 1 {
+		time.Sleep(time.Second)
+	}
+	return e.pretend.enter(stop, until)
+}
+
+func (e *endsOnce) watch(process *os.Process) bool {
+	if e.starts == 1 {
+		time.Sleep(200 * time.Millisecond)
+		_ = process.Kill()
+	}
+	return false
+}
+
+func TestAProgramIsKnownByTheFolderItUses(t *testing.T) {
+	in := t.TempDir()
+	folder, other := in+"/room1", in+"/room10"
+	for _, path := range []string{folder, other} {
+		if err := os.Mkdir(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path+"/file", nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		name, argument, works, opens string
+		apart, want                  bool
+	}{
+		{name: "names it", argument: "--profile=" + folder + "/profile", want: true},
+		{name: "works in it", works: folder, want: true},
+		{name: "has a file open there", opens: folder + "/file", want: true},
+		{name: "uses another", argument: other + "/profile", works: other, opens: other + "/file"},
+		{name: "is in another session", works: folder, apart: true},
+	} {
+		cmd := exec.Command("sh", "-c", "echo started; read line", "sh", c.argument)
+		cmd.Dir = in
+		if c.works != "" {
+			cmd.Dir = c.works
+		}
+		if c.opens != "" {
+			file, err := os.Open(c.opens)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			cmd.ExtraFiles = []*os.File{file}
+		}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: c.apart}
+		waits, err := cmd.StdinPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		says, err := cmd.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		// Linux has its command line only a moment after it started.
+		if _, err := says.Read(make([]byte, 100)); err != nil {
+			t.Fatal(err)
+		}
+		if got := uses(cmd.Process.Pid, folder); got != c.want {
+			t.Errorf("one that %s: %v", c.name, got)
+		}
+		if uses(cmd.Process.Pid, "") {
+			t.Errorf("one that %s is known where the tests have no folder", c.name)
+		}
+		waits.Close()
+		_ = cmd.Wait()
+	}
+}
+
 // endsBySignal is a memory that interrupts the test program once it has started another.
 type endsBySignal struct{ *pretend }
 

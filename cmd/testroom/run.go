@@ -31,7 +31,7 @@ var (
 )
 
 // markVariable is the environment variable by which testroom finds what the tests started
-// (endMarked). It has a mark for each testroom that the program is in, so that one also
+// (endStarted). It has a mark for each testroom that the program is in, so that one also
 // finds what a testroom among its tests started.
 const markVariable = "TESTROOM_MARKS"
 
@@ -147,10 +147,12 @@ func (r *run) once() (code int, again bool) {
 	if r.memory != nil {
 		files = makeScratch(testsFilesIn(), mark)
 	}
+	folder := ""
 	if files != nil {
+		folder = files.path
 		// Tests would put their temporary files in GOTMPDIR where it is set.
 		env = slices.DeleteFunc(env, func(v string) bool { return strings.HasPrefix(v, "GOTMPDIR=") })
-		env = append(env, "TMPDIR="+files.path)
+		env = append(env, "TMPDIR="+folder)
 	}
 
 	// Without a look at the memory the output goes straight on. Otherwise it is kept until
@@ -215,11 +217,14 @@ func (r *run) once() (code int, again bool) {
 		case s := <-r.stop:
 			if stopped == nil {
 				stopped, kill = s, time.After(killAfter)
+				// What the tests started comes to testroom when they end (endStarted).
+				adoptOrphans(true)
 			}
 			_ = cmd.Process.Signal(s)
 		case <-kill:
 			_ = cmd.Process.Kill()
 		case <-over:
+			adoptOrphans(true)
 			if late || cmd.Process.Signal(tell) != nil {
 				_ = cmd.Process.Kill()
 			}
@@ -246,7 +251,7 @@ func (r *run) once() (code int, again bool) {
 	}
 	readOn := outputAfter
 	if gaveBack || stopped != nil || late {
-		endMarked(mark)
+		endStarted(mark, folder)
 		readOn = min(readOn, time.Second)
 	}
 
@@ -258,7 +263,7 @@ func (r *run) once() (code int, again bool) {
 			case <-copied:
 				reading = false
 			case stopped = <-r.stop:
-				endMarked(mark)
+				endStarted(mark, folder)
 				given = time.After(time.Second)
 			case <-given:
 				complete, reading = false, false
@@ -277,6 +282,7 @@ func (r *run) once() (code int, again bool) {
 	if signal == syscall.SIGKILL && stopped == nil && !late && !r.killed && !printsAsItGoes(args) && r.memory != nil && r.memory.wasShort(time.Now()) {
 		// Kvit Works and Linux end large programs too when memory is short.
 		r.killed = true
+		endStarted(mark, folder)
 		files.clear(true)
 		r.note("something else ended %s after %s while memory was short, and testroom starts again when there is room", r.what(), short(lasted))
 		return 0, true

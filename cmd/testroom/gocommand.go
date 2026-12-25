@@ -204,7 +204,7 @@ func (f *buildFolder) emptyIfAlone() {
 	}
 	left, _ := os.ReadDir(f.path)
 	for _, entry := range left {
-		_ = os.RemoveAll(filepath.Join(f.path, entry.Name()))
+		removeAll(filepath.Join(f.path, entry.Name()))
 	}
 }
 
