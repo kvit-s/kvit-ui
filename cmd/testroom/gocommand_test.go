@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -23,6 +24,37 @@ func TestGoTestStartsTheTestsThroughTestroom(t *testing.T) {
 		if got := throughTestroom(strings.Fields(c.args), "/a b/testroom", c.limit); !slices.Equal(got, c.want) {
 			t.Errorf("%s became %q", c.args, got)
 		}
+	}
+}
+
+// The testroom of a script's last run builds the new one in its own place (CLAUDE.md).
+func TestTestroomIsReplacedWhileItRuns(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("there is no go command here")
+	}
+	project, temporary := t.TempDir(), t.TempDir()
+	testroom := filepath.Join(project, "testroom"+filepath.Ext(testBinary(t)))
+	program, err := os.ReadFile(testBinary(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{
+		filepath.Join(project, "go.mod"):  []byte("module example.com/project\n\ngo 1.27\n"),
+		filepath.Join(project, "main.go"): []byte("package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Print(\"the new one\") }\n"),
+		testroom:                          program,
+	} {
+		if err := os.WriteFile(name, data, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(testroom, "as-testroom", "go", "build", "-o", testroom, ".")
+	cmd.Dir = project
+	cmd.Env = append(os.Environ(), "TMPDIR="+temporary, "GOTMPDIR=", "GOFLAGS=", "GOWORK=off")
+	if said, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, said)
+	}
+	if said, err := exec.Command(testroom).CombinedOutput(); err != nil || string(said) != "the new one" {
+		t.Errorf("afterwards it says %q, %v", said, err)
 	}
 }
 

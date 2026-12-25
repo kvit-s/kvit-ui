@@ -38,9 +38,25 @@ mkdir -p build
 # testroom runs the go commands below. When this script is stopped, it ends them with all
 # they started and removes their files. It also keeps git status, which they run for the
 # version, from changing .git: tests that list this folder would run again.
-go build -buildvcs=false -o build/testroom ./cmd/testroom
+# The testroom of the last run builds the new one, so that a stop during this line leaves
+# nothing either. go builds it alone when there is none yet, or when that one does not work,
+# and then also says what is wrong with the code. A stop while go copies the file can leave
+# half of it, which go would take for up to date, so the old one goes first. An empty one
+# would do nothing and report success for every command below.
+[ -s build/testroom ] && build/testroom go build -buildvcs=false -o build/testroom ./cmd/testroom 2>/dev/null || {
+    rm -f build/testroom
+    go build -buildvcs=false -o build/testroom ./cmd/testroom
+}
+
+# gallery FILE builds the gallery. go works on it in build/ rather than in /tmp, which can
+# be on another disk. From there it would copy the finished file, and take the half that a
+# stop leaves for up to date in every later run. Within one disk it renames the file.
+gallery() {
+    GOTMPDIR=$PWD/build build/testroom go build -o "$1" ./cmd/kvit-ui-gallery
+}
+
 build/testroom go build ./...
-build/testroom go build -o build/kvit-ui-gallery ./cmd/kvit-ui-gallery
+gallery build/kvit-ui-gallery
 
 if [ $test = 1 ]; then
     # gofmt does not read the ignore line of go.mod, which leaves private/, a
@@ -63,14 +79,14 @@ if [ $cross = 1 ]; then
     for target in windows/amd64 darwin/arm64 darwin/amd64 linux/amd64; do
         os=${target%/*} arch=${target#*/} ext=
         [ "$os" = windows ] && ext=.exe
-        GOOS=$os GOARCH=$arch build/testroom go build -o "build/$os-$arch/kvit-ui-gallery$ext" ./cmd/kvit-ui-gallery
+        GOOS=$os GOARCH=$arch gallery "build/$os-$arch/kvit-ui-gallery$ext"
     done
 fi
 
 if [ $win = 1 ]; then
     dest=${KVIT_WIN_DIR:-build/windows-amd64}
     mkdir -p "$dest"
-    GOOS=windows GOARCH=amd64 build/testroom go build -o "$dest/kvit-ui-gallery.exe" ./cmd/kvit-ui-gallery
+    GOOS=windows GOARCH=amd64 gallery "$dest/kvit-ui-gallery.exe"
     if [ $smoke = 0 ]; then
         "$dest/kvit-ui-gallery.exe" &
         disown

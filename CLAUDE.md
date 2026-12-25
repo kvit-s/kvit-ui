@@ -144,7 +144,10 @@ not run the tests, so run `./build.sh --test` before committing work
 - **Another project uses it** from its own `build.sh`, with a kvit-ui in `go.mod` that has `cmd/testroom`:
 
   ```sh
-  go build -o build/testroom github.com/kvit-s/kvit-ui/cmd/testroom
+  [ -s build/testroom ] && build/testroom go build -o build/testroom github.com/kvit-s/kvit-ui/cmd/testroom 2>/dev/null || {
+      rm -f build/testroom
+      go build -o build/testroom github.com/kvit-s/kvit-ui/cmd/testroom
+  }
   build/testroom go build ./...
   build/testroom go vet ./...
   build/testroom -timeout 20m go test ./...
@@ -153,6 +156,12 @@ not run the tests, so run `./build.sh --test` before committing work
   `-timeout` in front of `go test` is the limit for each package's tests, without their wait for memory: put the one `go test` had there, or leave it out for 10m, which is `go test`'s own. Give `go test` no `-timeout` or `-exec`, since testroom does. Tests get a temporary folder of their own (`TMPDIR`, such as `/tmp/room0`), which is removed when they pass or are stopped.
 
   **A stopped run ends completely** when the script calls every go command this way, `go build`, `go vet` and `go list` too. The script needs no `trap`: when it gets a signal, or is ended alone, testroom ends the go command, the tests and what those started, with SIGKILL if they go on after two seconds, and removes their files. `go test` alone leaves `/tmp/go-build…` folders behind, and tests go on when their code takes SIGTERM itself. When everything is ended with SIGKILL, testroom's own commands included, the next run removes the files, but a program that the tests started in a session of its own goes on. To let a run go on after the shell that started it, put `nohup` in front of `build/testroom`. This was tried on Linux, and not on macOS or Windows.
+
+  The first command is there twice because the testroom of the last run builds the new one, so that a stop during that line leaves no folder either. When there is none yet, as in a new copy of the project, or when it does not work, plain `go build` builds it. Only that one is not covered: Ctrl+C while it runs leaves a `/tmp/go-build…` folder, and when the script is ended alone, it can go on until it is done. The `2>/dev/null` keeps the errors of a testroom that does not work off the screen; what is wrong with the code is still printed, by the second command.
+
+  The `[ -s … ]` and the `rm` are for a run that was stopped while go copied the new testroom into place, as it does when `/tmp` is on another disk than the project. Half a file is left then, or an empty one. go takes half a file for up to date and does not build it again. The shell runs an empty one as a script without commands, so every command after it, `go test` too, would seem to succeed without doing anything.
+
+  When the script builds a program with `-o`, a stop can leave half of that file in the same way. Let go build it on the project's own disk, where it renames the finished file: `GOTMPDIR=$PWD/build build/testroom go build -o build/app ./cmd/app`. Set the variable for that command alone, not for `go test`, whose results count it, and leave the empty `build/testroom-…` folder it makes. The file is still copied when `-o` names a folder on another disk, as `KVIT_WIN_DIR` can here.
 
   **An unchanged package is `(cached)`** only when all that `go test` noted about its tests is the same as before. testroom sees to the folder that go builds in, the text after `-exec` and the time of `.git`. The script has to see to the rest:
 
