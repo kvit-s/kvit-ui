@@ -167,10 +167,12 @@ const maxBlankLook = 16 << 20
 //     draw now;
 //   - a control that draws nothing at all now, as one shown only under the
 //     pointer does;
+//   - a control that the panels around it draw larger or smaller than it is,
+//     which the picture made here would not show;
 //   - the end or the bottom of a control that takes typing, which more text
 //     would fill. The margin before its text stays blank.
 func (c *reachCheck) cutBlank(p *unison.Panel, box, bounds geom.Rect) bool {
-	if c.popups[p] || holdsMore(p) || box.Intersect(bounds).Empty() || p.FrameRect().Size != box.Size {
+	if c.popups[p] || holdsMore(p) || box.Intersect(bounds).Empty() || scaledAround(p) {
 		return false
 	}
 	if p.RuneTypedCallback != nil && (box.Right() > bounds.Right()+slack || box.Bottom() > bounds.Bottom()+slack) {
@@ -182,7 +184,9 @@ func (c *reachCheck) cutBlank(p *unison.Panel, box, bounds geom.Rect) bool {
 	}
 	const points = 72 // the dots per inch unison counts as one pixel to one
 	drawn, err := unison.NewImageFromDrawing(wide, high, points, func(gc *unison.Canvas) {
-		p.Draw(gc, geom.Rect{Size: box.Size})
+		// The box to draw is in the panel's own coordinates, before its
+		// scale, so a panel drawn smaller needs more than its size in box.
+		p.Draw(gc, p.ContentRect(true))
 	})
 	if err != nil {
 		return false
@@ -209,6 +213,21 @@ func (c *reachCheck) cutBlank(p *unison.Panel, box, bounds geom.Rect) bool {
 		}
 	}
 	return some
+}
+
+// scaledAround reports whether the panels around a panel draw it at another
+// size than its frame's. It reads their scales: the size of the panel's box in
+// the window differs from the frame's by a rounding error too, when the panel
+// stands off a whole pixel, and the error grows with the distance from the
+// window's corner.
+func scaledAround(p *unison.Panel) bool {
+	across, down := float32(1), float32(1)
+	for q := p.Parent(); q != nil; q = q.Parent() {
+		scale := q.Scale()
+		across *= scale.X
+		down *= scale.Y
+	}
+	return across != 1 || down != 1
 }
 
 // inside reports whether a box lies within bounds, give or take the slack.

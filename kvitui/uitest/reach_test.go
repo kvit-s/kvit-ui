@@ -368,6 +368,12 @@ func markPanel(width, height float32, where geom.Rect) *unison.Panel {
 	return p
 }
 
+// drawnAt has a panel drawn larger or smaller than its own coordinates say.
+func drawnAt(scale float32, p *unison.Panel) *unison.Panel {
+	p.SetScale(geom.NewPoint(scale, scale))
+	return p
+}
+
 // fixedIn puts a panel into a box of its own size at a place in it, past the
 // box's edges where the place says so.
 func fixedIn(box geom.Size, child *unison.Panel, at geom.Point) *unison.Panel {
@@ -394,8 +400,10 @@ func (l fixedPlace) PerformLayout(target *unison.Panel) {
 // A control whose cut-off part is blank is all there to be read and pressed,
 // as a tile is whose row is wider than the strip it is in, so it is not
 // reported. One that draws there is, and so is one that draws nothing at all
-// now, a scroll view, whose content may come to be there, and one that text is
-// typed into, which may fill its blank end.
+// now, a scroll view, whose content may come to be there, one that text is
+// typed into, which may fill its blank end, and one that a panel around it
+// draws at another size. Where the control stands makes no difference: off a
+// whole pixel, its box in the window has a rounding error in its size.
 func TestTheReachCheckLeavesOutAControlWhoseCutPartIsBlank(t *testing.T) {
 	drawn := geom.NewRect(4, 4, 30, 30)
 	for _, c := range []struct {
@@ -426,6 +434,38 @@ func TestTheReachCheckLeavesOutAControlWhoseCutPartIsBlank(t *testing.T) {
 			s.SetFrameRect(geom.NewRect(0, 0, 52, 40))
 			return s.AsPanel()
 		}, geom.Point{}, true},
+		{"blank on the left, off a whole pixel", func() *unison.Panel {
+			return markPanel(52, 19, geom.NewRect(20, 4, 28, 10))
+		}, geom.NewPoint(-9.7, 0.1), false},
+		{"drawn on the left, off a whole pixel", func() *unison.Panel {
+			return markPanel(52, 19, geom.NewRect(4, 4, 44, 10))
+		}, geom.NewPoint(-9.7, 0.1), true},
+		{"blank on the left, off a whole pixel far down a scroll view", func() *unison.Panel {
+			row := fixedIn(geom.NewSize(42, 40), markPanel(52, 19.3, geom.NewRect(20, 4, 28, 10)), geom.NewPoint(-9.7, 0.1))
+			row.SetFrameRect(geom.NewRect(0, 0, 42, 40))
+			s := unison.NewScrollPanel()
+			s.SetContent(fixedIn(geom.NewSize(42, 300000), row, geom.NewPoint(0, 200000.3)), behavior.Unmodified, behavior.Unmodified)
+			s.SetFrameRect(geom.NewRect(0, 0, 42, 40))
+			return s.AsPanel()
+		}, geom.Point{}, false},
+		{"blank on the left, in a panel drawn larger", func() *unison.Panel {
+			p := fixedIn(geom.NewSize(42, 40), markPanel(52, 19, geom.NewRect(20, 4, 28, 10)), geom.NewPoint(-10, 0))
+			p.SetScale(geom.NewPoint(1.5, 1.5))
+			p.SetFrameRect(geom.NewRect(0, 0, 42, 40))
+			return p
+		}, geom.Point{}, true},
+		{"drawn on the right, itself drawn smaller", func() *unison.Panel {
+			return drawnAt(0.5, markPanel(104, 80, geom.NewRect(8, 8, 92, 60)))
+		}, geom.Point{}, true},
+		{"blank on the right, itself drawn smaller", func() *unison.Panel {
+			return drawnAt(0.5, markPanel(104, 80, geom.NewRect(8, 8, 60, 60)))
+		}, geom.Point{}, false},
+		{"drawn on the right, itself drawn larger", func() *unison.Panel {
+			return drawnAt(2, markPanel(26, 20, geom.NewRect(2, 2, 23, 15)))
+		}, geom.Point{}, true},
+		{"blank on the right, itself drawn larger", func() *unison.Panel {
+			return drawnAt(2, markPanel(26, 20, geom.NewRect(2, 2, 15, 15)))
+		}, geom.Point{}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := uitest.Open(t, uitest.Options{}, func(*kvitui.UI) unison.Paneler {
