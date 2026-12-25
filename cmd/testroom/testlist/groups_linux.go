@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -18,6 +19,14 @@ type limit struct {
 	// group is the path of the group, "" for the machine.
 	group string
 	read  func() reading
+	// files are what read reads. They stay open until close.
+	files []*readAgain
+}
+
+func (l limit) close() {
+	for _, file := range l.files {
+		file.close()
+	}
 }
 
 // limits are what limits this program's memory, the innermost group first and the machine
@@ -25,10 +34,7 @@ type limit struct {
 // /proc and /sys/fs/cgroup.
 func limits(proc, cgroups string) []limit {
 	memory, pressure := open(proc+"/meminfo"), open(proc+"/pressure/memory")
-	if _, ok := memory.value("MemAvailable:"); !ok {
-		return nil
-	}
-	machine := limit{read: func() reading {
+	machine := limit{files: []*readAgain{memory, pressure}, read: func() reading {
 		kb, ok := memory.value("MemAvailable:")
 		if !ok {
 			return reading{room: math.MaxInt64}
@@ -36,14 +42,18 @@ func limits(proc, cgroups string) []limit {
 		percent, waited := pressure.stalled()
 		return reading{room: kb * 1024, pressure: percent, waited: waited}
 	}}
+	if _, ok := memory.value("MemAvailable:"); !ok {
+		machine.close()
+		return nil
+	}
 	group, found := ownGroup(proc, cgroups)
 	if !found {
 		return []limit{machine}
 	}
 	var all []limit
 	for ; ; group = path.Dir(group) {
-		if read := groupLimit(filepath.Join(cgroups, group)); read != nil {
-			all = append(all, limit{group: group, read: read})
+		if l, ok := groupLimit(cgroups, group); ok {
+			all = append(all, l)
 		}
 		if group == "/" {
 			return append(all, machine)
@@ -51,20 +61,22 @@ func limits(proc, cgroups string) []limit {
 	}
 }
 
-// groupLimit reads what the limits of a memory group leave it, nil for a group without
-// one. Above memory.high the kernel holds the group's processes back, and at memory.max it
-// ends one. What the group keeps of files' contents counts as room, since the kernel drops
-// that first; files in a folder in memory (shmem) stay, and are in neither figure.
-func groupLimit(folder string) func() reading {
+// groupLimit reads what the limits of a memory group leave it, and reports false for a
+// group without one. Above memory.high the kernel holds the group's processes back, and at
+// memory.max it ends one. What the group keeps of files' contents counts as room, since
+// the kernel drops that first; files in a folder in memory (shmem) stay, and are in
+// neither figure.
+func groupLimit(cgroups, group string) (limit, bool) {
+	folder := filepath.Join(cgroups, group)
 	high, highest := open(folder+"/memory.high"), open(folder+"/memory.max")
 	allowed := func() int64 { return min(high.number(), highest.number()) }
 	if allowed() == math.MaxInt64 {
 		high.close()
 		highest.close()
-		return nil
+		return limit{}, false
 	}
 	current, stat, pressure := open(folder+"/memory.current"), open(folder+"/memory.stat"), open(folder+"/memory.pressure")
-	return func() reading {
+	read := func() reading {
 		used := current.number()
 		if used == math.MaxInt64 {
 			return reading{room: math.MaxInt64}
@@ -74,13 +86,37 @@ func groupLimit(folder string) func() reading {
 		percent, waited := pressure.stalled()
 		return reading{room: allowed() - used + inactive + active, pressure: percent, waited: waited}
 	}
+	return limit{group: group, read: read, files: []*readAgain{high, highest, current, stat, pressure}}, true
 }
 
-// ownGroup is the path of the memory group this program is in, below cgroups. In a
-// sandbox, /proc/self/cgroup gives a path that starts at the sandbox's own group, while
+// lastFound is the group that ownGroup found last, below cgroups. The lock is held while
+// it looks, so that entries made at once wait for one search rather than all make it.
+var lastFound struct {
+	sync.Mutex
+	cgroups, group string
+}
+
+// ownGroup is the path of the memory group this program is in, below cgroups. A search
+// can go through a hundred groups and more, so a program makes it once, and again only
+// when the group it found no longer lists the program.
+func ownGroup(proc, cgroups string) (string, bool) {
+	lastFound.Lock()
+	defer lastFound.Unlock()
+	if lastFound.cgroups == cgroups && lists(filepath.Join(cgroups, lastFound.group), os.Getpid()) {
+		return lastFound.group, true
+	}
+	group, found := searchGroup(proc, cgroups)
+	if found {
+		lastFound.cgroups, lastFound.group = cgroups, group
+	}
+	return group, found
+}
+
+// searchGroup looks for the memory group this program is in. In a sandbox,
+// /proc/self/cgroup gives a path that starts at the sandbox's own group, while
 // /sys/fs/cgroup can still have the groups of the whole machine; the group is then the
 // one that lists this program.
-func ownGroup(proc, cgroups string) (string, bool) {
+func searchGroup(proc, cgroups string) (string, bool) {
 	data, _ := os.ReadFile(proc + "/self/cgroup")
 	for line := range strings.Lines(string(data)) {
 		if group, ok := strings.CutPrefix(line, "0::"); ok {

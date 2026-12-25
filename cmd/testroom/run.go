@@ -254,10 +254,12 @@ func endedBy(state *os.ProcessState) syscall.Signal {
 // makeScratch makes a folder for the test program's temporary files, "" when it cannot.
 // Where /tmp is a folder in memory, what a program that is ended leaves there keeps its
 // memory, so testroom has to know what to remove. The name is short because the path of a
-// Unix socket, which tests make there, can have no more than 107 bytes.
+// Unix socket, which tests make there, can have no more than 107 bytes. It is not "tr" and
+// a number: Kvit Works' test runner names its own folders so, and removes each one there
+// that no runner has locked.
 func makeScratch() string {
 	for i := range int64(10000) {
-		folder := filepath.Join(os.TempDir(), "tr"+strconv.FormatInt(i, 36))
+		folder := filepath.Join(os.TempDir(), "room"+strconv.FormatInt(i, 36))
 		err := os.Mkdir(folder, 0o700)
 		if err == nil {
 			return folder

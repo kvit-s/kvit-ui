@@ -58,12 +58,17 @@ func Join(folder string, tests Tests) (*Entry, error) {
 	return join(folder, tests, limits("/proc", "/sys/fs/cgroup"))
 }
 
+// join puts a test program on the list, under limits that the Entry closes. When there is
+// no Entry, join closes them itself.
 func join(folder string, tests Tests, under []limit) (*Entry, error) {
 	if len(under) == 0 {
 		return nil, nil
 	}
 	register, err := openRegister(folder)
 	if err != nil {
+		for _, l := range under {
+			l.close()
+		}
 		return nil, err
 	}
 	e := &Entry{register: register, me: program{
@@ -205,10 +210,13 @@ func (e *Entry) NeedsAtLeast(bytes int64) {
 	}
 }
 
-// Close takes the program off the list.
+// Close takes the program off the list, and closes the files that the Entry read.
 func (e *Entry) Close() {
 	if e != nil {
 		e.unfollow()
+		for i := range e.limits {
+			e.limits[i].close()
+		}
 		e.register.close()
 	}
 }

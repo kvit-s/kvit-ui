@@ -178,3 +178,19 @@ func TestATestroomInsideAnotherDoesNotLookAtTheMemory(t *testing.T) {
 		t.Fatal("it noted its program for the others")
 	}
 }
+
+// Kvit Works' test runner removes the folders tr0, tr1 and so on when it starts, as ones
+// that its earlier runs left.
+func TestNoOtherRunnerTakesTheTemporaryFolderForItsOwn(t *testing.T) {
+	temporary := t.TempDir()
+	t.Setenv("TMPDIR", temporary)
+	t.Setenv("TMP", temporary)
+	for range 40 {
+		if folder := makeScratch(); filepath.Dir(folder) != temporary {
+			t.Fatalf("the folder is %q", folder)
+		}
+	}
+	if taken, _ := filepath.Glob(filepath.Join(temporary, "tr[0-9]*")); len(taken) != 0 {
+		t.Errorf("the runner would remove %q", taken)
+	}
+}

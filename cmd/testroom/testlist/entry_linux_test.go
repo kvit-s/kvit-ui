@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -183,6 +184,63 @@ func TestLookingAtTheMemoryTakesNone(t *testing.T) {
 		r.Look(at.Add(time.Second))
 	}); got != 0 {
 		t.Errorf("a look takes new memory %.0f times", got)
+	}
+}
+
+func TestAnEntryLeavesNoFileOpen(t *testing.T) {
+	// A collection would close the files that an entry leaves open.
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	proc, cgroups, write := kernel(t)
+	for _, group := range []string{"cgroup/agents", "cgroup/agents/one"} {
+		write(group+"/memory.max", fmt.Sprintln(5000*mb))
+		for _, name := range []string{"high", "current", "stat", "pressure"} {
+			write(group+"/memory."+name, "0\n")
+		}
+	}
+	root, err := filepath.EvalSymlinks(filepath.Dir(proc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	openFiles := func() (names []string) {
+		files, err := filepath.Glob("/proc/self/fd/*")
+		if err != nil || len(files) == 0 {
+			t.Fatalf("the open files cannot be listed: %v", err)
+		}
+		for _, file := range files {
+			if name, _ := os.Readlink(file); strings.HasPrefix(name, root) {
+				names = append(names, strings.TrimPrefix(name, root))
+			}
+		}
+		return names
+	}
+
+	folder := filepath.Join(root, "list")
+	e, err := join(folder, Tests{Name: "a.test", Needs: needs}, limits(proc, cgroups))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The list, two files of the machine's and five of each group's.
+	if got := openFiles(); len(got) != 13 {
+		t.Errorf("an entry has %d files open: %q", len(got), got)
+	}
+	e.Close()
+	if got := openFiles(); len(got) != 0 {
+		t.Errorf("open after Close: %q", got)
+	}
+
+	if e, err := join(filepath.Join(folder, "programs"), Tests{Name: "a.test"}, limits(proc, cgroups)); err == nil {
+		e.Close()
+		t.Fatal("a file served as the folder of the list")
+	}
+	if got := openFiles(); len(got) != 0 {
+		t.Errorf("open when the list could not be opened: %q", got)
+	}
+	write("proc/meminfo", "MemTotal:       32106540 kB\n")
+	if got := limits(proc, cgroups); got != nil {
+		t.Errorf("limits without the machine's memory: %v", got)
+	}
+	if got := openFiles(); len(got) != 0 {
+		t.Errorf("open without a limit: %q", got)
 	}
 }
 

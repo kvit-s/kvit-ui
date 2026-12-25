@@ -147,7 +147,7 @@ not run the tests, so run `./build.sh --test` before committing work
   go test -timeout 3h -exec "'$PWD/build/testroom' -timeout 20m" ./...
   ```
 
-  `go test` counts the wait toward its `-timeout`, so give it hours. The limit for a package's tests is testroom's own `-timeout`: put the one `go test` had there, or 10m, which is `go test`'s when none is given. Tests get a temporary folder of their own (`TMPDIR`, such as `/tmp/tr0`), which is removed when they pass.
+  `go test` counts the wait toward its `-timeout`, so give it hours. The limit for a package's tests is testroom's own `-timeout`: put the one `go test` had there, or 10m, which is `go test`'s when none is given. Tests get a temporary folder of their own (`TMPDIR`, such as `/tmp/room0`), which is removed when they pass.
 
   When a project starts its test programs with a runner of its own instead of `go test`, the runner puts each on the same list with `cmd/testroom/testlist`, whose package comment shows how. Without that, the runner and the testrooms each give out the same free memory.
 - **Tests share one set of fonts.** `uitest.Open` draws with `uitest.SharedFonts`. A test that calls `kvitui.New` itself gives it the same set as `Options.Fonts` (`sharedFonts(t)` in the tests of `kvitui`), since a set read for each window takes 10 to 16 MB. A test that adds a font, or checks that a closed window's fonts are let go of, makes its own set (`uitest.Options.Fonts`). The gallery's tests open few windows and each reads its own: sharing there raised the peak by about 50 to 100 MB and saved no time.

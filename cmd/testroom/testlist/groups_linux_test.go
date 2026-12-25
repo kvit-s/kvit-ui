@@ -34,21 +34,39 @@ func kernel(t *testing.T) (proc, cgroups string, write func(name, text string)) 
 
 func TestInASandboxTheGroupIsTheOneThatListsTheProgram(t *testing.T) {
 	proc, cgroups, write := kernel(t)
-	if group, found := ownGroup(proc, cgroups); !found || group != "/agents/one" {
+	if group, found := searchGroup(proc, cgroups); !found || group != "/agents/one" {
 		t.Errorf("in a sandbox: %q, %v", group, found)
 	}
 	write("proc/self/cgroup", "0::/../two\n")
-	if group, found := ownGroup(proc, cgroups); !found || group != "/agents/one" {
+	if group, found := searchGroup(proc, cgroups); !found || group != "/agents/one" {
 		t.Errorf("in a sandbox, moved to another group: %q, %v", group, found)
 	}
 	write("proc/self/cgroup", "0::/agents/one\n")
-	if group, found := ownGroup(proc, cgroups); !found || group != "/agents/one" {
+	if group, found := searchGroup(proc, cgroups); !found || group != "/agents/one" {
 		t.Errorf("without a sandbox: %q, %v", group, found)
 	}
 	write("cgroup/agents/one/cgroup.procs", "0\n")
-	if group, found := ownGroup(proc, cgroups); found {
+	if group, found := searchGroup(proc, cgroups); found {
 		t.Errorf("found %q, which does not list the program", group)
 	}
+}
+
+func TestTheGroupIsSearchedForOnce(t *testing.T) {
+	proc, cgroups, write := kernel(t)
+	expect := func(want, when string) {
+		t.Helper()
+		if group, found := ownGroup(proc, cgroups); !found || group != want {
+			t.Errorf("%s: %q, %v", when, group, found)
+		}
+	}
+	expect("/agents/one", "at first")
+	// A search would now come to this group before the other.
+	write("cgroup/agents/another/cgroup.procs", fmt.Sprintln(os.Getpid()))
+	expect("/agents/one", "the second time")
+	write("cgroup/agents/one/cgroup.procs", "0\n")
+	expect("/agents/another", "moved to another group")
+	proc, cgroups, _ = kernel(t)
+	expect("/agents/one", "below another folder")
 }
 
 func TestTheLimitsAreThoseOfTheGroupsAroundTheProgramAndTheMachine(t *testing.T) {
