@@ -2,6 +2,11 @@
 # kvit-ui's build.sh loads this file, and so do the scripts of other projects, each from the
 # kvit-ui that its go.mod names (CLAUDE.md, "Another project uses it"). They call the
 # functions from the project's top folder.
+#
+# go works in folders in build/ whose names start with a dot, since the searches of go build
+# ./..., go vet ./... and go list ./... pass over those. In a folder with another name, such
+# a search beside the build now and then finds a folder that is gone a moment later, and the
+# command fails.
 
 # build_testroom builds build/testroom from the kvit-ui that go.mod names at that moment, so
 # a script that moves go.mod to another kvit-ui calls it again. When it is stopped, it leaves
@@ -35,7 +40,7 @@ build_testroom() {
     local package=github.com/kvit-s/kvit-ui/cmd/testroom
     [ -s build/testroom ] && build/testroom go build -buildvcs=false -o build/testroom $package 2>/dev/null || (
         trap '' HUP
-        tmp=$PWD/build/new.$$
+        tmp=$PWD/build/.new.$$
         trap 'trap "" INT TERM; rm -rf "$tmp"' EXIT
         rm -f build/testroom
         mkdir -p "$tmp"
@@ -44,10 +49,14 @@ build_testroom() {
 }
 
 # build_program is go build for a program, such as build_program -o build/app ./cmd/app, and
-# needs build_testroom first. go works on the program in build/ rather than in /tmp, which can
-# be on another disk. From there it would copy the finished file, and take the half that a
+# needs build_testroom first. go works on the program in build/.go rather than in /tmp, which
+# can be on another disk. From there it would copy the finished file, and take the half that a
 # stop leaves for up to date in every later run. Within one disk it renames the file. So a
 # program for a folder on another disk is built in build/ too, and the script then copies it.
+#
+# The folder is made each time, because go fails when it is missing. It stays afterwards, with
+# an empty folder of testroom's in it.
 build_program() {
-    GOTMPDIR=$PWD/build build/testroom go build "$@"
+    mkdir -p build/.go
+    GOTMPDIR=$PWD/build/.go build/testroom go build "$@"
 }

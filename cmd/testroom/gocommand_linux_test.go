@@ -146,6 +146,10 @@ exec "$REMOVE" "$@"
 	if !within(time.Minute, func() bool { _, err := os.Stat(started); return err == nil }) {
 		t.Error("the build did not start")
 	}
+	// The dot is for the searches of other go commands, which pass over such a folder.
+	if in, _ := filepath.Glob(project + "/build/.*/go-build1"); len(in) != 1 {
+		t.Error("go does not build in a folder in build/ whose name starts with a dot")
+	}
 	// As Ctrl+C does.
 	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
 		t.Error(err)
@@ -230,7 +234,7 @@ build_testroom
 build/testroom
 [ -e built-by-first ]
 echo 'package main; func main() {}' > main.go
-build_program -o build/app .
+build_program -work -o build/app .
 build/app
 [ -e built-by-second ]
 `, "GOFLAGS=", "GOWORK=off", "GOPROXY=off", "GOTMPDIR=")
@@ -238,8 +242,12 @@ build/app
 	if err != nil || string(said) != "first\nsecond\nsecond\n" {
 		t.Errorf("%v: %s", err, said)
 	}
-	if left, _ := filepath.Glob(project + "/build/*"); len(left) != 2 {
-		t.Errorf("in build/: %v", left)
+	// With -work go keeps the folder that it built the program in. Searches of other go
+	// commands pass over .go.
+	left, _ := filepath.Glob(project + "/build/*")
+	built, _ := filepath.Glob(project + "/build/.go/go-build*")
+	if len(left) != 3 || len(built) != 1 {
+		t.Errorf("in build/: %v, and in .go %v", left, built)
 	}
 }
 
