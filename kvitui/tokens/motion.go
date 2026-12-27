@@ -142,6 +142,8 @@ type LookMotion struct {
 	// Ground changes the colour of a button's ground under the pointer and
 	// while it is pressed.
 	Ground Motion
+	// Reorder moves items when an app changes the order of a list.
+	Reorder Motion
 	// Reach and Follow move the accent mark of the sidebar to another place:
 	// its edge on that side goes there first, and the other edge follows.
 	// Swap is for a place further in or out, where the mark of the one
@@ -199,6 +201,9 @@ func WindowsMotion() LookMotion {
 		Mark:     Motion{Length: controlFast, Curve: settle},
 		MarkFrom: 0.25,
 		Ground:   fade,
+		// Use the normal duration with a slow start so a row crossing a
+		// list stays in view long enough to follow.
+		Reorder: Motion{Length: controlNormal, Curve: Curve{0.4, 0, 0.2, 1}},
 		// NavigationView.cpp: a third of 600 ms, and the rest of it. The
 		// curve of the swap is not given there, so it goes at a steady pace.
 		Reach:  Motion{Length: 200 * time.Millisecond, Curve: Curve{0.9, 0.1, 1, 0.2}},
@@ -217,6 +222,6 @@ func MacMotion() LookMotion {
 	both := SurfaceMotion{In: fade, Out: fade}
 	return LookMotion{
 		Dialog: both, Menu: closing, Submenu: closing, List: closing, Flyout: both, Tip: closing, Pointer: both,
-		Knob: usual, Open: usual, Close: usual, Unfold: usual, Fold: usual,
+		Knob: usual, Open: usual, Close: usual, Unfold: usual, Fold: usual, Reorder: usual,
 	}
 }

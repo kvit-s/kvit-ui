@@ -1,6 +1,6 @@
 # kvit-ui
 
-A Go library of 95 components for desktop apps on Windows, Linux and macOS.
+A Go library of 96 components for desktop apps on Windows, Linux and macOS.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/pictures/dark-sample.png">
@@ -11,7 +11,7 @@ Everything in this window is a kvit-ui component, from the menu bar to the
 charts. It is a sample with made-up figures, and its code is in
 [sample.go](cmd/kvit-ui-gallery/sample.go).
 
-**[See pictures of all 95 components](docs/gallery/README.md)**
+**[See pictures of all 96 components](docs/gallery/README.md)**
 
 ## Features
 
@@ -23,6 +23,9 @@ charts. It is a sample with made-up figures, and its code is in
 - **Four themes.** Light, dark, sepia and high contrast.
 - **One size setting.** It goes from 10 to 24 px, and text, controls and spacing
   all follow it while the app runs.
+- **List changes.** Wrap a list in [Transition](docs/gallery/README.md#transition)
+  to show a row moving into a card or a card fading when you dismiss it.
+  With reduced motion, the new list appears at once.
 - **Screen readers.** Every control has a role and a name for Windows' UI
   Automation, VoiceOver on a Mac and Orca on Linux.
 - **Emoji and right-to-left text.** Both work, and letters are kerned.

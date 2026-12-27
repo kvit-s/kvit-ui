@@ -16,10 +16,10 @@ the build.
 
 ## What there is
 
-95 components, grouped by what they are for.
+96 components, grouped by what they are for.
 
 **Foundation** — `KvitLabel`, `KvitIcon`, `KvitIconButton`, `KvitLink`
-**Structure** — `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`
+**Structure** — `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`, `KvitTransition`
 **Content** — `KvitSectionHeading`, `KvitRow`, `KvitSlimRow`, `KvitCard`, `KvitPanel`, `KvitPane`, `KvitDivider`, `KvitDisclosure`, `KvitEmptyState`
 **Marks** — `KvitChip`, `KvitTag`, `KvitBadge`, `KvitSlug`, `KvitDot`, `KvitSignal`, `KvitPip`
 **Quantities** — `KvitFigure`, `KvitBeforeAfter`
@@ -406,6 +406,86 @@ func stackReadingColumn(ui *kvitui.UI) unison.Paneler {
     column.AddChild(held)
     column.AddChild(wide)
     return kvitui.Width(ui, kvitui.Px(520), column)
+}
+```
+
+### KvitTransition
+
+Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. With reduced motion the change appears at once.
+
+```go
+func NewTransition(ui *UI, content unison.Paneler) *Transition
+```
+
+Methods: `Change`.
+
+*Choose a row to open it as a card, or press Done to finish a task*
+
+```go
+func transitionTasks(ui *kvitui.UI) unison.Paneler {
+    type task struct{ id, name, detail string }
+    tasks := []task{
+        {"proof", "Check the print proof", "Compare the colours on the cover with the original."},
+        {"poster", "Hang the posters", "Put one by each entrance to the hall."},
+        {"chairs", "Set out the chairs", "Leave a wide aisle down the middle."},
+        {"doors", "Open the doors", "Welcome visitors and hand out programmes."},
+    }
+    list := kvitui.Stack(ui, kvitui.SizeSpaceLoose)
+    view := kvitui.NewTransition(ui, list)
+    var finished []task
+    var show func()
+    show = func() {
+        list.RemoveAllChildren()
+        if n := len(finished); n > 0 {
+            last := finished[n-1]
+            notice := kvitui.NewNotice(ui, "Done · "+last.name)
+            notice.RefKey, notice.Tone, notice.Action = "done-"+last.id, kvitui.ToneSuccess, "Undo"
+            notice.OnAction = func() {
+                finished = finished[:n-1]
+                tasks = append([]task{last}, tasks...)
+                view.Change(show)
+            }
+            list.AddChild(notice)
+        }
+        if len(tasks) == 0 {
+            list.RequestFocus() // Undo
+            return
+        }
+        first := tasks[0]
+        title := kvitui.NewLabel(ui, first.name)
+        title.Role, title.Weight = kvitui.RoleHeadline, text.Bold
+        detail := kvitui.NewLabel(ui, first.detail)
+        detail.Ink, detail.Wrap = kvitui.InkTextSecondary, true
+        done := kvitui.NewButton(ui, "Done")
+        done.Form, done.Symbol = kvitui.ButtonPrimary, "check"
+        done.OnClick = func() {
+            finished, tasks = append(finished, first), tasks[1:]
+            view.Change(show)
+        }
+        card := kvitui.NewCard(ui, kvitui.Stack(ui, kvitui.SizeSpace, title, detail, kvitui.OwnWidth(done)))
+        card.RefKey = first.id
+        list.AddChild(card)
+        done.RequestFocus()
+        if len(tasks) > 1 {
+            rows := kvitui.Stack(ui, kvitui.Px(0))
+            heading := kvitui.NewSectionHeading(ui, "Up next")
+            heading.RefKey = "next"
+            rows.AddChild(heading)
+            for i, next := range tasks[1:] {
+                row := kvitui.NewSlimRow(ui, next.name)
+                row.RefKey, row.Interactive, row.OpensLabel = next.id, true, "Show task"
+                row.OnActivate = func() {
+                    copy(tasks[1:i+2], tasks[:i+1])
+                    tasks[0] = next
+                    view.Change(show)
+                }
+                rows.AddChild(row)
+            }
+            list.AddChild(rows)
+        }
+    }
+    show()
+    return kvitui.Width(ui, kvitui.Px(480), view)
 }
 ```
 

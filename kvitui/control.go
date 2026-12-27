@@ -504,10 +504,12 @@ func (u *UI) drawFocusRing(gc *unison.Canvas, w *unison.Window) {
 			box = content.RectFromRoot(p.RectToRoot(part))
 		}
 	}
-	ring := box.Inset(geom.NewUniformInsets(-width / 2))
 	// Clip to what the control's containers show, grown by the ring.
 	clip := box.Inset(geom.NewUniformInsets(-2 * width))
 	for a := p.Parent(); a != nil; a = a.Parent() {
+		if t, ok := a.Self.(*Transition); ok && t.run != nil {
+			box, clip = t.moveRing(content, p, box, clip, width)
+		}
 		clip = clip.Intersect(content.RectFromRoot(a.RectToRoot(a.ContentRect(false))).Inset(geom.NewUniformInsets(-width - past)))
 	}
 	if clip.Empty() {
@@ -518,6 +520,7 @@ func (u *UI) drawFocusRing(gc *unison.Canvas, w *unison.Window) {
 	if inLook {
 		look.drawRing(gc, box, radius)
 	} else {
+		ring := box.Inset(geom.NewUniformInsets(-width / 2))
 		paint := Color(u.Theme.Tokens().FocusRing).Paint(gc, ring, paintstyle.Stroke)
 		paint.SetStrokeWidth(width)
 		gc.DrawRoundedRect(ring, geom.NewSize(radius+width/2, radius+width/2), paint)

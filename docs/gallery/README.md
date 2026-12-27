@@ -2,7 +2,7 @@
 
 # Component gallery
 
-This page has a picture of every one of kvit-ui's 95 components. They are in the
+This page has a picture of every one of kvit-ui's 96 components. They are in the
 light or the dark theme, whichever your GitHub is set to. "Code" goes to a
 component's fields and working samples.
 
@@ -14,7 +14,7 @@ go run github.com/kvit-s/kvit-ui/cmd/kvit-ui-gallery@latest
 
 **[Windows and navigation](#windows-and-navigation):** [Window](#window), [Header](#header), [Sidebar](#sidebar), [SidebarItem](#sidebaritem), [SidebarHeading](#sidebarheading), [Tab](#tab), [Breadcrumb](#breadcrumb), [History](#history), [ViewHead](#viewhead), [StatusBar](#statusbar)
 
-**[Layout](#layout):** [Stack](#stack), [Line](#line), [FlowLayout](#flowlayout), [SplitView](#splitview), [Pane](#pane), [Panel](#panel), [Card](#card), [Disclosure](#disclosure), [Region](#region), [ScrollBar](#scrollbar), [Divider](#divider)
+**[Layout](#layout):** [Stack](#stack), [Transition](#transition), [Line](#line), [FlowLayout](#flowlayout), [SplitView](#splitview), [Pane](#pane), [Panel](#panel), [Card](#card), [Disclosure](#disclosure), [Region](#region), [ScrollBar](#scrollbar), [Divider](#divider)
 
 **[Buttons, menus and commands](#buttons-menus-and-commands):** [Button](#button), [IconButton](#iconbutton), [MenuButton](#menubutton), [SplitButton](#splitbutton), [ChoiceButton](#choicebutton), [Menu](#menu), [MenuItem](#menuitem), [MenuBar](#menubar), [Toolbar](#toolbar), [Command](#command), [UndoStack](#undostack)
 
@@ -129,6 +129,15 @@ Puts parts one under another. A hidden part takes no room. [Code](../../agent/sk
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Stack.png">
   <img src="pictures/light-Stack.png" alt="Stack">
+</picture>
+
+### Transition
+
+When you choose a row, it moves up and opens into a card. When you press Done, the card fades and the list closes the gap. [Code](../../agent/skills/kvit-ui/catalog.md#kvittransition)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Transition.png">
+  <img src="pictures/light-Transition.png" alt="Transition">
 </picture>
 
 ### Line

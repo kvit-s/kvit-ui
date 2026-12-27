@@ -52,6 +52,7 @@ var publicGroups = []publicGroup{
 	}},
 	{"Layout", []publicComponent{
 		{name: "KvitStack", about: "Puts parts one under another. A hidden part takes no room.", pick: []int{0}},
+		{name: "KvitTransition", about: "When you choose a row, it moves up and opens into a card. When you press Done, the card fades and the list closes the gap."},
 		{name: "KvitLine", about: "Puts parts side by side. Any part can grow to fill the width left over."},
 		{name: "KvitFlowLayout", about: "Puts parts left to right and starts a new line when the next one does not fit.", pick: []int{0, 1}},
 		{name: "KvitSplitView", about: "Two panes with a divider that can be dragged."},

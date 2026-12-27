@@ -91,6 +91,14 @@ var catalog = []entry{
 		},
 	},
 	{
+		name:    "KvitTransition",
+		group:   "Structure",
+		summary: "Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. With reduced motion the change appears at once.",
+		specimens: []specimen{
+			{caption: "Choose a row to open it as a card, or press Done to finish a task", build: transitionTasks},
+		},
+	},
+	{
 		name:    "KvitLine",
 		group:   "Structure",
 		summary: "Panels side by side, a gap apart, centred on the line (`Line`, or `NewLineLayout`). A hidden child takes no room and no gap. `Grow` and `GrowShare` give a child the width the others leave, `FixedWidth` holds one to a width, and any other keeps its own. The options reproduce what lines in the applications do: `GrowLast`, `ClipFixed`, `FillsHint`, `InsetsUncounted`, `Top`, `AlignTop` and `NoShrink`. `Row` counts its children each time it lays them out, so a row made empty and filled later keeps them on one line; `NewRowLayout` is its layout, for a panel `Row` does not make, and `ShownIn` and `InsetsOf` are for a layout of your own.",
