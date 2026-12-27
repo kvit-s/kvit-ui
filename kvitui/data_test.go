@@ -1,14 +1,18 @@
 package kvitui_test
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/richardwilkes/toolbox/v2/geom"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/role"
+	"golang.org/x/text/language"
 )
 
 func TestChartsSayWhatTheyShow(t *testing.T) {
@@ -163,5 +167,217 @@ func TestANetFlowSaysWhatItShows(t *testing.T) {
 	if n := screen.AccessibilityNodeFor(flow); n == nil || n.Role != role.Image || n.Name != "Cash flow by month" ||
 		n.Description != "3 periods, what came in above the line and what went out below it" {
 		t.Errorf("the chart's node is %+v", n)
+	}
+}
+
+// moneyTrend is a chart of amounts of money over days, on a scale whose top
+// is written as widest.
+func moneyTrend(ui *kvitui.UI, widest string) *kvitui.Trend {
+	ui.Locale = language.AmericanEnglish
+	first := time.Date(2027, time.March, 14, 0, 0, 0, 0, time.UTC)
+	trend := kvitui.NewTrend(ui, 8214, 6100, kvitui.NotMeasured, 9050, 7300)
+	trend.Label, trend.Unit, trend.MaximumY = "Balance", "USD", 1250000
+	trend.Format = func(value float64) string {
+		if value == trend.MaximumY {
+			return widest
+		}
+		return "$" + ui.Number(int(value))
+	}
+	trend.PeriodName = func(period int) string { return first.AddDate(0, 0, period).Format("Jan 2, 2006") }
+	return trend
+}
+
+// holds reports whether a box is wholly inside another, but for the rounding
+// of a width.
+func holds(outer, inner geom.Rect) bool {
+	return inner.X >= outer.X-0.5 && inner.Right() <= outer.Right()+0.5 && inner.Y >= outer.Y-0.5 && inner.Bottom() <= outer.Bottom()+0.5
+}
+
+// The column of values beside a trend's gridlines is as wide as the widest
+// value, so each is on one line, left of the plot and inside the chart.
+func TestATrendsScaleFitsItsValues(t *testing.T) {
+	for _, theme := range []string{tokens.Light, tokens.Dark, tokens.Sepia, tokens.HighContrast} {
+		for _, size := range []int{12, 16, 24} {
+			for _, widest := range []string{"$1,250,000", "-$1,250,000", "CA$1,250,000"} {
+				t.Run(fmt.Sprintf("%s at %d px, %s", theme, size, widest), func(t *testing.T) {
+					var trend *kvitui.Trend
+					var plot geom.Rect
+					s := uitest.Open(t, uitest.Options{Theme: theme, InterfaceSize: size}, func(ui *kvitui.UI) unison.Paneler {
+						trend = moneyTrend(ui, widest)
+						trend.Overlay = func(_ *unison.Canvas, r geom.Rect) { plot = r }
+						return kvitui.FullWidth(trend)
+					})
+					words := drawn(s)
+					var box, inRoot geom.Rect
+					s.Do(func() { box, inRoot = rootRect(trend), trend.RectToRoot(plot) })
+					for _, value := range []string{widest, "$625,000", "$0"} {
+						where, ok := words[value]
+						if !ok {
+							t.Errorf("%q is not on one line: %v", value, words)
+							continue
+						}
+						if where.X < box.X-0.5 || where.Right() > inRoot.X {
+							t.Errorf("%q is at %v, not between the chart's edge %v and the plot %v", value, where, box, inRoot)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+// With short values the plot stays where it was, 36 design pixels in, and
+// takes the rest of the chart's box.
+func TestATrendWithShortValuesKeepsItsPlot(t *testing.T) {
+	var trend *kvitui.Trend
+	var plot, box geom.Rect
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		trend = kvitui.NewTrend(ui, 400, 620)
+		trend.MaximumY = 2000
+		trend.Overlay = func(_ *unison.Canvas, r geom.Rect) { plot = r }
+		return kvitui.FullWidth(trend)
+	})
+	drawn(s)
+	s.Do(func() { box = trend.ContentRect(false) })
+	axis := float32(s.UI.Interface.Px(36))
+	if want := geom.NewRect(axis, 0, box.Width-axis, box.Height); plot != want {
+		t.Errorf("the plot is %v, want %v", plot, want)
+	}
+}
+
+// The pointer over a period shows its name and its value as the caller writes
+// them, inside the plot at both ends, and so for each of two series.
+func TestATrendNamesThePeriodUnderThePointer(t *testing.T) {
+	for _, two := range []bool{false, true} {
+		t.Run(fmt.Sprintf("two series %v", two), func(t *testing.T) {
+			var trend *kvitui.Trend
+			var plot geom.Rect
+			s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+				trend = moneyTrend(ui, "$1,250,000")
+				trend.Overlay = func(_ *unison.Canvas, r geom.Rect) { plot = r }
+				if two {
+					trend.Second, trend.SecondLabel = []float64{kvitui.NotMeasured, 1, 2, 3, 1234567}, "With plans"
+				}
+				return kvitui.Width(ui, kvitui.Px(400), trend)
+			})
+			drawn(s)
+			for _, c := range []struct {
+				period int
+				one    []string
+				both   []string
+			}{
+				{0, []string{"Mar 14, 2027", "$8,214"}, []string{"Mar 14, 2027", "Balance: $8,214", "With plans: not measured"}},
+				{2, []string{"Mar 16, 2027", "not measured"}, []string{"Mar 16, 2027", "Balance: not measured", "With plans: $2"}},
+				{4, []string{"Mar 18, 2027", "$7,300"}, []string{"Mar 18, 2027", "Balance: $7,300", "With plans: $1,234,567"}},
+			} {
+				var inRoot geom.Rect
+				s.Do(func() { inRoot = trend.RectToRoot(plot) })
+				s.Screen.MouseMove(geom.NewPoint(inRoot.X+inRoot.Width*float32(c.period)/4-1+float32(2*(4-c.period)/4), inRoot.Center().Y), 0)
+				want := c.one
+				if two {
+					want = c.both
+				}
+				words, left := drawn(s), float32(0)
+				for i, line := range want {
+					where, ok := words[line]
+					if !ok || !holds(inRoot, where) {
+						t.Errorf("period %d: %q is at %v (drawn: %v), the plot at %v", c.period, line, where, ok, inRoot)
+					}
+					if i > 0 && where.X != left {
+						t.Errorf("period %d: %q starts at %v, the line above it at %v", c.period, line, where.X, left)
+					}
+					left = where.X
+				}
+			}
+		})
+	}
+}
+
+// Names under the plot are centred on their periods, held inside the chart at
+// both ends, and left out where they would touch the one before. The plot
+// gives up their height, and no more than that when there are none to draw.
+func TestATrendNamesPeriodsUnderThePlot(t *testing.T) {
+	var trend *kvitui.Trend
+	var plot, box geom.Rect
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		trend = moneyTrend(ui, "$1,250,000")
+		trend.Points = make([]float64, 101)
+		trend.Overlay = func(_ *unison.Canvas, r geom.Rect) { plot = r }
+		return kvitui.Width(ui, kvitui.Px(400), trend)
+	})
+	place := func(ticks ...kvitui.TrendTick) map[string]geom.Rect {
+		s.Do(func() { trend.Ticks = ticks })
+		words := drawn(s)
+		s.Do(func() { box = rootRect(trend) })
+		return words
+	}
+	place()
+	full := plot
+	place(kvitui.TrendTick{Period: 101, Label: "after"}, kvitui.TrendTick{Period: -1, Label: "before"}, kvitui.TrendTick{Period: 3})
+	if plot != full {
+		t.Errorf("with no name to draw the plot is %v, not %v", plot, full)
+	}
+	words := place(kvitui.TrendTick{Period: 100, Label: "the last day"}, kvitui.TrendTick{Period: 0, Label: "a first day with a long name"},
+		kvitui.TrendTick{Period: 50, Label: "middle"}, kvitui.TrendTick{Period: 51, Label: "crowded"})
+	if plot.Height >= full.Height || plot.Width != full.Width {
+		t.Errorf("the plot is %v with names under it and %v without", plot, full)
+	}
+	var inRoot geom.Rect
+	s.Do(func() { inRoot = trend.RectToRoot(plot) })
+	for _, name := range []string{"a first day with a long name", "middle", "the last day"} {
+		if where, ok := words[name]; !ok || !holds(box, where) || where.Y < inRoot.Bottom() {
+			t.Errorf("%q is at %v (drawn: %v), the chart at %v and its plot at %v", name, where, ok, box, inRoot)
+		}
+	}
+	if d := words["middle"].Center().X - inRoot.Center().X; d < -1 || d > 1 {
+		t.Errorf("a name is %v from its period", d)
+	}
+	if where, ok := words["crowded"]; ok {
+		t.Errorf("a name that touches another is drawn at %v", where)
+	}
+	if zero := words["$0"]; zero.Bottom() > words["a first day with a long name"].Y+0.5 {
+		t.Errorf("the scale's last value, at %v, is over the first name, at %v", zero, words["a first day with a long name"])
+	}
+}
+
+// EdgeRoom keeps a mark around a point at the plot's edges inside the chart.
+func TestATrendKeepsRoomAtItsEdges(t *testing.T) {
+	var trend *kvitui.Trend
+	var plot, box geom.Rect
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		trend = kvitui.NewTrend(ui, 0, 1)
+		trend.EdgeRoom = kvitui.Px(6)
+		trend.Overlay = func(_ *unison.Canvas, r geom.Rect) { plot = r }
+		return kvitui.FullWidth(trend)
+	})
+	drawn(s)
+	s.Do(func() { box = trend.ContentRect(false) })
+	room := float32(s.UI.Interface.Px(6))
+	if plot.Y != room || box.Right()-plot.Right() != room || box.Bottom()-plot.Bottom() != room {
+		t.Errorf("the plot is %v in a chart of %v, want %v free above, below and right", plot, box, room)
+	}
+}
+
+// A screen reader is told the scale and the first and last period in the
+// caller's words, and Unit is not added to a value the caller wrote.
+func TestATrendIsDescribedInTheCallersWords(t *testing.T) {
+	var one, two, day *kvitui.Trend
+	screen, _ := session(t, func(ui *kvitui.UI) []unison.Paneler {
+		one, two, day = moneyTrend(ui, "$1,250,000"), moneyTrend(ui, "$1,250,000"), moneyTrend(ui, "$1,250,000")
+		two.Second, two.SecondLabel = []float64{1}, "With plans"
+		day.Points = []float64{3}
+		return []unison.Paneler{one, two, day}
+	})
+	for _, c := range []struct {
+		trend *kvitui.Trend
+		want  string
+	}{
+		{one, "5 points, Mar 14, 2027 to Mar 18, 2027, $0 to $1,250,000"},
+		{two, "5 periods, Mar 14, 2027 to Mar 18, 2027, $0 to $1,250,000, two series: Balance and With plans"},
+		{day, "1 point, Mar 14, 2027, $0 to $1,250,000"},
+	} {
+		if n := screen.AccessibilityNodeFor(c.trend); n == nil || n.Description != c.want {
+			t.Errorf("want %q, got %+v", c.want, n)
+		}
 	}
 }

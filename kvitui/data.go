@@ -2,6 +2,7 @@ package kvitui
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -773,8 +774,8 @@ func (l widthAtLeast) LayoutSizes(target *unison.Panel, hint geom.Size) (minSize
 // Trend is a line over periods against a stated scale, with gridlines and
 // their values down the left, and an optional second series drawn dashed so
 // the two do not rest on hue alone. Under the pointer it shows the value of
-// the period there. With no periods it says so rather than drawing an empty
-// axis.
+// the period there. The column of values is as wide as the widest of them.
+// With no periods it says so rather than drawing an empty axis.
 type Trend struct {
 	unison.Panel
 	ui *UI
@@ -786,6 +787,25 @@ type Trend struct {
 	Ink Ink
 	// Label and Unit say what the line is.
 	Label, Unit string
+	// Format writes a value as the reader sees it, such as "$8,000": beside
+	// the gridlines, under the pointer and in the scale a screen reader is
+	// told, none of which then has Unit after it. Unless set, the values
+	// beside the gridlines are whole numbers and the others are written in
+	// full with Unit.
+	Format func(value float64) string
+	// PeriodName names a period, counted from 0, such as "Mar 14, 2027". The
+	// name is shown over the value under the pointer, on a ground of their
+	// own beside the crosshair, and a screen reader is told the first and the
+	// last period's. "" is a period with no name.
+	PeriodName func(period int) string
+	// Ticks are names drawn under the plot, each centred on its period and
+	// kept inside the chart. One that would touch the name before it is left
+	// out. Their height is taken from the plot only when there are any.
+	Ticks []TrendTick
+	// EdgeRoom is room kept free above, below and to the right of the plot,
+	// so that a mark Overlay draws around a point on the plot's edge is not
+	// cut off, nor the line's round end; none unless set.
+	EdgeRoom Measure
 	// Gridlines is how many horizontal lines, at least two; 3 unless set.
 	Gridlines int
 	// Second is an optional second series, dashed, in SecondInk
@@ -799,6 +819,12 @@ type Trend struct {
 
 	hovered int // the period under the pointer, or -1
 	empty   *EmptyState
+}
+
+// TrendTick is a name under a Trend's plot, at a period counted from 0.
+type TrendTick struct {
+	Period int
+	Label  string
 }
 
 // NewTrend returns a line of points on a scale from 0 to 1.
@@ -821,18 +847,132 @@ func NewTrend(ui *UI, points ...float64) *Trend {
 
 func (t *Trend) periods() int { return max(len(t.Points), len(t.Second)) }
 
-// plot is the area the lines are drawn in: right of the axis values, and
-// under the key when there are two series.
+// plot is the area the lines are drawn in: right of the axis values, under
+// the key when there are two series, and over the ticks.
 func (t *Trend) plot() geom.Rect {
 	r := t.ContentRect(false)
 	m := t.ui.Interface
-	axis := float32(m.Px(36))
-	top := float32(0)
+	axis, valueHeight := t.axis()
+	edge := orZero(t.ui, t.EdgeRoom)
+	top, bottom := edge, edge
 	if len(t.Second) > 0 {
 		_, h := t.caption("Hg").Size()
-		top = h + float32(m.SpaceSnug())
+		top += h + float32(m.SpaceSnug())
 	}
-	return geom.NewRect(r.X+axis, r.Y+top, max(1, r.Width-axis), max(1, r.Height-top))
+	if h := t.tickHeight(); h > 0 {
+		bottom = t.tickGap(valueHeight) + h
+	}
+	return geom.NewRect(r.X+axis, r.Y+top, max(1, r.Width-axis-edge), max(1, r.Height-top-bottom))
+}
+
+// lines is how many gridlines there are.
+func (t *Trend) lines() int { return max(2, t.Gridlines) }
+
+// axisValue is the value beside gridline i, the first at the top, in words.
+func (t *Trend) axisValue(i int) string {
+	span := t.MaximumY - t.MinimumY
+	value := t.MaximumY - span*float64(i)/float64(t.lines()-1)
+	if math.Abs(value) < math.Abs(span)*1e-9 {
+		value = 0 // what rounding left of a zero, which Format could write as "-$0"
+	}
+	if t.Format != nil {
+		return t.Format(value)
+	}
+	return toFixed(value, 0)
+}
+
+// axisLayout lays out a value beside a gridline: at the end of a width, or as
+// wide as it is with none.
+func (t *Trend) axisLayout(words string, width float32) *text.Layout {
+	st := t.ui.Type(RoleCaption, text.Regular, t.ui.Theme.Tokens().TextFaint)
+	st.Tabular = true
+	opt := text.Options{}
+	if width > 0 {
+		opt = text.Options{MaxWidth: width, Align: text.AlignEnd}
+	}
+	return t.ui.Fonts.Layout([]text.Span{{Text: words, Style: st}}, opt)
+}
+
+// axis is the width of the column of values left of the plot, with the gap
+// between them, and the height of the tallest value. It is a whole number of
+// pixels, so a value measured to fit it is not wrapped.
+func (t *Trend) axis() (width, valueHeight float32) {
+	m := t.ui.Interface
+	width = float32(m.Px(36))
+	if t.periods() == 0 {
+		return width, 0
+	}
+	for i := range t.lines() {
+		w, h := t.axisLayout(t.axisValue(i), 0).Size()
+		width = max(width, float32(math.Ceil(float64(w)))+float32(m.SpaceSnug()))
+		valueHeight = max(valueHeight, h)
+	}
+	return width, valueHeight
+}
+
+// at is where period i is across the plot.
+func (t *Trend) at(plot geom.Rect, i int) float32 {
+	n := t.periods()
+	if n == 1 {
+		return plot.X + plot.Width/2
+	}
+	return plot.X + float32(i)/float32(n-1)*plot.Width
+}
+
+// ticks are the ticks that name one of the periods, in the periods' order.
+func (t *Trend) ticks() []TrendTick {
+	var ticks []TrendTick
+	for _, tick := range t.Ticks {
+		if tick.Label != "" && tick.Period >= 0 && tick.Period < t.periods() {
+			ticks = append(ticks, tick)
+		}
+	}
+	slices.SortStableFunc(ticks, func(a, b TrendTick) int { return a.Period - b.Period })
+	return ticks
+}
+
+func (t *Trend) tickLayout(tick TrendTick) *text.Layout {
+	st := t.ui.Type(RoleCaption, text.Regular, t.ui.Theme.Tokens().TextFaint)
+	return t.ui.Fonts.Layout([]text.Span{{Text: tick.Label, Style: st}}, text.Options{})
+}
+
+// tickHeight is the height of the tallest tick, or 0 with none.
+func (t *Trend) tickHeight() float32 {
+	height := float32(0)
+	for _, tick := range t.ticks() {
+		_, h := t.tickLayout(tick).Size()
+		height = max(height, h)
+	}
+	return height
+}
+
+// tickGap is how far under the plot the ticks are: under the lower half of
+// the bottom gridline's value too, which a tick on the first period would
+// otherwise be drawn over.
+func (t *Trend) tickGap(valueHeight float32) float32 {
+	return max(float32(t.ui.Interface.SpaceSnug()), orZero(t.ui, t.EdgeRoom), float32(math.Ceil(float64(valueHeight/2))))
+}
+
+func (t *Trend) drawTicks(gc *unison.Canvas, plot geom.Rect) {
+	ticks := t.ticks()
+	if len(ticks) == 0 {
+		return
+	}
+	r := t.ContentRect(false)
+	_, valueHeight := t.axis()
+	y := plot.Bottom() + t.tickGap(valueHeight)
+	free := r.X // where the next name may start
+	for _, tick := range ticks {
+		l := t.tickLayout(tick)
+		w, _ := l.Size()
+		x := float32(math.Round(float64(t.at(plot, tick.Period) - w/2)))
+		x = max(r.X, min(r.Right()-w, x))
+		if x < free {
+			continue
+		}
+		l.Draw(gc, x, y)
+		free = x + w + float32(t.ui.Interface.SpaceSnug())
+	}
 }
 
 func (t *Trend) caption(s string) *text.Layout {
@@ -876,7 +1016,7 @@ func (t *Trend) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	r := t.ContentRect(false)
 	plot := t.plot()
-	lines := max(2, t.Gridlines)
+	lines := t.lines()
 	for i := range lines {
 		if y := t.gridline(plot, i, lines); y < r.Bottom() {
 			pp.fill(geom.NewRect(plot.X, y, plot.Width, float32(m.Hairline())), tk.Border)
@@ -891,12 +1031,6 @@ func (t *Trend) draw(gc *unison.Canvas, _ geom.Rect) {
 			return plot.Bottom()
 		}
 		return plot.Bottom() - float32((v-t.MinimumY)/span)*plot.Height
-	}
-	toX := func(i int) float32 {
-		if n == 1 {
-			return plot.X + plot.Width/2
-		}
-		return plot.X + float32(i)/float32(n-1)*plot.Width
 	}
 	stroke := func(series []float64, c palette.Color, dashed bool) {
 		paint := Color(c).Paint(gc, plot, paintstyle.Stroke)
@@ -913,7 +1047,7 @@ func (t *Trend) draw(gc *unison.Canvas, _ geom.Rect) {
 				drawing = false
 				continue
 			}
-			pt := geom.NewPoint(toX(i), toY(series[i]))
+			pt := geom.NewPoint(t.at(plot, i), toY(series[i]))
 			if drawing {
 				path.LineTo(pt)
 			} else {
@@ -933,16 +1067,17 @@ func (t *Trend) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	if len(t.Second) > 0 {
 		stroke(t.Second, secondInk.Of(ui), true)
-		t.drawKey(gc, r, ink.Of(ui), secondInk.Of(ui))
+		t.drawKey(gc, r, plot.X, ink.Of(ui), secondInk.Of(ui))
 	}
 	stroke(t.Points, ink.Of(ui), false)
+	t.drawTicks(gc, plot)
 	if t.Overlay != nil {
 		gc.Save()
 		t.Overlay(gc, plot)
 		gc.Restore()
 	}
-	if t.hovered >= 0 {
-		x := toX(t.hovered)
+	if t.hovered >= 0 && t.hovered < n {
+		x := t.at(plot, t.hovered)
 		pp.fill(geom.NewRect(x, plot.Y, float32(m.Hairline()), plot.Height), tk.TextMuted)
 		t.drawReadout(gc, plot, x, ink.Of(ui), secondInk.Of(ui))
 	}
@@ -963,16 +1098,13 @@ func (t *Trend) drawSpill(gc *unison.Canvas) {
 	}
 	ui, m := t.ui, t.ui.Interface
 	r, plot := t.ContentRect(false), t.plot()
-	lines := max(2, t.Gridlines)
-	st := ui.Type(RoleCaption, text.Regular, ui.Theme.Tokens().TextFaint)
-	st.Tabular = true
+	axis, _ := t.axis()
+	lines := t.lines()
 	for i := range lines {
 		if y := t.gridline(plot, i, lines); y >= r.Bottom() {
 			painterFor(gc, ui).fill(geom.NewRect(plot.X, y, plot.Width, float32(m.Hairline())), ui.Theme.Tokens().Border)
 		}
-		value := t.MaximumY - (t.MaximumY-t.MinimumY)*float64(i)/float64(lines-1)
-		l := ui.Fonts.Layout([]text.Span{{Text: toFixed(value, 0), Style: st}},
-			text.Options{MaxWidth: plot.X - r.X - float32(m.SpaceSnug()), Align: text.AlignEnd})
+		l := t.axisLayout(t.axisValue(i), axis-float32(m.SpaceSnug()))
 		_, h := l.Size()
 		l.Draw(gc, r.X, t.gridline(plot, i, lines)-h/2)
 	}
@@ -983,43 +1115,85 @@ func (t *Trend) valueAt(series []float64) string {
 	if t.hovered < 0 || t.hovered >= len(series) || !measured(series[t.hovered]) {
 		return "not measured"
 	}
-	return joinWords(num(series[t.hovered]), t.Unit)
+	return t.inFull(series[t.hovered])
 }
 
+// inFull is a value in words with what it is counted in.
+func (t *Trend) inFull(value float64) string {
+	if t.Format != nil {
+		return t.Format(value)
+	}
+	return joinWords(num(value), t.Unit)
+}
+
+// periodName is a period's name, or "" when it has none.
+func (t *Trend) periodName(period int) string {
+	if t.PeriodName == nil {
+		return ""
+	}
+	return t.PeriodName(period)
+}
+
+// drawReadout draws the value under the pointer beside the crosshair, or a
+// line for each of two series. Lines that would run past the plot end at its
+// right edge. When the period has a name, that is the first line, and they are
+// all on a ground of their own, which keeps them readable over the series; it
+// is left of the crosshair where the plot has no room for it on the right.
 func (t *Trend) drawReadout(gc *unison.Canvas, plot geom.Rect, x float32, first, second palette.Color) {
 	ui, tk, m := t.ui, t.ui.Theme.Tokens(), t.ui.Interface
-	lines := []struct {
+	type line struct {
 		words string
 		c     palette.Color
-	}{{t.valueAt(t.Points), tk.TextPrimary}}
-	if len(t.Second) > 0 {
-		lines[0] = struct {
-			words string
-			c     palette.Color
-		}{t.Label + ": " + t.valueAt(t.Points), first}
-		lines = append(lines, struct {
-			words string
-			c     palette.Color
-		}{t.SecondLabel + ": " + t.valueAt(t.Second), second})
 	}
-	y := plot.Y
-	for _, ln := range lines {
+	var lines []line
+	name := t.periodName(t.hovered)
+	if name != "" {
+		lines = append(lines, line{name, tk.TextMuted})
+	}
+	if len(t.Second) > 0 {
+		lines = append(lines, line{t.Label + ": " + t.valueAt(t.Points), first}, line{t.SecondLabel + ": " + t.valueAt(t.Second), second})
+	} else {
+		lines = append(lines, line{t.valueAt(t.Points), tk.TextPrimary})
+	}
+	layouts, widest, tall := make([]*text.Layout, len(lines)), float32(0), float32(0)
+	for i, ln := range lines {
 		st := ui.Type(RoleCaption, text.Regular, ln.c)
 		st.Tabular = true
-		l := ui.Fonts.Layout([]text.Span{{Text: ln.words, Style: st}}, text.Options{})
-		w, h := l.Size()
-		lx := min(plot.Right()-w, x+float32(m.SpaceSnug()))
-		l.Draw(gc, lx, y)
-		y += h + float32(m.SpaceTight())
+		layouts[i] = ui.Fonts.Layout([]text.Span{{Text: ln.words, Style: st}}, text.Options{})
+		w, h := layouts[i].Size()
+		widest = max(widest, w)
+		tall += h
+	}
+	y, gap, between := plot.Y, float32(m.SpaceSnug()), float32(m.SpaceTight())
+	if name == "" {
+		for _, l := range layouts {
+			w, h := l.Size()
+			l.Draw(gc, min(plot.Right()-w, x+gap), y)
+			y += h + between
+		}
+		return
+	}
+	hair := float32(m.Hairline())
+	ground := geom.NewRect(x+hair+gap, y, float32(math.Ceil(float64(widest)))+2*gap, tall+between*float32(len(lines)-1)+2*between)
+	if ground.Right() > plot.Right() {
+		ground.X = max(plot.X, x-gap-ground.Width)
+	}
+	p := painterFor(gc, ui)
+	p.round(ground, float32(m.RadiusControl()), tk.PopupBackground)
+	p.outline(ground, float32(m.RadiusControl()), hair, tk.Border)
+	y += between
+	for _, l := range layouts {
+		_, h := l.Size()
+		l.Draw(gc, ground.X+gap, y)
+		y += h + between
 	}
 }
 
 // drawKey names the two series above the plot, each beside a sample of its
-// line: solid for the first, dashed for the second.
-func (t *Trend) drawKey(gc *unison.Canvas, r geom.Rect, first, second palette.Color) {
+// line: solid for the first, dashed for the second. It starts at x.
+func (t *Trend) drawKey(gc *unison.Canvas, r geom.Rect, x float32, first, second palette.Color) {
 	ui, m := t.ui, t.ui.Interface
 	p := painterFor(gc, ui)
-	x := t.plot().X
 	thick := max(1, float32(m.Px(2)))
 	for i, e := range []struct {
 		words string
@@ -1043,17 +1217,30 @@ func (t *Trend) drawKey(gc *unison.Canvas, r geom.Rect, first, second palette.Co
 	}
 }
 
-// ProvideAccessibility names the line, its periods and its scale.
+// ProvideAccessibility names the line, its periods and its scale: "31 points,
+// Mar 14, 2027 to Apr 13, 2027, $0 to $8,000".
 func (t *Trend) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n := b.Node()
 	if n.Role == role.Auto {
 		n.Role = role.Image
 	}
 	n.Name = t.Label
-	scale := num(t.MinimumY) + " to " + joinWords(num(t.MaximumY), t.Unit)
+	count, series := t.ui.CountPhrase(len(t.Points), "point", ""), ""
 	if len(t.Second) > 0 {
-		n.Description = t.ui.CountPhrase(t.periods(), "period", "") + ", " + scale + ", two series: " + t.Label + " and " + t.SecondLabel
-		return
+		count, series = t.ui.CountPhrase(t.periods(), "period", ""), ", two series: "+t.Label+" and "+t.SecondLabel
 	}
-	n.Description = t.ui.CountPhrase(len(t.Points), "point", "") + ", " + scale
+	if last := t.periods() - 1; last >= 0 {
+		from, to := t.periodName(0), t.periodName(last)
+		if from != "" && to != "" {
+			count += ", " + from
+			if last > 0 {
+				count += " to " + to
+			}
+		}
+	}
+	scale := num(t.MinimumY)
+	if t.Format != nil {
+		scale = t.Format(t.MinimumY)
+	}
+	n.Description = count + ", " + scale + " to " + t.inFull(t.MaximumY) + series
 }

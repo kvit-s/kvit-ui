@@ -10,6 +10,8 @@ import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/paintstyle"
+	"golang.org/x/text/language"
+	"golang.org/x/text/message"
 )
 
 func barForms(ui *kvitui.UI) unison.Paneler {
@@ -65,6 +67,62 @@ func trendTwoSeries(ui *kvitui.UI) unison.Paneler {
 		note.Draw(gc, x+float32(ui.Interface.SpaceSnug()), plot.Bottom()-h)
 	}
 	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(150), worth))
+}
+
+func trendMoneyAndDates(ui *kvitui.UI) unison.Paneler {
+	// Sixty days of a household's accounts: pay every 14 days, rent on the
+	// first of the month, and a little spent each day.
+	first := time.Date(2027, time.March, 14, 0, 0, 0, 0, time.UTC)
+	var balance, planned []float64
+	var ticks []kvitui.TrendTick
+	amount, lowest := 6200.0, 0
+	for i := range 60 {
+		day := first.AddDate(0, 0, i)
+		amount -= 95
+		if i%14 == 5 {
+			amount += 2150
+		}
+		if day.Day() == 1 {
+			amount -= 2400
+		}
+		if day.Day() == 1 || day.Day() == 15 {
+			ticks = append(ticks, kvitui.TrendTick{Period: i, Label: day.Format("Jan 2")})
+		}
+		balance = append(balance, amount)
+		if amount < balance[lowest] {
+			lowest = i
+		}
+		plan := kvitui.NotMeasured // before the first plan
+		if i >= 24 {
+			plan = amount - 1250
+		}
+		planned = append(planned, plan)
+	}
+	forecast := kvitui.NewTrend(ui, balance...)
+	forecast.Second = planned
+	forecast.Label, forecast.SecondLabel = "Balance", "With plans"
+	forecast.MaximumY, forecast.Gridlines = 9000, 4
+	dollars := message.NewPrinter(language.AmericanEnglish)
+	forecast.Format = func(value float64) string {
+		if value < 0 {
+			return dollars.Sprintf("-$%.0f", -value)
+		}
+		return dollars.Sprintf("$%.0f", value)
+	}
+	forecast.PeriodName = func(period int) string { return first.AddDate(0, 0, period).Format("Jan 2, 2006") }
+	forecast.Ticks = ticks
+	// A ring around the lowest day, which EdgeRoom keeps whole when that is
+	// the last one.
+	forecast.EdgeRoom = kvitui.Px(6)
+	forecast.Overlay = func(gc *unison.Canvas, plot geom.Rect) {
+		x := plot.X + plot.Width*float32(lowest)/float32(len(balance)-1)
+		y := plot.Bottom() - plot.Height*float32(balance[lowest]/forecast.MaximumY)
+		radius := float32(ui.Interface.Px(4))
+		ring := kvitui.Color(kvitui.InkTextPrimary.Of(ui)).Paint(gc, plot, paintstyle.Stroke)
+		ring.SetStrokeWidth(float32(ui.Interface.Px(2)))
+		gc.DrawCircle(geom.NewPoint(x, y), radius, ring)
+	}
+	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(180), forecast))
 }
 
 func distributionRows(ui *kvitui.UI) unison.Paneler {

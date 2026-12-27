@@ -108,7 +108,7 @@ var publicGroups = []publicGroup{
 		{name: "KvitEmptyState", about: "What an empty page says, with a button for adding the first item. It can also be a place to drop files.", pick: []int{0, 1}},
 	}},
 	{"Charts and figures", []publicComponent{
-		{name: "KvitTrend", about: "A line chart of one or two series. Values appear as the pointer moves over it.", pick: []int{1}},
+		{name: "KvitTrend", about: "A line chart of one or two series. Values appear as the pointer moves over it.", pick: []int{1, 2}},
 		{name: "KvitNetFlow", about: "What came in and what went out in each period, with a line for the difference."},
 		{name: "KvitSpark", about: "A tiny bar chart that fits in a row. A period with no data is left empty."},
 		{name: "KvitStatTile", about: "One figure on a card, with its change and its recent history."},

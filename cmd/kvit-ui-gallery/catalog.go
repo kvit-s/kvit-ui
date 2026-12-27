@@ -689,10 +689,11 @@ var catalog = []entry{
 	{
 		name:    "KvitTrend",
 		group:   "Data",
-		summary: "A series with a value axis and a hover crosshair — read for values, where a spark is read for shape. A gap in the data draws as a gap: interpolating over a hole asserts values nobody measured. A second series is dashed as well as differently coloured, and both are named in the key and in the crosshair.",
+		summary: "A series with a value axis and a hover crosshair — read for values, where a spark is read for shape. A gap in the data draws as a gap: interpolating over a hole asserts values nobody measured. A second series is dashed as well as differently coloured, and both are named in the key and in the crosshair. The caller can write the values, as amounts of money are, and name the periods.",
 		specimens: []specimen{
 			{caption: "A series, and the empty state", build: trendAndEmpty},
 			{caption: "Two series, with an annotation drawn over the plot", build: trendTwoSeries},
+			{caption: "Amounts of money over dates, with the lowest day ringed", build: trendMoneyAndDates},
 		},
 	},
 	{
