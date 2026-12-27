@@ -93,7 +93,7 @@ var catalog = []entry{
 	{
 		name:    "KvitTransition",
 		group:   "Structure",
-		summary: "Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. With reduced motion the change appears at once.",
+		summary: "Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. An item on its way has the colour of the surface behind it, so the words it passes do not show through. In the window's body, its sidebar or a `Panel` that colour is found by itself; set `Ground` on any other surface, such as `InkListBackground` in a card. With reduced motion the change appears at once.",
 		specimens: []specimen{
 			{caption: "Choose a row to open it as a card, or press Done to finish a task", build: transitionTasks},
 		},

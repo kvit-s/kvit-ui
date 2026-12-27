@@ -35,12 +35,16 @@ func NewPanel(ui *UI) *Panel {
 
 // draw fills the panel's ground, under its children.
 func (p *Panel) draw(gc *unison.Canvas, _ geom.Rect) {
-	t := p.ui.Theme.Tokens()
-	ground := t.PanelBackground
+	painterFor(gc, p.ui).fill(p.ContentRect(true), p.standsOn().Of(p.ui))
+}
+
+// standsOn is the ground what is in the panel stands on, which a Transition
+// inside it puts behind the items it moves.
+func (p *Panel) standsOn() Ink {
 	if p.over() {
-		ground = t.PopupBackground
+		return InkPopupBackground
 	}
-	painterFor(gc, p.ui).fill(p.ContentRect(true), ground)
+	return InkPanelBackground
 }
 
 // over reports whether the panel is drawn as something lying over the window's

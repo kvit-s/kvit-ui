@@ -54,14 +54,21 @@ func NewSettingsPanes(ui *UI, panes ...SettingsPane) *SettingsPanes {
 	s.rule = NewDivider(ui)
 	s.SetLayout(syncing{Layout: settingsPanesLayout{s}, sync: s.sync})
 	s.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
-		// A system's settings are on the ground of its windows' furniture
-		// throughout.
-		if _, ok := ui.systemLook(); ok {
-			painterFor(gc, ui).fill(s.ContentRect(true), ui.Theme.Tokens().PanelBackground)
+		if ink := s.standsOn(); ink != nil {
+			painterFor(gc, ui).fill(s.ContentRect(true), ink.Of(ui))
 		}
 	}
 	s.sync()
 	return s
+}
+
+// standsOn is the ground the panes put under what is in them, nil for none. A
+// system's settings are on the ground of its windows' furniture throughout.
+func (s *SettingsPanes) standsOn() Ink {
+	if _, ok := s.ui.systemLook(); ok {
+		return InkPanelBackground
+	}
+	return nil
 }
 
 // Show shows a pane.

@@ -411,11 +411,15 @@ func stackReadingColumn(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTransition
 
-Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. With reduced motion the change appears at once.
+Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. An item on its way has the colour of the surface behind it, so the words it passes do not show through. In the window's body, its sidebar or a `Panel` that colour is found by itself; set `Ground` on any other surface, such as `InkListBackground` in a card. With reduced motion the change appears at once.
 
 ```go
 func NewTransition(ui *UI, content unison.Paneler) *Transition
 ```
+
+| Field | Type | |
+|---|---|---|
+| `Ground` | `Ink` | Ground is the colour of the surface the items stand on. |
 
 Methods: `Change`.
 
@@ -432,6 +436,7 @@ func transitionTasks(ui *kvitui.UI) unison.Paneler {
     }
     list := kvitui.Stack(ui, kvitui.SizeSpaceLoose)
     view := kvitui.NewTransition(ui, list)
+    view.Ground = kvitui.InkListBackground // the box this example stands in
     var finished []task
     var show func()
     show = func() {

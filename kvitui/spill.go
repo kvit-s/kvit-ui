@@ -60,6 +60,12 @@ func clipsSpills(p *unison.Panel) bool {
 	if _, ok := p.Self.(*spillClip); ok {
 		return true
 	}
+	return scrolledView(p)
+}
+
+// scrolledView reports whether a panel is a view of a scroll panel, which its
+// content moves behind.
+func scrolledView(p *unison.Panel) bool {
 	if parent := p.Parent(); parent != nil {
 		_, scroll := parent.Self.(*unison.ScrollPanel)
 		return scroll

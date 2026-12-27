@@ -417,6 +417,7 @@ func transitionTasks(ui *kvitui.UI) unison.Paneler {
 	}
 	list := kvitui.Stack(ui, kvitui.SizeSpaceLoose)
 	view := kvitui.NewTransition(ui, list)
+	view.Ground = kvitui.InkListBackground // the box this example stands in
 	var finished []task
 	var show func()
 	show = func() {

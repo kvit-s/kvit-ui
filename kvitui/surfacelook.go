@@ -33,45 +33,61 @@ func (u *UI) layered() bool {
 	return ok && m.LayerRadius > 0
 }
 
+// onPanelGround reports whether the whole window is on the ground of a header
+// and a sidebar, as an app's settings are in a system look.
+func (w *Window) onPanelGround() bool {
+	_, ok := w.ui.systemLook()
+	return ok && w.settings
+}
+
+// layer is the box and the corner radius of the layer the window's body is on,
+// in the coordinates of the window's content, in a look with layers. The
+// layer's far edges are past the body's, where they are not drawn, and so are
+// its near ones where there is nothing beside them. Beside a sidebar it has a
+// round corner.
+func (w *Window) layer() (box geom.Rect, radius float32, ok bool) {
+	l, ok := w.ui.systemLook()
+	if !ok || l.m.LayerRadius == 0 || w.body == nil || w.onPanelGround() {
+		return geom.Rect{}, 0, false
+	}
+	hairline := float32(w.ui.Interface.Hairline())
+	r := w.Content().ContentRect(true)
+	box = w.stage.FrameRect()
+	switch {
+	case box.X > r.X:
+		radius = l.px(l.m.LayerRadius)
+	case box.Y > r.Y:
+		box.X -= hairline
+		box.Width += hairline
+	default:
+		box = box.Inset(geom.NewUniformInsets(-hairline))
+	}
+	box.Width += 2*radius + hairline
+	box.Height += 2*radius + hairline
+	return box, radius, true
+}
+
 // drawGround draws what is under everything in the window. That is the window's
 // ground, except in a look with layers, where the header, the sidebar and the
 // status bar are on the base and the body is on a layer above it, outlined
 // where it meets the header and the sidebar.
 func (w *Window) drawGround(p painter, r geom.Rect) {
-	ui := w.ui
-	t := ui.Theme.Tokens()
-	l, ok := ui.systemLook()
-	switch {
-	case ok && w.settings:
+	t := w.ui.Theme.Tokens()
+	if w.onPanelGround() {
 		p.fill(r, t.PanelBackground)
 		return
-	case !ok || l.m.LayerRadius == 0 || w.body == nil:
+	}
+	layer, radius, ok := w.layer()
+	if !ok {
 		p.fill(r, t.WindowBackground)
 		return
 	}
+	l, _ := w.ui.systemLook()
 	p.fill(r, t.PanelBackground)
-	body := w.stage.FrameRect()
-	left, top := body.X > r.X, body.Y > r.Y
-	// The layer's far edges are past the body's, where they are not drawn, and
-	// so are its near ones where there is nothing beside them. Beside a sidebar
-	// it has a round corner.
-	radius, hairline := float32(0), float32(ui.Interface.Hairline())
-	layer := body
-	switch {
-	case left:
-		radius = l.px(l.m.LayerRadius)
-	case top:
-		layer.X -= hairline
-		layer.Width += hairline
-	default:
-		layer = layer.Inset(geom.NewUniformInsets(-hairline))
-	}
-	layer.Width += 2*radius + hairline
-	layer.Height += 2*radius + hairline
 	p.gc.Save()
-	p.gc.ClipRect(body, pathop.Intersect, false)
+	p.gc.ClipRect(w.stage.FrameRect(), pathop.Intersect, false)
 	p.round(layer, radius, t.WindowBackground)
-	p.outlineTint(layer, radius, hairline, l.c.CardStroke)
+	p.outlineTint(layer, radius, float32(w.ui.Interface.Hairline()), l.c.CardStroke)
 	p.gc.Restore()
 }
 
