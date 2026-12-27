@@ -644,6 +644,10 @@ a screen needs something the vocabulary does not have, that is a component
 to add to `kvit-ui` rather than a shape to draw in the application — say
 so rather than building it there.
 
+Showing HTML, such as an email, is the exception: kvit-ui has no viewer for it.
+Use onerender in the application, as "Showing HTML" in kvit-ui's `README.md`
+describes.
+
 A screen that does something again after seconds or minutes, such as saying how
 old a figure is, asks for it with `kvitui.Later(d, time.Minute, func(d *Dialog) { … })`
 rather than `unison.InvokeTaskAfter`. unison keeps the function until it runs,
