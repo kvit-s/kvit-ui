@@ -4445,7 +4445,7 @@ func scrollBarBesideColumn(ui *kvitui.UI) unison.Paneler {
 
 ### KvitMenu
 
-A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole.
+A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole. `SplitMenu` makes the lines of a menu that lists things by name, such as every project: up to seven names are one list, and of more the ones to put first stand at the top and the others are in submenus of seven, each called by its first and last name. It is for a menu a press on a control opens, not for a context menu, and for up to 133 names; for a longer list use KvitTypeAhead.
 
 ```go
 func (u *UI) ShowMenu(anchor unison.Paneler, title string, items []MenuItem) (closeMenu func())
@@ -4458,6 +4458,12 @@ func (u *UI) ShowMenuAt(owner unison.Paneler, part geom.Rect, title string, item
 ```
 
 ShowMenuAt opens a menu of items with its top left corner at the bottom left of one part of owner, given in owner's own coordinates, such as one column of a table's header or the point a right-click landed on, and returns the function that closes it.
+
+```go
+func SplitMenu(names, first []string, line func(name string) MenuItem) []MenuItem
+```
+
+SplitMenu returns the lines of a menu that lists things by name, such as every project, split so that a long list keeps to the rules: at most seven lines to a group and to a submenu, and submenus one level deep (CMD-12, CMD-13).
 
 *Opened, with shortcuts and a destructive item*
 
@@ -4495,6 +4501,30 @@ func menuLong(ui *kvitui.UI) unison.Paneler {
             items = append(items, kvitui.MenuItem{Text: fmt.Sprintf("Project %02d", i), Verbatim: true})
         }
         ui.ShowMenuAt(stage, geom.Rect{}, "Projects", items)
+    })
+    return stage
+}
+```
+
+*Thirty names split: the likeliest first, the others in submenus*
+
+```go
+func menuSplit(ui *kvitui.UI) unison.Paneler {
+    stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(290), unison.NewPanel()))
+    // Thirty projects, more than a menu should list in one go: the current one
+    // and those worked on lately stand first, and the others are in submenus
+    // of seven, each called by its first and last name.
+    projects := []string{"almanac", "atlas", "beehive", "birdsong", "chess-club", "compost", "darkroom", "field-notes",
+        "garden", "harbour", "herbarium", "invoices", "kiln", "ledger", "lighthouse", "maps", "night-sky", "orchard",
+        "photo-sync", "pottery", "quilts", "r&d", "recipes", "sailing", "seed-swap", "tide-tables", "trail-log",
+        "violin", "weather", "workshop"}
+    current := "recipes"
+    recent := []string{current, "photo-sync", "garden"}
+    whenShown(stage, func() {
+        ui.ShowMenuAt(stage, geom.Rect{}, "Move into", kvitui.SplitMenu(projects, recent, func(name string) kvitui.MenuItem {
+            return kvitui.MenuItem{Text: kvitui.PlainMenuText(name), Verbatim: true, Radio: true, Checked: name == current,
+                OnSelect: func() {}}
+        }))
     })
     return stage
 }

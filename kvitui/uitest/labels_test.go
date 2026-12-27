@@ -774,3 +774,84 @@ func TestTheAppChecksFollowAKeyFromStateToState(t *testing.T) {
 		t.Errorf("two commands with one key on two screens were not reported: %v", problems)
 	}
 }
+
+// A menu too long because it lists things by name is reported with what to use
+// instead: SplitMenu, or a TypeAhead for more names than that can list. One of
+// commands, or a context menu, is reported without.
+func TestATooLongMenuOfNamesIsToldWhatToUse(t *testing.T) {
+	const split, field = "kvitui.SplitMenu", "kvitui.TypeAhead"
+	line := func(name string) kvitui.MenuItem {
+		return kvitui.MenuItem{Text: name, Verbatim: true, OnSelect: func() {}}
+	}
+	names := func(n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = fmt.Sprintf("n%03d", i+1)
+		}
+		return out
+	}
+	flat := func(n int) []kvitui.MenuItem {
+		var out []kvitui.MenuItem
+		for _, name := range names(n) {
+			out = append(out, line(name))
+		}
+		return out
+	}
+	var commands []kvitui.MenuItem
+	for i := range 8 {
+		commands = append(commands, kvitui.MenuItem{Text: fmt.Sprintf("Open part %d", i+1), OnSelect: func() {}})
+	}
+	for _, c := range []struct {
+		what    string
+		items   []kvitui.MenuItem
+		context bool
+		// want is how many CMD-13 problems there are, and use what each names.
+		want int
+		use  string
+	}{
+		{"eight names", flat(8), false, 1, split},
+		{"thirty names", flat(30), false, 2, split},
+		{"thirty names split", kvitui.SplitMenu(names(30), nil, line), false, 0, ""},
+		{"134 names", flat(134), false, 2, field},
+		{"134 names split", kvitui.SplitMenu(names(134), names(7), line), false, 1, field},
+		{"eight commands", commands, false, 1, ""},
+		{"eight names in a context menu", flat(8), true, 1, ""},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			var button *kvitui.Button
+			s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+				button = kvitui.NewButton(ui, "Move")
+				ui.SetContextMenu(button, func(geom.Point) (string, []kvitui.MenuItem) { return "Projects", c.items })
+				return kvitui.Left(button)
+			})
+			s.Do(func() {
+				button.Focus()
+				if !c.context {
+					s.UI.ShowMenu(button, "Projects", c.items)
+				}
+			})
+			if c.context {
+				s.Screen.KeyPress(unison.KeyMenu, 0)
+			}
+			s.WaitFor("the menu", func() bool { return len(s.Window.ShownMenus()) == 1 })
+			var got []string
+			s.Do(func() {
+				for _, p := range uitest.Labels(s.Window) {
+					if p.Rule == "CMD-13" {
+						got = append(got, p.What)
+					}
+				}
+			})
+			if len(got) != c.want {
+				t.Errorf("%d problems, want %d: %q", len(got), c.want, got)
+			}
+			for _, what := range got {
+				for _, name := range []string{split, field} {
+					if strings.Contains(what, name) != (name == c.use) {
+						t.Errorf("reported %q, want it to name %q alone", what, c.use)
+					}
+				}
+			}
+		})
+	}
+}

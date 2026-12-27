@@ -401,6 +401,16 @@ menu on Windows; a destructive item goes last, after a separator. A context
 menu holds only what applies to what was clicked. (CMD-10, CMD-12, CMD-13,
 CMD-23)
 
+A menu that lists things by name, such as every project, grows past seven
+lines to a group and 25 to a level. Make its lines with `SplitMenu(names,
+first, line)`: up to seven names stay one list, and of more, up to seven of
+`first` stand at the top and the others go into submenus called by their first
+and last name ("krok – kvit-notes"). Put the current choice first in `first`,
+so its mark is not hidden in a submenu. It is for a menu that a press on a
+control opens: a `MenuButton`, or `ShowMenu` from a button or from a command
+at the end of a `Select`. In a context menu, and for more than 133 names, use
+a line or button that opens a dialog with a `TypeAhead` instead.
+
 **18. A toggle says what it does.** On Windows and Linux a menu item keeps
 its name and shows a tick ("Sidebar" ✓); on macOS it swaps its words ("Show
 sidebar" / "Hide sidebar"). Give the Command (or MenuItem) its `Checked`

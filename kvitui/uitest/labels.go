@@ -778,6 +778,10 @@ func interactive(p *unison.Panel) bool {
 func (c *labelCheck) menu(where string, lines []kvitui.MenuItem, context bool, depth int) {
 	group, level := 0, 0
 	groups := 1
+	instead := ""
+	if !context && depth == 0 {
+		instead = insteadOfNames(lines)
+	}
 	for i, it := range lines {
 		if it.Separator {
 			groups++
@@ -787,7 +791,7 @@ func (c *labelCheck) menu(where string, lines []kvitui.MenuItem, context bool, d
 		group++
 		level++
 		if group == 8 {
-			c.add("CMD-13", where, "a group of more than seven lines")
+			c.add("CMD-13", where, "a group of more than seven lines"+instead)
 		}
 		words, _, _ := kvitui.AccessText(it.Text)
 		line := where + ", line " + quote(words)
@@ -832,11 +836,38 @@ func (c *labelCheck) menu(where string, lines []kvitui.MenuItem, context bool, d
 		}
 	}
 	if level > 25 {
-		c.add("CMD-13", where, fmt.Sprintf("%d lines in one level", level))
+		c.add("CMD-13", where, fmt.Sprintf("%d lines in one level%s", level, instead))
 	}
 	if context && (level > 15 || groups > 4) {
 		c.add("CMD-10", where, fmt.Sprintf("a context menu of %d lines in %d groups", level, groups))
 	}
+}
+
+// mostSplitNames is the most names kvitui.SplitMenu always lists within the 25
+// lines of a level.
+const mostSplitNames = 133
+
+// insteadOfNames is what to use for a menu that is too long because it lists
+// things by name, to follow the words of the problem, and "" for a menu of
+// commands. The names are the lines that are Verbatim, those in submenus too.
+func insteadOfNames(lines []kvitui.MenuItem) string {
+	names := 0
+	for _, it := range lines {
+		switch {
+		case !it.Verbatim:
+		case len(it.Items) > 0:
+			names += countLines(it.Items)
+		default:
+			names++
+		}
+	}
+	switch {
+	case names <= 7:
+		return ""
+	case names <= mostSplitNames:
+		return "; kvitui.SplitMenu makes the lines of a menu of names (not of a Select's list or a submenu)"
+	}
+	return fmt.Sprintf("; for more than %d names, use a kvitui.TypeAhead", mostSplitNames)
 }
 
 func countLines(lines []kvitui.MenuItem) int {

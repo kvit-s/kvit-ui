@@ -611,7 +611,7 @@ Order a menu by its natural sequence where it has one (steps of a task, numbers 
 - **Enforce:**
   - Test, one screen: Fail a menu group over seven items or a menu level over 25.
   - Review: Order, grouping and commands repeated across menus.
-- **kvit-ui now:** enforces it. `uitest.Labels` fails a menu group over seven lines and a level over 25 (`uitest/labels.go`).
+- **kvit-ui now:** enforces it. `uitest.Labels` fails a menu group over seven lines and a level over 25 (`uitest/labels.go`). `SplitMenu` makes the lines of a menu that lists up to 133 things by name within both limits, with submenus of at most seven lines (`splitmenu.go`). The check's message names it when the menu that is too long is one of names.
 
 ### CMD-14
 

@@ -110,6 +110,26 @@ func menuLong(ui *kvitui.UI) unison.Paneler {
 	return stage
 }
 
+func menuSplit(ui *kvitui.UI) unison.Paneler {
+	stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(290), unison.NewPanel()))
+	// Thirty projects, more than a menu should list in one go: the current one
+	// and those worked on lately stand first, and the others are in submenus
+	// of seven, each called by its first and last name.
+	projects := []string{"almanac", "atlas", "beehive", "birdsong", "chess-club", "compost", "darkroom", "field-notes",
+		"garden", "harbour", "herbarium", "invoices", "kiln", "ledger", "lighthouse", "maps", "night-sky", "orchard",
+		"photo-sync", "pottery", "quilts", "r&d", "recipes", "sailing", "seed-swap", "tide-tables", "trail-log",
+		"violin", "weather", "workshop"}
+	current := "recipes"
+	recent := []string{current, "photo-sync", "garden"}
+	whenShown(stage, func() {
+		ui.ShowMenuAt(stage, geom.Rect{}, "Move into", kvitui.SplitMenu(projects, recent, func(name string) kvitui.MenuItem {
+			return kvitui.MenuItem{Text: kvitui.PlainMenuText(name), Verbatim: true, Radio: true, Checked: name == current,
+				OnSelect: func() {}}
+		}))
+	})
+	return stage
+}
+
 func menuItemForms(ui *kvitui.UI) unison.Paneler {
 	stage := kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(110), unison.NewPanel()))
 	whenShown(stage, func() {

@@ -766,10 +766,11 @@ var catalog = []entry{
 	{
 		name:    "KvitMenu",
 		group:   "Flow",
-		summary: "A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole.",
+		summary: "A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole. `SplitMenu` makes the lines of a menu that lists things by name, such as every project: up to seven names are one list, and of more the ones to put first stand at the top and the others are in submenus of seven, each called by its first and last name. It is for a menu a press on a control opens, not for a context menu, and for up to 133 names; for a longer list use KvitTypeAhead.",
 		specimens: []specimen{
 			{caption: "Opened, with shortcuts and a destructive item", build: menuOpened},
 			{caption: "Long, capped at fifteen lines with a handle for the rest", build: menuLong},
+			{caption: "Thirty names split: the likeliest first, the others in submenus", build: menuSplit},
 		},
 	},
 	{

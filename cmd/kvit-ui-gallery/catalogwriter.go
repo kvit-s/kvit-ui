@@ -11,6 +11,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -137,7 +138,7 @@ func firstSentence(comment string) string {
 // types.
 var otherEntries = map[string][]string{
 	"KvitScrollBar": {"NewScrollBar"},
-	"KvitMenu":      {"UI.ShowMenu", "UI.ShowMenuAt"},
+	"KvitMenu":      {"UI.ShowMenu", "UI.ShowMenuAt", "SplitMenu"},
 	"KvitTooltip":   {"UI.ShowTooltip"},
 }
 
@@ -184,7 +185,10 @@ func (l *library) describe(b *strings.Builder, component string) {
 	}
 	var made []string
 	for _, f := range t.Funcs {
-		made = append(made, l.signature(f))
+		// SplitMenu returns menu lines, and is described with the menu.
+		if !slices.Contains(otherEntries["KvitMenu"], f.Name) {
+			made = append(made, l.signature(f))
+		}
 	}
 	if len(made) > 0 {
 		fmt.Fprintf(b, "```go\n%s\n```\n\n", strings.Join(made, "\n"))
