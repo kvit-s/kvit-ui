@@ -138,6 +138,12 @@ before reporting a problem. Other test data that has misled reviewers:
 - a test clock set earlier than the dates of the sample files, so an item is
   marked as updated when it is not.
 
+Put awkward values in the test data as well: a very long name, a very large
+amount, and an item without its optional values. Look at each on every screen
+that shows it, at the window's smallest size too. A name may be cut short only
+where the whole of it can still be read, and two long names that differ only at
+the end can still be told apart.
+
 When a problem is found only by reading the code, replay it before showing it
 to the user.
 
@@ -312,11 +318,17 @@ button that fixes it. It never shows a raw network error or a bare exit
 code, and never reports a failure that did not happen. It names the one
 cause that applies rather than a list of possible ones, and it stays
 explained after a restart. When a job fails partway, the message says which
-steps already took effect ("March.csv was saved; the upload failed"). The
+steps already took effect ("March.csv was saved; the upload failed"). When the
+connection is lost after a request was sent, the action may have worked. The
+message then says that this is not known, and offers a way to find out before
+Retry, wherever doing it twice would do harm, as with a payment or a sent
+message ("The connection was lost. The payment may have been sent.", with
+Check status). The
 cause can be read before the user has to choose between trying again and
 going on regardless. *Caught by:* a reviewer for whether the cause is
 the right one; raw error text and error notices without an action next to
-them could be found on screen (check not built yet).
+them could be found on screen (check not built yet); a replayed task whose
+stand-in program does what it is asked and then drops the connection.
 
 **R12 Short plain labels.** Labels are short ordinary words. A button is
 a verb for the outcome the user wants, without counts, dates or names. A
@@ -334,11 +346,15 @@ name means one thing, two things that share a name can be told apart, and a
 status word gives the specific outcome ("accepted", not "decided"). Two
 buttons with the same label do the same thing. A summary of values that differ
 says that they differ ("Varies by computer") rather than showing the first. A
-preview keeps what will happen apart from what has already happened. The line
+total says what it covers when that is not everything: beside a filtered list,
+whether it is for the rows shown or for all of them, and after a source could
+not be read, which one is missing ("2 of 3 accounts, Savings could not be
+read"). A preview keeps what will happen apart from what has already happened. The line
 under a setting describes what the job does, checked against the code or the
 instructions the job runs with.
 *Caught by:* a reviewer given the whole task; counts that must match can be
-asserted in a replayed task.
+asserted in a replayed task, and so can a total with a filter on and with one
+source failing.
 
 **R14 Names from content.** An item the app names by itself is named
 after what it contains, with a short summary, not "Untitled 3" or the first
@@ -465,6 +481,20 @@ it dismisses it and brings the ordinary input back, and a button above the
 input brings the card back. There is never a second input that sends the
 same answer. *Caught by:* a
 reviewer.
+
+**R34 The keyboard keeps its place.** When the item with the keyboard leaves
+the list, because it was deleted, archived or no longer matches the filter, the
+keyboard goes to the item now in its place, or to the last one when there is
+none after it. It does not go back to the top of the list or of the window. An
+item that only moves to another group on the screen keeps the keyboard when
+commands act on the current item, so that an undo such as Reopen still finds
+it. After the last item is gone it goes to a control that is still there, such
+as the one that adds an item. In a row of tabs it goes to the tab now selected.
+kvit-ui does this for the rows of a `Table` after `Reset`, for a `Tree`, and
+for `ListRow`s, `SidebarItem`s and `Tab`s (a list that is rebuilt gives each a
+`RefKey`), but not for a list that has become empty. *Caught by:* a replayed
+task that removes an item in the middle of a list and the last one, with the
+keys alone, and then presses Down or Tab.
 
 ### Drawing and likeness
 

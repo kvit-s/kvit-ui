@@ -17,6 +17,11 @@ import (
 // whoever drew it. In a system look it is drawn as the system's counterpart:
 // an item of Windows' SelectorBar, marked by a short pill under its words, and
 // on the Mac a button of an accessory bar, marked by a grey ground.
+//
+// When the tab with the keyboard is taken out of its row, the keyboard goes to
+// the selected tab, or with none selected to a neighbour. The application
+// selects the tab to show instead: getting the keyboard this way does not press
+// a tab. A tab built anew with the RefKey it had keeps the keyboard.
 type Tab struct {
 	control
 	// Text names the view, in sentence case: kvit-ui writes it in title

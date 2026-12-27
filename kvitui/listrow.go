@@ -41,6 +41,16 @@ const (
 // trailing edge, and a row that does nothing says nothing: a list of records
 // and a pane of field names beside their values are both built from this, and
 // when every row tints under the pointer the tint stops meaning anything.
+//
+// When the row with the keyboard is taken out of the window, the window gives
+// the keyboard to the row after it, or else to the one before; to the same
+// control in that row, where it was on one. Give each row a RefKey of its own
+// where the application builds the list anew instead of removing one row, so
+// that the neighbour is found again. A row that comes back with its RefKey in
+// another group of the same scrolled list keeps the keyboard. In a list left
+// empty nothing takes the keyboard, so the application gives it to something,
+// as it does wherever a neighbour is the wrong place: the window leaves alone
+// a keyboard that was moved together with the change.
 type ListRow struct {
 	control
 	// Form is the row's height.

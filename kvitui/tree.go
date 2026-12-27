@@ -191,7 +191,40 @@ func (t *Tree) visible() []treeRow {
 	}
 	walk(nil)
 	t.stale = false
+	t.keepPlace()
 	return t.rows
+}
+
+// keepPlace moves the reader to a neighbour when the node they were on is
+// gone. A node after it now has its path, so this is for the last one of its
+// parent: it goes to the one before, or to the parent. While the model holds
+// nothing the place is kept.
+func (t *Tree) keepPlace() {
+	if t.current == "" || len(t.rows) == 0 {
+		return
+	}
+	at := make(map[string]bool, len(t.rows))
+	for _, r := range t.rows {
+		at[r.key] = true
+	}
+	for key := t.current; key != ""; {
+		if at[key] {
+			t.current = key
+			return
+		}
+		cut := strings.LastIndexByte(key, '/')
+		i, err := strconv.Atoi(key[cut+1:])
+		switch {
+		case err != nil:
+			return
+		case i > 0:
+			key = key[:cut+1] + strconv.Itoa(i-1)
+		case cut >= 0:
+			key = key[:cut]
+		default:
+			return
+		}
+	}
 }
 
 // SetExpanded opens or closes the node at path.

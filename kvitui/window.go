@@ -52,7 +52,8 @@ type Window struct {
 	// application has by then moved the keyboard or shown the control again.
 	// It also runs when the window or a component does the hiding, as with
 	// the sidebar, or a toolbar's button that no longer fits. A control taken
-	// out of the window is not reported.
+	// out of the window is not reported; from a ListRow, a SidebarItem or a Tab
+	// the window moves the keyboard to a neighbour by itself.
 	OnFocusHidden func(hidden *unison.Panel)
 
 	header, sidebar, body, status unison.Paneler
@@ -78,6 +79,7 @@ type Window struct {
 	moving                        bool            // the passing popups are being moved
 	held                          []*unison.Panel // what the window draws itself in this frame
 	hiddenFocus                   *unison.Panel   // the hidden control OnFocusHidden was told of, while it has the keyboard
+	pageRow, popupRow             *rowPlace       // where the keyboard is in a list, on the page and in a popup
 	settings                      bool            // holds an app's settings, all on the ground of a header in a system look
 	spillHosts                    []*unison.Panel // the panels drawing what their components draw past their boxes
 	busy                          int             // the calls of Busy not yet ended
@@ -132,6 +134,12 @@ func newWindow(ui *UI, title string, options ...unison.WindowOption) (*Window, e
 		w.drawShadows(gc)
 		w.drawPassing(gc)
 		w.tellHiddenFocus()
+		w.followRows()
+	}
+	content.FocusChangeInHierarchyCallback = func(_, to *unison.Panel) {
+		if to != nil && to.Window() == uw {
+			w.noteRow(to)
+		}
 	}
 	content.SetLayout(windowLayout{w})
 	// Where no panel under the pointer sets one, the pointer is the arrow,

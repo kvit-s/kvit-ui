@@ -51,6 +51,9 @@ func newTableBody(t *Table) *tableBody {
 		b.look.asked = b.asked
 		b.asked = false
 		b.look.gained(t.ui)
+		if b.look.keyboard {
+			t.resume()
+		}
 		b.MarkForRedraw()
 		b.disclose()
 	}
@@ -416,6 +419,13 @@ func (b *tableBody) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool
 	}
 	page := max(1, int(b.ContentRect(false).Height/t.rowHeight())-1)
 	row := t.curRow
+	if row < 0 && t.place >= 0 {
+		// After a Reset, from the gap between the rows around the place.
+		row = min(t.place, rows)
+		if key == unison.KeyDown || key == unison.KeyPageDown {
+			row--
+		}
+	}
 	switch key {
 	case unison.KeyUp:
 		row--
@@ -476,7 +486,7 @@ func (b *tableBody) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool
 	default:
 		return false
 	}
-	if t.curRow < 0 && (key == unison.KeyUp || key == unison.KeyPageUp) {
+	if t.curRow < 0 && t.place < 0 && (key == unison.KeyUp || key == unison.KeyPageUp) {
 		row = 0
 	}
 	row = max(0, min(rows-1, row))

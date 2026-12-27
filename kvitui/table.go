@@ -131,6 +131,7 @@ type Table struct {
 	scrollX    float32
 	scrollY    float32
 	curRow     int // the row the keyboard is on, -1 for none
+	place      int // the row the keyboard was on before a Reset, -1 for none; read while curRow is -1
 	curCol     int // the model column the keyboard is on
 	anchor     int // where a Shift press extends the selection from
 	selected   map[int]bool
@@ -144,7 +145,7 @@ type Table struct {
 // NewTable returns a table over a model.
 func NewTable(ui *UI, model TableModel) *Table {
 	t := &Table{ui: ui, Model: model, EmptyTitle: "Nothing here yet", SortColumn: -1, SortAscending: true,
-		OpensColumn: -1, curRow: -1, anchor: -1, hoveredRow: -1, cursor: -1, namedRow: -1,
+		OpensColumn: -1, curRow: -1, place: -1, anchor: -1, hoveredRow: -1, cursor: -1, namedRow: -1,
 		selected: map[int]bool{}, Widths: map[int]int{}}
 	t.Self = t
 	t.stamps = newCellStamps(ui, t.AsPanel())
@@ -416,15 +417,51 @@ func (t *Table) Refresh() {
 	t.header.MarkForRedraw()
 }
 
-// Reset is what to call after the model's rows changed, by a filter or a
-// reload: the selection and the keyboard's row are cleared, since the rows
-// they named are gone, and the view is kept within the rows there are now.
+// Reset is what to call after the model's rows changed, by a filter, a
+// reload or a deletion: the selection is cleared, since the rows it named are
+// gone, and the view is kept within the rows there are now.
+//
+// While the rows have the keyboard it stays at its place in the list, on the
+// row that is there now, or on the last one (KEY-8). That row is not
+// selected. After a click, which shows no ring, CurrentRow is -1 and the arrow
+// keys go on from that place. Without the keyboard in the rows, both are
+// cleared.
 func (t *Table) Reset() {
 	clear(t.selected)
+	if t.curRow >= 0 {
+		t.place = t.curRow
+	}
+	if !t.holdsPlace() {
+		t.place = -1
+	}
 	t.curRow, t.anchor, t.hoveredRow = -1, -1, -1
+	if t.body.keyboardHeld() {
+		t.resume()
+	}
 	t.body.tip.clear()
 	t.body.card.clear()
 	t.Refresh()
+}
+
+// holdsPlace reports whether the rows have the keyboard, or get it back from a
+// dialog that is still open.
+func (t *Table) holdsPlace() bool {
+	if t.body.Focused() {
+		return true
+	}
+	w := t.ui.windowOf(t)
+	return w != nil && slices.ContainsFunc(w.popups, func(p *Popup) bool {
+		d, ok := p.Panel.AsPanel().Self.(*Dialog)
+		return ok && d.opener == t.body.AsPanel()
+	})
+}
+
+// resume puts the keyboard on the row now at the place it had before a Reset.
+func (t *Table) resume() {
+	if rows := t.RowCount(); t.curRow < 0 && t.place >= 0 && rows > 0 {
+		t.curRow = min(t.place, rows-1)
+		t.anchor = t.curRow
+	}
 }
 
 // IsRowSelected reports whether a row is selected.

@@ -415,6 +415,11 @@ func (h *SidebarHeading) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 // out to the item a place is inside. Each level stands a loose space further
 // in. A closed item, and an item in the rail, takes the bar of the selected
 // place when that place is inside it, so the reader sees where they are.
+//
+// When the item with the keyboard is taken out of the sidebar, the keyboard
+// goes to the item after it, or else to the one before; from a place inside an
+// item to the places beside it first, and then to the item. Nothing is opened
+// by it. An item built anew with the RefKey it had keeps the keyboard.
 type SidebarItem struct {
 	control
 	// Text names the place.
