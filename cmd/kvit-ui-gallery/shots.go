@@ -3,12 +3,13 @@ package main
 import (
 	"fmt"
 	"image"
-	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest/capture"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 )
@@ -85,8 +86,15 @@ func pageShots() []shot { return append(shots(), lookShots()...) }
 const shotScreenHeight = 16000
 
 // writeShots draws every page in every theme at each shot size, headlessly,
-// into dir. It returns the files written.
-func writeShots(dir string) ([]string, error) {
+// into dir. It returns the files written. A page that panics is named on out
+// with what went wrong and gets no picture; the others are still written, and
+// the error at the end says which are missing.
+func writeShots(dir string, out io.Writer) ([]string, error) {
+	return writeShotsOf(dir, out, pageNames(), pageShots())
+}
+
+// writeShotsOf is writeShots for some of the pages and shots.
+func writeShotsOf(dir string, out io.Writer, pages []string, each []shot) ([]string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -115,43 +123,42 @@ func writeShots(dir string) ([]string, error) {
 		return nil, startErr
 	}
 	var written []string
-	for _, page := range pageNames() {
-		for _, sh := range pageShots() {
-			// Make the window tall enough to show the whole page without
-			// scrolling, then capture it.
-			screen.Do(func() {
-				ui.SetForm(sh.form)
-				ui.SetLook(sh.look)
-				// Built again for every shot, so a specimen that opens a
-				// menu once it is shown opens it for each one.
-				g.setPage(page)
-				ui.Theme.SetThemeID(sh.theme)
-				ui.Interface.SetFontSize(sh.size)
-				// The status bar says which shot is being written.
-				g.activity = fmt.Sprintf("Writing screenshots: %s / %s / %d px / %s", sh.form, sh.theme, sh.size, page)
-				if sh.look != kvitui.LookKvit {
-					g.activity = fmt.Sprintf("Writing screenshots: %s look / %s / %d px / %s", sh.look, sh.theme, sh.size, page)
-				}
-				g.sync()
-				g.fit()
-			})
-			screen.Sync()
-			screen.Do(g.fit)
-			screen.Sync()
-			img := screen.CaptureWindow(g.wnd.Window)
+	run := capture.New(screen, out)
+	for _, page := range pages {
+		for _, sh := range each {
 			name := shotName(sh.form, sh.look, sh.theme, sh.size, page)
-			if err := savePNG(filepath.Join(dir, name), img); err != nil {
-				return written, err
+			err := run.Save(filepath.Join(dir, name), func() (image.Image, error) {
+				// Make the window tall enough to show the whole page without
+				// scrolling, then capture it.
+				screen.Do(func() {
+					ui.SetForm(sh.form)
+					ui.SetLook(sh.look)
+					// Built again for every shot, so a specimen that opens a
+					// menu once it is shown opens it for each one.
+					g.setPage(page)
+					ui.Theme.SetThemeID(sh.theme)
+					ui.Interface.SetFontSize(sh.size)
+					// The status bar says which shot is being written.
+					g.activity = fmt.Sprintf("Writing screenshots: %s / %s / %d px / %s", sh.form, sh.theme, sh.size, page)
+					if sh.look != kvitui.LookKvit {
+						g.activity = fmt.Sprintf("Writing screenshots: %s look / %s / %d px / %s", sh.look, sh.theme, sh.size, page)
+					}
+					g.sync()
+					g.fit()
+				})
+				screen.Sync()
+				screen.Do(g.fit)
+				screen.Sync()
+				return screen.CaptureWindow(g.wnd.Window), nil
+			})
+			if err == nil {
+				written = append(written, name)
 			}
-			written = append(written, name)
 			// Escape closes a menu a specimen opened.
 			screen.KeyPress(unison.KeyEscape, 0)
 		}
 	}
-	for _, e := range screen.Errors() {
-		return written, e
-	}
-	return written, nil
+	return written, run.Err()
 }
 
 // fit sizes the window so the page shows in full: as wide as the design
@@ -171,16 +178,4 @@ func (g *gallery) fit() {
 	g.wnd.Content().MarkForLayoutRecursively()
 	g.wnd.ValidateLayout()
 	g.wnd.MarkForRedraw()
-}
-
-func savePNG(path string, img image.Image) error {
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(f, img); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
 }

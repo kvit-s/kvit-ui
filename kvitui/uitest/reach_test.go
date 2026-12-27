@@ -285,7 +285,7 @@ func TestTheReachCheckReadsPopupsByWhereTheyHang(t *testing.T) {
 		column := buttons(s.UI, 40)
 		s.Window.SetBody(kvitui.NewRegion(s.UI, column))
 		kids := column.Children()
-		last = kids[len(kids)-1].Children()[0].Self.(*kvitui.Button)
+		last = kids[len(kids)-1].Self.(*kvitui.Button)
 	})
 	atFloor(s)
 	s.Do(func() {

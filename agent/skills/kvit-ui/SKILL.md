@@ -622,6 +622,43 @@ the question its topic answers ("How does a budget roll over?"), never a
 Help button or "Learn more"; a dialog takes it as `Help`, and kvit-ui
 places it for the form. (CTL-26, WRD-19, HLP-6)
 
+### Choices a dialog asks for
+
+**Build every field before asking the app for choices.** A dialog often asks
+the app's model for what to offer, such as a list, and gives it a function to
+call with the answer. That function can run before the asking call returns: a
+model in the same process, as in tests and screenshot runs, answers at once. A
+field built further down is then still nil, and reading it panics. unison
+recovers the panic and goes on, so the dialog never opens and nothing says why.
+Over a connection the answer comes later, when every field is there, so using
+the app does not show the fault.
+
+Ask as the last step, after everything the function reads or changes is built:
+
+```go
+bed := kvitui.NewSelect(ui, "Bed")
+summary := kvitui.NewLabel(ui, "")
+d := kvitui.NewDialog(ui, "New plant", bed, summary)
+d.ConfirmText = "Add plant"
+// Last: the model may answer before Beds returns, and the answer writes to
+// bed and summary.
+model.Beds(func(names []string) {
+	for _, n := range names {
+		bed.Options = append(bed.Options, kvitui.Option{Value: n, Label: n})
+	}
+	summary.SetText(ui.Number(len(names)) + " beds to choose from")
+})
+```
+
+Where the asking cannot come last, have the function return when a field it
+needs is nil, with a comment giving this reason, and fill the dialog from the
+kept answer once it is built. The same goes for a pane, a popover or a page that
+asks while it is built.
+
+Test each such dialog over the model that answers at once.
+`Session.CheckOpens("the New plant dialog", open)` in `uitest` fails when the
+dialog does not open and when anything panics on the way.
+
 ## The workflow for a new screen
 
 Four steps, in order. The first two are cheap and the last two are not, which

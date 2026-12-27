@@ -13,12 +13,14 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest/capture"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 )
@@ -67,7 +69,7 @@ func publishedPictures() []string {
 
 // publish writes the gallery into dir, replacing the pictures that were
 // there.
-func publish(dir string) error {
+func publish(dir string, out io.Writer) error {
 	pictures := filepath.Join(dir, "pictures")
 	if err := os.RemoveAll(pictures); err != nil {
 		return err
@@ -87,18 +89,28 @@ func publish(dir string) error {
 	}
 	defer screen.Stop()
 	screen.Sync()
-	save := func(theme, name string, img image.Image) error {
-		return saveSmallPNG(filepath.Join(pictures, pictureFile(theme, name)), img)
+	run := capture.New(screen, out)
+	// save writes one picture. One that could not be drawn is left out, and
+	// run.Err names it at the end.
+	save := func(theme, name string, set func() (image.Image, error)) error {
+		file := pictureFile(theme, name)
+		img, err := run.Take(file, set)
+		if err != nil {
+			return nil
+		}
+		return saveSmallPNG(filepath.Join(pictures, file), img)
 	}
 	for _, theme := range tokens.BuiltInThemes() {
-		img, err := samplePicture(screen, ui, theme, lookColumns[0])
-		if err != nil {
-			return err
-		}
-		var line unison.Color
-		screen.Do(func() { line = kvitui.Color(ui.Theme.Tokens().BorderStrong) })
-		outline(img, line)
-		if err := save(theme, "sample", img); err != nil {
+		if err := save(theme, "sample", func() (image.Image, error) {
+			img, err := samplePicture(screen, ui, theme, lookColumns[0])
+			if err != nil {
+				return nil, err
+			}
+			var line unison.Color
+			screen.Do(func() { line = kvitui.Color(ui.Theme.Tokens().BorderStrong) })
+			outline(img, line)
+			return img, nil
+		}); err != nil {
 			return err
 		}
 	}
@@ -108,25 +120,21 @@ func publish(dir string) error {
 				if c.name == "KvitWindow" {
 					continue
 				}
-				img, err := componentPicture(screen, ui, theme, c)
-				if err != nil {
-					return err
-				}
-				if err := save(theme, publicName(c.name), img); err != nil {
+				if err := save(theme, publicName(c.name), func() (image.Image, error) {
+					return componentPicture(screen, ui, theme, c)
+				}); err != nil {
 					return err
 				}
 			}
 		}
-		img, err := lookPicture(screen, ui, theme, publishLookRows)
-		if err != nil {
-			return err
-		}
-		if err := save(theme, "looks", img); err != nil {
+		if err := save(theme, "looks", func() (image.Image, error) {
+			return lookPicture(screen, ui, theme, publishLookRows)
+		}); err != nil {
 			return err
 		}
 	}
-	for _, e := range screen.Errors() {
-		return e
+	if err := run.Err(); err != nil {
+		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "README.md"), []byte(renderGallery()), 0o644)
 }

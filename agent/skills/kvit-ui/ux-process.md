@@ -71,7 +71,11 @@ window comes from `uitest.Attach`. Where the app's test helper calls
 so that a run of many windows loads the PC's fonts once. At each step, save the picture
 (`Session.Capture`) and what a screen reader is told (`Session.Tree`), at
 the app's usual window size and at its smallest. Move the pointer off every
-control first, so no hover or tooltip is in the picture. On every screen a
+control first, so no hover or tooltip is in the picture. When a step
+panics, unison recovers it and the window goes on showing the screen before, so
+`Session.Capture` and `Session.WriteWords` fail the test instead of writing that
+screen under the wrong name. Leave a screen that was not captured out of the
+review, and say that it was. On every screen a
 task passes through, run the checks below. A new problem a
 check finds is a finding like any other. A problem it already knows about
 stays on that check's list of known problems until it is fixed.
@@ -81,6 +85,7 @@ stays on that check's list of known problems until it is fixed.
 | `Session.CheckLabels` | wording, dialogs, menus, tooltips, access keys, Tab order, disabled buttons that do not say why (R19), and a select, radio group or segmented control with the same value on two options. A capitalised name from the test data inside a label ("Keep Garden") can be reported as wrong capitals |
 | `Session.CheckReach` | anything cut off at the window's smallest size where nothing scrolls it into view (R06). A control whose cut-off part is blank is not reported. A scroll view is always reported when it is cut, so where the app hides a scroll view's margin on purpose, look at the picture once and list the report as known. When the app has a panel that scrolls one of its children itself, controls scrolled out of sight in it are reported until the panel names that child with a `ScrolledChild` method (`kvitui.Scroller`, described in `SKILL.md`); add the method rather than listing them as known. It does not find a floating button that covers text (R31) |
 | `Session.CheckResponds` | an action that changes nothing a screen reader is told about (R16); it says that something changed, not where, so whether the result shows where the user looks is the reviewer's to judge, and whether the right project changed takes the recorded requests described below |
+| `Session.CheckOpens` | a dialog, popover, menu or window that does not open, or that panics while it is built. Use it for every dialog that asks the app for choices ("Choices a dialog asks for" in `SKILL.md`) |
 | `uitest.CheckApp` over `Collect`ed screens | one name, symbol and key per command across the app. A command whose name follows its state, "Publish and close" that reads "Close" with nothing to publish, counts as one. Two commands on different screens with one key are reported and are a fault: a key means one thing across the app. A key that the app takes from one command and gives to another while both are on the screen is not reported, so ask whether a reader would expect what it does in each state |
 | `uitest.CheckRules`, `uitest.CheckGeometry` | colour literals, numeric font sizes, unnamed sizes and forbidden wording in the source |
 

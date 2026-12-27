@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -26,8 +27,8 @@ import (
 //
 // It is also the check that every page opens in all four themes with no
 // warning: anything logged at warning level or above while the set is
-// written fails it, a panic in a component's drawing included, since unison
-// logs those. The one warning expected is the icon page's own, which shows
+// written fails it, and so does a panic, since writeShots returns an error for
+// it. The one warning expected is the icon page's own, which shows
 // the mark an unknown symbol name draws.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("KVIT_SHOTS")
@@ -37,7 +38,7 @@ func TestShots(t *testing.T) {
 	logged := newWarnings()
 	previous := slog.Default()
 	slog.SetDefault(slog.New(logged))
-	written, err := writeShots(dir)
+	written, err := writeShots(dir, t.Output())
 	slog.SetDefault(previous)
 	if err != nil {
 		t.Fatal(err)
@@ -93,6 +94,39 @@ func TestShots(t *testing.T) {
 	}
 }
 
+// A page that panics while it is built gets no picture, the output names it, and the run ends with an error the program exits with. The pages
+// around it are still written.
+func TestAPageThatPanicsFailsTheShots(t *testing.T) {
+	was := catalog
+	defer func() { catalog = was }()
+	catalog = append(slices.Clone(was), entry{name: "Broken", specimens: []specimen{{
+		caption: "One that cannot be built",
+		build:   func(*kvitui.UI) unison.Paneler { panic("nothing to show") },
+	}}})
+	dir := t.TempDir()
+	stale := filepath.Join(dir, "light-Broken.png")
+	if err := os.WriteFile(stale, []byte("from an earlier run"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	written, err := writeShotsOf(dir, &out, []string{"KvitLabel", "Broken", "KvitIcon"},
+		[]shot{{kvitui.FormWindows, kvitui.LookKvit, tokens.Light, tokens.DefaultInterfaceSize}})
+	if err == nil || err.Error() != "1 of 3 pictures were not taken: light-Broken.png" {
+		t.Errorf("the run ended with %v", err)
+	}
+	if want := []string{"light-KvitLabel.png", "light-KvitIcon.png"}; !slices.Equal(written, want) {
+		t.Errorf("wrote %v, want %v", written, want)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Errorf("the page has a picture: %v", err)
+	}
+	for _, want := range []string{"FAILED light-Broken.png: ", "nothing to show"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the output does not have %q:\n%s", want, out.String())
+		}
+	}
+}
+
 // A page built at one interface size and shown at another is laid out as if
 // it had been built at the second: every gap, padding and size follows the
 // interface size, none keeps the value it had when the page was built. Every
@@ -136,7 +170,7 @@ func TestPagesFollowTheInterfaceSize(t *testing.T) {
 // something drawn in it.
 func TestTheLookPicturesAreDrawn(t *testing.T) {
 	dir := t.TempDir()
-	written, err := writeLooks(dir, false)
+	written, err := writeLooks(dir, false, t.Output())
 	if err != nil {
 		t.Fatal(err)
 	}

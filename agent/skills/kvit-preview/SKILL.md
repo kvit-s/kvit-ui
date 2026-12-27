@@ -85,9 +85,36 @@ mv build/shots build/shots-before
 # then compare the two directories and look only at what moved
 ```
 
+When a page panics, the run prints `FAILED`, the picture's name and the panic,
+writes no picture for it, goes on with the others, and exits with status 1. So
+look at the exit status and the output before the pictures.
+
 The gallery's `TestShots` writes the same set into a temporary directory and
-fails on any warning logged while it does, a panic in a component's drawing
-included.
+fails on any warning logged while it does, and on a panic.
+
+**An application's own screenshot program** takes each picture through a `Run`
+of `kvitui/uitest/capture`, which does the same for it:
+
+```go
+run := capture.New(screen, os.Stderr)
+for _, s := range screens {
+	run.Save(filepath.Join(dir, s.name+".png"), func() (image.Image, error) {
+		if err := s.setUp(screen); err != nil {
+			return nil, err
+		}
+		return screen.CaptureWindow(w.Window), nil
+	})
+}
+if err := run.Err(); err != nil {
+	fmt.Fprintln(os.Stderr, err)
+	os.Exit(1)
+}
+```
+
+Without it, a step that panics goes unnoticed. unison recovers the panic, and
+the picture named after a dialog shows the window behind it. Have `setUp` return
+an error when it cannot find what it should press, or when the dialog it opens
+is not open afterwards. A `Run` cannot see by itself that a step did nothing.
 
 ## What to look at
 
@@ -114,4 +141,5 @@ screen. The interactive gallery needs a desktop.
 
 The mockup renderer needs a headless Chromium and says so if it cannot find
 one. That failure is worth reporting rather than working around: a screen
-described but not rendered has not been reviewed.
+described but not rendered has not been reviewed. The same goes for a picture
+that a screenshot run reports as `FAILED`.

@@ -81,6 +81,9 @@ type Session struct {
 	lastWordsName string
 	// testData are the words of the test's own data (TestData), plain.
 	testData map[string]bool
+	// recovered is what the test has been told of the panics unison
+	// recovered on the screen.
+	recovered *recovered
 }
 
 var sharedFonts = sync.OnceValues(func() (*text.Fonts, error) { return text.NewFonts("") })
@@ -97,7 +100,8 @@ func SharedFonts() (*text.Fonts, error) { return sharedFonts() }
 // Open starts a headless screen with a Kvit window showing what build
 // returns, and stops it when the test ends. What is built is placed as a page
 // places its content: in a column a view margin in from the window's edges,
-// taking its own height. A screen reader's view is on.
+// taking its own height. A screen reader's view is on. When build panics the
+// test fails here, and for a panic after that as Recovered says.
 func Open(t testing.TB, opt Options, build func(ui *kvitui.UI) unison.Paneler) *Session {
 	t.Helper()
 	fonts := opt.Fonts
@@ -144,26 +148,31 @@ func Open(t testing.TB, opt Options, build func(ui *kvitui.UI) unison.Paneler) *
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Registered before Stop, so it runs after it and sees a panic while the
+	// window closes.
+	s.recovered = watch(t, s.Screen)
 	t.Cleanup(s.Screen.Stop)
 	if startErr != nil {
 		t.Fatal(startErr)
 	}
 	s.Screen.EnableAccessibility()
 	s.Screen.Sync()
+	s.failRecovered("the window does not show what the test built")
 	return s
 }
 
 // Attach is a Session over a window an app made itself on a headless
 // screen, as an app's replay of a task does, so that the Session's checks
 // and Words read it. It neither opens nor stops anything: the app's test
-// owns the screen and the window.
+// owns the screen and the window. The test fails for a panic unison
+// recovered on the screen, as Recovered says, from before Attach too.
 func Attach(t testing.TB, screen *unison.HeadlessScreen, ui *kvitui.UI, w *kvitui.Window) *Session {
 	t.Helper()
 	if screen == nil || ui == nil || w == nil {
 		t.Fatal("uitest: Attach needs the headless screen, the UI and the window")
 	}
 	screen.EnableAccessibility()
-	return &Session{t: t, Screen: screen, UI: ui, Window: w}
+	return &Session{t: t, Screen: screen, UI: ui, Window: w, recovered: watch(t, screen)}
 }
 
 // Do runs f on the interface's thread and waits for it.
@@ -201,9 +210,13 @@ func (s *Session) SetInterfaceSize(px int) {
 	s.Sync()
 }
 
-// Capture is the window as drawn now.
+// Capture is the window as drawn now. It fails the test when unison recovered
+// a panic on the way here (Recovered), since the window then shows what it did
+// before the step that panicked, such as the page behind a dialog that never
+// opened.
 func (s *Session) Capture() image.Image {
 	s.t.Helper()
+	s.failRecovered("a picture of the window would not show what the test set up")
 	if s.Screen.Scale() < 1 {
 		s.t.Fatalf("uitest: the window is drawn at %v of its size, so a picture of it is not what a person sees; set %s to 1 for this test", s.Screen.Scale(), ScaleVariable)
 	}

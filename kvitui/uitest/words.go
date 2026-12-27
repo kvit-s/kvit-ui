@@ -122,6 +122,7 @@ func (s *Session) Words() []Word {
 // window's logical units.
 func (s *Session) words() ([]Word, []geom.Rect) {
 	s.t.Helper()
+	s.failRecovered("the window's words would not be those of what the test set up")
 	tree := s.Tree()
 	if tree == nil {
 		s.t.Fatal("uitest: the window has no screen-reader tree to read its words from")

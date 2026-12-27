@@ -60,7 +60,7 @@ func main() {
 	}
 
 	if *publishDir != "" {
-		if err := publish(*publishDir); err != nil {
+		if err := publish(*publishDir, os.Stderr); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -69,7 +69,7 @@ func main() {
 	}
 
 	if *looksDir != "" {
-		written, err := writeLooks(*looksDir, *desktopAccent)
+		written, err := writeLooks(*looksDir, *desktopAccent, os.Stderr)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -79,7 +79,7 @@ func main() {
 	}
 
 	if *shots != "" {
-		written, err := writeShots(*shots)
+		written, err := writeShots(*shots, os.Stderr)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

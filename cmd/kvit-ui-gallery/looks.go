@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/kvit-s/kvit-ui/kvitui/platform"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest/capture"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 )
@@ -582,7 +584,7 @@ func lookPictureName(theme string) string { return fmt.Sprintf("looks-%s.png", t
 // default blue, so the pictures are the same on every machine, unless
 // desktopAccent asks for the accent colour the desktop is set to. It
 // returns the files written.
-func writeLooks(dir string, desktopAccent bool) ([]string, error) {
+func writeLooks(dir string, desktopAccent bool, out io.Writer) ([]string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -604,29 +606,17 @@ func writeLooks(dir string, desktopAccent bool) ([]string, error) {
 	defer screen.Stop()
 	screen.Sync()
 	var written []string
+	run := capture.New(screen, out)
+	save := func(name string, set func() (image.Image, error)) {
+		if run.Save(filepath.Join(dir, name), set) == nil {
+			written = append(written, name)
+		}
+	}
 	for _, theme := range tokens.BuiltInThemes() {
-		img, err := lookPicture(screen, ui, theme, lookRows)
-		if err != nil {
-			return written, err
-		}
-		name := lookPictureName(theme)
-		if err := savePNG(filepath.Join(dir, name), img); err != nil {
-			return written, err
-		}
-		written = append(written, name)
-		if img, err = samplesInLooks(screen, ui, theme); err != nil {
-			return written, err
-		}
-		name = sampleLooksName(theme)
-		if err := savePNG(filepath.Join(dir, name), img); err != nil {
-			return written, err
-		}
-		written = append(written, name)
+		save(lookPictureName(theme), func() (image.Image, error) { return lookPicture(screen, ui, theme, lookRows) })
+		save(sampleLooksName(theme), func() (image.Image, error) { return samplesInLooks(screen, ui, theme) })
 	}
-	for _, e := range screen.Errors() {
-		return written, e
-	}
-	return written, nil
+	return written, run.Err()
 }
 
 // sampleLooksName is the file of the picture of the sample app's window in each
