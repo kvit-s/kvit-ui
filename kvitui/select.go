@@ -6,6 +6,7 @@ import (
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -100,6 +101,9 @@ type Select struct {
 	// down-arrow, its left corners square, and the line between the two
 	// along its left edge. nil for a select of its own.
 	fusedTo *Button
+	// fade is the ground of a Compact or a Plain select as it changes, and in
+	// Kvit's own look that of a fused one.
+	fade fade
 }
 
 // PlainSelectInset is how far a plain Select's words, or the picture before
@@ -471,7 +475,7 @@ func (s *Select) drawCompact(gc *unison.Canvas) {
 	default:
 		ground = t.ChipBackground
 	}
-	p.round(r, radius, ground)
+	p.roundGround(r, radius, s.fade.to(ui, s.AsPanel(), s.grounding(false), tokens.Solid(ground)))
 	edge := t.Border
 	if s.Focused() {
 		edge = t.FocusRing
@@ -546,19 +550,22 @@ func (s *Select) drawPlain(gc *unison.Canvas) {
 	ui, t, m := s.ui, s.ui.Theme.Tokens(), s.ui.Interface
 	r := s.ContentRect(false)
 	ink, mark := t.TextPrimary, t.TextMuted
+	var ground tokens.Tint
 	onRow := func(own palette.Color) palette.Color { return ui.wordInk(s.AsPanel(), own) }
 	switch {
 	case !s.Enabled():
 		ink, mark = t.TextDisabled, t.TextDisabled
 	case s.pressed || s.menuOpen():
 		onRow = nil
-		painterFor(gc, ui).round(r, float32(m.RadiusControl()), t.SelectionTint)
+		ground = tokens.Solid(t.SelectionTint)
 	case s.hovered:
 		onRow = nil
-		painterFor(gc, ui).round(r, float32(m.RadiusControl()), t.HoverTint)
+		ground = tokens.Solid(t.HoverTint)
 	default:
 		ink, mark = onRow(ink), onRow(mark)
 	}
+	painterFor(gc, ui).roundGround(r, float32(m.RadiusControl()),
+		s.fade.to(ui, s.AsPanel(), s.grounding(s.menuOpen()), ground))
 	before, gap, arrow, after := s.plainRoom()
 	// At least 1, since a width of 0 would be no limit at all.
 	l := s.plainLayout(s.shown(), ink, text.Options{MaxWidth: max(1, s.plainWordsRoom()), Elide: true})
@@ -617,7 +624,7 @@ func (s *Select) fusedWidth() float32 {
 func (s *Select) drawFused(gc *unison.Canvas) {
 	b := s.fusedTo
 	r := s.ContentRect(false)
-	b.drawFusedPart(gc, r, s.pressed, s.hovered)
+	b.drawFusedPart(gc, r, &s.control, &s.fade)
 	if l, ok := s.ui.systemLook(); ok {
 		// Above the shadow, in a look that draws one.
 		r = l.bezel(r)

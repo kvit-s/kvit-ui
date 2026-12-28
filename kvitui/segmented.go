@@ -117,6 +117,7 @@ type segment struct {
 	s      *Segmented
 	option Option
 	mark   glide // the width of the accent mark under it, in Windows' look
+	fade   fade  // its ground under the pointer as it changes, in Kvit's own look
 }
 
 // NewSegmented returns a choice of options, the first chosen.
@@ -363,6 +364,13 @@ func (g *segment) draw(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	radius := float32(m.RadiusBar())
+	if !g.chosen() {
+		var ground tokens.Tint
+		if g.hovered && g.Enabled() {
+			ground = tokens.Solid(t.HoverTint)
+		}
+		painterFor(gc, g.ui).roundGround(r, radius, g.fade.to(g.ui, g.AsPanel(), g.grounding(false), ground))
+	}
 	switch {
 	case g.chosen() && !g.Enabled():
 		// Without the accent, as a disabled check box is, and still marked by
@@ -370,8 +378,10 @@ func (g *segment) draw(gc *unison.Canvas, _ geom.Rect) {
 		painterFor(gc, g.ui).outline(r, radius, float32(m.Hairline()), t.BorderStrong)
 	case g.chosen():
 		painterFor(gc, g.ui).round(r, radius, t.Accent)
-	case g.hovered && g.Enabled():
-		painterFor(gc, g.ui).round(r, radius, t.HoverTint)
+	}
+	if g.chosen() {
+		// The words change colour at once, so the ground does as well.
+		g.fade = fade{}
 	}
 	g.drawContent(gc, r)
 }

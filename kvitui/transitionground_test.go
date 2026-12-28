@@ -635,7 +635,9 @@ func TestTheGroundFadesWithItsItem(t *testing.T) {
 				}
 				y := int(root.Y) + 50
 				ground := share(pixel(img, int(root.X)+45, y), page, kvitui.InkDanger.Of(m.UI))
-				stripe := share(pixel(img, int(root.X)+65, y), page, kvitui.InkTextPrimary.Of(m.UI))
+				// Near the stripe's far edge, since a row that leaves shrinks and
+				// brings its stripe a few pixels in.
+				stripe := share(pixel(img, int(root.X)+68, y), page, kvitui.InkTextPrimary.Of(m.UI))
 				if d := ground - stripe; d > 0.02 || d < -0.02 {
 					t.Errorf("the ground shows at %.2f of its strength and the stripe at %.2f", ground, stripe)
 				}

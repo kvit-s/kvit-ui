@@ -202,7 +202,7 @@ func (w *Window) searchField() *SearchField {
 func (w *Window) startDrag(undo func()) { w.dragUndo = undo }
 
 // endDrag says the drag is over.
-func (w *Window) endDrag() { w.dragUndo = nil }
+func (w *Window) endDrag() { w.dragUndo, w.dragPicture = nil, nil }
 
 // watchRelease has the window call f once the left button is next let go,
 // after the release has been handled, wherever it went. A second call

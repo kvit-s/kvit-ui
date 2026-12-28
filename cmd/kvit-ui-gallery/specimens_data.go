@@ -3,6 +3,8 @@ package main
 // The Data group's specimens.
 
 import (
+	"cmp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -253,6 +255,76 @@ func tableSortingAndBoxes(ui *kvitui.UI) unison.Paneler {
 	table.RowsOpen = true
 	table.OnRowPressed = func(row int) { rows.SetChecked(row, true); ticked() }
 	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(260), table))
+}
+
+// parcels is a small model that sorts itself. RowKey tells the table which row
+// is which, so it moves each to its new place.
+type parcels []struct{ name, place, kilos string }
+
+func (p parcels) Rows() int { return len(p) }
+
+func (p parcels) RowKey(row int) string { return p[row].name }
+
+func (p parcels) Columns() []kvitui.TableColumn {
+	return []kvitui.TableColumn{{Title: "Parcel", Width: 220}, {Title: "Depot", Width: 160}, {Title: "Weight", Width: 100, Kind: kvitui.CellFigure}}
+}
+
+func (p parcels) Cell(row, column int) kvitui.CellValue {
+	switch r := p[row]; column {
+	case 0:
+		return kvitui.CellValue{Text: r.name}
+	case 1:
+		return kvitui.CellValue{Text: r.place}
+	default:
+		return kvitui.CellValue{Text: r.kilos, Unit: "kg"}
+	}
+}
+
+func tableRowsDrop(ui *kvitui.UI) unison.Paneler {
+	folders := kvitui.NewTree(ui, "Folders",
+		kvitui.TreeNode{Label: "Harlow", Children: []kvitui.TreeNode{{Label: "Morning round"}, {Label: "Evening round"}}},
+		kvitui.TreeNode{Label: "Ashford"})
+	folders.ExpandTo(1)
+	rows := parcels{{"Basket", "Harlow", "1.2"}, {"Chair", "Newhaven", "6.5"}, {"Desk lamp", "Harlow", "2.1"},
+		{"Garden bench", "Ashford", "9.8"}, {"Mirror", "Ashford", "4.0"}}
+	table := kvitui.NewTable(ui, rows)
+	// The reader drags one row or several selected ones onto a folder, or uses
+	// "Move to" in a row's menu.
+	table.DropTree = folders
+	table.OnRowsDropped = func(moved, into []int) {
+		for _, row := range slices.Backward(moved) {
+			rows = slices.Delete(slices.Clone(rows), row, row+1)
+		}
+		table.Model = rows
+	}
+	return kvitui.FullWidth(kvitui.Row(ui, kvitui.SizeColumnGap,
+		kvitui.Sized(ui, kvitui.Px(180), kvitui.Px(200), folders), kvitui.Sized(ui, kvitui.Px(500), kvitui.Px(200), table)))
+}
+
+func tableRowsMove(ui *kvitui.UI) unison.Paneler {
+	rows := parcels{{"Basket", "Harlow", "1.2"}, {"Chair", "Newhaven", "6.5"}, {"Desk lamp", "Harlow", "2.1"},
+		{"Garden bench", "Ashford", "9.8"}, {"Mirror", "Ashford", "4.0"}}
+	table := kvitui.NewTable(ui, rows)
+	// While no column sorts the rows, the reader can put them in order: by
+	// dragging one or several selected ones, with Alt and an arrow key, or from
+	// a row's menu.
+	table.OnRowsMoved = func(moved []int, to int) {
+		copy(rows, kvitui.MovedRows(rows, moved, to))
+	}
+	table.OnSort = func(column int, ascending bool) {
+		if column < 0 {
+			return // the order stays, for the reader to change
+		}
+		slices.SortStableFunc(rows, func(a, b struct{ name, place, kilos string }) int {
+			by := cmp.Compare([]string{a.name, a.place, a.kilos}[column], []string{b.name, b.place, b.kilos}[column])
+			if !ascending {
+				by = -by
+			}
+			return by
+		})
+		table.Refresh()
+	}
+	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(200), table))
 }
 
 func tableEmpty(ui *kvitui.UI) unison.Paneler {

@@ -93,6 +93,21 @@ func LabelOn(fill palette.Color) palette.Color {
 	return white
 }
 
+// hoverLighter and hoverDarker are how far a fill goes towards white or black
+// under the pointer. Darker by less than a pressed fill is, so that the two
+// can be told apart.
+const hoverLighter, hoverDarker = 0.12, 0.08
+
+// HoverFill is a filled control's colour under the pointer: lighter where its
+// label is near-black and darker where it is white, so that the label is
+// always read at least as well as at rest.
+func HoverFill(fill palette.Color) palette.Color {
+	if LabelOn(fill).Equal(nearBlack) {
+		return Tint{Color: white, Share: hoverLighter}.Over(fill)
+	}
+	return Tint{Share: hoverDarker}.Over(fill)
+}
+
 // TokensFor returns a built-in theme's own table, with OnAccent derived from
 // its accent. An unknown id gives the light table.
 func TokensFor(resolved string) Tokens {

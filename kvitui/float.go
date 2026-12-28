@@ -73,6 +73,33 @@ func (s systemLook) drawSurface(gc *unison.Canvas, r geom.Rect, f surface) {
 	gc.DrawPath(inner.path(r.Inset(geom.NewUniformInsets(line/2))), paint)
 }
 
+// shapeOf is the shape of a popup's panel in the look drawn. In Kvit's own look
+// no surface has a shadow, and a menu and a tooltip have a control's corners
+// and the others a card's.
+func (u *UI) shapeOf(p *unison.Panel) surface {
+	if l, ok := u.systemLook(); ok {
+		if f, ok := p.Self.(floats); ok {
+			return f.float(l)
+		}
+		return surface{}
+	}
+	switch p.Self.(type) {
+	case *menu, *tooltipPanel:
+		return surface{radius: float32(u.Interface.RadiusControl())}
+	}
+	return surface{radius: float32(u.Interface.RadiusCard())}
+}
+
+// drawSurfaceOf draws the ground and the outline of a surface in r, in the look
+// drawn.
+func (u *UI) drawSurfaceOf(gc *unison.Canvas, r geom.Rect, f surface) {
+	if l, ok := u.systemLook(); ok {
+		l.drawSurface(gc, r, f)
+		return
+	}
+	drawRounded(gc, u, r, f.radius)
+}
+
 // shadows are the shadows under a surface at an elevation: none in the
 // high-contrast theme, where the outline alone marks the surface.
 func (s systemLook) shadows(elevation int) []tokens.Shadow {

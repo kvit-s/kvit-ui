@@ -461,6 +461,13 @@ func (u *UI) watchWindow(w *unison.Window) {
 	}
 }
 
+// ringMover is a panel that draws what it holds somewhere else than in its
+// place for a while. moveRing gives where the focus ring round a control p
+// inside it goes then, and the part of the window it shows in.
+type ringMover interface {
+	moveRing(content, p *unison.Panel, box, clip geom.Rect, width float32) (geom.Rect, geom.Rect)
+}
+
 // drawFocusRing draws the ring around the control that has the focus, in the
 // coordinates of the window's content.
 func (u *UI) drawFocusRing(gc *unison.Canvas, w *unison.Window) {
@@ -507,7 +514,7 @@ func (u *UI) drawFocusRing(gc *unison.Canvas, w *unison.Window) {
 	// Clip to what the control's containers show, grown by the ring.
 	clip := box.Inset(geom.NewUniformInsets(-2 * width))
 	for a := p.Parent(); a != nil; a = a.Parent() {
-		if t, ok := a.Self.(*Transition); ok && t.run != nil {
+		if t, ok := a.Self.(ringMover); ok {
 			box, clip = t.moveRing(content, p, box, clip, width)
 		}
 		clip = clip.Intersect(content.RectFromRoot(a.RectToRoot(a.ContentRect(false))).Inset(geom.NewUniformInsets(-width - past)))

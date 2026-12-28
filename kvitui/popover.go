@@ -137,14 +137,18 @@ func DrawSurface(gc *unison.Canvas, ui *UI, r geom.Rect, radius Measure) {
 // popup colour with a strong hairline edge and a card's corners, or corners
 // rounded by radius.
 func drawCard(gc *unison.Canvas, ui *UI, r geom.Rect, radius Measure) {
-	t, m := ui.Theme.Tokens(), ui.Interface
-	p := painterFor(gc, ui)
-	round := float32(m.RadiusCard())
+	round := float32(ui.Interface.RadiusCard())
 	if radius != nil {
 		round = float32(radius.Of(ui))
 	}
-	p.round(r, round, t.PopupBackground)
-	p.outline(r, round, float32(m.Hairline()), t.BorderStrong)
+	drawRounded(gc, ui, r, round)
+}
+
+// drawRounded is drawCard with the corners' radius in pixels.
+func drawRounded(gc *unison.Canvas, ui *UI, r geom.Rect, radius float32) {
+	t, p := ui.Theme.Tokens(), painterFor(gc, ui)
+	p.round(r, radius, t.PopupBackground)
+	p.outline(r, radius, float32(ui.Interface.Hairline()), t.BorderStrong)
 }
 
 // Open shows the popover in the anchor's window, where place puts it, and

@@ -82,6 +82,9 @@ func drawSpills(gc *unison.Canvas, hosts []*unison.Panel, p *unison.Panel, origi
 		if c.Hidden || slices.Contains(hosts, c) {
 			continue
 		}
+		if v, ok := c.Self.(*Pages); ok && v.run != nil {
+			continue // it draws those of a page on its way itself
+		}
 		frame := c.FrameRect()
 		at := origin.Add(frame.Point)
 		if s, ok := c.Self.(spiller); ok && !clip.Empty() {

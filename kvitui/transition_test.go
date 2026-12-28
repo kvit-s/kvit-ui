@@ -142,7 +142,19 @@ func TestTransitionClosesTheGapAndRespectsReducedMotion(t *testing.T) {
 			m.Do(func() { view.Change(func() { card.Hidden = true }) })
 			m.Sync()
 			first := m.picture()
-			m.pass(100 * time.Millisecond)
+			if mode == "off" {
+				// The item removed shrinks before the gap it leaves closes.
+				m.pass(80 * time.Millisecond)
+				if y := top(); y != start {
+					t.Errorf("80 ms after the change the row has moved from %d to %d, want it to wait 90 ms", start, y)
+				}
+				if sameColour(pixel(m.Capture(), int(m.middle(view).X), 17), kvitui.InkDanger.Of(m.UI)) {
+					t.Error("80 ms after the change the item removed is drawn as before")
+				}
+				m.pass(120 * time.Millisecond)
+			} else {
+				m.pass(200 * time.Millisecond)
+			}
 			m.Do(func() { kvitui.Relayout(view, false) })
 			m.Sync()
 			during, half := top(), height()
@@ -200,7 +212,7 @@ func TestTransitionStartsAtTheScrolledRow(t *testing.T) {
 	if got := top(); got != start {
 		t.Fatalf("the row moved from %d to %d before the animation started", start, got)
 	}
-	m.pass(80 * time.Millisecond)
+	m.pass(180 * time.Millisecond)
 	during := top()
 	m.pass(time.Second)
 	if !(start > during && during > top()) {

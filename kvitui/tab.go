@@ -41,6 +41,7 @@ type Tab struct {
 	OnClick func()
 
 	mark glide // the width of the accent mark under it, in Windows' look
+	fade fade  // its ground under the pointer as it changes, in Kvit's own look
 }
 
 // NewTab returns an unselected tab with no count.
@@ -161,8 +162,14 @@ func (t *Tab) draw(gc *unison.Canvas, _ geom.Rect) {
 		st.mark = l.grown(&t.mark, t.AsPanel(), t.Selected)
 		l.drawChoice(p, t.ground(), st, l.c.Lit.Shown())
 	}
-	if !inLook && t.hovered && !t.Selected {
-		p.fill(b, tk.HoverTint)
+	if !inLook {
+		var ground tokens.Tint
+		if t.hovered && !t.Selected {
+			ground = tokens.Solid(tk.HoverTint)
+		}
+		if at := t.fade.to(ui, t.AsPanel(), t.grounding(t.Selected), ground); at.Shown() {
+			p.fillTint(b, at.Color, float32(at.Share))
+		}
 	}
 	if !inLook && t.Selected {
 		// Two design pixels, so it survives the smallest interface size and

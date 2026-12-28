@@ -99,7 +99,7 @@ type Button struct {
 	tool bool
 	// warnedBusy is set once a busy button without BusyText was warned about.
 	warnedBusy bool
-	// fade is the button's ground in a system look as it changes.
+	// fade is the button's ground as it changes.
 	fade fade
 }
 
@@ -333,6 +333,8 @@ func (b *Button) ground(t tokens.Tokens, pressed, hovered, checked bool) (palett
 		return t.ChipBackground, primary
 	case primary && pressed:
 		return b.fill(t).Darker(1.15), true
+	case primary && hovered:
+		return tokens.HoverFill(b.fill(t)), true
 	case primary:
 		return b.fill(t), true
 	case pressed, checked:
@@ -343,6 +345,14 @@ func (b *Button) ground(t tokens.Tokens, pressed, hovered, checked bool) (palett
 		return t.ChipBackground, true
 	}
 	return palette.Color{}, false
+}
+
+// groundTint is ground as a tint, which draws nothing where there is none.
+func (b *Button) groundTint(t tokens.Tokens, pressed, hovered, checked bool) tokens.Tint {
+	if ground, ok := b.ground(t, pressed, hovered, checked); ok {
+		return tokens.Solid(ground)
+	}
+	return tokens.Tint{}
 }
 
 // edge is the colour of the button's outline, or false for none: a primary
@@ -393,8 +403,10 @@ func (b *Button) fusedArrowSize() float32 {
 // button's right side, as a ChoiceButton's choice and a SplitButton's arrow
 // are, whose box is r: the button's ground for the part's own press and
 // hover, the button's outline around both, open on the left, and the line
-// between the two along the part's left edge.
-func (b *Button) drawFusedPart(gc *unison.Canvas, r geom.Rect, pressed, hovered bool) {
+// between the two along the part's left edge. own is the part, and changing its
+// ground as it changes.
+func (b *Button) drawFusedPart(gc *unison.Canvas, r geom.Rect, own *control, changing *fade) {
+	pressed, hovered := own.pressed, own.hovered
 	// unison draws a panel's children last first, so the part is drawn
 	// before the button and reads the button's command itself.
 	b.sync()
@@ -411,9 +423,9 @@ func (b *Button) drawFusedPart(gc *unison.Canvas, r geom.Rect, pressed, hovered 
 	shape := r
 	shape.X -= radius
 	shape.Width += radius
-	if ground, ok := b.ground(t, pressed, hovered, false); ok {
-		p.round(shape, radius, ground)
-	}
+	st := own.grounding(false)
+	st.enabled = b.Enabled()
+	p.roundGround(shape, radius, changing.to(ui, own.AsPanel(), st, b.groundTint(t, pressed, hovered, false)))
 	line, share := t.Border, float32(1)
 	if edge, ok := b.edge(t); ok {
 		line = edge
@@ -453,9 +465,8 @@ func (b *Button) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	radius := float32(m.RadiusControl())
 	shape := b.shape(r, radius)
-	if ground, ok := b.ground(t, b.pressed, b.hovered, b.Checked); ok {
-		p.round(shape, radius, ground)
-	}
+	p.roundGround(shape, radius,
+		b.fade.to(ui, b.AsPanel(), b.grounding(b.Checked), b.groundTint(t, b.pressed, b.hovered, b.Checked)))
 	if edge, ok := b.edge(t); ok {
 		p.outline(shape, radius, float32(m.Hairline()), edge)
 	}

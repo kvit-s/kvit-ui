@@ -36,31 +36,52 @@ func (t *Table) rowSpan(row int, in *unison.Panel) geom.Rect {
 	return geom.NewRect(left-in.FrameRect().X, t.body.rowTop(row), right-left, t.rowHeight())
 }
 
+// drawRowStripes draws the ground under every other row in a look that has one,
+// in one of the panels that draw the rows. The stripes stay where they are
+// while the rows move to new places.
+func (t *Table) drawRowStripes(p painter, l systemLook, in *unison.Panel) {
+	if t.RowCount() == 0 || !l.c.RowStripe.Shown() || len(t.places()) < stripedColumns {
+		return
+	}
+	bottom := in.ContentRect(false).Bottom()
+	// Past the last row too, as the Mac fills the rest of the table.
+	for row := int(t.scrollY / t.rowHeight()); ; row++ {
+		box := t.rowSpan(row, in)
+		if box.Y >= bottom {
+			return
+		}
+		if row%2 == 1 && !l.rowTint(t.rowState(row)).Shown() {
+			p.roundTint(l.rowGround(box), l.px(l.m.RowRadius), l.c.RowStripe.Color, float32(l.c.RowStripe.Share))
+		}
+	}
+}
+
 // drawRowGrounds draws the grounds of the rows in view, in one of the panels
 // that draw them, and the ring of the row the keyboard is on.
 func (t *Table) drawRowGrounds(p painter, l systemLook, in *unison.Panel) {
-	rows := t.RowCount()
-	if rows == 0 {
-		return
-	}
-	stripes := l.c.RowStripe.Shown() && len(t.places()) >= stripedColumns
 	bottom := in.ContentRect(false).Bottom()
-	for row := int(t.scrollY / t.rowHeight()); row < rows || stripes; row++ {
+	for row := int(t.scrollY / t.rowHeight()); row < t.RowCount(); row++ {
 		box := t.rowSpan(row, in)
 		if box.Y >= bottom {
 			break
 		}
-		ground := l.rowGround(box)
-		st := t.rowState(row)
-		if stripes && row%2 == 1 && !l.rowTint(st).Shown() {
-			// Past the last row too, as the Mac fills the rest of the table.
-			p.roundTint(ground, l.px(l.m.RowRadius), l.c.RowStripe.Color, float32(l.c.RowStripe.Share))
-		}
-		if row < rows {
-			l.drawRow(p, ground, st)
-		}
+		l.drawRow(p, l.rowGround(box), t.stateOf(row, nil))
 	}
-	if !t.body.keyboardHeld() || t.curRow < 0 || t.curRow >= rows {
+	t.drawKeyboardRing(p, l, in)
+}
+
+// drawRowGround draws one row's ground, and its ring when the keyboard is on
+// it.
+func (t *Table) drawRowGround(p painter, l systemLook, in *unison.Panel, row int, leaving *drawnTableRow) {
+	l.drawRow(p, l.rowGround(t.rowSpan(row, in)), t.stateOf(row, leaving))
+	if row == t.curRow && leaving == nil {
+		t.drawKeyboardRing(p, l, in)
+	}
+}
+
+// drawKeyboardRing draws the ring of the row the keyboard is on.
+func (t *Table) drawKeyboardRing(p painter, l systemLook, in *unison.Panel) {
+	if !t.body.keyboardHeld() || t.curRow < 0 || t.curRow >= t.RowCount() {
 		return
 	}
 	// Around the part of the row in view, which is all of it unless the
@@ -77,12 +98,9 @@ func (t *Table) drawRowGrounds(p painter, l systemLook, in *unison.Panel) {
 // drawLook draws the rows in a system look.
 func (b *tableBody) drawLook(p painter, l systemLook, cols []TableColumn, places []columnPlace) {
 	t := b.t
-	t.drawRowGrounds(p, l, b.AsPanel())
 	r := b.ContentRect(false)
-	for row := int(t.scrollY / t.rowHeight()); row < t.RowCount(); row++ {
-		if b.rowTop(row) >= r.Bottom() {
-			break
-		}
+	t.drawRowStripes(p, l, b.AsPanel())
+	cells := func(row int, leaving *drawnTableRow) {
 		for _, pl := range places {
 			box := b.cellBox(row, pl)
 			if box.Right() <= r.X || box.X >= r.Right() {
@@ -90,9 +108,21 @@ func (b *tableBody) drawLook(p painter, l systemLook, cols []TableColumn, places
 			}
 			p.gc.Save()
 			p.gc.ClipRect(box, pathop.Intersect, false)
-			t.stamps.draw(p.gc, box, cols[pl.column].Kind, t.Model.Cell(row, pl.column), b.cellLook(row, pl.column))
+			value, look := t.cell(row, pl.column, leaving)
+			t.stamps.draw(p.gc, box, cols[pl.column].Kind, value, look)
 			p.gc.Restore()
 		}
+	}
+	if t.moving != nil {
+		t.drawMoving(p.gc, b.AsPanel(), func(row int, leaving *drawnTableRow) {
+			t.drawRowGround(p, l, b.AsPanel(), row, leaving)
+			cells(row, leaving)
+		})
+		return
+	}
+	t.drawRowGrounds(p, l, b.AsPanel())
+	for row := int(t.scrollY / t.rowHeight()); row < t.RowCount() && b.rowTop(row) < r.Bottom(); row++ {
+		cells(row, nil)
 	}
 }
 

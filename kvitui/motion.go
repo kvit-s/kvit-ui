@@ -30,6 +30,15 @@ func (u *UI) lookMotion() (tokens.LookMotion, bool) {
 	return tokens.LookMotion{}, false
 }
 
+// motion is how the look moves popups, the grounds of controls and the items of
+// a list, which Kvit's own look moves too.
+func (u *UI) motion() tokens.LookMotion {
+	if m, ok := u.lookMotion(); ok {
+		return m
+	}
+	return tokens.KvitMotion()
+}
+
 // course is how far along a movement is, from 0 to 1, a time after it
 // started: in Kvit's own look one that takes the time own and slows towards
 // its end, and in a system look the look's. With motion reduced it is over as
@@ -114,8 +123,7 @@ func (f *fade) to(ui *UI, p *unison.Panel, state grounding, want tokens.Tint) to
 		f.along.restart()
 	}
 	f.begun, f.state = true, state
-	how, _ := ui.lookMotion()
-	f.at = f.from.Toward(want, float64(f.along.to(ui, p, 1, how.Ground)))
+	f.at = f.from.Toward(want, float64(f.along.to(ui, p, 1, ui.motion().Ground)))
 	return f.at
 }
 

@@ -263,3 +263,37 @@ func windowDocument(ui *kvitui.UI) unison.Paneler {
 	window.ToFront()
 	return nil
 }
+
+func pagesTrips(ui *kvitui.UI) unison.Paneler {
+	trips := []struct{ name, detail string }{
+		{"Lisbon", "Four nights in May. The train tickets are booked."},
+		{"Oslo", "A weekend in June. The hotel is not chosen yet."},
+		{"Vienna", "Two concerts in October."},
+	}
+	// The title and Back are above the pages, so they stay still.
+	title := kvitui.NewLabel(ui, "Trips")
+	title.Role = kvitui.RoleTitle
+	var pages *kvitui.Pages
+	var history *kvitui.History
+	list := kvitui.Stack(ui, kvitui.Px(0))
+	history = kvitui.NewHistory(ui, "Trips", func(any) {
+		title.SetText("Trips")
+		pages.Back(list)
+	})
+	for _, trip := range trips {
+		row := kvitui.NewSlimRow(ui, trip.name)
+		row.Interactive, row.OpensLabel = true, "Show trip"
+		row.OnActivate = func() {
+			history.Visit(trip.name)
+			title.SetText(trip.name)
+			detail := kvitui.NewLabel(ui, trip.detail)
+			detail.Wrap = true
+			pages.Deeper(detail)
+		}
+		list.AddChild(row)
+	}
+	pages = kvitui.NewPages(ui, list)
+	return kvitui.Width(ui, kvitui.Px(360), kvitui.Stack(ui, kvitui.SizeSpace,
+		kvitui.Row(ui, kvitui.SizeSpace, kvitui.NewBackButton(ui, history), title),
+		kvitui.Height(ui, kvitui.Px(110), pages)))
+}

@@ -22,8 +22,11 @@ import (
 // Everything works from the keyboard: each list is one stop in the tab order
 // whose cursor the arrow keys move and whose Return moves the item across,
 // and the buttons between them move and reorder, each saying which way with
-// an arrow and what it does in its name. A dual list whose only route is
-// dragging between the panes is unusable without a mouse.
+// an arrow and what it does in its name. Alt with an arrow key moves a chosen
+// item in the order too. An item can also be dragged, from either list to its
+// place among the chosen ones or back: it is lifted over the others, which make
+// room for it, and Escape puts it back. Dragging is never the only way, since a
+// list ordered only by dragging is unusable without a mouse.
 type DualList struct {
 	unison.Panel
 	ui *UI
@@ -31,13 +34,15 @@ type DualList struct {
 	Available, Chosen []Option
 	// AvailableLabel and ChosenLabel head the two lists.
 	AvailableLabel, ChosenLabel string
-	// OnChange runs after an item moves, with both lists as they now are.
+	// OnChange runs after an item moves, with both lists as they now are. A
+	// drag runs it once, as the item is let go in another place.
 	OnChange func(available, chosen []Option)
 
 	left, right                      *dualSide
 	show, hide, earlier, later       *IconButton
 	leftHead, rightHead              *Label
 	leftColumn, rightColumn, buttons *unison.Panel
+	drag                             *dualDrag // the press on an item, and the drag it becomes
 }
 
 // NewDualList returns the two lists.
@@ -73,6 +78,7 @@ func NewDualList(ui *UI, available, chosen []Option) *DualList {
 	d.AddChild(d.buttons)
 	d.AddChild(d.rightColumn)
 	d.SetLayout(syncing{Layout: &spaced{FlexLayout: unison.FlexLayout{Columns: 3}, ui: ui, gap: SizeColumnGap, horizontal: true}, sync: d.sync})
+	d.DrawOverCallback = func(gc *unison.Canvas, _ geom.Rect) { d.drawHeld(gc) }
 	return d
 }
 
@@ -98,6 +104,7 @@ func (d *DualList) changed() {
 
 // moveAcross moves an item from one list to the end of the other.
 func (d *DualList) moveAcross(fromChosen bool, i int) {
+	d.abandon()
 	from, to := &d.Available, &d.Chosen
 	if fromChosen {
 		from, to = to, from
@@ -109,20 +116,44 @@ func (d *DualList) moveAcross(fromChosen bool, i int) {
 	*from = slices.Delete(slices.Clone(*from), i, i+1)
 	*to = append(slices.Clone(*to), item)
 	d.changed()
+	d.sayItem(item, !fromChosen, true)
+}
+
+// sayItem tells a screen reader where an item is, and in which of the lists
+// when it has come from the other one.
+func (d *DualList) sayItem(item Option, chosen, across bool) {
+	list, in := d.Available, d.AvailableLabel
+	if chosen {
+		list, in = d.Chosen, d.ChosenLabel
+	}
+	if !across {
+		in = ""
+	}
+	// The app may have put the lists in another order.
+	if at := slices.IndexFunc(list, func(o Option) bool { return itemKey(o) == itemKey(item) }); at >= 0 {
+		d.ui.sayPlace(item.Label, at, 1, len(list), in)
+	}
 }
 
 // reorder moves the chosen item under the cursor one place earlier or later.
 func (d *DualList) reorder(by int) {
+	d.abandon()
 	at := d.right.cursor
 	to := at + by
-	if at < 0 || at >= len(d.Chosen) || to < 0 || to >= len(d.Chosen) {
+	if at < 0 || at >= len(d.Chosen) {
 		return
 	}
+	if to < 0 || to >= len(d.Chosen) {
+		d.sayItem(d.Chosen[at], true, false)
+		return
+	}
+	item := d.Chosen[at]
 	list := slices.Clone(d.Chosen)
 	list[at], list[to] = list[to], list[at]
 	d.Chosen = list
 	d.right.cursor = to
 	d.changed()
+	d.sayItem(item, true, false)
 }
 
 // dualSide is one of the two lists.
@@ -136,6 +167,8 @@ type dualSide struct {
 	scrollY float32
 	ease    wheelScroll
 	jump    typeSelect // jumping to a row by typing its name
+	moves   rowMoves
+	order   []Option // the items as they stand during a drag
 }
 
 func newDualSide(d *DualList, chosen bool) *dualSide {
@@ -159,15 +192,25 @@ func newDualSide(d *DualList, chosen bool) *dualSide {
 			return false
 		}
 		s.look.keyboard = false
+		s.RequestFocus()
 		if i := s.rowAt(where); i >= 0 {
 			s.cursor = i
-			// A press on an available item shows it; a press on a chosen one
-			// puts the cursor there for the buttons.
-			if !s.chosen {
-				d.moveAcross(false, i)
-			}
+			// A press on an available item shows it once the button is let
+			// go; a press on a chosen one puts the cursor there for the
+			// buttons. Either may be the start of a drag.
+			s.press(i, where)
 			d.MarkForLayoutAndRedraw()
 			s.MarkForRedraw()
+		}
+		return true
+	}
+	s.MouseDragCallback = func(where geom.Point, _ int, _ mod.Modifiers) bool {
+		d.dragTo(s.PointTo(where, d.AsPanel()))
+		return true
+	}
+	s.MouseUpCallback = func(_ geom.Point, button int, _ mod.Modifiers) bool {
+		if button == unison.ButtonLeft {
+			d.release(true)
 		}
 		return true
 	}
@@ -193,7 +236,10 @@ func newDualSide(d *DualList, chosen bool) *dualSide {
 }
 
 func (s *dualSide) items() []Option {
-	if s.chosen {
+	switch {
+	case s.d.lifting():
+		return s.order
+	case s.chosen:
 		return s.d.Chosen
 	}
 	return s.d.Available
@@ -247,12 +293,22 @@ func (s *dualSide) hover(i int) {
 	}
 }
 
-func (s *dualSide) keyDown(key unison.KeyCode, _ mod.Modifiers, _ bool) bool {
+func (s *dualSide) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool {
 	n := len(s.items())
 	if n == 0 {
 		return false
 	}
+	if s.d.lifting() {
+		return true // the item is in the reader's hand
+	}
 	s.look.keyboard = true
+	if by := rowStep(key, mods); by != 0 {
+		if s.chosen {
+			s.d.reorder(by)
+			s.revealCursor()
+		}
+		return true
+	}
 	switch key {
 	case unison.KeyUp:
 		s.cursor = max(0, s.cursor-1)
@@ -292,73 +348,11 @@ func (s *dualSide) draw(gc *unison.Canvas, _ geom.Rect) {
 	b := s.ContentRect(false)
 	if l, ok := ui.systemLook(); ok {
 		l.drawCardFace(p, b, choice{})
-	} else {
-		p.fill(b, t.PanelBackground)
-	}
-	rowH := s.rowHeight()
-	near := float32(m.SpaceNear())
-	start, end := near, near
-	look, inLook := ui.systemLook()
-	if inLook {
-		start, end = look.px(look.m.RowStart), look.px(look.m.RowEnd)
-	}
-	for i, o := range s.items() {
-		y := b.Y + float32(i)*rowH - s.scrollY
-		if y+rowH < b.Y {
-			continue
-		}
-		if y >= b.Bottom() {
-			break
-		}
-		box := geom.NewRect(b.X, y, b.Width, rowH)
-		current := i == s.cursor
-		number, ink := t.TextFaint, t.TextPrimary
-		st := rowState{selected: current, hovered: i == s.hovered, held: s.Focused()}
-		if inLook {
-			look.drawRow(p, look.rowGround(box), st)
-			if words := look.rowWords(st); words.Shown() {
-				number, ink = look.solid(words), look.solid(words)
-			}
-		}
-		switch {
-		case inLook:
-		case current:
-			p.fill(box, t.FocusTint)
-		case i == s.hovered:
-			p.fill(box, t.HoverTint)
-		}
-		x := box.X + start
-		if s.chosen {
-			st := ui.Type(RoleCaption, text.Regular, number)
-			st.Tabular = true
-			l := ui.Fonts.Layout([]text.Span{{Text: strconv.Itoa(i + 1), Style: st}}, text.Options{})
-			w, h := l.Size()
-			l.Draw(gc, x, y+(rowH-h)/2)
-			x += w + near
-		}
-		l := ui.Fonts.Layout([]text.Span{{Text: o.Label, Style: ui.Type(RoleBody, text.Regular, ink)}},
-			text.Options{MaxWidth: max(1, box.Right()-end-x), Elide: true})
-		_, h := l.Size()
-		l.Draw(gc, x, y+(rowH-h)/2)
-		// The cursor's row is outlined as well as tinted, as a list row
-		// under a list's own cursor is. In a system look the ring shows while
-		// the keyboard is in the list.
-		if inLook {
-			if current && s.Focused() && s.look.keyboard {
-				look.drawRowRing(p, box, look.rowGround(box), st, true)
-			}
-		} else if current {
-			w := float32(m.FocusRingWidth())
-			ring := box.Inset(geom.NewUniformInsets(w + w/2))
-			paint := Color(t.FocusRing).Paint(gc, ring, paintstyle.Stroke)
-			paint.SetStrokeWidth(w)
-			radius := float32(m.RadiusControl())
-			gc.DrawRoundedRect(ring, geom.NewSize(radius, radius), paint)
-		}
-	}
-	if inLook {
+		s.drawItems(gc, b)
 		return // outlined with its ground
 	}
+	p.fill(b, t.PanelBackground)
+	s.drawItems(gc, b)
 	// The panel's rule on all four sides.
 	hair := float32(m.Hairline())
 	for _, r := range []geom.Rect{
@@ -366,6 +360,75 @@ func (s *dualSide) draw(gc *unison.Canvas, _ geom.Rect) {
 		geom.NewRect(b.X, b.Y, hair, b.Height), geom.NewRect(b.Right()-hair, b.Y, hair, b.Height),
 	} {
 		p.fill(r, t.Border)
+	}
+}
+
+// drawnItem is an item as it is drawn, which stays what it was when the item is
+// removed.
+type drawnItem struct {
+	item   Option
+	number int // its place in the order, from 1
+	st     rowState
+}
+
+func (s *dualSide) drawn(i int) drawnItem {
+	return drawnItem{item: s.items()[i], number: i + 1, st: rowState{selected: i == s.cursor, hovered: i == s.hovered, held: s.Focused()}}
+}
+
+// rowBox is where an item's row is, scrolled.
+func (s *dualSide) rowBox(i int) geom.Rect {
+	b, rowH := s.ContentRect(false), s.rowHeight()
+	return geom.NewRect(b.X, b.Y+float32(i)*rowH-s.scrollY, b.Width, rowH)
+}
+
+// drawRow draws an item in a box.
+func (s *dualSide) drawRow(gc *unison.Canvas, o drawnItem, box geom.Rect) {
+	ui := s.d.ui
+	t, m := ui.Theme.Tokens(), ui.Interface
+	p := painterFor(gc, ui)
+	st, near := o.st, float32(m.SpaceNear())
+	start, end := near, near
+	number, ink := t.TextFaint, t.TextPrimary
+	look, inLook := ui.systemLook()
+	switch {
+	case inLook:
+		start, end = look.px(look.m.RowStart), look.px(look.m.RowEnd)
+		look.drawRow(p, look.rowGround(box), st)
+		if words := look.rowWords(st); words.Shown() {
+			number, ink = look.solid(words), look.solid(words)
+		}
+	case st.selected:
+		p.fill(box, t.FocusTint)
+	case st.hovered:
+		p.fill(box, t.HoverTint)
+	}
+	x := box.X + start
+	if s.chosen {
+		style := ui.Type(RoleCaption, text.Regular, number)
+		style.Tabular = true
+		l := ui.Fonts.Layout([]text.Span{{Text: strconv.Itoa(o.number), Style: style}}, text.Options{})
+		w, h := l.Size()
+		l.Draw(gc, x, box.Y+(box.Height-h)/2)
+		x += w + near
+	}
+	l := ui.Fonts.Layout([]text.Span{{Text: o.item.Label, Style: ui.Type(RoleBody, text.Regular, ink)}},
+		text.Options{MaxWidth: max(1, box.Right()-end-x), Elide: true})
+	_, h := l.Size()
+	l.Draw(gc, x, box.Y+(box.Height-h)/2)
+	// The cursor's row is outlined as well as tinted, as a list row
+	// under a list's own cursor is. In a system look the ring shows while
+	// the keyboard is in the list.
+	if inLook {
+		if st.selected && st.held && s.look.keyboard {
+			look.drawRowRing(p, box, look.rowGround(box), st, true)
+		}
+	} else if st.selected {
+		w := float32(m.FocusRingWidth())
+		ring := box.Inset(geom.NewUniformInsets(w + w/2))
+		paint := Color(t.FocusRing).Paint(gc, ring, paintstyle.Stroke)
+		paint.SetStrokeWidth(w)
+		radius := float32(m.RadiusControl())
+		gc.DrawRoundedRect(ring, geom.NewSize(radius, radius), paint)
 	}
 }
 

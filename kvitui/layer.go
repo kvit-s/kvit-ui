@@ -106,6 +106,13 @@ const scrimInk, scrimShade = 0.18, 0.28
 // scrim is the layer behind a modal popup: it draws a faint shade over the
 // window and takes every press, so nothing behind can be used until the
 // popup is answered.
+//
+// The window behind it is not blurred. Tried on an Intel UHD 630, a blur of two
+// pixels doubled the time of a frame at 1480 by 960, and at 2560 by 1440 and
+// above took from 22 to 93 ms a frame or never came back; drawn without a
+// graphics card it took 90 ms where the window took 5. Colours alone cannot be
+// taken out of the window without the same layer, since canvas v0.3.2 panics
+// over the blend mode that would.
 type scrim struct {
 	unison.Panel
 	ui *UI
@@ -118,19 +125,24 @@ func newScrim(ui *UI) *scrim {
 	s.MouseUpCallback = func(geom.Point, int, mod.Modifiers) bool { return true }
 	s.MouseWheelCallback = func(geom.Point, geom.Point, mod.Modifiers) bool { return true }
 	s.DrawCallback = func(gc *unison.Canvas, _ geom.Rect) {
-		if l, ok := ui.systemLook(); ok {
-			l.drawShade(gc, s.ContentRect(true))
-			return
-		}
-		t := ui.Theme.Tokens()
-		shade, share := t.TextPrimary, float32(scrimInk)
-		if palette.RelativeLuminance(shade) > palette.RelativeLuminance(t.WindowBackground) {
-			shade, share = palette.Shade, scrimShade
-		}
-		painterFor(gc, ui).roundTint(s.ContentRect(true), 0, shade, share)
+		ui.drawShade(gc, s.ContentRect(true))
 	}
 	s.Accessibility.Role = role.None
 	return s
+}
+
+// drawShade draws the shade over what is behind a modal popup.
+func (u *UI) drawShade(gc *unison.Canvas, r geom.Rect) {
+	if l, ok := u.systemLook(); ok {
+		l.drawShade(gc, r)
+		return
+	}
+	t := u.Theme.Tokens()
+	shade, share := t.TextPrimary, float32(scrimInk)
+	if palette.RelativeLuminance(shade) > palette.RelativeLuminance(t.WindowBackground) {
+		shade, share = palette.Shade, scrimShade
+	}
+	painterFor(gc, u).roundTint(r, 0, shade, share)
 }
 
 // addPopups puts the popups first among the content's children, topmost

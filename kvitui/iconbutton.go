@@ -2,6 +2,7 @@ package kvitui
 
 import (
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -70,7 +71,7 @@ type IconButton struct {
 	// tool says the button is on a toolbar, where a system look has a size of
 	// its own for it.
 	tool bool
-	// fade is the button's ground in a system look as it changes.
+	// fade is the button's ground as it changes.
 	fade fade
 }
 
@@ -181,7 +182,7 @@ func (b *IconButton) click() {
 func (b *IconButton) draw(gc *unison.Canvas, _ geom.Rect) {
 	if f := b.fusedTo; f != nil {
 		r := b.ContentRect(false)
-		f.drawFusedPart(gc, r, b.pressed, b.hovered)
+		f.drawFusedPart(gc, r, &b.control, &b.fade)
 		arrow := f.fusedArrowSize()
 		if l, ok := b.ui.systemLook(); ok {
 			r = l.bezel(r)
@@ -203,14 +204,16 @@ func (b *IconButton) draw(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	radius := float32(m.RadiusControl())
+	var ground tokens.Tint
 	if b.Enabled() {
 		switch {
 		case b.Checked, b.pressed:
-			p.round(r, radius, t.SelectionTint)
+			ground = tokens.Solid(t.SelectionTint)
 		case b.hovered:
-			p.round(r, radius, t.HoverTint)
+			ground = tokens.Solid(t.HoverTint)
 		}
 	}
+	p.roundGround(r, radius, b.fade.to(ui, b.AsPanel(), b.grounding(b.Checked), ground))
 	if b.Checked {
 		p.outline(r, radius, float32(m.Hairline()), t.Accent)
 	} else if b.Form == Ordinary {

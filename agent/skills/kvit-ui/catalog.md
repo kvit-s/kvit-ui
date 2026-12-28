@@ -16,10 +16,10 @@ the build.
 
 ## What there is
 
-96 components, grouped by what they are for.
+97 components, grouped by what they are for.
 
 **Foundation** — `KvitLabel`, `KvitIcon`, `KvitIconButton`, `KvitLink`
-**Structure** — `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`, `KvitTransition`
+**Structure** — `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`, `KvitPages`, `KvitTransition`
 **Content** — `KvitSectionHeading`, `KvitRow`, `KvitSlimRow`, `KvitCard`, `KvitPanel`, `KvitPane`, `KvitDivider`, `KvitDisclosure`, `KvitEmptyState`
 **Marks** — `KvitChip`, `KvitTag`, `KvitBadge`, `KvitSlug`, `KvitDot`, `KvitSignal`, `KvitPip`
 **Quantities** — `KvitFigure`, `KvitBeforeAfter`
@@ -411,7 +411,7 @@ func stackReadingColumn(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTransition
 
-Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. An item on its way has the colour of the surface behind it, so the words it passes do not show through. In the window's body, its sidebar or a `Panel` that colour is found by itself; set `Ground` on any other surface, such as `InkListBackground` in a card. With reduced motion the change appears at once.
+Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. An item removed shrinks a little as it fades, and the others close the gap a moment later. An item on its way has the colour of the surface behind it, so the words it passes do not show through. In the window's body, its sidebar or a `Panel` that colour is found by itself; set `Ground` on any other surface, such as `InkListBackground` in a card. With reduced motion the change appears at once.
 
 ```go
 func NewTransition(ui *UI, content unison.Paneler) *Transition
@@ -1229,6 +1229,54 @@ func historyBack(ui *kvitui.UI) unison.Paneler {
         row = append(row, t)
     }
     return kvitui.Row(ui, kvitui.SizeSpace, row...)
+}
+```
+
+### KvitPages
+
+One page at a time, showing which way the reader went when it changes. `Deeper` brings a page further in from the right, `Back` brings the page before it from the left, and `Replace` changes the page at once, for one beside it, such as another tab's. Keep what is the same on both pages, such as a header or a sidebar, outside it, so that it stays still, and put a scrolling region inside each page. Call `Deeper` beside a `History`'s `Visit`, and `Back` in its `OnGo`. The new page has the pointer and the keyboard from the start; give it the keyboard focus as after any change of page. With reduced motion the change appears at once.
+
+```go
+func NewPages(ui *UI, page unison.Paneler) *Pages
+```
+
+Methods: `Back`, `Deeper`, `Page`, `Replace`.
+
+*Open a trip, then go back*
+
+```go
+func pagesTrips(ui *kvitui.UI) unison.Paneler {
+    trips := []struct{ name, detail string }{
+        {"Lisbon", "Four nights in May. The train tickets are booked."},
+        {"Oslo", "A weekend in June. The hotel is not chosen yet."},
+        {"Vienna", "Two concerts in October."},
+    }
+    // The title and Back are above the pages, so they stay still.
+    title := kvitui.NewLabel(ui, "Trips")
+    title.Role = kvitui.RoleTitle
+    var pages *kvitui.Pages
+    var history *kvitui.History
+    list := kvitui.Stack(ui, kvitui.Px(0))
+    history = kvitui.NewHistory(ui, "Trips", func(any) {
+        title.SetText("Trips")
+        pages.Back(list)
+    })
+    for _, trip := range trips {
+        row := kvitui.NewSlimRow(ui, trip.name)
+        row.Interactive, row.OpensLabel = true, "Show trip"
+        row.OnActivate = func() {
+            history.Visit(trip.name)
+            title.SetText(trip.name)
+            detail := kvitui.NewLabel(ui, trip.detail)
+            detail.Wrap = true
+            pages.Deeper(detail)
+        }
+        list.AddChild(row)
+    }
+    pages = kvitui.NewPages(ui, list)
+    return kvitui.Width(ui, kvitui.Px(360), kvitui.Stack(ui, kvitui.SizeSpace,
+        kvitui.Row(ui, kvitui.SizeSpace, kvitui.NewBackButton(ui, history), title),
+        kvitui.Height(ui, kvitui.Px(110), pages)))
 }
 ```
 
@@ -4431,8 +4479,12 @@ func NewTable(ui *UI, model TableModel) *Table
 | `OnSort` | `func(column int, ascending bool)` | OnSort runs when the reader asks for a different order. |
 | `OnHeaderToggled` | `func(checked bool)` | OnHeaderToggled runs when the box in a Check column's header is pressed, with the state asked for. |
 | `OnCellToggled` | `func(row, column int, checked bool)` | OnCellToggled runs when one row's box is pressed, with the state asked for. |
+| `OnRowsMoved` | `func(rows []int, to int)` | OnRowsMoved lets the reader put the rows in order by hand, while they are not sorted by a column. |
+| `DropTree` | `*Tree` | DropTree is a tree in the same window that the rows can be moved into, as notes into a folder. |
+| `OnRowsDropped` | `func(rows, into []int)` | OnRowsDropped runs when the reader has moved rows into a node of DropTree, with their places, in order, and the node's path. |
+| `CanDropRows` | `func(rows, into []int) bool` | CanDropRows says whether a node takes the rows, such as not the folder they are in. |
 
-Methods: `CopySelection`, `CurrentRow`, `FocusRow`, `HideColumn`, `IsRowSelected`, `MoveColumnBy`, `Position`, `Refresh`, `Reset`, `ResizeColumnBy`, `RowCount`, `ScrollTo`, `SelectedRows`, `SortBy`.
+Methods: `CanMoveRows`, `CopySelection`, `CurrentRow`, `DropRows`, `FocusRow`, `HideColumn`, `IsRowSelected`, `MoveColumnBy`, `MoveRowBy`, `MoveRows`, `Position`, `Refresh`, `Reset`, `ResizeColumnBy`, `RowAt`, `RowCount`, `RowDropItems`, `RowMoveItems`, `ScrollTo`, `SelectedRows`, `SortBy`.
 
 *Two hundred and fifty thousand rows*
 
@@ -4481,6 +4533,61 @@ func tableEmpty(ui *kvitui.UI) unison.Paneler {
     table := kvitui.NewTable(ui, kvitui.NewBenchmarkTableModel(0))
     table.EmptyTitle, table.EmptyDetail = "No transactions", "Nothing matches the current filter."
     return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(200), table))
+}
+```
+
+*Rows to sort, or to drag into order*
+
+```go
+func tableRowsMove(ui *kvitui.UI) unison.Paneler {
+    rows := parcels{{"Basket", "Harlow", "1.2"}, {"Chair", "Newhaven", "6.5"}, {"Desk lamp", "Harlow", "2.1"},
+        {"Garden bench", "Ashford", "9.8"}, {"Mirror", "Ashford", "4.0"}}
+    table := kvitui.NewTable(ui, rows)
+    // While no column sorts the rows, the reader can put them in order: by
+    // dragging one or several selected ones, with Alt and an arrow key, or from
+    // a row's menu.
+    table.OnRowsMoved = func(moved []int, to int) {
+        copy(rows, kvitui.MovedRows(rows, moved, to))
+    }
+    table.OnSort = func(column int, ascending bool) {
+        if column < 0 {
+            return // the order stays, for the reader to change
+        }
+        slices.SortStableFunc(rows, func(a, b struct{ name, place, kilos string }) int {
+            by := cmp.Compare([]string{a.name, a.place, a.kilos}[column], []string{b.name, b.place, b.kilos}[column])
+            if !ascending {
+                by = -by
+            }
+            return by
+        })
+        table.Refresh()
+    }
+    return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(200), table))
+}
+```
+
+*Rows to drag into a folder*
+
+```go
+func tableRowsDrop(ui *kvitui.UI) unison.Paneler {
+    folders := kvitui.NewTree(ui, "Folders",
+        kvitui.TreeNode{Label: "Harlow", Children: []kvitui.TreeNode{{Label: "Morning round"}, {Label: "Evening round"}}},
+        kvitui.TreeNode{Label: "Ashford"})
+    folders.ExpandTo(1)
+    rows := parcels{{"Basket", "Harlow", "1.2"}, {"Chair", "Newhaven", "6.5"}, {"Desk lamp", "Harlow", "2.1"},
+        {"Garden bench", "Ashford", "9.8"}, {"Mirror", "Ashford", "4.0"}}
+    table := kvitui.NewTable(ui, rows)
+    // The reader drags one row or several selected ones onto a folder, or uses
+    // "Move to" in a row's menu.
+    table.DropTree = folders
+    table.OnRowsDropped = func(moved, into []int) {
+        for _, row := range slices.Backward(moved) {
+            rows = slices.Delete(slices.Clone(rows), row, row+1)
+        }
+        table.Model = rows
+    }
+    return kvitui.FullWidth(kvitui.Row(ui, kvitui.SizeColumnGap,
+        kvitui.Sized(ui, kvitui.Px(180), kvitui.Px(200), folders), kvitui.Sized(ui, kvitui.Px(500), kvitui.Px(200), table)))
 }
 ```
 
@@ -4707,7 +4814,7 @@ func menuItemStates(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTree
 
-A nested list with branches that open and close. Use Left and Right to navigate the hierarchy from the keyboard.
+A nested list with branches that open and close. Use Left and Right to navigate the hierarchy from the keyboard. When the app takes the moves, a node can be dragged to another place or into another branch, with what it holds.
 
 ```go
 func NewTree(ui *UI, label string, nodes ...TreeNode) *Tree
@@ -4719,8 +4826,10 @@ func NewTree(ui *UI, label string, nodes ...TreeNode) *Tree
 | `Model` | `TreeModel` | Model is what the tree shows. |
 | `OnChoose` | `func(path []int)` | OnChoose runs when the reader moves to a node. |
 | `OnActivate` | `func(path []int)` | OnActivate runs when the reader presses Return on a node with no children, or presses one twice. |
+| `OnNodeMoved` | `func(from, to []int)` | OnNodeMoved lets the reader put the nodes in order by hand. |
+| `CanMove` | `func(node, into []int) bool` | CanMove says whether a node can go into another one, such as only into a folder, and is given an empty path for the top level. |
 
-Methods: `Current`, `ExpandTo`, `IsExpanded`, `Refresh`, `SetExpanded`.
+Methods: `ContextMenuAnchor`, `Current`, `ExpandTo`, `IsExpanded`, `MoveNode`, `NodeAt`, `NodeMoveItems`, `Refresh`, `SetExpanded`.
 
 *A small hierarchy*
 
@@ -4736,6 +4845,28 @@ func treeAccounts(ui *kvitui.UI) unison.Paneler {
     // The top level open, and everything under it closed.
     accounts.ExpandTo(1)
     return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(250), accounts))
+}
+```
+
+*Notes to drag into order and into another folder*
+
+```go
+func treeFolders(ui *kvitui.UI) unison.Paneler {
+    leaf := func(label string) kvitui.TreeNode { return kvitui.TreeNode{Label: label} }
+    folders := kvitui.TreeNodes{
+        {Label: "Recipes", Children: []kvitui.TreeNode{leaf("Bread"), leaf("Soup"), leaf("Lentil stew")}},
+        {Label: "Travel", Children: []kvitui.TreeNode{leaf("Packing list"), leaf("Train times")}},
+        {Label: "Garden", Children: []kvitui.TreeNode{leaf("Seeds")}}}
+    tree := kvitui.NewTree(ui, "Notes", folders...)
+    tree.ExpandTo(1)
+    // The reader drags a node to its place, or presses Alt with an arrow key.
+    tree.OnNodeMoved = func(from, to []int) {
+        folders = folders.Moved(from, to)
+        tree.Model = folders
+    }
+    // A folder stays at the top, and a note goes into a folder.
+    tree.CanMove = func(node, into []int) bool { return len(node) == 2 && len(into) == 1 }
+    return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(280), tree))
 }
 ```
 
@@ -5227,7 +5358,7 @@ func moneyFieldCurrencies(ui *kvitui.UI) unison.Paneler {
 
 ### KvitDualList
 
-Two lists with items moving between them: what is available, and what is chosen and in what order. Everything works from the keyboard, which most implementations of this shape do not.
+Two lists with items moving between them: what is available, and what is chosen and in what order. Everything works from the keyboard, which most implementations of this shape do not, and an item can also be dragged to its place, from either list.
 
 ```go
 func NewDualList(ui *UI, available, chosen []Option) *DualList

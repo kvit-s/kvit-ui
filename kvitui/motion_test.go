@@ -160,9 +160,6 @@ func TestASurfaceComesInAsItsLookMovesIt(t *testing.T) {
 	}
 	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
 		for _, what := range surfacesThatMove {
-			if look == kvitui.LookKvit && what != "dialog" && what != "menu" {
-				continue // none of them moves, for the same reason
-			}
 			name := fmt.Sprintf("%s %s", look, what)
 			var still, first, partly, after *image.RGBA
 			t.Run(name+", motion reduced", func(t *testing.T) {
@@ -179,7 +176,7 @@ func TestASurfaceComesInAsItsLookMovesIt(t *testing.T) {
 				m.pass(time.Second)
 				m.settled()
 				after = m.picture()
-				moves := look != kvitui.LookKvit && !atOnce[name]
+				moves := !atOnce[name]
 				if alike(first, still) == moves {
 					t.Errorf("as it is shown, it is drawn in its place: %v, want %v", alike(first, still), !moves)
 				}
@@ -196,13 +193,10 @@ func TestASurfaceComesInAsItsLookMovesIt(t *testing.T) {
 
 // A surface taken away is gone from the window at once, for the pointer, the
 // keys and a screen reader, while it is still drawn on its way out; then the
-// window is as it was. In Kvit's own look it is gone from sight at once too.
+// window is as it was.
 func TestASurfaceTakenAwayIsGoneAtOnceAndFades(t *testing.T) {
 	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
 		for _, what := range surfacesThatMove {
-			if look == kvitui.LookKvit && what != "dialog" && what != "menu" {
-				continue // none of them moves, for the same reason
-			}
 			name := fmt.Sprintf("%s %s", look, what)
 			var gone *image.RGBA
 			t.Run(name+", motion reduced", func(t *testing.T) {
@@ -227,8 +221,8 @@ func TestASurfaceTakenAwayIsGoneAtOnceAndFades(t *testing.T) {
 				})
 				m.Sync()
 				m.pass(40 * time.Millisecond)
-				if alike(m.picture(), gone) != (look == kvitui.LookKvit) {
-					t.Errorf("40 ms after it was taken away, it is still drawn: %v", look == kvitui.LookKvit)
+				if alike(m.picture(), gone) {
+					t.Error("40 ms after it was taken away, it is not drawn any more")
 				}
 				m.pass(time.Second)
 				m.settled()
@@ -243,7 +237,7 @@ func TestASurfaceTakenAwayIsGoneAtOnceAndFades(t *testing.T) {
 // A dialog takes a press on one of its buttons from the moment it is shown,
 // wherever its drawing has got to (FDB-6).
 func TestADialogTakesAPressWhileItComesIn(t *testing.T) {
-	for _, look := range []kvitui.Look{kvitui.LookWindows, kvitui.LookMac} {
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
 		t.Run(look.String(), func(t *testing.T) {
 			m := openMoving(t, look, true)
 			m.show("dialog")
@@ -255,6 +249,93 @@ func TestADialogTakesAPressWhileItComesIn(t *testing.T) {
 			}
 		})
 	}
+}
+
+// In Kvit's own look a popup grows out of what it opened from: as wide as that
+// at first and beside it, from the point pressed for a context menu, and from
+// the line it belongs to for a submenu.
+func TestAPopupGrowsOutOfWhatOpenedIt(t *testing.T) {
+	box := func(x, y, w, h float32) geom.Rect { return geom.NewRect(x, y, w, h) }
+	for _, c := range []struct {
+		what         string
+		popup, from  geom.Rect
+		first, later geom.Rect // as it starts, and halfway
+	}{
+		{"a menu under its button", box(100, 60, 200, 300), box(100, 32, 80, 28), box(100, 60, 80, 28), box(100, 60, 140, 164)},
+		{"a menu above its button", box(100, 60, 200, 300), box(100, 360, 80, 28), box(100, 332, 80, 28), box(100, 196, 140, 164)},
+		{"a menu that ends where its button does", box(100, 60, 200, 300), box(220, 32, 80, 28), box(220, 60, 80, 28), box(160, 60, 140, 164)},
+		{"a select's list", box(100, 60, 200, 300), box(100, 32, 200, 28), box(100, 60, 200, 28), box(100, 60, 200, 164)},
+		{"a context menu", box(100, 60, 200, 300), box(100, 60, 0, 0), box(100, 60, 0, 0), box(100, 60, 100, 150)},
+		{"a context menu moved in from the window's edge", box(100, 60, 200, 300), box(250, 60, 0, 0), box(250, 60, 0, 0), box(175, 60, 100, 150)},
+		{"a submenu", box(300, 60, 200, 300), box(100, 80, 200, 24), box(300, 80, 24, 24), box(300, 70, 112, 162)},
+		{"a popover far from its button", box(100, 60, 200, 300), box(500, 400, 80, 28), box(100, 60, 200, 300), box(100, 60, 200, 300)},
+		{"a popover over the page it belongs to", box(100, 60, 200, 300), box(0, 0, 640, 480), box(100, 60, 200, 300), box(100, 60, 200, 300)},
+	} {
+		near := func(a, b geom.Rect) bool {
+			const most = 0.01
+			for _, d := range []float32{a.X - b.X, a.Y - b.Y, a.Width - b.Width, a.Height - b.Height} {
+				if d > most || d < -most {
+					return false
+				}
+			}
+			return true
+		}
+		for _, at := range []struct {
+			share float32
+			want  geom.Rect
+		}{{0, c.first}, {0.5, c.later}, {1, c.popup}} {
+			if got := kvitui.GrownFrame(c.popup, c.from, at.share); !near(got, at.want) {
+				t.Errorf("%s is drawn in %v when it has grown %v of the way, want %v", c.what, got, at.share, at.want)
+			}
+		}
+	}
+}
+
+// A context menu is drawn at the point pressed first and spreads from there,
+// in the window as well.
+func TestAContextMenuSpreadsFromThePointPressed(t *testing.T) {
+	var target *unison.Panel
+	m := openMovingWith(t, kvitui.LookKvit, true, func(_ *moving, ui *kvitui.UI) unison.Paneler {
+		target = unison.NewPanel()
+		target.SetSizer(func(geom.Size) (geom.Size, geom.Size, geom.Size) {
+			size := geom.NewSize(500, 400)
+			return size, size, size
+		})
+		ui.SetContextMenu(target, func(geom.Point) (string, []kvitui.MenuItem) {
+			return "Draft", []kvitui.MenuItem{{Text: "Copy link"}, {Text: "Rename…"}, {Text: "Move to another folder"}}
+		})
+		return target
+	})
+	before := m.picture()
+	at := m.middle(target)
+	m.Screen.MouseDown(at, unison.ButtonRight, mod.None)
+	m.Screen.MouseUp(at, unison.ButtonRight, mod.None)
+	m.Sync()
+	m.picture() // the first frame, from which its time counts
+	var last image.Rectangle
+	for _, since := range []time.Duration{40, 40, 200} {
+		m.pass(since * time.Millisecond)
+		now := changed(before, m.picture())
+		// Its corner may be a pixel off while it is drawn smaller.
+		moved := now.Min.Sub(last.Min)
+		stays := last.Empty() || max(moved.X, -moved.X, moved.Y, -moved.Y) <= 1
+		if now.Empty() || !stays || now.Dx() <= last.Dx() || now.Dy() <= last.Dy() {
+			t.Errorf("%v ms later the menu is drawn in %v, after %v: want it to spread from its corner", int(since), now, last)
+		}
+		last = now
+	}
+}
+
+// changed is the part of a picture that differs from another.
+func changed(a, b *image.RGBA) (r image.Rectangle) {
+	for y := a.Rect.Min.Y; y < a.Rect.Max.Y; y++ {
+		for x := a.Rect.Min.X; x < a.Rect.Max.X; x++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				r = r.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	return r
 }
 
 // What moves in a control moves in its look's time: the knob of a switch goes
@@ -426,15 +507,15 @@ func TestASectionOpensInItsLooksTime(t *testing.T) {
 	}
 }
 
-// The ground of a button in Windows' look changes its colour over 83 ms when
-// the pointer comes, goes or presses, as WinUI's BrushTransition has it. What
-// WinUI gives no transition changes at once, as a button does in the Mac's look
-// and in Kvit's own.
-func TestAButtonsGroundFadesInWindowsLook(t *testing.T) {
+// The ground of a button changes its colour when the pointer comes, goes or
+// presses over 120 ms in Kvit's own look, and over 83 ms in Windows', as
+// WinUI's BrushTransition has it. What WinUI gives no transition changes at
+// once in Windows' look, and so does a button in the Mac's.
+func TestAButtonsGroundFades(t *testing.T) {
 	controls := []struct {
 		name  string
 		build func(ui *kvitui.UI) (shown, pointed unison.Paneler)
-		fades bool
+		fades bool // in Windows' look
 	}{
 		{"button", func(ui *kvitui.UI) (unison.Paneler, unison.Paneler) {
 			b := kvitui.NewButton(ui, "Share")
@@ -462,7 +543,22 @@ func TestAButtonsGroundFadesInWindowsLook(t *testing.T) {
 			c := kvitui.NewSelect(ui, "Size", kvitui.Option{Value: "s", Label: "Small"})
 			return c, c
 		}, false},
+		{"chip", func(ui *kvitui.UI) (unison.Paneler, unison.Paneler) {
+			c := kvitui.NewChipButton(ui, "3 drafts")
+			return c, c
+		}, true},
+		{"tab", func(ui *kvitui.UI) (unison.Paneler, unison.Paneler) {
+			c := kvitui.NewTab(ui, "Drafts")
+			return c, c
+		}, false},
+		{"compact select", func(ui *kvitui.UI) (unison.Paneler, unison.Paneler) {
+			c := kvitui.NewSelect(ui, "Size", kvitui.Option{Value: "s", Label: "Small"})
+			c.Compact = true
+			return c, c
+		}, true},
 	}
+	// How long a ground takes in Kvit's own look, and in Windows'.
+	lengths := map[kvitui.Look]time.Duration{kvitui.LookKvit: 120 * time.Millisecond, kvitui.LookWindows: 83 * time.Millisecond}
 	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
 		for _, c := range controls {
 			t.Run(fmt.Sprintf("%s look, %s", look, c.name), func(t *testing.T) {
@@ -500,19 +596,23 @@ func TestAButtonsGroundFadesInWindowsLook(t *testing.T) {
 				if !alike(m.picture(), want[0]) {
 					t.Fatal("at rest it is not drawn as it is with motion reduced")
 				}
-				fades := c.fades && look == kvitui.LookWindows
+				// Each of these fades in Kvit's look, but for the field a select
+				// is, whose ground does not answer the pointer there.
+				fades := look == kvitui.LookKvit && c.name != "select" || c.fades && look == kvitui.LookWindows
 				for i, step := range steps {
 					step.do(m, at)
 					m.Sync()
 					m.pass(40 * time.Millisecond)
-					if there := alike(m.picture(), want[i+1]); there && fades {
+					// A press leaves some of them as they are under the pointer.
+					changes := !alike(want[i], want[i+1])
+					if there := alike(m.picture(), want[i+1]); there && fades && changes {
 						t.Errorf("40 ms after %s the button is drawn as it will stay", step.what)
 					} else if !there && !fades {
 						t.Errorf("40 ms after %s the button is not drawn as it is with motion reduced", step.what)
 					}
-					m.pass(50 * time.Millisecond)
+					m.pass(max(0, lengths[look]-30*time.Millisecond))
 					if !alike(m.picture(), want[i+1]) {
-						t.Errorf("90 ms after %s the button is not drawn as it is with motion reduced", step.what)
+						t.Errorf("once %s and its time is over the button is not drawn as it is with motion reduced", step.what)
 					}
 				}
 			})

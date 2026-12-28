@@ -157,12 +157,9 @@ func (b *tableBody) draw(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	hair, ring := float32(m.Hairline()), float32(m.FocusRingWidth())
-	for row := int(t.scrollY / rowH); row < rows; row++ {
-		y := b.rowTop(row)
-		if y >= r.Bottom() {
-			break
-		}
-		selected, hovered := t.selected[row], row == t.hoveredRow
+	draw := func(row int, leaving *drawnTableRow) {
+		st := t.stateOf(row, leaving)
+		selected, hovered := st.selected, st.hovered
 		for _, pl := range places {
 			box := b.cellBox(row, pl)
 			if box.Right() <= r.X || box.X >= r.Right() {
@@ -171,14 +168,15 @@ func (b *tableBody) draw(gc *unison.Canvas, _ geom.Rect) {
 			switch {
 			case selected:
 				p.fill(box, tk.SelectionTint)
-			case row == t.curRow && pl.column == t.curCol:
+			case leaving == nil && row == t.curRow && pl.column == t.curCol:
 				p.fill(box, tk.FocusTint)
 			case hovered:
 				p.fill(box, tk.HoverTint)
 			}
 			gc.Save()
 			gc.ClipRect(box, pathop.Intersect, false)
-			t.stamps.draw(gc, box, cols[pl.column].Kind, t.Model.Cell(row, pl.column), b.cellLook(row, pl.column))
+			value, look := t.cell(row, pl.column, leaving)
+			t.stamps.draw(gc, box, cols[pl.column].Kind, value, look)
 			gc.Restore()
 			p.fill(geom.NewRect(box.X, box.Bottom()-hair, box.Width, hair), tk.Border)
 			if hovered {
@@ -192,13 +190,29 @@ func (b *tableBody) draw(gc *unison.Canvas, _ geom.Rect) {
 	// The row the keyboard is on, ringed across the whole row: a shape rather
 	// than a tint, so it survives a grayscale reading, and a different thing
 	// from the selection.
-	if b.keyboardHeld() && t.curRow >= 0 && t.curRow < rows {
+	drawRing := func() {
+		if !b.keyboardHeld() || t.curRow < 0 || t.curRow >= rows {
+			return
+		}
 		box := geom.NewRect(r.X, b.rowTop(t.curRow), r.Width, rowH).Inset(geom.NewUniformInsets(ring / 2))
 		paint := Color(tk.FocusRing).Paint(gc, box, paintstyle.Stroke)
 		paint.SetStrokeWidth(ring)
 		radius := float32(m.RadiusControl())
 		gc.DrawRoundedRect(box, geom.NewSize(radius, radius), paint)
 	}
+	if t.moving != nil {
+		t.drawMoving(gc, b.AsPanel(), func(row int, leaving *drawnTableRow) {
+			draw(row, leaving)
+			if row == t.curRow && leaving == nil {
+				drawRing()
+			}
+		})
+		return
+	}
+	for row := int(t.scrollY / rowH); row < rows && b.rowTop(row) < r.Bottom(); row++ {
+		draw(row, nil)
+	}
+	drawRing()
 }
 
 // pointerMoved follows the pointer over the rows: the row under it is
@@ -353,7 +367,15 @@ func (b *tableBody) mouseDown(where geom.Point, button, clicks int, mods mod.Mod
 	case mods.ShiftDown() && t.anchor >= 0:
 		t.selectRange(row)
 	default:
-		t.selectOnly(row)
+		// A press on one of several selected rows may be the start of a drag
+		// of them all, so the others stay selected until it is let go.
+		several := t.canDrag() && t.selected[row] && len(t.selected) > 1
+		if !several {
+			t.selectOnly(row)
+		}
+		if t.canDrag() {
+			b.press(row, where, several)
+		}
 	}
 	t.curRow, t.curCol = row, p.column
 	b.pressRow, b.pressClicks = row, clicks
@@ -363,6 +385,10 @@ func (b *tableBody) mouseDown(where geom.Point, button, clicks int, mods mod.Mod
 
 func (b *tableBody) mouseDrag(where geom.Point, _ int, _ mod.Modifiers) bool {
 	t := b.t
+	if t.drag != nil {
+		b.dragTo(where)
+		return true
+	}
 	if b.pressRow < 0 {
 		return true
 	}
@@ -380,10 +406,14 @@ func (b *tableBody) mouseDrag(where geom.Point, _ int, _ mod.Modifiers) bool {
 	return true
 }
 
-func (b *tableBody) mouseUp(where geom.Point, _ int, _ mod.Modifiers) bool {
+func (b *tableBody) mouseUp(where geom.Point, button int, _ mod.Modifiers) bool {
 	t := b.t
+	if t.drag != nil && button != unison.ButtonLeft {
+		return true
+	}
 	row := b.pressRow
 	b.pressRow = -1
+	t.dropRow()
 	if at, _ := b.cellAt(where); row < 0 || at != row {
 		return true
 	}
@@ -416,6 +446,22 @@ func (b *tableBody) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool
 	}
 	if rows == 0 {
 		return false
+	}
+	if t.dragging() {
+		return true // the row is in the reader's hand
+	}
+	if by := rowStep(key, mods); by != 0 && t.CanMoveRows() {
+		b.look.keyboard = true
+		switch {
+		case t.curRow < 0:
+		case t.MoveRowBy(t.curRow, by):
+			t.reveal(t.curRow, -1)
+		default:
+			// It is at the end already, which only the place says.
+			moved := t.movedWith(t.curRow)
+			t.sayRows(moved[0], len(moved))
+		}
+		return true
 	}
 	page := max(1, int(b.ContentRect(false).Height/t.rowHeight())-1)
 	row := t.curRow

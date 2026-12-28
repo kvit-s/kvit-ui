@@ -93,7 +93,7 @@ var catalog = []entry{
 	{
 		name:    "KvitTransition",
 		group:   "Structure",
-		summary: "Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. An item on its way has the colour of the surface behind it, so the words it passes do not show through. In the window's body, its sidebar or a `Panel` that colour is found by itself; set `Ground` on any other surface, such as `InkListBackground` in a card. With reduced motion the change appears at once.",
+		summary: "Show where items go when a list changes. Wrap the list in `NewTransition` and call `Change` around the update. Give each item a unique `RefKey` and keep it when you rebuild the item as a row or card. Leave the groups around the items unkeyed. If the update scrolls to the top, wrap the scrolling region. An item removed shrinks a little as it fades, and the others close the gap a moment later. An item on its way has the colour of the surface behind it, so the words it passes do not show through. In the window's body, its sidebar or a `Panel` that colour is found by itself; set `Ground` on any other surface, such as `InkListBackground` in a card. With reduced motion the change appears at once.",
 		specimens: []specimen{
 			{caption: "Choose a row to open it as a card, or press Done to finish a task", build: transitionTasks},
 		},
@@ -208,6 +208,14 @@ var catalog = []entry{
 		summary: "The reader's way back through the places they went in a window. The app says which moves are steps; Back, at the top leading corner, is disabled with nowhere to go, and answers Alt+Left on Windows and Linux and Cmd-[ on a Mac.",
 		specimens: []specimen{
 			{caption: "Back beside three places", build: historyBack},
+		},
+	},
+	{
+		name:    "KvitPages",
+		group:   "Structure",
+		summary: "One page at a time, showing which way the reader went when it changes. `Deeper` brings a page further in from the right, `Back` brings the page before it from the left, and `Replace` changes the page at once, for one beside it, such as another tab's. Keep what is the same on both pages, such as a header or a sidebar, outside it, so that it stays still, and put a scrolling region inside each page. Call `Deeper` beside a `History`'s `Visit`, and `Back` in its `OnGo`. The new page has the pointer and the keyboard from the start; give it the keyboard focus as after any change of page. With reduced motion the change appears at once.",
+		specimens: []specimen{
+			{caption: "Open a trip, then go back", build: pagesTrips},
 		},
 	},
 	{
@@ -754,6 +762,8 @@ var catalog = []entry{
 			{caption: "Two hundred and fifty thousand rows", build: tableQuarterMillion},
 			{caption: "Sorting, a column menu and a column of boxes", build: tableSortingAndBoxes},
 			{caption: "Nothing to show", build: tableEmpty},
+			{caption: "Rows to sort, or to drag into order", build: tableRowsMove},
+			{caption: "Rows to drag into a folder", build: tableRowsDrop},
 		},
 	},
 	{
@@ -788,9 +798,10 @@ var catalog = []entry{
 	{
 		name:    "KvitTree",
 		group:   "Flow",
-		summary: "A nested list with branches that open and close. Use Left and Right to navigate the hierarchy from the keyboard.",
+		summary: "A nested list with branches that open and close. Use Left and Right to navigate the hierarchy from the keyboard. When the app takes the moves, a node can be dragged to another place or into another branch, with what it holds.",
 		specimens: []specimen{
 			{caption: "A small hierarchy", build: treeAccounts},
+			{caption: "Notes to drag into order and into another folder", build: treeFolders},
 		},
 	},
 	{
@@ -899,7 +910,7 @@ var catalog = []entry{
 	{
 		name:    "KvitDualList",
 		group:   "Flow",
-		summary: "Two lists with items moving between them: what is available, and what is chosen and in what order. Everything works from the keyboard, which most implementations of this shape do not.",
+		summary: "Two lists with items moving between them: what is available, and what is chosen and in what order. Everything works from the keyboard, which most implementations of this shape do not, and an item can also be dragged to its place, from either list.",
 		specimens: []specimen{
 			{caption: "Choosing table columns", build: dualListColumns},
 		},

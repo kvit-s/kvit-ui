@@ -52,8 +52,9 @@ func NewTransition(ui *UI, content unison.Paneler) *Transition {
 }
 
 // Change runs update once, immediately, and asks for a new layout. Call it
-// on the interface thread. Removed items fade out, new items fade in and
-// the others move to their new places. In a scrolled list they go past its
+// on the interface thread. Removed items shrink a little and fade out, new
+// items fade in and the others move to their new places, a moment later when
+// an item was removed, so that the reader sees what left before the gap closes. In a scrolled list they go past its
 // edge when the new place is out of view, and come from there when the old one
 // was. The pointer, keyboard and screen
 // reader use the new layout throughout. A second change replaces the first
@@ -85,6 +86,7 @@ type transitionRun struct {
 	disconnect func()
 	start      time.Time
 	at         float32
+	gone       float32 // how far what leaves has faded, from 0 to 1
 	motion     tokens.Motion
 	height     float32
 	resizing   bool
@@ -93,6 +95,17 @@ type transitionRun struct {
 	moving     []movingItem
 	bars       []geom.Rect // scroll bars that lie over the items
 }
+
+// An item that leaves fades over leaveLength while it shrinks to leaveScale of
+// its size, and by no more than leaveMost design pixels at either side, since
+// the words at the start of a wide row would otherwise seem to move along it. When items were removed, the others wait for gapWait before they
+// close the gap.
+const (
+	leaveLength = 160 * time.Millisecond
+	leaveScale  = 0.94
+	leaveMost   = 8
+	gapWait     = 90 * time.Millisecond
+)
 
 // Only a picture of an old item is kept, never its controls. It is of the
 // whole item, also when part was scrolled out of view, unless the item is
@@ -129,10 +142,7 @@ func (at itemPlace) inView() bool { return !at.shown.Intersect(at.view).Empty() 
 // It leaves out those in a scrolled area that is itself out of view.
 func (t *Transition) items(visit func(*unison.Panel, itemPlace)) {
 	root := t.AsPanel()
-	view := t.ContentRect(true)
-	for a := t.Parent(); a != nil; a = a.Parent() {
-		view = view.Intersect(a.RectTo(a.ContentRect(true), root))
-	}
+	view := seenPart(root)
 	// groups is nil while no group is between the view and the panel.
 	var walk func(p *unison.Panel, groups *geom.Rect, view geom.Rect)
 	walk = func(p *unison.Panel, groups *geom.Rect, view geom.Rect) {
@@ -165,12 +175,18 @@ func (t *Transition) items(visit func(*unison.Panel, itemPlace)) {
 	}
 }
 
-func (t *Transition) capture(w *unison.Window) *transitionRun {
-	motion := tokens.Motion{Length: 320 * time.Millisecond, Curve: tokens.Curve{X1: 0.35, Y1: 0, X2: 0.2, Y2: 1}}
-	if m, ok := t.ui.lookMotion(); ok {
-		motion = m.Reorder
+// seenPart is the part of a panel that the panels around it leave in view, in
+// its own coordinates.
+func seenPart(p *unison.Panel) geom.Rect {
+	seen := p.ContentRect(true)
+	for a := p.Parent(); a != nil; a = a.Parent() {
+		seen = seen.Intersect(a.RectTo(a.ContentRect(true), p))
 	}
-	r := &transitionRun{motion: motion, height: t.ContentRect(true).Height, before: make(map[string]formerItem), away: make(map[string]itemPlace)}
+	return seen
+}
+
+func (t *Transition) capture(w *unison.Window) *transitionRun {
+	r := &transitionRun{motion: t.ui.motion().Reorder, height: t.ContentRect(true).Height, before: make(map[string]formerItem), away: make(map[string]itemPlace)}
 	const points = 72
 	scale := w.BackingScale()
 	ppi := int(math.Round(points * float64(max(1, scale.X, scale.Y))))
@@ -233,7 +249,7 @@ func (t *Transition) step() {
 		return
 	}
 	t.nextFrame()
-	if at != r.at {
+	if at != r.at || t.gone() != r.gone {
 		t.redraw(r)
 	}
 }
@@ -257,6 +273,14 @@ func (t *Transition) progress() float32 {
 		return 0
 	}
 	return float32(t.run.motion.At(since))
+}
+
+// gone is how far what leaves has faded, from 0 to 1.
+func (t *Transition) gone() float32 {
+	if t.run.moving == nil {
+		return 0
+	}
+	return min(1, float32(t.ui.now().Sub(t.run.start))/float32(leaveLength))
 }
 
 // A stack takes exactly the height of its children. Close the gap under it
@@ -321,8 +345,12 @@ func (t *Transition) prepare(_ *unison.Canvas, _ geom.Rect) {
 			t.finish()
 			return
 		}
+		travels := func(item movingItem) bool { return !item.fadesIn() }
+		if len(r.before) > 0 && (r.resizing || slices.ContainsFunc(r.moving, travels)) {
+			r.motion.Wait += gapWait
+		}
 	}
-	r.at = t.progress()
+	r.at, r.gone = t.progress(), t.gone()
 	if r.at >= 1 {
 		return
 	}
@@ -348,17 +376,20 @@ func (t *Transition) draw(gc *unison.Canvas, _ geom.Rect) {
 		item.panel.Hidden = false
 	}
 	at := r.at
-	lift := float32(t.ui.Interface.SpaceLoose())
 	// Draw the old card first. When it goes back into the list, its row
 	// appears there as the chosen row comes forward.
 	leave := func(old formerItem) {
-		away := partWay(at, 0, 0.58)
-		pos := old.box.Point.Add(old.offset).Sub(geom.NewPoint(0, lift*away))
-		gc.Save()
+		pos := old.box.Point.Add(old.offset)
 		box := geom.Rect{Point: pos, Size: old.picture.LogicalSize()}
+		less := min(1-leaveScale, 2*leaveMost*float32(t.ui.Interface.Scale())/old.box.Width)
+		about, size := old.box.Center(), 1-less*r.gone
+		gc.Save()
 		gc.ClipRect(box.Intersect(old.view), pathop.Intersect, false)
-		faded(gc, 1-away, func() {
+		faded(gc, 1-r.gone, func() {
 			t.drawGround(gc, box)
+			gc.Translate(about)
+			gc.Scale(geom.NewPoint(size, size))
+			gc.Translate(geom.Point{}.Sub(about))
 			gc.DrawImage(old.picture, pos, pictureSampling, nil)
 		})
 		gc.Restore()
@@ -483,37 +514,21 @@ func (t *Transition) drawMoving(gc *unison.Canvas, item movingItem, at float32) 
 // surface at rest: the outline of the layer a look sets the window's body on,
 // and a scroll bar over the items.
 func (t *Transition) drawGround(gc *unison.Canvas, box geom.Rect) {
-	w := t.ui.windowOf(t.AsPanel())
 	gc.Save()
 	defer gc.Restore()
-	if w != nil && within(t.AsPanel(), w.stage) {
-		if layer, radius, ok := w.layer(); ok {
-			layer.Point = t.PointFromRoot(w.Content().PointToRoot(layer.Point))
-			gc.ClipRect(layer.Inset(geom.NewUniformInsets(float32(t.ui.Interface.Hairline()))), pathop.Intersect, false)
-			// Only the corner beside the sidebar is inside the window.
-			gc.ClipRect(geom.Rect{Point: layer.Point, Size: geom.NewSize(radius, radius)}, pathop.Difference, false)
-		}
-	}
 	for _, bar := range t.run.bars {
 		gc.ClipRect(bar, pathop.Difference, false)
 	}
-	painterFor(gc, t.ui).fill(box, t.ground().Of(t.ui))
+	t.ui.drawUnder(gc, t.AsPanel(), box, t.ground(), 1)
 }
 
 // ground is Ground, or what the transition stands on when the app leaves it
-// unset. A sidebar's own changes when the rail opens over the page.
+// unset.
 func (t *Transition) ground() Ink {
 	if t.Ground != nil {
 		return t.Ground
 	}
-	for a := t.Parent(); a != nil; a = a.Parent() {
-		if p, ok := a.Self.(interface{ standsOn() Ink }); ok {
-			if ink := p.standsOn(); ink != nil {
-				return ink
-			}
-		}
-	}
-	return InkWindowBackground
+	return groundUnder(t.AsPanel())
 }
 
 // barsOver returns the boxes of the scroll bars that lie over the content of
@@ -539,7 +554,7 @@ func (t *Transition) barsOver() []geom.Rect {
 // The window draws the focus ring separately. Move it with the item, and
 // keep it off the screen until the control itself comes into view.
 func (t *Transition) moveRing(content, p *unison.Panel, box, clip geom.Rect, width float32) (geom.Rect, geom.Rect) {
-	if t.run.at < 1 {
+	if t.run != nil && t.run.at < 1 {
 		for _, item := range t.run.moving {
 			if within(p, item.panel) {
 				pos, visible, alpha := item.place(t.run.at)

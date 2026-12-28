@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"runtime"
 	"testing"
+	"time"
 	"weak"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
@@ -213,7 +214,9 @@ func TestAClosedWindowIsNotKeptByTheUI(t *testing.T) {
 	if !watched {
 		t.Fatal("the window was not watched")
 	}
-	for range 10 {
+	// A control whose ground is fading keeps its window for the frame it has
+	// asked for.
+	for start := time.Now(); time.Since(start) < 2*time.Second; time.Sleep(5 * time.Millisecond) {
 		runtime.GC()
 		if closed.Value() == nil {
 			return

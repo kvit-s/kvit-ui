@@ -95,6 +95,10 @@ func (b *BenchmarkTableModel) source(row int) int {
 	return int(b.matched[row])
 }
 
+// RowKey is the number of the generated row, which stays its own under a
+// filter.
+func (b *BenchmarkTableModel) RowKey(row int) string { return strconv.Itoa(b.source(row)) }
+
 func benchAmount(row int) float64 { return float64(row*37%100000)/100 - 500 }
 
 func benchDescription(row int) string {

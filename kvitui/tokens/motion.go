@@ -2,9 +2,9 @@ package tokens
 
 import "time"
 
-// The system looks' motion: how long Windows 11 and macOS take to open a
-// menu, move a switch's knob or slide a pane, and along which curve. This file
-// is edited by hand, as look.go is.
+// How long Kvit's own look, Windows 11 and macOS take to open a menu, move a
+// switch's knob or slide a pane, and along which curve. This file is edited by
+// hand, as look.go is.
 //
 // The Windows values are WinUI 3's own (microsoft/microsoft-ui-xaml). Its
 // theme files under controls/dev give those of the dialog, the toggle switch's
@@ -100,6 +100,12 @@ type Passage struct {
 	// Point is the width and height it grows from beside what it points at,
 	// or shrinks to, 0 for neither.
 	Point int
+	// Grow says it grows out of what it opened from: it starts beside that,
+	// as wide as that is, or at the point pressed for a context menu. Half of
+	// the difference in size is taken up by drawing it smaller and the rest by
+	// not showing what is farthest from where it started. A surface that is
+	// not beside what it opened from only fades.
+	Grow bool
 }
 
 // End is how long after its start the passage is over.
@@ -108,7 +114,7 @@ func (p Passage) End() time.Duration { return max(p.Fade.End(), p.Move.End()) }
 // SurfaceMotion is how a surface comes and goes.
 type SurfaceMotion struct{ In, Out Passage }
 
-// LookMotion is how a system look moves what moves in it.
+// LookMotion is how a look moves what moves in it.
 type LookMotion struct {
 	// Dialog is a dialog's, and that of the shade behind it.
 	Dialog SurfaceMotion
@@ -142,13 +148,41 @@ type LookMotion struct {
 	// Ground changes the colour of a button's ground under the pointer and
 	// while it is pressed.
 	Ground Motion
-	// Reorder moves items when an app changes the order of a list.
+	// Reorder moves the items of a list, and the rows of a table, when their
+	// order changes.
 	Reorder Motion
+	// Page brings another page in, as the one shown leaves.
+	Page Motion
 	// Reach and Follow move the accent mark of the sidebar to another place:
 	// its edge on that side goes there first, and the other edge follows.
 	// Swap is for a place further in or out, where the mark of the one
 	// shrinks away as that of the other grows.
 	Reach, Follow, Swap Motion
+}
+
+// KvitMotion is how Kvit's own look moves popups, the ground of a control
+// under the pointer and the items of a list. What else moves in it, as the
+// sidebar does, has its length in the component.
+func KvitMotion() LookMotion {
+	const quick, short = 100 * time.Millisecond, 120 * time.Millisecond
+	leave := Passage{Fade: Motion{Length: quick}}
+	fade := SurfaceMotion{In: Passage{Fade: Motion{Length: short}}, Out: leave}
+	// Seen in full halfway through its growth, so that its words can be read
+	// before it is in its place.
+	const growth = 180 * time.Millisecond
+	grow := SurfaceMotion{
+		In:  Passage{Fade: Motion{Length: growth / 2}, Move: Motion{Length: growth, Curve: Curve{0.2, 0, 0, 1}}, Grow: true},
+		Out: leave,
+	}
+	return LookMotion{
+		Dialog: fade, Tip: fade,
+		Menu: grow, Submenu: grow, List: grow, Flyout: grow, Pointer: grow,
+		Ground:  Motion{Length: short},
+		Reorder: Motion{Length: 320 * time.Millisecond, Curve: Curve{0.35, 0, 0.2, 1}},
+		Page:    Motion{Length: 240 * time.Millisecond, Curve: Curve{0.2, 0, 0, 1}},
+		Unfold:  Motion{Length: 200 * time.Millisecond, Curve: Curve{0.2, 0, 0, 1}},
+		Fold:    Motion{Length: 160 * time.Millisecond, Curve: Curve{0.2, 0, 0, 1}},
+	}
 }
 
 // The lengths WinUI 3 moves its controls in, by the names it gives them.
@@ -204,6 +238,8 @@ func WindowsMotion() LookMotion {
 		// Use the normal duration with a slow start so a row crossing a
 		// list stays in view long enough to follow.
 		Reorder: Motion{Length: controlNormal, Curve: Curve{0.4, 0, 0.2, 1}},
+		// Not from WinUI's files: its normal length, coming to rest slowly.
+		Page: Motion{Length: controlNormal, Curve: settle},
 		// NavigationView.cpp: a third of 600 ms, and the rest of it. The
 		// curve of the swap is not given there, so it goes at a steady pace.
 		Reach:  Motion{Length: 200 * time.Millisecond, Curve: Curve{0.9, 0.1, 1, 0.2}},
@@ -222,6 +258,6 @@ func MacMotion() LookMotion {
 	both := SurfaceMotion{In: fade, Out: fade}
 	return LookMotion{
 		Dialog: both, Menu: closing, Submenu: closing, List: closing, Flyout: both, Tip: closing, Pointer: both,
-		Knob: usual, Open: usual, Close: usual, Unfold: usual, Fold: usual, Reorder: usual,
+		Knob: usual, Open: usual, Close: usual, Unfold: usual, Fold: usual, Reorder: usual, Page: usual,
 	}
 }

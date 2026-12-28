@@ -534,3 +534,21 @@ func TestStaleSettingsValueFallsBack(t *testing.T) {
 		t.Errorf("a stale stored theme id gave %q", th.ThemeID())
 	}
 }
+
+// A filled control's words are read at least as well under the pointer as at
+// rest, in every theme, and its fill is another there than at rest or pressed.
+func TestAFillUnderThePointerKeepsItsWordsReadable(t *testing.T) {
+	const pressed = 1.15 // as a button darkens its fill
+	for _, theme := range tokens.BuiltInThemes() {
+		tt := tokens.TokensFor(theme)
+		for name, fill := range map[string]palette.Color{"accent": tt.Accent, "danger": tt.Danger} {
+			over, label := tokens.HoverFill(fill), tokens.LabelOn(fill)
+			if rest, now := palette.ContrastRatio(label, fill), palette.ContrastRatio(label, over); now < rest {
+				t.Errorf("%s theme: the words on the %s fill go from %.2f:1 to %.2f:1 under the pointer", theme, name, rest, now)
+			}
+			if over.Hex() == fill.Hex() || over.Hex() == fill.Darker(pressed).Hex() {
+				t.Errorf("%s theme: the %s fill is %s under the pointer, as at rest or pressed", theme, name, over.Hex())
+			}
+		}
+	}
+}

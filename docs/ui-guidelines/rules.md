@@ -1029,7 +1029,7 @@ Support drag and drop where people will try it. Basic tasks never need a drag, d
   - Fluent: [ui-controls-listview-and-gridview](https://learn.microsoft.com/en-us/windows/apps/design/controls/listview-and-gridview) 14; [ui-controls-collection-commanding](https://learn.microsoft.com/en-us/windows/apps/design/controls/collection-commanding) 4, 11; [basics-commanding-basics](https://learn.microsoft.com/en-us/windows/apps/design/basics/commanding-basics) 3; [ui-controls-nested-ui](https://learn.microsoft.com/en-us/windows/apps/design/controls/nested-ui) 7
 - **Enforce:**
   - Review: Pointer-only features: drags, double-clicks, right-clicks and hover reveals without a visible command; every hover button on a row is also in the row's context menu.
-- **kvit-ui now:** partly. DualList is keyboard and buttons only by design (`duallist.go:11-17`); Table drags columns, not rows (`table.go:870-899`).
+- **kvit-ui now:** partly. An item of a DualList can be dragged from either list to its place, and the buttons and Alt with an arrow key do the same (`dualdrag.go`, `duallist.go`); a Table with `OnRowsMoved` drags its rows, the selected ones together, and a Tree with `OnNodeMoved` its nodes, and Alt with an arrow key and the context menu do the same (`tabledrag.go`, `treedrag.go`); a Table with `DropTree` has its rows dragged into a node of that tree, and "Move to" in a row's context menu does the same (`tabledrop.go`); the columns are dragged, and moved from the column's menu (`table.go`).
 
 ### PTR-4
 
@@ -1106,7 +1106,7 @@ Only a node that has, or may have, children shows a disclosure triangle. Clickin
   - Fluent: [ui-controls-tree-view](https://learn.microsoft.com/en-us/windows/apps/design/controls/tree-view) 5, 6, 9
 - **Enforce:**
   - Component: Tree.
-- **kvit-ui now:** partly. Tree draws the chevron only on nodes with children (`tree.go:389-396`) and expands and collapses by click and keys (`tree.go:299-366`); no expand-all.
+- **kvit-ui now:** partly. Tree draws the chevron only on nodes with children and expands and collapses by click and keys (`tree.go`); no expand-all.
 
 ### PTR-11
 
@@ -1891,7 +1891,7 @@ Let people reorder, add and remove items where order matters, by dragging with c
 - **Enforce:**
   - Component: DualList (exists); an add and remove list; UI.SetContextMenu for row actions (exists).
   - Review: Row actions: shown in the row or on its page, and in its context menu.
-- **kvit-ui now:** partly. DualList moves items between its lists and reorders them by keyboard and buttons (`duallist.go:11-17`), not by dragging; there is no add and remove list; ListRow marks a pressable row with a chevron at its trailing edge (`listrow.go:34-39`), and UI.SetContextMenu gives a row a context menu that also opens from the keyboard (`menu.go:691-696`, `menu.go:714`).
+- **kvit-ui now:** partly. DualList moves items between its lists by a press, keyboard and buttons, and reorders them by keyboard, buttons and dragging (`duallist.go`, `dualdrag.go`); a Table with `OnRowsMoved` has its rows, and a Tree with `OnNodeMoved` its nodes, reordered by dragging, by keyboard and from the context menu (`tabledrag.go`, `treedrag.go`); there is no add and remove list; ListRow marks a pressable row with a chevron at its trailing edge (`listrow.go:34-39`), and UI.SetContextMenu gives a row a context menu that also opens from the keyboard (`menu.go:691-696`, `menu.go:714`).
 
 ### CTL-14
 
@@ -2136,7 +2136,7 @@ Animate only to tell the reader something, briefly, without ever blocking input,
 - **Enforce:**
   - Component: Theme reduced motion (exists).
   - Review.
-- **kvit-ui now:** enforces it. With reduced motion on, every movement is over as it starts (`motion.go`, `window.go`, `confirminplace.go`, `progress.go`). In a system look popups come and go as the system moves them, and take the pointer and the keys from the moment they are shown (`passing.go`; `TestADialogTakesAPressWhileItComesIn`).
+- **kvit-ui now:** enforces it. With reduced motion on, every movement is over as it starts (`motion.go`, `window.go`, `pages.go`, `confirminplace.go`, `progress.go`). Popups come and go in every look, in a system look as the system moves them, and take the pointer and the keys from the moment they are shown (`passing.go`; `TestADialogTakesAPressWhileItComesIn`).
 
 ### FDB-7
 
@@ -2158,8 +2158,9 @@ Mark items being inserted, removed or reordered so the change can be followed.
   - Apple: [collections](https://developer.apple.com/design/human-interface-guidelines/collections) 6
   - Fluent: [ui-controls-listview-filtering](https://learn.microsoft.com/en-us/windows/apps/design/controls/listview-filtering) 5; [ui-controls-selection-modes](https://learn.microsoft.com/en-us/windows/apps/design/controls/selection-modes) 5
 - **Enforce:**
+  - Component: Transition, Table, Tree and DualList move items to their new places.
   - Review.
-- **kvit-ui now:** does not cover it. Not covered.
+- **kvit-ui now:** partly. `Transition` moves the items of a list to their new places, fades in the ones that are new, and shrinks and fades the ones removed before the gap closes (`transition.go`), when an app wraps its list in one. The rows of a Tree, a DualList and a Table whose model has a `RowKey` move to their new places, fade in when they are new, and shrink and fade when they are removed before the gap closes (`rowmoves.go`). A Table over any other model changes at once.
 
 ### FDB-9
 
@@ -2375,7 +2376,7 @@ Never carry meaning by sound or animation alone. Nothing flashes between 2 and 5
   - Windows 7: [inter-accessibility](https://learn.microsoft.com/en-us/windows/win32/uxguide/inter-accessibility) 27, 26, 37, 25
 - **Enforce:**
   - Review.
-- **kvit-ui now:** enforces it. Toast and ConfirmInPlace announce themselves (`feedback.go:120`, `confirminplace.go:122-131`); the library plays no sound and nothing it draws flashes.
+- **kvit-ui now:** enforces it. Toast and ConfirmInPlace announce themselves (`feedback.go:120`, `confirminplace.go:122-131`), and a row, a node or an item that was moved is announced with its new place (`sayPlace` in `rowdrag.go`); the library plays no sound and nothing it draws flashes.
 
 ### A11Y-6
 

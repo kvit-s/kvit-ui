@@ -2,7 +2,7 @@
 
 # Component gallery
 
-This page has a picture of every one of kvit-ui's 96 components. They are in the
+This page has a picture of every one of kvit-ui's 97 components. They are in the
 light or the dark theme, whichever your GitHub is set to. "Code" goes to a
 component's fields and working samples.
 
@@ -12,7 +12,7 @@ To try the components themselves, run the gallery app:
 go run github.com/kvit-s/kvit-ui/cmd/kvit-ui-gallery@latest
 ```
 
-**[Windows and navigation](#windows-and-navigation):** [Window](#window), [Header](#header), [Sidebar](#sidebar), [SidebarItem](#sidebaritem), [SidebarHeading](#sidebarheading), [Tab](#tab), [Breadcrumb](#breadcrumb), [History](#history), [ViewHead](#viewhead), [StatusBar](#statusbar)
+**[Windows and navigation](#windows-and-navigation):** [Window](#window), [Header](#header), [Sidebar](#sidebar), [SidebarItem](#sidebaritem), [SidebarHeading](#sidebarheading), [Tab](#tab), [Breadcrumb](#breadcrumb), [History](#history), [Pages](#pages), [ViewHead](#viewhead), [StatusBar](#statusbar)
 
 **[Layout](#layout):** [Stack](#stack), [Transition](#transition), [Line](#line), [FlowLayout](#flowlayout), [SplitView](#splitview), [Pane](#pane), [Panel](#panel), [Card](#card), [Disclosure](#disclosure), [Region](#region), [ScrollBar](#scrollbar), [Divider](#divider)
 
@@ -102,6 +102,15 @@ A Back button that returns to the places already visited. [Code](../../agent/ski
   <img src="pictures/light-History.png" alt="History">
 </picture>
 
+### Pages
+
+Shows one page at a time. A page further in slides in from the right, and going back brings the earlier one in from the left. [Code](../../agent/skills/kvit-ui/catalog.md#kvitpages)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Pages.png">
+  <img src="pictures/light-Pages.png" alt="Pages">
+</picture>
+
 ### ViewHead
 
 The top of a page: its title, how many things are on it, and the controls that act on them. [Code](../../agent/skills/kvit-ui/catalog.md#kvitviewhead)
@@ -133,7 +142,7 @@ Puts parts one under another. A hidden part takes no room. [Code](../../agent/sk
 
 ### Transition
 
-When you choose a row, it moves up and opens into a card. When you press Done, the card fades and the list closes the gap. [Code](../../agent/skills/kvit-ui/catalog.md#kvittransition)
+When you choose a row, it moves up and opens into a card. When you press Done, the card shrinks a little and fades, and then the list closes the gap. [Code](../../agent/skills/kvit-ui/catalog.md#kvittransition)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Transition.png">
@@ -452,7 +461,7 @@ A value chosen by dragging, with the number beside it. [Code](../../agent/skills
 
 ### DualList
 
-Two lists, for choosing items and putting them in order. [Code](../../agent/skills/kvit-ui/catalog.md#kvitduallist)
+Two lists, for choosing items and putting them in order, with the buttons or by dragging. [Code](../../agent/skills/kvit-ui/catalog.md#kvitduallist)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-DualList.png">
@@ -535,7 +544,7 @@ A one-line row: a name, what it is, its state and one figure. [Code](../../agent
 
 ### Tree
 
-A nested list whose branches open and close. [Code](../../agent/skills/kvit-ui/catalog.md#kvittree)
+A nested list whose branches open and close, and whose items can be dragged into order. [Code](../../agent/skills/kvit-ui/catalog.md#kvittree)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Tree.png">

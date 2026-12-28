@@ -58,18 +58,19 @@ type Window struct {
 
 	header, sidebar, body, status unison.Paneler
 	menuBar                       *MenuBar
-	altHeld                       bool          // Alt is held, which shows the access keys
-	dragUndo                      func()        // puts things back as they were before the drag under way
-	dragRelease                   func()        // told once the left button is let go, wherever the release went
-	accessCache                   []AccessKey   // the access keys while they are shown
-	document                      string        // the document the window shows, for its title
-	edited                        bool          // the document has unsaved changes
-	fullScreen                    bool          // the window fills the screen
-	beforeFullScreen              geom.Rect     // where the window was before it filled the screen
-	titledIn                      Form          // the form the title was last given in
-	commands                      []*Command    // the commands whose keys the window answers
-	panel                         *Panel        // the sidebar's ground, ruled on its right
-	stage                         *unison.Panel // holds the body, and draws what spills out of its components
+	altHeld                       bool                    // Alt is held, which shows the access keys
+	dragUndo                      func()                  // puts things back as they were before the drag under way
+	dragPicture                   func(gc *unison.Canvas) // draws what is dragged from one component over another
+	dragRelease                   func()                  // told once the left button is let go, wherever the release went
+	accessCache                   []AccessKey             // the access keys while they are shown
+	document                      string                  // the document the window shows, for its title
+	edited                        bool                    // the document has unsaved changes
+	fullScreen                    bool                    // the window fills the screen
+	beforeFullScreen              geom.Rect               // where the window was before it filled the screen
+	titledIn                      Form                    // the form the title was last given in
+	commands                      []*Command              // the commands whose keys the window answers
+	panel                         *Panel                  // the sidebar's ground, ruled on its right
+	stage                         *unison.Panel           // holds the body, and draws what spills out of its components
 	railHovered, railFocused      bool
 	drawnWidth                    float32 // the sidebar's width as drawn, moving towards its target
 	easing                        bool
@@ -133,6 +134,9 @@ func newWindow(ui *UI, title string, options ...unison.WindowOption) (*Window, e
 	content.DrawOverCallback = func(gc *unison.Canvas, _ geom.Rect) {
 		w.drawShadows(gc)
 		w.drawPassing(gc)
+		if w.dragPicture != nil {
+			w.dragPicture(gc)
+		}
 		w.tellHiddenFocus()
 		w.followRows()
 	}

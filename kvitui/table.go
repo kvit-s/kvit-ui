@@ -57,6 +57,18 @@ type TableRowNamer interface {
 	RowName(row int) string
 }
 
+// TableRowKeyer is a TableModel that knows its rows by a key of their own,
+// such as the number of a transaction, which stays with a row when the order
+// changes. A table over one moves the rows to their new places when the model
+// has sorted or filtered them and Refresh or Reset is called, so that the
+// reader can follow where they went. Over any other model the rows change at
+// once, since the table cannot tell which is which. It asks for the keys of
+// the rows in view and of as many above and below them on every draw, so a key
+// should be quick to give.
+type TableRowKeyer interface {
+	RowKey(row int) string
+}
+
 // Table is a dense, configurable table over a model, for a list of any size:
 // it draws the cells it shows and asks the model for nothing else, so a
 // quarter of a million rows cost what a screenful costs.
@@ -121,6 +133,33 @@ type Table struct {
 	// for. The table ticks nothing itself: the model does, and the table
 	// redraws from it, so a request that is refused leaves no tick behind.
 	OnCellToggled func(row, column int, checked bool)
+	// OnRowsMoved lets the reader put the rows in order by hand, while they are
+	// not sorted by a column. It runs once when the reader has moved a row, or
+	// all the selected ones by moving one of them, with the places they had, in
+	// order, and the place the first of them is to have. The others follow it,
+	// so that rows 0 and 2 moved to 1 leave row 1 at the top with them after
+	// it. MovedRows does that to a list. The table moves nothing itself: the
+	// model does, and the table reads its rows again afterwards, so a move that
+	// is refused leaves the rows as they were. The reader drags a row, presses
+	// Alt with an arrow key, or uses the row's context menu (RowMoveItems). A
+	// drag then moves rows rather than selecting them, which Shift still does.
+	// Give the model a RowKey (TableRowKeyer), so that a row let go is seen to
+	// go to its place.
+	OnRowsMoved func(rows []int, to int)
+	// DropTree is a tree in the same window that the rows can be moved into, as
+	// notes into a folder. The reader drags a row there, or all the selected
+	// ones by dragging one of them, or uses the row's context menu
+	// (RowDropItems). A closed node opens when they are held over it. A drag
+	// then moves rows rather than selecting them, which Shift still does.
+	DropTree *Tree
+	// OnRowsDropped runs when the reader has moved rows into a node of
+	// DropTree, with their places, in order, and the node's path. The table
+	// moves nothing itself: the app does, and the table and the tree are read
+	// again afterwards.
+	OnRowsDropped func(rows, into []int)
+	// CanDropRows says whether a node takes the rows, such as not the folder
+	// they are in. Without it, every node does.
+	CanDropRows func(rows, into []int) bool
 
 	header     *tableHeader
 	body       *tableBody
@@ -140,13 +179,17 @@ type Table struct {
 	namedRow   int
 	namedText  string
 	ease       wheelScroll
+	moves      rowMoves
+	moving     []movingRow            // the rows of this frame while they move to new places, or nil
+	drawn      map[int]*drawnTableRow // what is drawn of the rows in this frame, by their place in the model
+	drag       *tableDrag             // the press on a row, and the drag it becomes
 }
 
 // NewTable returns a table over a model.
 func NewTable(ui *UI, model TableModel) *Table {
 	t := &Table{ui: ui, Model: model, EmptyTitle: "Nothing here yet", SortColumn: -1, SortAscending: true,
 		OpensColumn: -1, curRow: -1, place: -1, anchor: -1, hoveredRow: -1, cursor: -1, namedRow: -1,
-		selected: map[int]bool{}, Widths: map[int]int{}}
+		selected: map[int]bool{}, Widths: map[int]int{}, drawn: map[int]*drawnTableRow{}}
 	t.Self = t
 	t.stamps = newCellStamps(ui, t.AsPanel())
 	t.header = newTableHeader(t)
@@ -166,8 +209,120 @@ func NewTable(ui *UI, model TableModel) *Table {
 		travel: func() (x, y float32) { return t.travel() },
 		moveTo: t.ScrollTo}
 	t.Accessibility.Role = role.None
+	// Before the rows and the strip of marks after them, which both draw the
+	// rows in the places found here.
+	t.DrawCallback = func(*unison.Canvas, geom.Rect) { t.moving = t.movingRows() }
 	t.SetLayout(syncing{Layout: tableLayout{t}, sync: t.sync})
+	ui.SetContextMenu(t, func(where geom.Point) (string, []MenuItem) {
+		row := t.RowAt(where)
+		if row < 0 {
+			return "", nil
+		}
+		return t.rowName(row), append(t.RowMoveItems(row), t.RowDropItems(row)...)
+	})
 	return t
+}
+
+// movingRows are the rows to draw while they are on their way to new places, or
+// one of them is dragged.
+func (t *Table) movingRows() []movingRow {
+	clear(t.drawn)
+	if t.dragging() && !t.drag.stands(t) {
+		t.abandonDrag()
+	}
+	if _, keyed := t.Model.(TableRowKeyer); t.RowCount() == 0 || !keyed && !t.lifting() {
+		t.moves = rowMoves{waiting: t.moves.waiting}
+		return nil
+	}
+	v := t.view()
+	v.keep = func(place int) any {
+		row := t.inHand(place)
+		d := &drawnTableRow{cells: map[int]drawnCell{}}
+		t.drawn[row] = d
+		return d
+	}
+	if t.lifting() {
+		v.lifted, v.at.y = t.drag.to, v.heldTop(t.heldAt())
+	}
+	places := t.moves.places(t.ui, t.AsPanel(), v, t.ui.motion().Reorder)
+	// A row is drawn from the place it has in the model.
+	for i, p := range places {
+		if p.gone == nil {
+			places[i].row = t.inHand(p.row)
+			places[i].by.y += float32(p.row-places[i].row) * v.rowH
+		}
+	}
+	return places
+}
+
+// drawnTableRow is a row as it was drawn last, which is what is drawn of it
+// once it is removed.
+type drawnTableRow struct {
+	st    rowState
+	cells map[int]drawnCell // by model column
+}
+
+type drawnCell struct {
+	value CellValue
+	look  cellLook
+}
+
+// cell is what to draw of one cell. leaving is the row it is in when that was
+// removed; what is drawn of any other is kept in case it is.
+func (t *Table) cell(row, column int, leaving *drawnTableRow) (CellValue, cellLook) {
+	if leaving != nil {
+		c := leaving.cells[column]
+		return c.value, c.look
+	}
+	c := drawnCell{value: t.Model.Cell(row, column), look: t.body.cellLook(row, column)}
+	if d := t.drawn[row]; d != nil {
+		d.cells[column] = c
+	}
+	return c.value, c.look
+}
+
+// stateOf is what a row is marked for, with leaving as cell's.
+func (t *Table) stateOf(row int, leaving *drawnTableRow) rowState {
+	if leaving != nil {
+		return leaving.st
+	}
+	st := t.rowState(row)
+	if d := t.drawn[row]; d != nil {
+		d.st = st
+	}
+	return st
+}
+
+// drawMoving draws the rows on their way, in one of the panels that draw them.
+func (t *Table) drawMoving(gc *unison.Canvas, in *unison.Panel, draw func(row int, leaving *drawnTableRow)) {
+	ground := groundUnder(t.AsPanel())
+	view := in.ContentRect(false)
+	rowH := t.rowHeight()
+	box := func(row int) geom.Rect {
+		return geom.NewRect(view.X, view.Y+float32(row)*rowH-t.scrollY, view.Width, rowH)
+	}
+	t.ui.drawRows(gc, view, t.moving, box, func(box geom.Rect, share float32) { t.ui.drawUnder(gc, in, box, ground, share) },
+		func(p movingRow) {
+			if p.lifted {
+				// One surface across the rows and the strip after them.
+				at := box(p.row)
+				left, right := t.body.FrameRect().X, t.body.FrameRect().Right()
+				if t.RowsOpen {
+					right = t.opens.FrameRect().Right()
+				}
+				at.X, at.Width = left-in.FrameRect().X, right-left
+				t.ui.drawLifted(gc, at)
+			}
+			leaving, _ := p.gone.(*drawnTableRow)
+			draw(p.row, leaving)
+			if p.lifted && len(t.drag.moved) > 1 && in == t.body.AsPanel() {
+				// How many rows go with it.
+				count := movedBadge(t.ui, len(t.drag.moved))
+				size := preferred(count)
+				at := box(p.row)
+				stampAt(gc, count, geom.NewRect(at.Right()-size.Width-float32(t.ui.Interface.SpaceNear()), at.Y+(at.Height-size.Height)/2, size.Width, size.Height))
+			}
+		})
 }
 
 // columns are the model's columns.
@@ -318,7 +473,7 @@ func (t *Table) headHeight() float32 {
 // travel is how far the rows can scroll, across and down.
 func (t *Table) travel() (x, y float32) {
 	b := t.body.ContentRect(false)
-	return max(0, t.contentWidth()-b.Width), max(0, float32(t.RowCount())*t.rowHeight()-b.Height)
+	return max(0, t.contentWidth()-b.Width), max(0, float32(t.shownRows())*t.rowHeight()-b.Height)
 }
 
 // ScrollTo scrolls the rows so x and y are at the view's top left, kept
@@ -342,7 +497,7 @@ func (t *Table) Position() (x, y float32) { return t.scrollX, t.scrollY }
 
 func (t *Table) syncBars() {
 	b := t.body.ContentRect(false)
-	t.vbar.SetRange(t.scrollY, b.Height, float32(t.RowCount())*t.rowHeight())
+	t.vbar.SetRange(t.scrollY, b.Height, float32(t.shownRows())*t.rowHeight())
 	t.hbar.SetRange(t.scrollX, b.Width, t.contentWidth())
 }
 
@@ -409,7 +564,8 @@ func (l tableLayout) PerformLayout(target *unison.Panel) {
 }
 
 // Refresh redraws the table after the model's values changed and its rows
-// did not.
+// did not, or did so only in their order. The rows of a TableRowKeyer move to
+// their new places.
 func (t *Table) Refresh() {
 	t.namedRow = -1
 	t.MarkForLayoutAndRedraw()
@@ -1244,9 +1400,13 @@ func (o *tableOpens) draw(gc *unison.Canvas, _ geom.Rect) {
 		return
 	}
 	look, inLook := ui.systemLook()
+	p := painterFor(gc, ui)
 	if inLook {
-		// The ground of a marked row goes on under the strip.
-		t.drawRowGrounds(painterFor(gc, ui), look, o.AsPanel())
+		t.drawRowStripes(p, look, o.AsPanel())
+		if t.moving == nil {
+			// The ground of a marked row goes on under the strip.
+			t.drawRowGrounds(p, look, o.AsPanel())
+		}
 	}
 	rowH := t.rowHeight()
 	s := float32(m.IconSizeSmall())
@@ -1254,22 +1414,31 @@ func (o *tableOpens) draw(gc *unison.Canvas, _ geom.Rect) {
 	if inLook {
 		x = r.X + float32(m.SpaceNear())
 	}
-	rows := t.RowCount()
-	for row := int(t.scrollY / rowH); row < rows; row++ {
-		y := r.Y + float32(row)*rowH - t.scrollY
-		if y >= r.Bottom() {
-			break
-		}
+	top := func(row int) float32 { return r.Y + float32(row)*rowH - t.scrollY }
+	mark := func(row int, st rowState) {
+		y := top(row)
 		ink := tk.TextFaint
-		if row == t.hoveredRow {
+		if st.hovered {
 			ink = tk.TextSecondary
 		}
 		if inLook {
-			if words := look.rowWords(t.rowState(row)); words.Shown() {
+			if words := look.rowWords(st); words.Shown() {
 				ink = look.solid(words)
 			}
 		}
 		drawGlyph(gc, ui, g, s, ink, geom.NewRect(x, y+float32(math.Round(float64(rowH-s)/2)), s, s))
+	}
+	if t.moving != nil {
+		t.drawMoving(gc, o.AsPanel(), func(row int, leaving *drawnTableRow) {
+			if inLook {
+				t.drawRowGround(p, look, o.AsPanel(), row, leaving)
+			}
+			mark(row, t.stateOf(row, leaving))
+		})
+		return
+	}
+	for row := int(t.scrollY / rowH); row < t.RowCount() && top(row) < r.Bottom(); row++ {
+		mark(row, t.rowState(row))
 	}
 }
 

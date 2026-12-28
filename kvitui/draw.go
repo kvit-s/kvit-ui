@@ -2,6 +2,7 @@ package kvitui
 
 import (
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/paintstyle"
@@ -35,6 +36,13 @@ func (p painter) outline(r geom.Rect, radius, width float32, c palette.Color) {
 // whatever is below it.
 func (p painter) fillTint(r geom.Rect, c palette.Color, share float32) {
 	p.gc.DrawRect(r, Color(c).SetAlphaIntensity(share).Paint(p.gc, r, paintstyle.Fill))
+}
+
+// roundGround draws a control's ground, or nothing for one that has none.
+func (p painter) roundGround(r geom.Rect, radius float32, ground tokens.Tint) {
+	if ground.Shown() {
+		p.roundTint(r, radius, ground.Color, float32(ground.Share))
+	}
 }
 
 // roundTint fills a rounded rectangle with a colour at a share of its

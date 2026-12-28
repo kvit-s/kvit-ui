@@ -187,6 +187,75 @@ magnitude, the diverging ramp for distance from a reference. Never a
 meaning colour for a chart series: a bar in `Danger` says "stalled" to anyone
 who has read the conventions, whatever the key claims.
 
+## Motion
+
+Motion tells the reader where something came from, where it went or what
+changed. When a change needs none of that, make it at once. The components
+already move by themselves, so an app's own part is mostly to use two of them,
+`Transition` for a list whose changes the reader has to follow and `Pages` for
+one page that takes the place of another, and to give a table's model a
+`RowKey`.
+
+- **Move what changes place or size, and fade what changes colour.** A button's
+  ground fades when the pointer comes, and a row that goes to another place
+  travels there.
+- **Show where a thing came from and where it went.** Open a menu or a popover
+  with its anchor (`Popover.Open`, `UI.ShowMenu`, `UI.SetContextMenu`), since it
+  grows out of that. When something opens from nothing on the screen, as a
+  dialog does, it fades in its place.
+- **Show the direction when a page changes.** Going further in brings the page
+  from the right (`Pages.Deeper`), and going back brings it from the left
+  (`Pages.Back`). Pages beside each other, as those of a row of tabs are, change
+  at once (`Pages.Replace`).
+- **Keep still what is the same before and after.** Leave the header, the
+  sidebar and the toolbar outside the `Pages`.
+- **Let the reader see what left a list before the gap closes.** `Transition`
+  does, when the app removes the item inside `Change`.
+- **Give a table's rows keys.** When the model has `RowKey(row int) string`
+  (`TableRowKeyer`), its rows go to their new places after a sort or a filter,
+  once the app calls `Refresh` or `Reset`. Without it they change at once. A
+  `Tree` knows its nodes by their labels, and a `DualList` its items by their
+  values, so those need nothing.
+- **Let people drag what they put in order, and never only that.** Escape puts
+  back what is being dragged, and the app is told once, when it is let go.
+  - `Table`: set `OnRowsMoved` when the order of the rows is the reader's to
+    choose, and move the rows in the model there (`MovedRows` does it to a
+    list). The reader can then drag a row, press Alt with an arrow key or use the
+    row's menu, while no column sorts the rows. When the row is one of several
+    selected ones, all of them go and stand together. When the app gives the
+    table a context menu of its own, put `RowMoveItems` in it.
+  - `Table` into a `Tree`: set `DropTree` and `OnRowsDropped` when rows can go
+    into the tree's nodes, as notes into a folder, and move them in the app's
+    data there. Refuse a node with `CanDropRows`, such as the folder the rows are
+    in. The row's menu has "Move to" for the same; in a menu of the app's own,
+    put `RowDropItems`. The table and the tree must be in the same window.
+  - `Tree`: set `OnNodeMoved`, and move the node in the model there
+    (`TreeNodes.Moved` does it to nodes written out in full). Say in `CanMove`
+    what can go into what, such as only into a folder; without it, any node can
+    go into any other. How far the pointer goes to the side sets how deep the
+    node goes. Alt with Up or Down moves it among those beside it, and Alt and
+    Shift with Right or Left moves it in or out. `NodeMoveItems` are the lines
+    for a context menu of the app's own.
+  - `DualList` needs nothing: its items can be dragged from either list to their
+    place, and its buttons and Alt with an arrow key do the same.
+  - The components tell a screen reader where a thing went, such as "Lamp, 3 of
+    6", so do not announce it again.
+- **Do not blur what is behind a dialog.** The window is shaded there. A blur
+  takes more than one frame's time on a common graphics chip.
+- **Keep it short, and never make the reader wait for it.** The pointer, the
+  keyboard and a screen reader have the new state from the start.
+- **When the target changes on the way, go on from where the thing is,** and not
+  from the start again.
+- **With reduced motion on, make the change at once.** The components do. In an
+  app's own drawing, ask `ui.Theme.ReducedMotion()`.
+- **Mark a row of a list under the pointer at once.** The pointer crosses many
+  rows on its way, and a fade on each would leave a trail behind it.
+- **Never let motion be the only sign of a change.** The result is still on the
+  screen once it is over (`docs/ui-guidelines/rules.md`, FDB-6 and FDB-8).
+
+Take the lengths from the library. They are in `kvitui/tokens/motion.go` for
+Kvit's own look, Windows' and the Mac's, and differ between them.
+
 ## Words, symbols, commands and shortcuts
 
 Interface text is not prose. The writing rules for documents and reports ask

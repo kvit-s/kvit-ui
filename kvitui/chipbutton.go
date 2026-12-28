@@ -50,6 +50,8 @@ type ChipButton struct {
 	Selectable, Selected bool
 	// OnActivate runs when an available chip is pressed.
 	OnActivate func()
+
+	fade fade // its ground as it changes
 }
 
 // NewChipButton returns a neutral chip button.
@@ -190,10 +192,9 @@ func (c *ChipButton) draw(gc *unison.Canvas, _ geom.Rect) {
 		if c.pressed || c.lit() {
 			ground = tk.HoverTint
 		}
-		p.round(r, radius, ground)
+		p.roundGround(r, radius, c.fade.to(ui, c.AsPanel(), c.grounding(false), tokens.Solid(ground)))
 	default:
-		tint := c.tint()
-		p.roundTint(r, radius, tint.Color, float32(tint.Share))
+		p.roundGround(r, radius, c.fade.to(ui, c.AsPanel(), c.grounding(false), c.tint()))
 	}
 	hair := float32(m.Hairline())
 	switch {

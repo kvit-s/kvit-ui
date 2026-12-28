@@ -11,14 +11,14 @@ import (
 	"github.com/richardwilkes/unison/enums/pathop"
 )
 
-// A popup coming into a window or leaving it in a system look. The popup takes
+// A popup coming into a window or leaving it. The popup takes
 // the pointer, the keys and the focus from the moment it is shown, and is gone
 // from the window from the moment it is taken away; only its drawing moves.
 // While it does, the window draws the popup itself, over everything below it:
 // a panel can neither fade nor change its size while it draws, and cannot draw
 // outside its box. A popup on its way out is drawn from a picture of it.
 
-// moves is a popup's panel whose coming and going a system look animates.
+// moves is a popup's panel whose coming and going is animated.
 type moves interface {
 	floats
 	passage(m tokens.LookMotion) tokens.SurfaceMotion
@@ -53,8 +53,9 @@ type pose struct {
 	// by is how far it stands from its place.
 	by geom.Point
 	// top and bottom are how much of its height is not shown at either end,
-	// and roll how far what it holds has still to slide down.
-	top, bottom, roll float32
+	// left and right the same of its width, and roll how far what it holds has
+	// still to slide down.
+	top, bottom, left, right, roll float32
 }
 
 // whole is the share of something that is all of it.
@@ -72,6 +73,7 @@ func (p pose) after(had pose) pose {
 	p.scale = geom.NewPoint(p.scale.X*had.scale.X, p.scale.Y*had.scale.Y)
 	p.by = p.by.Add(had.by)
 	p.top, p.bottom, p.roll = max(p.top, had.top), max(p.bottom, had.bottom), p.roll+had.roll
+	p.left, p.right = max(p.left, had.left), max(p.right, had.right)
 	return p
 }
 
@@ -106,6 +108,67 @@ func (p *Popup) openedFrom() geom.Rect {
 		return anchorIn(p.Anchor)
 	}
 	return geom.Rect{}
+}
+
+// origin is the part of the window a popup grows out of: the line of a menu a
+// submenu opened from, and otherwise what it opened from. A context menu's has
+// no size, and is the point pressed. ok is false for a popup that opened from
+// nothing.
+func (p *Popup) origin() (r geom.Rect, ok bool) {
+	if m, isMenu := p.Panel.(*menu); isMenu && m.parent != nil {
+		return partIn(m.parent, m.parent.lineBox(m.parent.subLine)), true
+	}
+	if p.OpenedFrom == nil && (p.Anchor == nil || p.Anchor.AsPanel().Window() == nil) {
+		return geom.Rect{}, false
+	}
+	return p.openedFrom(), true
+}
+
+// grownReach is how far from what it opened from a popup may stand and still
+// grow out of it, in design pixels.
+const grownReach = 16
+
+// grown is how a popup that stands in box is drawn when it has grown the share
+// at of the way out of origin.
+func (p pose) grown(box, origin geom.Rect, at, px float32) pose {
+	near := box.Inset(geom.NewUniformInsets(-grownReach * px))
+	if origin.X > near.Right() || origin.Right() < near.X || origin.Y > near.Bottom() || origin.Bottom() < near.Y {
+		return p
+	}
+	// Along the way it opened it starts as thick as what it opened from is at
+	// its thinnest: a submenu does not start as wide as the line it came from.
+	thin := min(origin.Width, origin.Height)
+	way := beside(box, origin)
+	// start is where it starts along one axis, from is where along it that
+	// lies, as the point that stays in place, and share how much of its length
+	// it starts with.
+	start := func(low, length, originLow, originLength float32, way float32) (from, share float32) {
+		size := min(length, originLength)
+		if way != 0 {
+			size = min(length, thin)
+		}
+		share = size / length
+		if share >= whole {
+			return low, whole
+		}
+		first := max(low, min(low+length-size, originLow))
+		switch {
+		case way > 0:
+			first = low
+		case way < 0:
+			first = low + length - size
+		}
+		return (first - share*low) / (1 - share), share
+	}
+	x, wide := start(box.X, box.Width, origin.X, origin.Width, way.across)
+	y, high := start(box.Y, box.Height, origin.Y, origin.Height, way.down)
+	wide, high = wide+(1-wide)*at, high+(1-high)*at
+	size := 1 - (1-max(wide, high))/2
+	p.scale, p.about = geom.NewPoint(size, size), geom.NewPoint(x, y)
+	unseenX, unseenY := 1-wide/size, 1-high/size
+	p.left, p.right = (x-box.X)*unseenX, (box.Right()-x)*unseenX
+	p.top, p.bottom = (y-box.Y)*unseenY, (box.Bottom()-y)*unseenY
+	return p
 }
 
 // poseAt is how a popup that stands in box is drawn a time after it started to
@@ -170,18 +233,16 @@ func split(share, at, h, middle float32) (above, below float32) {
 }
 
 // passageOf is how a popup's panel comes and goes now, or false when it does
-// so at once: in Kvit's own look, with motion reduced, and for a popup the
-// looks do not animate.
+// so at once: with motion reduced, and for a popup the looks do not animate.
 func (w *Window) passageOf(p *Popup) (moves, tokens.SurfaceMotion, bool) {
-	m, ok := w.ui.lookMotion()
-	if !ok || w.ui.Theme.MotionScale() == 0 {
+	if w.ui.Theme.MotionScale() == 0 {
 		return nil, tokens.SurfaceMotion{}, false
 	}
 	panel, ok := p.Panel.AsPanel().Self.(moves)
 	if !ok {
 		return nil, tokens.SurfaceMotion{}, false
 	}
-	return panel, panel.passage(m), true
+	return panel, panel.passage(w.ui.motion()), true
 }
 
 // modal is the place of the topmost modal popup, or -1.
@@ -292,7 +353,13 @@ func (w *Window) poseOf(p *passing, now time.Time) pose {
 	if m, ok := p.panel.(*menu); ok {
 		middle = max(0, min(box.Height, m.middle()))
 	}
-	at := poseAt(p.how, leaving, since, box, opener, middle, float32(w.ui.Interface.Scale()))
+	px := float32(w.ui.Interface.Scale())
+	at := poseAt(p.how, leaving, since, box, opener, middle, px)
+	if p.how.Grow && !leaving {
+		if origin, ok := p.popup.origin(); ok {
+			at = at.grown(box, origin, float32(p.how.Move.At(since)), px)
+		}
+	}
 	if leaving {
 		at = at.after(p.had)
 	}
@@ -318,9 +385,6 @@ func (w *Window) lowest() int {
 // this frame, which drawPassing does once everything else is drawn. unison
 // draws in one go, so nothing else finds them hidden.
 func (w *Window) holdPassing() {
-	if _, ok := w.ui.lookMotion(); !ok {
-		w.passing = nil // the app has just gone back to Kvit's own look
-	}
 	low := w.lowest()
 	hold := func(p *unison.Panel) {
 		if !p.Hidden {
@@ -343,8 +407,7 @@ func (w *Window) drawPassing(gc *unison.Canvas) {
 		p.Hidden = false
 	}
 	w.held = w.held[:0]
-	l, ok := w.ui.systemLook()
-	if !ok || len(w.passing) == 0 {
+	if len(w.passing) == 0 {
 		return
 	}
 	now := w.ui.now()
@@ -365,9 +428,9 @@ func (w *Window) drawPassing(gc *unison.Canvas) {
 			}
 			at := start(p)
 			if p.shade {
-				faded(gc, at.opacity, func() { l.drawShade(gc, w.Content().ContentRect(true)) })
+				faded(gc, at.opacity, func() { w.ui.drawShade(gc, w.Content().ContentRect(true)) })
 			}
-			l.drawPosed(gc, p.box, p.panel.float(l), at, func() {
+			w.ui.drawPosed(gc, p.box, w.ui.shapeOf(p.popup.Panel.AsPanel()), at, func() {
 				gc.DrawImageInRect(p.picture, geom.Rect{Size: p.picture.LogicalSize()}, pictureSampling, nil)
 			}, nil)
 		}
@@ -392,11 +455,7 @@ func (w *Window) drawPassing(gc *unison.Canvas) {
 				w.ui.drawFocusRing(gc, w.Window)
 			}
 		}
-		shape := surface{}
-		if f, ok := panel.Self.(floats); ok {
-			shape = f.float(l)
-		}
-		l.drawPosed(gc, box, shape, at, draw, ring)
+		w.ui.drawPosed(gc, box, w.ui.shapeOf(panel), at, draw, ring)
 	}
 }
 
@@ -435,7 +494,7 @@ func faded(gc *unison.Canvas, opacity float32, draw func()) {
 // drawPosed draws a popup that stands in box, its shadow included, as at says.
 // draw draws it with its corner at the origin, and over, when set, what the
 // window draws on top of it, in the window's coordinates.
-func (s systemLook) drawPosed(gc *unison.Canvas, box geom.Rect, shape surface, at pose, draw, over func()) {
+func (u *UI) drawPosed(gc *unison.Canvas, box geom.Rect, shape surface, at pose, draw, over func()) {
 	faded(gc, at.opacity, func() {
 		gc.Save()
 		defer gc.Restore()
@@ -445,29 +504,34 @@ func (s systemLook) drawPosed(gc *unison.Canvas, box geom.Rect, shape surface, a
 			gc.Translate(geom.Point{}.Sub(at.about))
 		}
 		gc.Translate(at.by)
-		shown := geom.NewRect(box.X, box.Y+at.top, box.Width, box.Height-at.top-at.bottom)
+		shown := geom.NewRect(box.X+at.left, box.Y+at.top, box.Width-at.left-at.right, box.Height-at.top-at.bottom)
 		if shown.Empty() {
 			return
 		}
+		cut := func() {}
 		gc.Save()
 		if shown != box {
 			// The part shown has corners and an outline of its own, and the
 			// popup's are cut away.
-			line := float32(s.ui.Interface.Hairline())
-			s.drawSurface(gc, shown, shape)
+			line := float32(u.Interface.Hairline())
+			u.drawSurfaceOf(gc, shown, shape)
 			inner := shape
 			inner.radius = max(0, shape.radius-line)
-			gc.ClipPath(inner.path(shown.Inset(geom.NewUniformInsets(line))), pathop.Intersect, true)
+			cut = func() {
+				gc.ClipPath(inner.path(shown.Inset(geom.NewUniformInsets(line))), pathop.Intersect, true)
+			}
+			cut()
 		}
 		gc.Translate(geom.NewPoint(box.X, box.Y+at.roll))
 		draw()
 		gc.Restore()
 		// After the popup, as drawShadows draws it, so that its corners do not
 		// change as it comes to its place.
-		if shape.elevation > 0 {
-			s.drawShadow(gc, shown, shape)
+		if l, ok := u.systemLook(); ok && shape.elevation > 0 {
+			l.drawShadow(gc, shown, shape)
 		}
 		if over != nil {
+			cut()
 			gc.Translate(geom.NewPoint(0, at.roll))
 			over()
 		}

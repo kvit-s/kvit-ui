@@ -81,6 +81,16 @@ func (t *Tip) CloseForTest() { t.dismiss() }
 // Passing is how many popups are on their way into a window or out of it.
 func Passing(w *Window) int { return len(w.passing) }
 
+// GrownFrame is where a popup that stands in box is drawn when it has grown the
+// share at of the way out of what it opened from.
+func GrownFrame(box, from geom.Rect, at float32) geom.Rect {
+	p := still.grown(box, from, at, 1)
+	x := func(x float32) float32 { return p.about.X + (x-p.about.X)*p.scale.X }
+	y := func(y float32) float32 { return p.about.Y + (y-p.about.Y)*p.scale.Y }
+	left, top := x(box.X+p.left), y(box.Y+p.top)
+	return geom.NewRect(left, top, x(box.Right()-p.right)-left, y(box.Bottom()-p.bottom)-top)
+}
+
 // Moving reports whether a section is opening or closing.
 func Moving(d *Disclosure) bool { return d.moving }
 

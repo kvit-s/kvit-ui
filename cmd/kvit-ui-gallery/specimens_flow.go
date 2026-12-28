@@ -318,6 +318,24 @@ func treeAccounts(ui *kvitui.UI) unison.Paneler {
 	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(250), accounts))
 }
 
+func treeFolders(ui *kvitui.UI) unison.Paneler {
+	leaf := func(label string) kvitui.TreeNode { return kvitui.TreeNode{Label: label} }
+	folders := kvitui.TreeNodes{
+		{Label: "Recipes", Children: []kvitui.TreeNode{leaf("Bread"), leaf("Soup"), leaf("Lentil stew")}},
+		{Label: "Travel", Children: []kvitui.TreeNode{leaf("Packing list"), leaf("Train times")}},
+		{Label: "Garden", Children: []kvitui.TreeNode{leaf("Seeds")}}}
+	tree := kvitui.NewTree(ui, "Notes", folders...)
+	tree.ExpandTo(1)
+	// The reader drags a node to its place, or presses Alt with an arrow key.
+	tree.OnNodeMoved = func(from, to []int) {
+		folders = folders.Moved(from, to)
+		tree.Model = folders
+	}
+	// A folder stays at the top, and a note goes into a folder.
+	tree.CanMove = func(node, into []int) bool { return len(node) == 2 && len(into) == 1 }
+	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(280), tree))
+}
+
 func typeAheadCategory(ui *kvitui.UI) unison.Paneler {
 	var categories []kvitui.Suggestion
 	for _, c := range []string{"Groceries", "Transport", "Utilities", "Rent", "Leisure", "Health", "Savings", "Income"} {
