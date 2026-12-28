@@ -2,7 +2,7 @@
 
 # Component gallery
 
-This page has a picture of every one of kvit-ui's 97 components. They are in the
+This page has a picture of every one of kvit-ui's 99 components. They are in the
 light or the dark theme, whichever your GitHub is set to. "Code" goes to a
 component's fields and working samples.
 
@@ -18,7 +18,7 @@ go run github.com/kvit-s/kvit-ui/cmd/kvit-ui-gallery@latest
 
 **[Buttons, menus and commands](#buttons-menus-and-commands):** [Button](#button), [IconButton](#iconbutton), [MenuButton](#menubutton), [SplitButton](#splitbutton), [ChoiceButton](#choicebutton), [Menu](#menu), [MenuItem](#menuitem), [MenuBar](#menubar), [Toolbar](#toolbar), [Command](#command), [UndoStack](#undostack)
 
-**[Fields and choices](#fields-and-choices):** [Field](#field), [TextArea](#textarea), [SearchField](#searchfield), [NumberField](#numberfield), [MoneyField](#moneyfield), [TypeAhead](#typeahead), [Select](#select), [Segmented](#segmented), [RadioGroup](#radiogroup), [Check](#check), [Switch](#switch), [Stepper](#stepper), [Slider](#slider), [DualList](#duallist), [FormRow](#formrow), [SettingRow](#settingrow), [SettingsWindow](#settingswindow), [PhoneSettings](#phonesettings)
+**[Fields and choices](#fields-and-choices):** [Field](#field), [TextArea](#textarea), [SearchField](#searchfield), [NumberField](#numberfield), [MoneyField](#moneyfield), [TypeAhead](#typeahead), [Select](#select), [Calendar](#calendar), [CalendarPicker](#calendarpicker), [Segmented](#segmented), [RadioGroup](#radiogroup), [Check](#check), [Switch](#switch), [Stepper](#stepper), [Slider](#slider), [DualList](#duallist), [FormRow](#formrow), [SettingRow](#settingrow), [SettingsWindow](#settingswindow), [PhoneSettings](#phonesettings)
 
 **[Tables and lists](#tables-and-lists):** [Table](#table), [Cell](#cell), [Row](#row), [SlimRow](#slimrow), [Tree](#tree), [SectionHeading](#sectionheading), [Timeline](#timeline), [EmptyState](#emptystate)
 
@@ -403,6 +403,24 @@ A drop-down list, at full size or as plain text inside a table. [Code](../../age
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Select.png">
   <img src="pictures/light-Select.png" alt="Select">
+</picture>
+
+### Calendar
+
+A month of days to choose from — one day, a range, or two months at once — with buttons to the month before and after. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcalendar)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Calendar.png">
+  <img src="pictures/light-Calendar.png" alt="Calendar">
+</picture>
+
+### CalendarPicker
+
+A field showing a date or a range, typed or chosen from its calendar, with a time of day where the form asks for one. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcalendarpicker)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-CalendarPicker.png">
+  <img src="pictures/light-CalendarPicker.png" alt="CalendarPicker">
 </picture>
 
 ### Segmented

@@ -86,6 +86,8 @@ var publicGroups = []publicGroup{
 		{name: "KvitMoneyField", about: "An amount of money, with the number of decimals its currency uses."},
 		{name: "KvitTypeAhead", about: "A field that suggests matches while the user types."},
 		{name: "KvitSelect", about: "A drop-down list, at full size or as plain text inside a table.", pick: []int{0, 2}},
+		{name: "KvitCalendar", about: "A month of days to choose from — one day, a range, or two months at once — with buttons to the month before and after.", pick: []int{6, 9, 10}},
+		{name: "KvitCalendarPicker", about: "A field showing a date or a range, typed or chosen from its calendar, with a time of day where the form asks for one.", pick: []int{6, 8, 10}},
 		{name: "KvitSegmented", about: "Two to five short options, all visible, with one chosen. An option can have a picture before its words."},
 		{name: "KvitRadioGroup", about: "A few options with room to explain each one."},
 		{name: "KvitCheck", about: "A check box that is off, on or partly on."},

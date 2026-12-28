@@ -3,6 +3,8 @@ package main
 // The Controls group's specimens.
 
 import (
+	"time"
+
 	"github.com/kvit-s/kvit-ui/kvitui"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -394,4 +396,236 @@ func textAreaFitted(ui *kvitui.UI) unison.Paneler {
 	output.Fit = kvitui.FitText
 	output.SetText("ok   ledger   0.412s\nok   export   1.038s\nok   import   0.277s\nok   rules    0.090s\nok   report   0.731s")
 	return kvitui.Width(ui, kvitui.Px(280), output)
+}
+
+func calendarSingle(ui *kvitui.UI) unison.Paneler {
+	cal := kvitui.NewCalendar(ui, "Start date")
+	cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+	return kvitui.Left(cal)
+}
+
+func calendarRange(ui *kvitui.UI) unison.Paneler {
+	cal := kvitui.NewCalendar(ui, "Stay")
+	cal.Mode = kvitui.CalendarRange
+	cal.Start = time.Date(2026, time.December, 16, 0, 0, 0, 0, time.Local)
+	cal.End = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+	return kvitui.Left(cal)
+}
+
+func calendarBounds(ui *kvitui.UI) unison.Paneler {
+	cal := kvitui.NewCalendar(ui, "Start date")
+	cal.Min = time.Date(2026, time.December, 10, 0, 0, 0, 0, time.Local)
+	cal.Max = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+	cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+	return kvitui.Left(cal)
+}
+
+func calendarPickerDate(ui *kvitui.UI) unison.Paneler {
+	picker := kvitui.NewCalendarPicker(ui, "Start date")
+	picker.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+	return kvitui.Width(ui, kvitui.Px(220), picker)
+}
+
+func calendarPickerRange(ui *kvitui.UI) unison.Paneler {
+	picker := kvitui.NewCalendarPicker(ui, "Stay")
+	picker.Mode = kvitui.CalendarRange
+	picker.Start = time.Date(2026, time.December, 16, 0, 0, 0, 0, time.Local)
+	picker.End = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+	return kvitui.Width(ui, kvitui.Px(280), picker)
+}
+
+func calendarPickerEmpty(ui *kvitui.UI) unison.Paneler {
+	empty := kvitui.NewCalendarPicker(ui, "Start date")
+	disabled := kvitui.NewCalendarPicker(ui, "End date")
+	disabled.Date = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+	disabled.SetEnabled(false)
+	return kvitui.Column(ui, kvitui.SizeSpace,
+		kvitui.Width(ui, kvitui.Px(220), empty),
+		kvitui.Width(ui, kvitui.Px(220), disabled))
+}
+
+func calendarPickerTyped(ui *kvitui.UI) unison.Paneler {
+	// Words typed and not yet taken stand as typed; words that are not a
+	// date become the field's error when the field is left, leaving the
+	// choice it held before them.
+	typed := kvitui.NewCalendarPicker(ui, "Start date")
+	typed.SetText("2026-12-15")
+	bad := kvitui.NewCalendarPicker(ui, "End date")
+	bad.SetText("tomorrow")
+	bad.Error = "Enter a date such as Dec 15, 2026, or 2026-12-15."
+	return kvitui.Column(ui, kvitui.SizeSpace,
+		kvitui.Width(ui, kvitui.Px(220), typed),
+		kvitui.Width(ui, kvitui.Px(220), bad))
+}
+
+func calendarWeekNumbers(ui *kvitui.UI) unison.Paneler {
+	cal := kvitui.NewCalendar(ui, "Start date")
+	cal.WeekNumbers = true
+	cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+	return kvitui.Left(cal)
+}
+
+func calendarTwoMonths(ui *kvitui.UI) unison.Paneler {
+	cal := kvitui.NewCalendar(ui, "Stay")
+	cal.Mode = kvitui.CalendarRange
+	cal.TwoMonths = true
+	cal.Start = time.Date(2026, time.December, 30, 0, 0, 0, 0, time.Local)
+	cal.End = time.Date(2027, time.January, 2, 0, 0, 0, 0, time.Local)
+	return kvitui.Left(cal)
+}
+
+func calendarPresets(ui *kvitui.UI) unison.Paneler {
+	today := time.Now()
+	cal := kvitui.NewCalendar(ui, "Stay")
+	cal.Mode = kvitui.CalendarRange
+	cal.ShowPresets = true
+	cal.Start = today.AddDate(0, 0, -29)
+	cal.End = today
+	return kvitui.Left(cal)
+}
+
+func calendarPickerTwoMonths(ui *kvitui.UI) unison.Paneler {
+	picker := kvitui.NewCalendarPicker(ui, "Stay")
+	picker.Mode = kvitui.CalendarRange
+	picker.TwoMonths = true
+	picker.Start = time.Date(2026, time.December, 30, 0, 0, 0, 0, time.Local)
+	picker.End = time.Date(2027, time.January, 2, 0, 0, 0, 0, time.Local)
+	return kvitui.Width(ui, kvitui.Px(320), picker)
+}
+
+func calendarPickerPresets(ui *kvitui.UI) unison.Paneler {
+	today := time.Now()
+	picker := kvitui.NewCalendarPicker(ui, "Stay")
+	picker.Mode = kvitui.CalendarRange
+	picker.ShowPresets = true
+	picker.Start = today.AddDate(0, 0, -6)
+	picker.End = today
+	return kvitui.Width(ui, kvitui.Px(320), picker)
+}
+
+func calendarPickerDateTime(ui *kvitui.UI) unison.Paneler {
+	// A date and its time together: the field shows both, and typed
+	// words may carry the time after the date.
+	chosen := kvitui.NewCalendarPicker(ui, "Appointment")
+	chosen.ShowTime = true
+	chosen.Date = time.Date(2026, time.December, 15, 14, 30, 0, 0, time.Local)
+	typed := kvitui.NewCalendarPicker(ui, "Departure")
+	typed.ShowTime = true
+	typed.SetText("2026-12-15 14:30")
+	return kvitui.Column(ui, kvitui.SizeSpace,
+		kvitui.Width(ui, kvitui.Px(280), chosen),
+		kvitui.Width(ui, kvitui.Px(280), typed))
+}
+
+func calendarMarks(ui *kvitui.UI) unison.Paneler {
+	// Days that stand apart: weekends, and the holiday between them. A
+	// marked day's number is bold with a dot beside it, and a screen
+	// reader is told the mark after the date.
+	cal := kvitui.NewCalendar(ui, "Start date")
+	cal.ShowMarkLegend = true
+	cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+	cal.MarkDay = func(day time.Time) string {
+		switch {
+		case day.Month() == time.December && day.Day() == 25:
+			return "Holiday"
+		case day.Weekday() == time.Saturday || day.Weekday() == time.Sunday:
+			return "Weekend"
+		default:
+			return ""
+		}
+	}
+	return kvitui.Left(cal)
+}
+
+func calendarCustomPresets(ui *kvitui.UI) unison.Paneler {
+	// The app's own ranges after the built-in ones, in the same row. The
+	// one matching the choice is marked.
+	cal := kvitui.NewCalendar(ui, "Stay")
+	cal.Mode = kvitui.CalendarRange
+	cal.ShowPresets = true
+	cal.CustomPresets = []kvitui.CalendarPreset{
+		{Label: "Pay period", Start: time.Date(2026, time.December, 16, 0, 0, 0, 0, time.Local),
+			End: time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)},
+	}
+	cal.Start = time.Date(2026, time.December, 16, 0, 0, 0, 0, time.Local)
+	cal.End = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+	return kvitui.Left(cal)
+}
+
+func calendarPickerQuarterHour(ui *kvitui.UI) unison.Paneler {
+	// The minute steppers in its popover step by the quarter hour, and
+	// stand on the nearest quarter to the chosen time.
+	picker := kvitui.NewCalendarPicker(ui, "Appointment")
+	picker.ShowTime = true
+	picker.MinuteStep = 15
+	picker.Date = time.Date(2026, time.December, 15, 14, 30, 0, 0, time.Local)
+	return kvitui.Width(ui, kvitui.Px(280), picker)
+}
+
+func calendarSundaysOff(ui *kvitui.UI) unison.Paneler {
+	// Sundays cannot be chosen: drawn disabled, stepped past by the
+	// arrow keys, and refused in typed words.
+	cal := kvitui.NewCalendar(ui, "Start date")
+	cal.DisabledWeekdays = []time.Weekday{time.Sunday}
+	cal.Date = time.Date(2026, time.December, 19, 0, 0, 0, 0, time.Local)
+	return kvitui.Left(cal)
+}
+
+func calendarPickerSeconds(ui *kvitui.UI) unison.Paneler {
+	// A date and a full time: seconds stepped beside the minutes in its
+	// popover, and carried in typed words.
+	picker := kvitui.NewCalendarPicker(ui, "Departure")
+	picker.ShowTime = true
+	picker.ShowSeconds = true
+	picker.Date = time.Date(2026, time.December, 15, 14, 30, 15, 0, time.Local)
+	return kvitui.Width(ui, kvitui.Px(320), picker)
+}
+
+func calendarThisWeek(ui *kvitui.UI) unison.Paneler {
+	// Today's week underlined: a hairline under each of its days, today
+	// keeping its thicker bar over the line.
+	cal := kvitui.NewCalendar(ui, "Start date")
+	cal.HighlightThisWeek = true
+	cal.Date = time.Now()
+	return kvitui.Left(cal)
+}
+
+func calendarSpanMarks(ui *kvitui.UI) unison.Paneler {
+	// A run of days marked alike: the span's label stands on each of
+	// them, ahead of what MarkDay answers, and in the legend.
+	cal := kvitui.NewCalendar(ui, "Start date")
+	cal.ShowMarkLegend = true
+	cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+	cal.MarkedSpans = []kvitui.CalendarSpan{
+		{Label: "Winter trip", Tone: kvitui.ToneWarning, Shape: kvitui.ShapeDiamond,
+			Start: time.Date(2026, time.December, 24, 0, 0, 0, 0, time.Local),
+			End:   time.Date(2026, time.December, 27, 0, 0, 0, 0, time.Local)},
+	}
+	cal.MarkDay = func(day time.Time) string {
+		if day.Month() == time.December && day.Day() == 25 {
+			return "Holiday"
+		}
+		return ""
+	}
+	return kvitui.Left(cal)
+}
+
+func calendarPickerCoarserSeconds(ui *kvitui.UI) unison.Paneler {
+	// Its seconds steppers step by five seconds, standing on the
+	// nearest five to the chosen time.
+	picker := kvitui.NewCalendarPicker(ui, "Departure")
+	picker.ShowTime = true
+	picker.ShowSeconds = true
+	picker.SecondStep = 5
+	picker.Date = time.Date(2026, time.December, 15, 14, 30, 15, 0, time.Local)
+	return kvitui.Width(ui, kvitui.Px(320), picker)
+}
+
+func calendarPickerDayOfYear(ui *kvitui.UI) unison.Paneler {
+	// The chosen date's place in its year stands beside it in the
+	// field, and the words are read back without it.
+	picker := kvitui.NewCalendarPicker(ui, "Start date")
+	picker.ShowDayOfYear = true
+	picker.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+	return kvitui.Width(ui, kvitui.Px(320), picker)
 }

@@ -114,3 +114,11 @@ func DrawRows(a *TextArea, gc *unison.Canvas, dirty geom.Rect) int {
 	}
 	return len(a.rows.broken)
 }
+
+// SetCalendarNow makes calendarToday read the given clock, for tests
+// that must know which day today is.
+func SetCalendarNow(now func() time.Time) (restore func()) {
+	saved := calendarNow
+	calendarNow = now
+	return func() { calendarNow = saved }
+}

@@ -272,6 +272,30 @@ func TestTheSidebarFilters(t *testing.T) {
 	}
 }
 
+func TestTheSidebarFindsTheCalendars(t *testing.T) {
+	ui, err := kvitui.New(kvitui.Options{IgnoreDesktop: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g *gallery
+	screen, err := unison.StartHeadless(unison.HeadlessConfig{Width: windowWidth, Height: windowHeight},
+		unison.StartupFinishedCallback(func() { g, _ = newGallery(ui, "KvitIcon", nil) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Stop()
+	screen.Sync()
+	screen.Do(func() { g.search.SetText("calendar") })
+	screen.Sync()
+	screen.Do(func() {
+		for _, name := range []string{"KvitCalendar", "KvitCalendarPicker"} {
+			if _, ok := g.rows[name]; !ok {
+				t.Errorf("searching for calendar did not find %s", name)
+			}
+		}
+	})
+}
+
 // A look picked in the Look menu or with --look is drawn though another was
 // chosen on the setting row's page, whose choice wins over the app's look.
 func TestTheLookMenuReplacesTheChosenLook(t *testing.T) {

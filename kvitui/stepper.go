@@ -42,6 +42,11 @@ type Stepper struct {
 	// every layout, so the stepper shows the owner's value when it changes
 	// elsewhere.
 	Follow func() int
+	// AnnouncedFrom and AnnouncedTo, when set, are the range a screen
+	// reader is told, in place of From and To: for a dial whose ends
+	// carry into a neighbouring value, such as an hour dial crossing
+	// midnight, whose own range is the hours of a day.
+	AnnouncedFrom, AnnouncedTo *int
 	// Shown, when set, gives the number and the unit shown for a value, in
 	// place of the value and Unit, read before every layout: the interface
 	// size is shown as a percentage in a system look. The number then keeps
@@ -285,6 +290,12 @@ func (s *Stepper) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n.Value = joinWords(s.shown(s.Value))
 	n.HasNumber = true
 	n.Number, n.Min, n.Max, n.Step = float64(s.Value), float64(s.From), float64(s.To), float64(s.Step)
+	if s.AnnouncedFrom != nil {
+		n.Min = float64(*s.AnnouncedFrom)
+	}
+	if s.AnnouncedTo != nil {
+		n.Max = float64(*s.AnnouncedTo)
+	}
 	if s.Value < s.To {
 		n.Actions = n.Actions.With(accessibility.Increment)
 	}

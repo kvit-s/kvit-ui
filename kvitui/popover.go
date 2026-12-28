@@ -76,6 +76,18 @@ type Popover struct {
 	// outside where they close the popover: false leaves it open, as while it
 	// shows work that cannot be stopped.
 	MayClose func() bool
+	// MaxHeight, when set, holds the popover to this height, its
+	// content scrolling within it; a popover without one takes the
+	// height its content asks for, capped only by the window at
+	// placement. For a popover whose content is a calendar, which
+	// cannot be taller than the window it opens in.
+	MaxHeight int
+	// Opener, when set, is the control the popover was opened from, in
+	// place of the anchor panel: a press on it runs OnPressOutside and
+	// goes no further, while a press on another part of the anchor goes
+	// on as it would without the popover. For an anchor holding several
+	// controls, such as a field holding its calendar button.
+	Opener unison.Paneler
 	// FirstFocus answers what takes the keyboard when the popover opens; nil,
 	// or answering nil, gives it to the first control inside.
 	FirstFocus func() *unison.Panel
@@ -85,6 +97,7 @@ type Popover struct {
 
 	hide     func()
 	previous *unison.Panel // what held the focus when it opened
+	popup    *Popup
 }
 
 // NewPopover returns a closed popover holding content, stacked top to bottom
@@ -188,7 +201,7 @@ func (p *Popover) open(anchor unison.Paneler, place func(bounds geom.Rect, size 
 		return
 	}
 	w := p.ui.windowOf(anchor)
-	if w == nil || p.hide != nil {
+	if w == nil || p.Opened() {
 		return
 	}
 	p.previous = w.CurrentFocus()
@@ -196,13 +209,27 @@ func (p *Popover) open(anchor unison.Paneler, place func(bounds geom.Rect, size 
 		if p.Width != nil {
 			size.Width = orZero(p.ui, p.Width)
 		}
+		room := float32(p.ui.Interface.Space())
+		if size.Width > bounds.Width-2*room {
+			size.Width = bounds.Width - 2*room
+		}
 		// The height is the one at that width: words that wrap answer with
 		// the height of one line when asked with no width.
 		_, pref, _ := p.Sizes(geom.NewSize(size.Width, 0))
 		size.Height = pref.Height
+		if size.Height > bounds.Height-2*room {
+			size.Height = bounds.Height - 2*room
+		}
 		return place(bounds, size)
 	}
 	popup := &Popup{Panel: p, Place: sized, Anchor: anchor, HoldsKeyboard: true, Modal: modal}
+	p.popup = popup
+	if p.Opener != nil {
+		// Only the control the popover was opened from is suppressed:
+		// a press on another part of the anchor goes on as it would
+		// without the popover.
+		popup.OpenedFrom = func() geom.Rect { return anchorIn(p.Opener) }
+	}
 	popup.OnEscape = func() {
 		if p.OnEscape != nil {
 			p.OnEscape()
@@ -248,8 +275,20 @@ func (p *Popover) open(anchor unison.Paneler, place func(bounds geom.Rect, size 
 	})
 }
 
-// Opened reports whether the popover is showing.
-func (p *Popover) Opened() bool { return p.hide != nil }
+// Opened reports whether the popover is showing. It does not change
+// the popover's state: a popup the window has dropped (its anchor left
+// the window) reports false here and is forgotten by Close, so a
+// restored anchor can be opened from again.
+func (p *Popover) Opened() bool {
+	if p.hide == nil {
+		return false
+	}
+	if p.popup != nil {
+		w := p.ui.windowOf(p.popup.Anchor)
+		return w != nil && w.Showing(p.popup)
+	}
+	return p.AsPanel().Window() != nil
+}
 
 // Close takes the popover away and gives the focus back, unless NoFocusBack.
 func (p *Popover) Close() {
@@ -267,7 +306,7 @@ func (p *Popover) Close() {
 		}
 	}
 	p.hide()
-	p.hide = nil
+	p.hide, p.popup = nil, nil
 	if inside && !p.NoFocusBack && p.previous != nil && p.previous.Window() != nil {
 		p.previous.RequestFocus()
 	}

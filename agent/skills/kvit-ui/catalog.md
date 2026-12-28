@@ -16,14 +16,14 @@ the build.
 
 ## What there is
 
-97 components, grouped by what they are for.
+99 components, grouped by what they are for.
 
 **Foundation** — `KvitLabel`, `KvitIcon`, `KvitIconButton`, `KvitLink`
 **Structure** — `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`, `KvitPages`, `KvitTransition`
 **Content** — `KvitSectionHeading`, `KvitRow`, `KvitSlimRow`, `KvitCard`, `KvitPanel`, `KvitPane`, `KvitDivider`, `KvitDisclosure`, `KvitEmptyState`
 **Marks** — `KvitChip`, `KvitTag`, `KvitBadge`, `KvitSlug`, `KvitDot`, `KvitSignal`, `KvitPip`
 **Quantities** — `KvitFigure`, `KvitBeforeAfter`
-**Controls** — `KvitButton`, `KvitChipButton`, `KvitStepper`, `KvitField`, `KvitTextArea`, `KvitSearchField`, `KvitCheck`, `KvitSelect`, `KvitTab`, `KvitFormRow`, `KvitSettingRow`, `KvitSettingsWindow`
+**Controls** — `KvitButton`, `KvitChipButton`, `KvitStepper`, `KvitField`, `KvitTextArea`, `KvitSearchField`, `KvitCheck`, `KvitSelect`, `KvitCalendar`, `KvitCalendarPicker`, `KvitTab`, `KvitFormRow`, `KvitSettingRow`, `KvitSettingsWindow`
 **Commands** — `KvitCommand`, `KvitMenuBar`, `KvitToolbar`, `KvitMenuButton`, `KvitSplitButton`, `KvitChoiceButton`, `KvitUndoStack`
 **Feedback** — `KvitTooltip`, `KvitPopover`, `KvitHint`, `KvitHoverCard`, `KvitToast`, `KvitNotice`, `KvitDialog`, `KvitTip`, `KvitHelpLink`, `KvitFloatingView`
 **Data** — `KvitBar`, `KvitStackedBar`, `KvitSpark`, `KvitNetFlow`, `KvitTrend`, `KvitDistribution`, `KvitGauge`, `KvitDelta`, `KvitStatTile`, `KvitFigureBlock`, `KvitCell`, `KvitTable`
@@ -2472,6 +2472,8 @@ func NewStepper(ui *UI, label string, from, to int) *Stepper
 | `Step` | `int` | From and To are the ends of the range; Step is how far a press moves. |
 | `OnChange` | `func(value int)` | OnChange runs after a press changes the value, with the new value. |
 | `Follow` | `func() int` | Follow, when set, gives the value from whatever owns it, read before every layout, so the stepper shows the owner's value when it changes elsewhere. |
+| `AnnouncedFrom` | `*int` | AnnouncedFrom and AnnouncedTo, when set, are the range a screen reader is told, in place of From and To: for a dial whose ends carry into a neighbouring value, such as an hour dial crossing midnight, whose own range is the hours of a day. |
+| `AnnouncedTo` | `*int` | AnnouncedFrom and AnnouncedTo, when set, are the range a screen reader is told, in place of From and To: for a dial whose ends carry into a neighbouring value, such as an hour dial crossing midnight, whose own range is the hours of a day. |
 | `Shown` | `func(value int) (number, unit string)` | Shown, when set, gives the number and the unit shown for a value, in place of the value and Unit, read before every layout: the interface size is shown as a percentage in a system look. |
 
 *The interface-size row, pointed at the right setting*
@@ -2863,6 +2865,394 @@ func selectCommand(ui *kvitui.UI) unison.Paneler {
         kvitui.Option{Value: "savings", Label: "Savings"})
     account.Commands = []kvitui.MenuItem{{Text: "Add account", Asks: true, OnSelect: func() {}}}
     return account
+}
+```
+
+### KvitCalendar
+
+One month of days to choose from, with buttons to the month before and after and one to today: the panel a scheduling page shows while the reader works, and the one a KvitCalendarPicker opens. `Mode` is `CalendarSingle` for one day in `Date`, or `CalendarRange` for a start and an end in `Start` and `End`: the first day chosen is the start, the second completes the range, and a day chosen before the start swaps the two. `Min` and `Max` bound the days that can be chosen, drawn disabled outside them, and `WeekStartsOn` sets the first column. The grid is one stop in the Tab order: the arrows move by a day or a week, Home and End to the ends of the week, Page Up and Page Down by a month and Shift with them by a year, moving to a month without the day lands on its last day, and Space or Return chooses. While a range waits for its second day, the days between it and the pointer are tinted. The chosen day is filled and bold, today is bold with a bar under its number, and a screen reader is told the whole date of every day. `Choose`, `ChooseRange` and `Show` change the choice and the month shown; `OnChoose` runs after a day is chosen. The footer's other button clears the choice. The month heading opens a months view, its year stepped by the header's buttons, for dates far off. Dates are written in the reader's language where the calendar has a form for it. `WeekNumbers` shows each row's ISO week number at its head. `TwoMonths` shows the next month beside the shown one, each keeping only its own days. `ShowPresets` adds Today, Last 7 days and Last 30 days, each ending today, and This week, the whole week today stands in including its future days, above the footer in range mode, held inside `Min` and `Max`, the matching one marked. `CustomPresets` adds ranges the app supplies to the same row. `MarkDay` marks the days that stand apart, weekends or a holiday: the number bold with a dot beside it, and the mark told after the date. `DisabledWeekdays` takes weekdays out of choice, drawn disabled and stepped past. `ShowMarkLegend` names the marks on show under the grid. `MarkedSpans` marks a run of days alike, ahead of `MarkDay`, each span standing with its own tone and shape where the app sets them. `HighlightThisWeek` draws a bar under every day of today's week. `ShowDayOfYear` states the chosen day's place in its year in the footer. In a system look the days are drawn as the system draws its calendar: the chosen day filled with the accent, today ringed in it, the range between tinted across.
+
+```go
+func NewCalendar(ui *UI, label string) *Calendar
+```
+
+| Field | Type | |
+|---|---|---|
+| `Label` | `string` |  |
+| `Mode` | `CalendarMode` | Mode is CalendarSingle or CalendarRange. |
+| `Date` | `time.Time` | Date is the chosen day in CalendarSingle; zero is no choice yet. |
+| `Start` | `time.Time` | Start and End are the chosen range in CalendarRange. |
+| `End` | `time.Time` | Start and End are the chosen range in CalendarRange. |
+| `Min` | `time.Time` | Min and Max bound the days that can be chosen: a day outside them is drawn disabled and the arrows stop there. |
+| `Max` | `time.Time` | Min and Max bound the days that can be chosen: a day outside them is drawn disabled and the arrows stop there. |
+| `WeekStartsOn` | `time.Weekday` | WeekStartsOn is the first column of the grid, Sunday unless set. |
+| `WeekNumbers` | `bool` | WeekNumbers shows the week's number at the head of each row, in the ISO week reckoning, for apps that plan by week. |
+| `TwoMonths` | `bool` | TwoMonths shows the month after the shown one beside it, for choosing a range that crosses a month end without paging. |
+| `ShowPresets` | `bool` | ShowPresets shows preset ranges above the footer, in range mode: Today and, except for This week, Last 7 days and Last 30 days, each ending today; This week is the whole week today stands in (by WeekStartsOn), including its future days, Last 7 days and Last 30 days, each ending today; This week is the exception, the whole week today stands in, including its future days. |
+| `CustomPresets` | `[]CalendarPreset` | CustomPresets are preset ranges the app supplies, shown in the same row after the built-in ones, in range mode, whether or not ShowPresets is set. |
+| `DisabledWeekdays` | `[]time.Weekday` | DisabledWeekdays are the weekdays that cannot be chosen, such as Sunday for a calendar that closes on Sundays. |
+| `MarkedSpans` | `[]CalendarSpan` | MarkedSpans are runs of days marked alike. |
+| `MarkDay` | `func(day time.Time) string` | MarkDay says what a day is, where days stand apart: weekends, a holiday, a deadline. |
+| `HighlightThisWeek` | `bool` | HighlightThisWeek draws a bar under every day of the week today stands in, by WeekStartsOn, as today has its own bar under its number. |
+| `ShowDayOfYear` | `bool` | ShowDayOfYear states the chosen day's place in its year in the footer: "Day 349", or for a range "Days 350–354". |
+| `ShowMarkLegend` | `bool` | ShowMarkLegend shows, under the grid, one entry for each mark the months on show carry: the mark's dot and its words. |
+| `OnChoose` | `func()` | OnChoose runs after a day is chosen, in a range after the first day and again after the second completes it. |
+
+Methods: `ActiveDay`, `ChooseRange`, `Choose`, `Clear`, `SetEnabled`, `Show`, `ShownMonth`.
+
+*One day chosen*
+
+```go
+func calendarSingle(ui *kvitui.UI) unison.Paneler {
+    cal := kvitui.NewCalendar(ui, "Start date")
+    cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+    return kvitui.Left(cal)
+}
+```
+
+*A range chosen*
+
+```go
+func calendarRange(ui *kvitui.UI) unison.Paneler {
+    cal := kvitui.NewCalendar(ui, "Stay")
+    cal.Mode = kvitui.CalendarRange
+    cal.Start = time.Date(2026, time.December, 16, 0, 0, 0, 0, time.Local)
+    cal.End = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+    return kvitui.Left(cal)
+}
+```
+
+*Bounded by a first and a last day*
+
+```go
+func calendarBounds(ui *kvitui.UI) unison.Paneler {
+    cal := kvitui.NewCalendar(ui, "Start date")
+    cal.Min = time.Date(2026, time.December, 10, 0, 0, 0, 0, time.Local)
+    cal.Max = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+    cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+    return kvitui.Left(cal)
+}
+```
+
+*With week numbers*
+
+```go
+func calendarWeekNumbers(ui *kvitui.UI) unison.Paneler {
+    cal := kvitui.NewCalendar(ui, "Start date")
+    cal.WeekNumbers = true
+    cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+    return kvitui.Left(cal)
+}
+```
+
+*Two months side by side*
+
+```go
+func calendarTwoMonths(ui *kvitui.UI) unison.Paneler {
+    cal := kvitui.NewCalendar(ui, "Stay")
+    cal.Mode = kvitui.CalendarRange
+    cal.TwoMonths = true
+    cal.Start = time.Date(2026, time.December, 30, 0, 0, 0, 0, time.Local)
+    cal.End = time.Date(2027, time.January, 2, 0, 0, 0, 0, time.Local)
+    return kvitui.Left(cal)
+}
+```
+
+*With preset ranges*
+
+```go
+func calendarPresets(ui *kvitui.UI) unison.Paneler {
+    today := time.Now()
+    cal := kvitui.NewCalendar(ui, "Stay")
+    cal.Mode = kvitui.CalendarRange
+    cal.ShowPresets = true
+    cal.Start = today.AddDate(0, 0, -29)
+    cal.End = today
+    return kvitui.Left(cal)
+}
+```
+
+*Marked days: weekends and a holiday*
+
+```go
+func calendarMarks(ui *kvitui.UI) unison.Paneler {
+    // Days that stand apart: weekends, and the holiday between them. A
+    // marked day's number is bold with a dot beside it, and a screen
+    // reader is told the mark after the date.
+    cal := kvitui.NewCalendar(ui, "Start date")
+    cal.ShowMarkLegend = true
+    cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+    cal.MarkDay = func(day time.Time) string {
+        switch {
+        case day.Month() == time.December && day.Day() == 25:
+            return "Holiday"
+        case day.Weekday() == time.Saturday || day.Weekday() == time.Sunday:
+            return "Weekend"
+        default:
+            return ""
+        }
+    }
+    return kvitui.Left(cal)
+}
+```
+
+*Preset ranges supplied by the app*
+
+```go
+func calendarCustomPresets(ui *kvitui.UI) unison.Paneler {
+    // The app's own ranges after the built-in ones, in the same row. The
+    // one matching the choice is marked.
+    cal := kvitui.NewCalendar(ui, "Stay")
+    cal.Mode = kvitui.CalendarRange
+    cal.ShowPresets = true
+    cal.CustomPresets = []kvitui.CalendarPreset{
+        {Label: "Pay period", Start: time.Date(2026, time.December, 16, 0, 0, 0, 0, time.Local),
+            End: time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)},
+    }
+    cal.Start = time.Date(2026, time.December, 16, 0, 0, 0, 0, time.Local)
+    cal.End = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+    return kvitui.Left(cal)
+}
+```
+
+*Sundays cannot be chosen*
+
+```go
+func calendarSundaysOff(ui *kvitui.UI) unison.Paneler {
+    // Sundays cannot be chosen: drawn disabled, stepped past by the
+    // arrow keys, and refused in typed words.
+    cal := kvitui.NewCalendar(ui, "Start date")
+    cal.DisabledWeekdays = []time.Weekday{time.Sunday}
+    cal.Date = time.Date(2026, time.December, 19, 0, 0, 0, 0, time.Local)
+    return kvitui.Left(cal)
+}
+```
+
+*This week underlined*
+
+```go
+func calendarThisWeek(ui *kvitui.UI) unison.Paneler {
+    // Today's week underlined: a hairline under each of its days, today
+    // keeping its thicker bar over the line.
+    cal := kvitui.NewCalendar(ui, "Start date")
+    cal.HighlightThisWeek = true
+    cal.Date = time.Now()
+    return kvitui.Left(cal)
+}
+```
+
+*A span of days marked alike*
+
+```go
+func calendarSpanMarks(ui *kvitui.UI) unison.Paneler {
+    // A run of days marked alike: the span's label stands on each of
+    // them, ahead of what MarkDay answers, and in the legend.
+    cal := kvitui.NewCalendar(ui, "Start date")
+    cal.ShowMarkLegend = true
+    cal.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+    cal.MarkedSpans = []kvitui.CalendarSpan{
+        {Label: "Winter trip", Tone: kvitui.ToneWarning, Shape: kvitui.ShapeDiamond,
+            Start: time.Date(2026, time.December, 24, 0, 0, 0, 0, time.Local),
+            End:   time.Date(2026, time.December, 27, 0, 0, 0, 0, time.Local)},
+    }
+    cal.MarkDay = func(day time.Time) string {
+        if day.Month() == time.December && day.Day() == 25 {
+            return "Holiday"
+        }
+        return ""
+    }
+    return kvitui.Left(cal)
+}
+```
+
+### KvitCalendarPicker
+
+A field showing the chosen date or range, with a calendar symbol at its end, for a form: pressing its calendar button, or Down in the field, opens a KvitCalendar in a popover under the field (above it where below would run off the window), and Escape or a press outside closes it. Space and Return in the field keep their field meanings: Return takes the typed words as the choice. In a single calendar choosing a day closes the popover; in a range it stays for the second day and closes when the range is complete. `Mode`, `Date`, `Start`, `End`, `Min`, `Max` and `WeekStartsOn` are the calendar's, and `Placeholder` says what the field shows while nothing is chosen, in a placeholder's faint ink where `Select a date` or `Select dates` stands by default. A range half chosen stays half chosen if the popover closes early: the field shows its start and an ellipsis. `OnChoose` runs after every day chosen or cleared, a range's first day included. The date may also be typed in the field, in the form it shows — in the reader's language where the calendar has a form for it — or year-first such as 2026-12-15, taken on Return or when the field is left; words that are not a date, or a date outside `Min` and `Max`, become the field's error and leave the choice as it was, and empty words clear it. `TwoMonths` and `ShowPresets` pass to the calendar it opens, as `WeekNumbers` does. `ShowTime` adds hour and minute steppers under that calendar, an AM/PM toggle at each row's end where the locale writes the 12-hour clock, and Done beside them; stepping an hour or minute past midnight there moves the date with it, where that day can be chosen: the chosen times then carry their time of day, typed words may end in a time such as 2026-12-15 14:30 (at midnight without one), and choosing a day in a single picker leaves the popover open for the time to be set. `MinuteStep` steps its minute steppers by more than a minute, 10 or 15 for the ten minutes or the quarter hour. `ShowDayOfYear` states the chosen date's place in its year beside it in the field, and the words are read back without it. `ShowSeconds` adds seconds steppers beside them, carried in the chosen times and in typed words, and `SecondStep` steps them by five seconds or another divisor of the minute. `DisabledWeekdays`, `ShowMarkLegend`, `HighlightThisWeek`, `MarkedSpans` and `MarkDay` pass to its calendar as a Calendar's do. In a system look the field is drawn as the system's text field, with the calendar button at its end.
+
+```go
+func NewCalendarPicker(ui *UI, label string) *CalendarPicker
+```
+
+| Field | Type | |
+|---|---|---|
+| `Field` | embedded | Everything a Field has. |
+| `Mode` | `CalendarMode` | Mode is CalendarSingle or CalendarRange. |
+| `Date` | `time.Time` | Date is the chosen day in CalendarSingle; zero is no choice yet. |
+| `Start` | `time.Time` | Start and End are the chosen range in CalendarRange. |
+| `End` | `time.Time` | Start and End are the chosen range in CalendarRange. |
+| `Min` | `time.Time` | Min and Max bound the days that can be chosen, as a Calendar's do. |
+| `Max` | `time.Time` | Min and Max bound the days that can be chosen, as a Calendar's do. |
+| `WeekStartsOn` | `time.Weekday` | WeekStartsOn is the first column of the calendar it opens. |
+| `WeekNumbers` | `bool` | WeekNumbers shows week numbers in the calendar it opens, as a Calendar's do. |
+| `TwoMonths` | `bool` | TwoMonths shows two months side by side in the calendar it opens, as a Calendar's do. |
+| `ShowPresets` | `bool` | ShowPresets shows preset ranges in the calendar it opens, as a Calendar's do. |
+| `CustomPresets` | `[]CalendarPreset` | CustomPresets are preset ranges the app supplies in the calendar it opens, as a Calendar's are. |
+| `MarkDay` | `func(day time.Time) string` | MarkDay marks days in the calendar it opens, as a Calendar's does. |
+| `DisabledWeekdays` | `[]time.Weekday` | DisabledWeekdays are the weekdays that cannot be chosen in the calendar it opens, as a Calendar's are. |
+| `ShowMarkLegend` | `bool` | ShowMarkLegend shows the marks' legend under the calendar it opens, as a Calendar's does. |
+| `HighlightThisWeek` | `bool` | HighlightThisWeek highlights today's week in the calendar it opens, as a Calendar's does. |
+| `ShowDayOfYear` | `bool` | ShowDayOfYear states the chosen day's place in its year in the footer: "Day 349", or for a range "Days 350–354", in the reader's grouping of the number. |
+| `MarkedSpans` | `[]CalendarSpan` | MarkedSpans are runs of days marked alike in the calendar it opens, as a Calendar's are. |
+| `MinuteStep` | `int` | MinuteStep is how far the minute steppers step, where ShowTime asks for them: 15 for the quarter hour. |
+| `ShowTime` | `bool` | ShowTime adds a time choice under the calendar it opens, hour and minute steppers with Done beside them. |
+| `ShowSeconds` | `bool` | ShowSeconds adds a seconds stepper beside each minute stepper, where ShowTime is set. |
+| `SecondStep` | `int` | SecondStep is how far the seconds steppers step, where ShowSeconds asks for them: 5 steps by five seconds. |
+| `OnChoose` | `func()` | OnChoose runs after a day is chosen or cleared, when the fields already hold it. |
+
+Methods: `Calendar`, `Close`, `Open`, `Opened`, `SetEnabled`.
+
+*A date*
+
+```go
+func calendarPickerDate(ui *kvitui.UI) unison.Paneler {
+    picker := kvitui.NewCalendarPicker(ui, "Start date")
+    picker.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+    return kvitui.Width(ui, kvitui.Px(220), picker)
+}
+```
+
+*A range of dates*
+
+```go
+func calendarPickerRange(ui *kvitui.UI) unison.Paneler {
+    picker := kvitui.NewCalendarPicker(ui, "Stay")
+    picker.Mode = kvitui.CalendarRange
+    picker.Start = time.Date(2026, time.December, 16, 0, 0, 0, 0, time.Local)
+    picker.End = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+    return kvitui.Width(ui, kvitui.Px(280), picker)
+}
+```
+
+*Nothing chosen, and unusable*
+
+```go
+func calendarPickerEmpty(ui *kvitui.UI) unison.Paneler {
+    empty := kvitui.NewCalendarPicker(ui, "Start date")
+    disabled := kvitui.NewCalendarPicker(ui, "End date")
+    disabled.Date = time.Date(2026, time.December, 20, 0, 0, 0, 0, time.Local)
+    disabled.SetEnabled(false)
+    return kvitui.Column(ui, kvitui.SizeSpace,
+        kvitui.Width(ui, kvitui.Px(220), empty),
+        kvitui.Width(ui, kvitui.Px(220), disabled))
+}
+```
+
+*Words typed, and words that are not a date*
+
+```go
+func calendarPickerTyped(ui *kvitui.UI) unison.Paneler {
+    // Words typed and not yet taken stand as typed; words that are not a
+    // date become the field's error when the field is left, leaving the
+    // choice it held before them.
+    typed := kvitui.NewCalendarPicker(ui, "Start date")
+    typed.SetText("2026-12-15")
+    bad := kvitui.NewCalendarPicker(ui, "End date")
+    bad.SetText("tomorrow")
+    bad.Error = "Enter a date such as Dec 15, 2026, or 2026-12-15."
+    return kvitui.Column(ui, kvitui.SizeSpace,
+        kvitui.Width(ui, kvitui.Px(220), typed),
+        kvitui.Width(ui, kvitui.Px(220), bad))
+}
+```
+
+*Two months in its calendar*
+
+```go
+func calendarPickerTwoMonths(ui *kvitui.UI) unison.Paneler {
+    picker := kvitui.NewCalendarPicker(ui, "Stay")
+    picker.Mode = kvitui.CalendarRange
+    picker.TwoMonths = true
+    picker.Start = time.Date(2026, time.December, 30, 0, 0, 0, 0, time.Local)
+    picker.End = time.Date(2027, time.January, 2, 0, 0, 0, 0, time.Local)
+    return kvitui.Width(ui, kvitui.Px(320), picker)
+}
+```
+
+*Preset ranges in its calendar*
+
+```go
+func calendarPickerPresets(ui *kvitui.UI) unison.Paneler {
+    today := time.Now()
+    picker := kvitui.NewCalendarPicker(ui, "Stay")
+    picker.Mode = kvitui.CalendarRange
+    picker.ShowPresets = true
+    picker.Start = today.AddDate(0, 0, -6)
+    picker.End = today
+    return kvitui.Width(ui, kvitui.Px(320), picker)
+}
+```
+
+*A date and a time*
+
+```go
+func calendarPickerDateTime(ui *kvitui.UI) unison.Paneler {
+    // A date and its time together: the field shows both, and typed
+    // words may carry the time after the date.
+    chosen := kvitui.NewCalendarPicker(ui, "Appointment")
+    chosen.ShowTime = true
+    chosen.Date = time.Date(2026, time.December, 15, 14, 30, 0, 0, time.Local)
+    typed := kvitui.NewCalendarPicker(ui, "Departure")
+    typed.ShowTime = true
+    typed.SetText("2026-12-15 14:30")
+    return kvitui.Column(ui, kvitui.SizeSpace,
+        kvitui.Width(ui, kvitui.Px(280), chosen),
+        kvitui.Width(ui, kvitui.Px(280), typed))
+}
+```
+
+*Minutes stepped by the quarter hour*
+
+```go
+func calendarPickerQuarterHour(ui *kvitui.UI) unison.Paneler {
+    // The minute steppers in its popover step by the quarter hour, and
+    // stand on the nearest quarter to the chosen time.
+    picker := kvitui.NewCalendarPicker(ui, "Appointment")
+    picker.ShowTime = true
+    picker.MinuteStep = 15
+    picker.Date = time.Date(2026, time.December, 15, 14, 30, 0, 0, time.Local)
+    return kvitui.Width(ui, kvitui.Px(280), picker)
+}
+```
+
+*A date and a full time*
+
+```go
+func calendarPickerSeconds(ui *kvitui.UI) unison.Paneler {
+    // A date and a full time: seconds stepped beside the minutes in its
+    // popover, and carried in typed words.
+    picker := kvitui.NewCalendarPicker(ui, "Departure")
+    picker.ShowTime = true
+    picker.ShowSeconds = true
+    picker.Date = time.Date(2026, time.December, 15, 14, 30, 15, 0, time.Local)
+    return kvitui.Width(ui, kvitui.Px(320), picker)
+}
+```
+
+*Seconds stepped by five*
+
+```go
+func calendarPickerCoarserSeconds(ui *kvitui.UI) unison.Paneler {
+    // Its seconds steppers step by five seconds, standing on the
+    // nearest five to the chosen time.
+    picker := kvitui.NewCalendarPicker(ui, "Departure")
+    picker.ShowTime = true
+    picker.ShowSeconds = true
+    picker.SecondStep = 5
+    picker.Date = time.Date(2026, time.December, 15, 14, 30, 15, 0, time.Local)
+    return kvitui.Width(ui, kvitui.Px(320), picker)
+}
+```
+
+*The day of the year beside the date*
+
+```go
+func calendarPickerDayOfYear(ui *kvitui.UI) unison.Paneler {
+    // The chosen date's place in its year stands beside it in the
+    // field, and the words are read back without it.
+    picker := kvitui.NewCalendarPicker(ui, "Start date")
+    picker.ShowDayOfYear = true
+    picker.Date = time.Date(2026, time.December, 15, 0, 0, 0, 0, time.Local)
+    return kvitui.Width(ui, kvitui.Px(320), picker)
 }
 ```
 
@@ -3520,6 +3910,8 @@ func NewPopover(ui *UI, title string, content ...unison.Paneler) *Popover
 | `PressOutsideIgnored` | `bool` | PressOutsideIgnored makes a press outside the popover do nothing; OnPressOutside is not used. |
 | `ModalPress` | `ModalPress` | ModalPress is what becomes of a press outside a popover opened with OpenModal, once it has closed the popover or run OnPressOutside: it goes no further (the default), or it goes on to what is behind. |
 | `MayClose` | `func() bool` | MayClose, when set, is asked by Close, and by Escape and a press outside where they close the popover: false leaves it open, as while it shows work that cannot be stopped. |
+| `MaxHeight` | `int` | MaxHeight, when set, holds the popover to this height, its content scrolling within it; a popover without one takes the height its content asks for, capped only by the window at placement. |
+| `Opener` | `unison.Paneler` | Opener, when set, is the control the popover was opened from, in place of the anchor panel: a press on it runs OnPressOutside and goes no further, while a press on another part of the anchor goes on as it would without the popover. |
 | `FirstFocus` | `func() *unison.Panel` | FirstFocus answers what takes the keyboard when the popover opens; nil, or answering nil, gives it to the first control inside. |
 | `NoFocusBack` | `bool` | NoFocusBack leaves the focus alone when the popover closes, where Close otherwise gives it back to what held it when the popover opened. |
 

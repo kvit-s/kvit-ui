@@ -30,7 +30,7 @@ var groups = []group{
 	{"Content", []string{"KvitSectionHeading", "KvitRow", "KvitSlimRow", "KvitCard", "KvitPanel", "KvitPane", "KvitDivider", "KvitDisclosure", "KvitEmptyState"}},
 	{"Marks", []string{"KvitChip", "KvitTag", "KvitBadge", "KvitSlug", "KvitDot", "KvitSignal", "KvitPip"}},
 	{"Quantities", []string{"KvitFigure", "KvitBeforeAfter"}},
-	{"Controls", []string{"KvitButton", "KvitChipButton", "KvitStepper", "KvitField", "KvitTextArea", "KvitSearchField", "KvitCheck", "KvitSelect", "KvitTab", "KvitFormRow", "KvitSettingRow", "KvitSettingsWindow"}},
+	{"Controls", []string{"KvitButton", "KvitChipButton", "KvitStepper", "KvitField", "KvitTextArea", "KvitSearchField", "KvitCheck", "KvitSelect", "KvitCalendar", "KvitCalendarPicker", "KvitTab", "KvitFormRow", "KvitSettingRow", "KvitSettingsWindow"}},
 	{"Commands", []string{"KvitCommand", "KvitMenuBar", "KvitToolbar", "KvitMenuButton", "KvitSplitButton", "KvitChoiceButton", "KvitUndoStack"}},
 	{"Feedback", []string{"KvitTooltip", "KvitPopover", "KvitHint", "KvitHoverCard", "KvitToast", "KvitNotice", "KvitDialog", "KvitTip", "KvitHelpLink", "KvitFloatingView"}},
 	{"Data", []string{"KvitBar", "KvitStackedBar", "KvitSpark", "KvitNetFlow", "KvitTrend", "KvitDistribution", "KvitGauge", "KvitDelta", "KvitStatTile", "KvitFigureBlock", "KvitCell", "KvitTable"}},
