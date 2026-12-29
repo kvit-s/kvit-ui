@@ -84,8 +84,14 @@ func NewSearchField(ui *UI) *SearchField {
 	}
 	s.AddChildAtIndex(s.clear, 0)
 	ui.fieldButton(s.clear, false)
+	// The button is shown only while there is text to clear. That changes
+	// with the text rather than at the next layout, since unison gives the
+	// keyboard to a shown button before the text.
+	showClear := func() { s.clear.Hidden = s.Text() == "" }
+	showClear()
+	s.changed = showClear
 	s.place = func(box geom.Rect) {
-		s.clear.Hidden = s.Text() == ""
+		showClear()
 		if l, ok := s.systemLook(); ok {
 			// The system's clear button, before the magnifier where the
 			// magnifier is at the end.

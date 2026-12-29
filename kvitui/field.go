@@ -457,6 +457,38 @@ func (f *Field) Focus() {
 	})
 }
 
+// RequestFocus puts the keyboard in the field's text. The panel's own would
+// give it to a button inside the field, as a search field's clear button and
+// a calendar picker's opening button are, since the button comes before the
+// text among the field's children. unison's Window.SetFocus, given the field,
+// still does: call RequestFocus or Focus instead.
+func (f *Field) RequestFocus() { f.edit.RequestFocus() }
+
+// firstStop is what takes the keyboard when p is given it: p itself where it
+// can, or else the first control inside it (firstInside).
+func firstStop(p *unison.Panel) *unison.Panel {
+	if p.Focusable() {
+		return p
+	}
+	return firstInside(p)
+}
+
+// firstInside is the first control inside p that can take the keyboard, or nil:
+// the text of a field, p itself among them, rather than a button the field
+// holds before its text.
+func firstInside(p *unison.Panel) *unison.Panel {
+	first := p.FirstFocusableChild()
+	for q := first; q != nil; q = q.Parent() {
+		if f, ok := q.Self.(interface{ Edit() *unison.Field }); ok && f.Edit().Focusable() {
+			return f.Edit().AsPanel()
+		}
+		if q.Is(p) {
+			break
+		}
+	}
+	return first
+}
+
 // style keeps unison's field in the current theme and interface size.
 func (f *Field) style() {
 	ui, t := f.ui, f.ui.Theme.Tokens()

@@ -258,7 +258,7 @@ func (pl *rowPlace) giveTo(row *unison.Panel) bool {
 		pl.give(row)
 		return true
 	}
-	if p := row.FirstFocusableChild(); p != nil {
+	if p := firstInside(row); p != nil {
 		pl.give(p)
 		return true
 	}

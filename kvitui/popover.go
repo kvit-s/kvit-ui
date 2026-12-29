@@ -89,7 +89,8 @@ type Popover struct {
 	// controls, such as a field holding its calendar button.
 	Opener unison.Paneler
 	// FirstFocus answers what takes the keyboard when the popover opens; nil,
-	// or answering nil, gives it to the first control inside.
+	// or answering nil, gives it to the first control inside. A field takes it
+	// in its text, whatever buttons it holds.
 	FirstFocus func() *unison.Panel
 	// NoFocusBack leaves the focus alone when the popover closes, where Close
 	// otherwise gives it back to what held it when the popover opened.
@@ -267,9 +268,9 @@ func (p *Popover) open(anchor unison.Paneler, place func(bounds geom.Rect, size 
 			f = p.FirstFocus()
 		}
 		if f == nil {
-			f = p.FirstFocusableChild()
+			f = p.AsPanel()
 		}
-		if f != nil {
+		if f = firstStop(f); f != nil {
 			f.RequestFocus()
 		}
 	})

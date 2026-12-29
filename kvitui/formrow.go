@@ -113,7 +113,7 @@ func (l *formLabel) accessPress() {
 		fo.Focus()
 		return
 	}
-	if c := f.FirstFocusableChild(); c != nil {
+	if c := firstInside(f); c != nil {
 		c.RequestFocus()
 	}
 }
