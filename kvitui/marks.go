@@ -164,7 +164,9 @@ func (u *UI) chipShare() float32 {
 type Chip struct {
 	unison.Panel
 	ui *UI
-	// Text is the chip's word: a kind or a state, not a command.
+	// Text names a kind or a state. When space is short, the chip keeps
+	// its symbol and ends the word with "…". The tooltip and screen
+	// readers still give the whole word.
 	Text string
 	// Tone is what its colour means.
 	Tone Tone
@@ -193,16 +195,30 @@ func NewChip(ui *UI, word string) *Chip {
 		// tooltip with Leading keeps clear of.
 		added := addedTip(c.AsPanel())
 		leading := added != nil && added.Leading && ui.windowOf(c) != nil
-		if c.Explanation != "" && !leading {
-			c.Tooltip = newTooltip(ui, "", c.Explanation)
+		if !leading {
+			if words := c.TooltipWords(); words != "" {
+				c.Tooltip = newTooltip(ui, words, "")
+			}
 		}
 		return c.RectToRoot(c.ContentRect(true))
 	}
 	return c
 }
 
-// TooltipWords are what the chip's tooltip says: its Explanation, "" for none.
-func (c *Chip) TooltipWords() string { return c.Explanation }
+// TooltipWords gives the Explanation, preceded by the whole word when
+// the chip cuts it short.
+func (c *Chip) TooltipWords() string {
+	// An added tooltip can ask for its words before the first layout.
+	width := c.ContentRect(false).Width
+	if width <= 0 {
+		return c.Explanation
+	}
+	w, _ := c.label(c.Text, 0).Size()
+	if w > width-c.fixedWidth() {
+		return joinLines(c.Text, c.Explanation)
+	}
+	return c.Explanation
+}
 
 func (c *Chip) ink(tk tokens.Tokens) palette.Color {
 	tone := c.Tone.color(tk)
@@ -222,25 +238,27 @@ func (c *Chip) tint() tokens.Tint {
 	return tokens.Tint{Color: c.Tone.color(c.ui.Theme.Tokens()), Share: float64(c.ui.chipShare())}
 }
 
-func (c *Chip) label() *text.Layout {
+func (c *Chip) label(word string, width float32) *text.Layout {
 	ui := c.ui
-	return ui.Fonts.Layout([]text.Span{{Text: c.Text, Style: ui.Type(RoleCaption, text.Regular, c.ink(ui.Theme.Tokens()))}}, text.Options{})
+	return ui.Fonts.Layout([]text.Span{{Text: word, Style: ui.Type(RoleCaption, text.Regular, c.ink(ui.Theme.Tokens()))}},
+		text.Options{MaxWidth: width, Elide: width > 0})
 }
 
-// content is the symbol and the word, a snug space apart.
-func (c *Chip) content() float32 {
-	m := c.ui.Interface
-	w, _ := c.label().Size()
+// fixedWidth reserves the padding and the symbol with its gap.
+func (c *Chip) fixedWidth() float32 {
+	w := 2 * c.ui.Interface.SpaceNear()
 	if c.Symbol != "" {
-		w += float32(c.ui.Size(RoleCaption) + m.SpaceSnug())
+		w += c.ui.Size(RoleCaption) + c.ui.Interface.SpaceSnug()
 	}
-	return w
+	return float32(w)
 }
 
 func (c *Chip) sizes(geom.Size) (minSize, prefSize, maxSize geom.Size) {
-	m := c.ui.Interface
-	size := geom.NewSize(c.content()+2*float32(m.SpaceNear()), float32(m.ChipHeight()))
-	return size, size, size
+	fixed, h := c.fixedWidth(), float32(c.ui.Interface.ChipHeight())
+	w, _ := c.label(c.Text, 0).Size()
+	dots, _ := c.label("…", 0).Size()
+	size := geom.NewSize(fixed+w, h)
+	return geom.NewSize(fixed+min(w, dots), h), size, size
 }
 
 // untinted reports whether the chip's ground is the window's black alone, as it
@@ -265,17 +283,29 @@ func (c *Chip) draw(gc *unison.Canvas, _ geom.Rect) {
 		tint := c.tint()
 		p.roundTint(r, radius, tint.Color, float32(tint.Share))
 	}
-	x := r.X + (r.Width-c.content())/2
+	room := r.Width - c.fixedWidth()
+	l := c.label(c.Text, 0)
+	w, h := l.Size()
+	if w > room && room > 0 {
+		l = c.label(c.Text, room)
+		w, h = l.Size()
+	}
+	x := r.X + float32(m.SpaceNear()) + (room-w)/2
 	if c.Symbol != "" {
 		s := float32(ui.Size(RoleCaption))
+		// A forced width can leave too little room even for "…".
+		// Centre the symbol on its own then.
+		if w > room {
+			x = r.X + (r.Width-s)/2
+		}
 		if g, ok := icons.Glyph(c.Symbol); ok {
 			drawGlyph(gc, ui, g, s, c.ink(tk), geom.NewRect(x, r.Y+(r.Height-s)/2, s, s))
 		}
 		x += s + float32(m.SpaceSnug())
 	}
-	l := c.label()
-	_, h := l.Size()
-	l.Draw(gc, x, r.Y+(r.Height-h)/2)
+	if w <= room {
+		l.Draw(gc, x, r.Y+(r.Height-h)/2)
+	}
 }
 
 // ProvideAccessibility reads the chip as its word, with the explanation.

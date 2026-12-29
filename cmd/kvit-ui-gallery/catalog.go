@@ -307,11 +307,12 @@ var catalog = []entry{
 	{
 		name:    "KvitChip",
 		group:   "Marks",
-		summary: "A small labelled mark saying what kind of thing this is or what state it is in. The tone names a meaning rather than a colour, and the word says the state by itself, so the distinction is not resting on hue. It does nothing when pressed, and has no outline, so that it does not look as if it did: a chip that opens something is KvitChipButton, which has one. Do not word it as a command either: a status label reading Open is taken for a button, and Unanswered is not.",
+		summary: "A small label for a kind or a state. Choose a tone for its meaning and name the state in words so readers can tell it from the others without seeing its colour. Use a word like Unanswered, since Open can sound like a command. The chip has no outline and does nothing when pressed. Use KvitChipButton for a chip that opens something. In a Row, use FullWidth on the chip to give it the space left by its neighbours. When the word does not fit, the chip keeps its symbol and ends the word with an ellipsis. Hover to read the whole word and its explanation.",
 		specimens: []specimen{
 			{caption: "Every tone, tinted and filled", build: chipTones},
 			{caption: "A label above the chip button of the same tone, which has an outline", build: chipBesideButton},
 			{caption: "A state whose word is not enough to act on", build: chipExplanation},
+			{caption: "The same status at full width and in a narrow space", build: chipNarrow},
 		},
 	},
 	{

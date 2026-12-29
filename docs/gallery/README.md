@@ -737,7 +737,7 @@ A symbol from the Phosphor icon font, which is built into the library. [Code](..
 
 ### Chip
 
-A small label for a kind or a state. It does nothing when pressed, so it has no outline. [Code](../../agent/skills/kvit-ui/catalog.md#kvitchip)
+A small label for a kind or a state. It does nothing when pressed, so it has no outline. If the label ends in an ellipsis, hover to read it in full. [Code](../../agent/skills/kvit-ui/catalog.md#kvitchip)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Chip.png">

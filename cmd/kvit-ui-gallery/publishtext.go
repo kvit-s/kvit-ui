@@ -128,7 +128,7 @@ var publicGroups = []publicGroup{
 		{name: "KvitLabel", about: "Text in seven sizes. Text that does not fit is shortened at the end, in the middle or after a number of lines.", pick: []int{0, 3}},
 		{name: "KvitLink", about: "A link to a page or an action.", pick: []int{0}},
 		{name: "KvitIcon", about: "A symbol from the Phosphor icon font, which is built into the library.", pick: []int{0}},
-		{name: "KvitChip", about: "A small label for a kind or a state. It does nothing when pressed, so it has no outline.", pick: []int{0}},
+		{name: "KvitChip", about: "A small label for a kind or a state. It does nothing when pressed, so it has no outline. If the label ends in an ellipsis, hover to read it in full.", pick: []int{0, 3}},
 		{name: "KvitChipButton", about: "A chip that opens something when pressed. Its outline tells it from a plain chip.", pick: []int{1, 4}},
 		{name: "KvitTag", about: "A label in a colour the user chose. The × on the last one removes it."},
 		{name: "KvitBadge", about: "A count on something else, such as unread messages.", pick: []int{0}},

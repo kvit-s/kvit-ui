@@ -1856,7 +1856,7 @@ func emptyStateCompact(ui *kvitui.UI) unison.Paneler {
 
 ### KvitChip
 
-A small labelled mark saying what kind of thing this is or what state it is in. The tone names a meaning rather than a colour, and the word says the state by itself, so the distinction is not resting on hue. It does nothing when pressed, and has no outline, so that it does not look as if it did: a chip that opens something is KvitChipButton, which has one. Do not word it as a command either: a status label reading Open is taken for a button, and Unanswered is not.
+A small label for a kind or a state. Choose a tone for its meaning and name the state in words so readers can tell it from the others without seeing its colour. Use a word like Unanswered, since Open can sound like a command. The chip has no outline and does nothing when pressed. Use KvitChipButton for a chip that opens something. In a Row, use FullWidth on the chip to give it the space left by its neighbours. When the word does not fit, the chip keeps its symbol and ends the word with an ellipsis. Hover to read the whole word and its explanation.
 
 ```go
 func NewChip(ui *UI, word string) *Chip
@@ -1864,7 +1864,7 @@ func NewChip(ui *UI, word string) *Chip
 
 | Field | Type | |
 |---|---|---|
-| `Text` | `string` | Text is the chip's word: a kind or a state, not a command. |
+| `Text` | `string` | Text names a kind or a state. |
 | `Tone` | `Tone` | Tone is what its colour means. |
 | `Strong` | `bool` | Strong fills the chip, for the one chip on a row that is its point. |
 | `Symbol` | `string` | Symbol is an optional meaning name before the word. |
@@ -1932,6 +1932,22 @@ func chipExplanation(ui *kvitui.UI) unison.Paneler {
     readOnly := kvitui.NewChip(ui, "read only")
     readOnly.Explanation = "Another session is editing this copy."
     return kvitui.Row(ui, kvitui.SizeSpaceNear, stale, readOnly)
+}
+```
+
+*The same status at full width and in a narrow space*
+
+```go
+func chipNarrow(ui *kvitui.UI) unison.Paneler {
+    pending := func() *kvitui.Chip {
+        c := kvitui.NewChip(ui, "Waiting for approval")
+        c.Tone, c.Symbol = kvitui.ToneWarning, "warning"
+        c.Explanation = "The payment is on hold."
+        return c
+    }
+    // Leave the full text on both chips. Hover over the narrow one
+    // to read it above the explanation.
+    return kvitui.Row(ui, kvitui.SizeSpace, pending(), kvitui.Width(ui, kvitui.Px(90), pending()))
 }
 ```
 

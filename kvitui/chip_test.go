@@ -5,9 +5,11 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/kvit-s/kvit-ui/kvitui/uitest"
@@ -16,6 +18,129 @@ import (
 	"github.com/richardwilkes/unison/enums/paintstyle"
 	"github.com/richardwilkes/unison/enums/role"
 )
+
+// The chip takes the room left by the counter and buttons. In an
+// ordinary row the chip keeps its preferred width beside a flexible label.
+func TestAChipCutsOnlyItsWordToFit(t *testing.T) {
+	const word = "Waiting for approval from the accounts team before sending the next payment"
+	const explanation = "The payment is on hold."
+	var cut, whole, plain *kvitui.Chip
+	var row *unison.Panel
+	var closeButton *kvitui.IconButton
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		cut, whole, plain = kvitui.NewChip(ui, word), kvitui.NewChip(ui, word), kvitui.NewChip(ui, word)
+		for _, c := range []*kvitui.Chip{cut, whole} {
+			c.Symbol, c.Explanation = "warning", explanation
+		}
+		if got := whole.TooltipWords(); got != explanation {
+			t.Errorf("before layout the tooltip reads %q, want %q", got, explanation)
+		}
+		closeButton = kvitui.NewIconButton(ui, "close", "Close")
+		row = kvitui.Row(ui, kvitui.SizeSpaceNear, kvitui.NewLabel(ui, "1 of 3"),
+			kvitui.FullWidth(cut), kvitui.NewButton(ui, "Details"), closeButton)
+		return kvitui.Column(ui, kvitui.SizeSpace,
+			kvitui.Width(ui, kvitui.Px(380), row),
+			kvitui.Row(ui, kvitui.SizeSpaceNear, whole, kvitui.FullWidth(kvitui.NewLabel(ui, longSentence))),
+			kvitui.Width(ui, kvitui.Px(90), plain))
+	})
+	for _, size := range []int{tokens.DefaultInterfaceSize, tokens.MaxInterfaceSize} {
+		s.SetInterfaceSize(size)
+		drawn, _ := drawnNow(s)
+		s.Do(func() {
+			least, pref, most := cut.Sizes(geom.Size{})
+			if least.Width >= pref.Width || least.Height != pref.Height || most != pref {
+				t.Errorf("at %d px the chip asks for %v, %v, %v", size, least, pref, most)
+			}
+			if got := whole.FrameRect().Size; got != pref {
+				t.Errorf("at %d px the ordinary row gives the chip %v, want %v", size, got, pref)
+			}
+			if end := closeButton.FrameRect().Right(); abs(end-row.ContentRect(false).Right()) > 0.01 {
+				t.Errorf("at %d px the close button ends at %v in %v", size, end, row.ContentRect(false))
+			}
+		})
+		for _, tc := range []struct {
+			chip *kvitui.Chip
+			tip  string
+		}{{cut, word + "\n" + explanation}, {whole, explanation}, {plain, word}} {
+			c := tc.chip
+			n := s.Node(c)
+			if n == nil || n.Role != role.Label || n.Name != word || n.Description != c.Explanation {
+				t.Fatalf("at %d px the screen reader gets %+v", size, n)
+			}
+			pad := float32(s.UI.Interface.SpaceNear())
+			left, right := n.Bounds.X+pad, n.Bounds.Right()-pad
+			if c.Symbol != "" {
+				g, _ := icons.Glyph(c.Symbol)
+				r, ok := wordsOn(n, drawn, string(g))
+				if !ok || r.X < left || r.Width != float32(s.UI.Size(kvitui.RoleCaption)) {
+					t.Errorf("at %d px the symbol is at %v in %v", size, r, n.Bounds)
+				}
+				left = r.Right() + float32(s.UI.Interface.SpaceSnug())
+			}
+			var shown string
+			for _, line := range drawn {
+				if line.Where.Center().In(n.Bounds) && strings.HasPrefix(line.Words, "Wait") {
+					shown = line.Words
+					if line.Where.X < left || line.Where.Right() > right {
+						t.Errorf("at %d px %q is at %v, outside %v to %v", size, shown, line.Where, left, right)
+					}
+				}
+			}
+			if c == whole {
+				if shown != word {
+					t.Errorf("at %d px the full chip reads %q", size, shown)
+				}
+			} else if prefix, ok := strings.CutSuffix(shown, "…"); !ok || !strings.HasPrefix(word, prefix) {
+				t.Errorf("at %d px the narrow chip reads %q", size, shown)
+			}
+			s.Do(func() {
+				c.UpdateTooltipCallback(geom.Point{}, geom.Rect{})
+				if got := kvitui.TooltipWordsOf(c); got != tc.tip || c.Tooltip == nil || c.Tooltip.Accessibility.Name != tc.tip {
+					t.Errorf("at %d px the tooltip for %q reads %q, want %q", size, shown, got, tc.tip)
+				}
+			})
+		}
+	}
+}
+
+func TestAChipsMinimumLeavesRoomForTheSymbolAndEllipsis(t *testing.T) {
+	var chip *kvitui.Chip
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		chip = kvitui.NewChip(ui, "Unanswered")
+		chip.Symbol = "warning"
+		return kvitui.Left(chip)
+	})
+	g, _ := icons.Glyph(chip.Symbol)
+	for _, size := range []int{tokens.DefaultInterfaceSize, tokens.MaxInterfaceSize} {
+		s.SetInterfaceSize(size)
+		s.Do(func() {
+			least, _, _ := chip.Sizes(geom.Size{})
+			laid(chip.AsPanel(), least.Width, least.Height)
+		})
+		drawn, _ := drawnNow(s)
+		n := s.Node(chip)
+		if n == nil || n.Name != chip.Text {
+			t.Fatalf("at %d px the screen reader gets %+v", size, n)
+		}
+		symbol, found := wordsOn(n, drawn, string(g))
+		dots, ok := wordsOn(n, drawn, "…")
+		pad := float32(s.UI.Interface.SpaceNear())
+		if !found || !ok || symbol.X != n.Bounds.X+pad || dots.Right() != n.Bounds.Right()-pad {
+			t.Errorf("at %d px the symbol is at %v and the ellipsis at %v in %v", size, symbol, dots, n.Bounds)
+		}
+		s.Do(func() {
+			chip.UpdateTooltipCallback(geom.Point{}, geom.Rect{})
+			if chip.Tooltip == nil || chip.Tooltip.Accessibility.Name != chip.Text {
+				t.Errorf("at %d px the tooltip omits the full word at minimum width", size)
+			}
+			chip.Pack()
+			chip.UpdateTooltipCallback(geom.Point{}, geom.Rect{})
+			if chip.Tooltip != nil || chip.TooltipWords() != "" {
+				t.Errorf("at %d px the tooltip remains when the word fits", size)
+			}
+		})
+	}
+}
 
 var chipTones = map[string]kvitui.Tone{
 	"neutral": kvitui.ToneNeutral, "accent": kvitui.ToneAccent, "success": kvitui.ToneSuccess,

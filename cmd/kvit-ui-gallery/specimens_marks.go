@@ -81,6 +81,18 @@ func chipExplanation(ui *kvitui.UI) unison.Paneler {
 	return kvitui.Row(ui, kvitui.SizeSpaceNear, stale, readOnly)
 }
 
+func chipNarrow(ui *kvitui.UI) unison.Paneler {
+	pending := func() *kvitui.Chip {
+		c := kvitui.NewChip(ui, "Waiting for approval")
+		c.Tone, c.Symbol = kvitui.ToneWarning, "warning"
+		c.Explanation = "The payment is on hold."
+		return c
+	}
+	// Leave the full text on both chips. Hover over the narrow one
+	// to read it above the explanation.
+	return kvitui.Row(ui, kvitui.SizeSpace, pending(), kvitui.Width(ui, kvitui.Px(90), pending()))
+}
+
 func tagForms(ui *kvitui.UI) unison.Paneler {
 	colours := tokens.ColorPalette()
 	groceries := kvitui.NewTag(ui, "groceries")

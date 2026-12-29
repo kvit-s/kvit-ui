@@ -56,8 +56,8 @@ type Tooltip struct {
 	// mark that stands in front of the words it belongs to, which a tooltip
 	// after the mark would cover. Where there is no room before the panel, as
 	// at the window's left edge, it goes below the panel, or above it. On a
-	// Chip it is then the only tooltip: the one a chip shows of its own for
-	// its Explanation opens under the chip, along the same words.
+	// Chip it is then the only tooltip. The chip's own tooltip would open
+	// under the chip, along the same words.
 	Leading bool
 	// Below shows the tooltip under the panel, or above it where the window
 	// has no room below, for a small mark with words after it on the same
@@ -173,11 +173,11 @@ func addedTip(p *unison.Panel) *Tooltip {
 	return t
 }
 
-// TooltipWordsOf are the words a panel's tooltip shows now, "" for none: a
-// tooltip added with AddTooltip, a Kvit control's own, a chip's explanation,
-// or the whole text of a label cut short. It is for a test that lists what a
-// person reads on hover, as uitest's word table does. A tooltip with Whole
-// asks it which parts inside its panel answer for themselves.
+// TooltipWordsOf returns the words a panel's tooltip shows now, "" for none.
+// It includes tooltips added with AddTooltip, those of Kvit controls and
+// chips, and the whole text of a label cut short. Tests use it to list
+// what a person reads on hover, as uitest's word table does. A tooltip
+// with Whole asks it which parts inside its panel answer for themselves.
 func TooltipWordsOf(p unison.Paneler) string {
 	panel := p.AsPanel()
 	if t := addedTip(panel); t != nil {

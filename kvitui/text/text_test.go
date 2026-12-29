@@ -378,6 +378,28 @@ func TestElideCutsToTheWidthWithAnEllipsis(t *testing.T) {
 	}
 }
 
+// The caret after A in AV includes the pair's kerning. In Hebrew the
+// caret after the last letter is at the start of the line.
+func TestElideFitsTheLettersAsDrawnWithTheEllipsis(t *testing.T) {
+	f := sharedFonts(t)
+	dots, _ := f.Layout(plain("…", 20), text.Options{}).Size()
+	for _, word := range []string{"AVATAR", "שלום לכולם"} {
+		spans := plain(word, 20)
+		full := f.Layout(spans, text.Options{})
+		width, _ := full.Size()
+		for _, x := range full.LineStops(0) {
+			room := x + dots
+			if room >= width {
+				continue
+			}
+			cut := f.Layout(spans, text.Options{MaxWidth: room, Elide: true})
+			if w, _ := cut.Size(); w > room || !strings.HasSuffix(cut.Text(), "…") {
+				t.Errorf("%q in %.2f reads %q, %.2f wide", word, room, cut.Text(), w)
+			}
+		}
+	}
+}
+
 func TestTabularDigitsAreOneWidth(t *testing.T) {
 	f := sharedFonts(t)
 	st := text.Style{Size: 20, Color: black, Tabular: true}

@@ -727,24 +727,41 @@ func (f *Fonts) elided(spans []Span, opt Options) *Layout {
 			keep = s.index
 		}
 	}
-	// Do not end on a space before the ellipsis.
-	for keep > 0 && unicode.IsSpace(full.runes[keep-1]) {
-		keep--
-	}
-	var out []Span
-	for i, sp := range flat {
-		start := full.starts[i]
-		rs := []rune(sp.Text)
-		if start >= keep {
-			break
+	prefix := func(n int) *Layout {
+		// Do not end on a space before the ellipsis.
+		for n > 0 && unicode.IsSpace(full.runes[n-1]) {
+			n--
 		}
-		if start+len(rs) > keep {
-			rs = rs[:keep-start]
+		var out []Span
+		for i, sp := range flat {
+			start := full.starts[i]
+			if start >= n {
+				break
+			}
+			if i+1 == len(flat) || full.starts[i+1] > n {
+				sp.Text = string(full.runes[start:n])
+			}
+			out = append(out, sp)
 		}
-		out = append(out, Span{Text: string(rs), Style: sp.Style})
+		out = append(out, Span{Text: "…", Style: lastStyle(n)})
+		return f.Layout(out, one)
 	}
-	out = append(out, Span{Text: "…", Style: lastStyle(keep)})
-	return f.Layout(out, one)
+	// A letter can widen when it loses its neighbour. In right-to-left
+	// text the caret at the end can even be at the left edge. If the
+	// estimate was too wide, measure shorter prefixes with the ellipsis.
+	if cut := prefix(keep); cut.width <= opt.MaxWidth || keep == 0 {
+		return cut
+	}
+	fit := prefix(0)
+	for lo, hi := 0, keep; lo+1 < hi; {
+		mid := lo + (hi-lo)/2
+		if cut := prefix(mid); cut.width <= opt.MaxWidth {
+			lo, fit = mid, cut
+		} else {
+			hi = mid
+		}
+	}
+	return fit
 }
 
 // emojiFamilies are the colour emoji fonts of the three platforms.
