@@ -720,17 +720,18 @@ func sidebarSectionsAndFolders(ui *kvitui.UI) unison.Paneler {
 }
 ```
 
-*More places than fit: they scroll above the foot, under a bar that is there only then*
+*When the folders do not fit, they scroll above Trash*
 
 ```go
 func sidebarScrolling(ui *kvitui.UI) unison.Paneler {
     // Twelve folders in room for five: the wheel, the bar and the arrow keys
     // scroll them, and the trash keeps its place at the foot.
-    rows := []unison.Paneler{kvitui.NewSidebarHeading(ui, "Folders")}
-    for _, name := range []string{"Accounts", "Budget", "Clients", "Drafts", "Events", "Finance", "Garden", "Health", "Ideas", "Journal", "Kitchen", "Letters"} {
+    accounts := kvitui.NewSidebarItem(ui, "Accounts", "folder")
+    accounts.Selected, accounts.Count, accounts.Counted = true, 27, "note"
+    rows := []unison.Paneler{kvitui.NewSidebarHeading(ui, "Folders"), accounts}
+    for _, name := range []string{"Budget", "Clients", "Drafts", "Events", "Finance", "Garden", "Health", "Ideas", "Journal", "Kitchen", "Letters"} {
         rows = append(rows, kvitui.NewSidebarItem(ui, name, "folder"))
     }
-    rows[1].(*kvitui.SidebarItem).Selected = true
     sidebar := kvitui.NewSidebar(ui, rows...)
     sidebar.AddFooter(kvitui.NewSidebarItem(ui, "Trash", "trash"))
     return kvitui.Height(ui, kvitui.Px(220), sidebar)

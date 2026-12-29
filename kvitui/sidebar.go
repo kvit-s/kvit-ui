@@ -27,10 +27,9 @@ import (
 // inside a closed item are not among them, and the rail shows the top level
 // alone, without the headings.
 //
-// The places scroll when they do not fit above the foot, which keeps its
-// place: with the wheel, with a bar over their right-hand edge that is there
-// only while there is something out of sight, and to wherever the keyboard
-// goes. The rail scrolls without the bar, having no room for one.
+// When the places do not fit above the foot, the foot stays put and a scroll
+// bar appears on the right. The places also scroll with the wheel and follow
+// the keyboard. The rail scrolls without the bar, having no room for one.
 type Sidebar struct {
 	unison.Panel
 	ui *UI
@@ -41,7 +40,7 @@ type Sidebar struct {
 	footer  []*unison.Panel   // the items held at the foot
 	places  *unison.Panel     // holds the rows shown, and scrolls them
 	column  unison.Layout     // stacks the rows in places
-	bar     *unison.ScrollBar // over the right-hand edge of places
+	bar     *unison.ScrollBar // at the right-hand edge of the sidebar
 	shown   []*SidebarItem    // the items shown, the foot's after the places'
 	scrollY float32
 	ease    wheelScroll
@@ -73,7 +72,8 @@ func NewSidebar(ui *UI, items ...unison.Paneler) *Sidebar {
 		travel: func() (x, y float32) { return 0, s.travel() },
 		moveTo: func(_, y float32) { s.scrollTo(y) }}
 	s.MouseWheelCallback = func(_, delta geom.Point, _ mod.Modifiers) bool { return s.ease.wheel(delta) }
-	// unison draws the first child on top: the bar is over the places.
+	// In a system look the bar overlaps the rows, so it goes first
+	// in the order unison uses for the pointer.
 	s.AddChild(s.bar)
 	s.AddChild(s.places)
 	s.SetLayout(syncing{Layout: sidebarLayout{s}, sync: s.sync})
@@ -134,13 +134,19 @@ func (l sidebarPlaces) LayoutSizes(target *unison.Panel, hint geom.Size) (minSiz
 }
 
 func (l sidebarPlaces) PerformLayout(target *unison.Panel) {
-	l.s.column.PerformLayout(target)
-	l.s.scrollY = max(0, min(l.s.travel(), l.s.scrollY))
+	s := l.s
+	s.column.PerformLayout(target)
+	// Measure the scroll range at the final width, since a row can
+	// grow taller when the bar takes space.
+	travel := s.travel()
+	height := target.ContentRect(false).Height
+	s.scrollY = max(0, min(travel, s.scrollY))
 	for _, c := range target.Children() {
 		r := c.FrameRect()
-		r.Y -= l.s.scrollY
+		r.Y -= s.scrollY
 		c.SetFrameRect(toWholePixels(target, r))
 	}
+	s.bar.SetRange(s.scrollY, height, height+travel)
 }
 
 // AddFooter puts items at the foot of the sidebar, below the places, in
@@ -323,16 +329,18 @@ func (l sidebarLayout) PerformLayout(target *unison.Panel) {
 		p.SetFrameRect(geom.NewRect(r.X, y, r.Width, pref.Height))
 	}
 	view := geom.NewRect(r.X, r.Y, r.Width, max(0, y-r.Y))
+	// Check whether the rows fit at full width. Only Kvit's look needs
+	// the bar beside the rows. The system looks leave room inside each row.
+	_, places, _ := s.places.Sizes(geom.NewSize(view.Width, 0))
+	width := s.ui.scrollStrip()
+	s.bar.Hidden = s.Collapsed || places.Height <= view.Height
+	s.bar.SetFrameRect(geom.NewRect(view.Right()-width, view.Y, width, view.Height))
+	if !s.bar.Hidden && s.ui.Look() == LookKvit {
+		view.Width = max(0, view.Width-width)
+	}
 	s.places.SetFrameRect(view)
 	s.places.NeedsLayout = true
 	s.places.ValidateLayout()
-	// The bar is there only while something is out of sight, and never in
-	// the rail, which has no room for it.
-	travel := s.travel()
-	width := s.ui.scrollStrip()
-	s.bar.Hidden = travel <= 0 || s.Collapsed
-	s.bar.SetFrameRect(geom.NewRect(view.Right()-width, view.Y, width, view.Height))
-	s.bar.SetRange(s.scrollY, view.Height, view.Height+travel)
 }
 
 // ProvideAccessibility names the sidebar as the application's navigation: a

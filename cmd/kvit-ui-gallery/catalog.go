@@ -134,7 +134,7 @@ var catalog = []entry{
 			{caption: "Expanded and collapsed", build: sidebarExpandedAndCollapsed},
 			{caption: "Help and Settings at the foot", build: sidebarFooter},
 			{caption: "Places under headings, folders that open and close, and the same sidebar as its rail", build: sidebarSectionsAndFolders},
-			{caption: "More places than fit: they scroll above the foot, under a bar that is there only then", build: sidebarScrolling},
+			{caption: "When the folders do not fit, they scroll above Trash", build: sidebarScrolling},
 		},
 	},
 	{

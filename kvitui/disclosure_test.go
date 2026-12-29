@@ -185,3 +185,49 @@ func TestNarrowSidebarKeepsTheChevronClearOfTheCount(t *testing.T) {
 		}
 	}
 }
+
+func TestScrollingSidebarKeepsCountsAndChevronsClearOfTheBar(t *testing.T) {
+	var side *kvitui.Sidebar
+	var archive, folder *kvitui.SidebarItem
+	s := uitest.Open(t, uitest.Options{Look: kvitui.LookKvit}, func(ui *kvitui.UI) unison.Paneler {
+		folder = kvitui.NewSidebarItem(ui, "Correspondence about the spring exhibition and the autumn exhibition", "folder")
+		folder.Add(kvitui.NewSidebarItem(ui, "Letters", "folder"))
+		archive = kvitui.NewSidebarItem(ui, "Archive", "archive")
+		archive.Count, archive.Selected = 27, true
+		archive.Add(kvitui.NewSidebarItem(ui, "Orders", "folder"))
+		side = kvitui.NewSidebar(ui, folder, archive)
+		return kvitui.Sized(ui, kvitui.SizeSidebarWidth, func(m *tokens.Interface) int { return 2 * m.RowHeightSlim() }, side)
+	})
+	g, _ := icons.Glyph("chevron-right")
+	bar, badge := side.Children()[0], archive.Children()[0]
+	for size := tokens.MinInterfaceSize; size <= tokens.MaxInterfaceSize; size++ {
+		s.SetInterfaceSize(size)
+		if !bar.Hidden || rootRect(badge).Right() != rootRect(side).Right()-float32(s.UI.Interface.Space()) {
+			t.Fatalf("%d px: the two closed folders should fit at full width", size)
+		}
+		// Opening Archive adds a third row. Only the long name still
+		// has a right-pointing chevron.
+		s.Do(func() { archive.SetExpanded(true) })
+		lines := drawn(s)
+		if bar.Hidden || badge.Hidden || lines["27"].Empty() {
+			t.Fatalf("%d px: expected a scroll bar and a count", size)
+		}
+		edge := rootRect(bar).X
+		if right := rootRect(badge).Right(); right >= edge {
+			t.Errorf("%d px: count ends at %.1f, bar starts at %.1f", size, right, edge)
+		}
+		mark := lines[string(g)]
+		if mark.Empty() || mark.Right() >= edge || rootRect(folder).Right() > edge || !lines[folder.Text].Empty() {
+			t.Fatalf("%d px: expected a shortened name and chevron before the bar at %.1f, got %v", size, edge, lines)
+		}
+		s.Screen.Click(s.Screen.PanelPoint(folder, mark.Center().Sub(rootRect(folder).Point)))
+		s.Sync()
+		if !folder.Expanded || side.Position() != 0 {
+			t.Fatalf("%d px: pressing the chevron left the folder open %v, scrolled to %.1f", size, folder.Expanded, side.Position())
+		}
+		s.Do(func() {
+			folder.SetExpanded(false)
+			archive.SetExpanded(false)
+		})
+	}
+}
