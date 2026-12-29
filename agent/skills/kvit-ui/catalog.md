@@ -763,7 +763,7 @@ func sidebarHeadings(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSidebarItem
 
-One place in the sidebar. The selected item takes a bar down its leading edge as well as a tint, so the selection is not resting on colour. A count is hidden once the sidebar collapses to the rail unless `CountInRail` asks for it, and `CountMax` raises the badge's cap where the place the item points at states the true number. `Add` puts places inside an item, a folder's folders: the item then has a mark before its symbol that opens and closes it, Right and Left open and close it and step in and out, each level stands a loose space further in, and a closed item takes the selected place's bar while that place is inside it. `SetLead` draws a picture of the place instead of the symbol: a press on it presses the item, a screen reader hears the label alone, and the label stays where it is, so names with a picture and names with a symbol line up.
+One place in the sidebar. The selected item takes a bar down its leading edge as well as a tint, so the selection is not resting on colour. A count is hidden once the sidebar collapses to the rail unless `CountInRail` asks for it, and `CountMax` raises the badge's cap where the place the item points at states the true number. `Add` puts places inside an item, such as folders inside a folder. In Kvit's look, the chevron follows the name. Press it to open or close the folder, or press the name to go there. Right and Left open and close it and step in and out. When the folder is closed, it shows the selection bar if the selected place is inside. `SetLead` draws a picture of the place instead of the symbol: a press on it presses the item, a screen reader hears the label alone, and the label stays where it is, so names with a picture and names with a symbol line up.
 
 ```go
 func NewSidebarCommand(ui *UI, c *Command) *SidebarItem
@@ -1282,7 +1282,7 @@ func pagesTrips(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSectionHeading
 
-A group heading: a filled bar with a disclosure chevron, the name, what the group holds, the count with the word for what was counted, and the one action that applies to every row under it. A count that is not a number goes in `CountText` and is drawn beside the name as written, or in `CountParts` where its parts have inks of their own, such as `AddedText` and `RemovedText` for the lines of a diff; `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip, with `ActionExplanation` saying in a sentence what running it does. An action that cannot be taken now stays in place, drawn disabled, with `ActionUnavailableReason` saying why on its tooltip and to a screen reader; a press on it does nothing, and the heading still opens and closes. A collapsible heading joins the tab order and opens on Return, Enter or Space; the hoisted action is a control of its own, so running it never also collapses the group. `SetLead` draws a picture of the group after the chevron and before the name: a press on it presses the heading, and a screen reader hears the name alone.
+A heading for a group of rows. The name starts in the same place whether the group opens or stays fixed. When the group opens, the chevron after its name points down. The count and its noun appear on the right, before the action for the whole group. A count that is not a number goes in `CountText` and is drawn beside the name as written, or in `CountParts` where its parts have inks of their own, such as `AddedText` and `RemovedText` for the lines of a diff; `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip, with `ActionExplanation` saying in a sentence what running it does. An action that cannot be taken now stays in place, drawn disabled, with `ActionUnavailableReason` saying why on its tooltip and to a screen reader; a press on it does nothing, and the heading still opens and closes. A collapsible heading joins the tab order and opens on Space. The action runs independently. `SetLead` places a picture before the name. Pressing it presses the heading, and a screen reader hears the name alone.
 
 ```go
 func NewSectionHeading(ui *UI, label string) *SectionHeading
@@ -1331,7 +1331,7 @@ func sectionHeadingForms(ui *kvitui.UI) unison.Paneler {
 
 ```go
 func sectionHeadingPictures(ui *kvitui.UI) unison.Paneler {
-    // A group with a picture of its own: after the chevron, before the name.
+    // Each picture comes before the name, even on a fixed heading.
     // Pressing the picture opens and closes the group, as pressing the bar
     // does, and a screen reader hears the name alone.
     svg := kvitui.NewSectionHeading(ui, "An SVG picture")
@@ -1737,7 +1737,7 @@ func dividerBothWays(ui *kvitui.UI) unison.Paneler {
 
 ### KvitDisclosure
 
-A heading that opens and closes a section. Give several sections the same `Group` to make an accordion.
+Use `NewDisclosure` for an expandable panel. Pass the items in order. The whole heading opens and closes the section, with the chevron just after the name. `SetLead` puts an icon or picture before the name. The items start one level in and end under the count. Sections open independently unless you give them the same `Group`.
 
 ```go
 func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure
@@ -1747,20 +1747,46 @@ func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure
 |---|---|---|
 | `Title` | `string` | Title names the section. |
 | `Group` | `string` | Group makes sections sharing it an accordion; "" stands alone. |
-| `Count` | `int` | Count is how many things are inside, beside the title; below zero draws none. |
+| `Count` | `int` | Count appears at the right edge, aligned with the end of the content. |
 | `OnToggle` | `func(expanded bool)` | OnToggle runs after the section opened or closed, with the new state. |
 
-Methods: `Expanded`, `SetExpanded`.
+Methods: `Expanded`, `Lead`, `SetExpanded`, `SetLead`.
+
+*Mailboxes and message counts*
+
+```go
+func disclosureMailboxes(ui *kvitui.UI) unison.Paneler {
+    account := func(name string, count int) *kvitui.ListRow {
+        row := kvitui.NewListRow(ui)
+        row.Rule = false
+        row.Label = name + ", " + ui.CountPhrase(count, "message", "")
+        row.Leading, row.Title = kvitui.NewIcon(ui, "envelope"), kvitui.NewLabel(ui, name)
+        number := kvitui.NewLabel(ui, ui.Number(count))
+        number.Role, number.Tabular, number.Ink = kvitui.RoleCaption, true, kvitui.InkTextMuted
+        row.Trailing = number
+        return row
+    }
+    all := kvitui.NewDisclosure(ui, "All inboxes",
+        account("alex@example.com", 1268), account("orders@northwind.example", 46))
+    all.SetLead(kvitui.NewIcon(ui, "inbox"))
+    all.Count = 1314
+    all.SetExpanded(true)
+    sent := kvitui.NewDisclosure(ui, "Sent", account("alex@example.com", 135), account("orders@northwind.example", 52))
+    sent.SetLead(kvitui.NewIcon(ui, "send"))
+    sent.Count = 187
+    return kvitui.Width(ui, kvitui.SizeSidebarWidth, kvitui.Column(ui, kvitui.Px(0), all, sent))
+}
+```
 
 *Open and closed*
 
 ```go
 func disclosureOpenAndClosed(ui *kvitui.UI) unison.Paneler {
-    changed := kvitui.NewDisclosure(ui, "What changed", kvitui.NewLabel(ui, "Three files were rewritten."))
-    changed.Count = 3
+    changed := kvitui.NewDisclosure(ui, "Edited files", kvitui.NewLabel(ui, "Costs.csv"), kvitui.NewLabel(ui, "Orders.csv"))
+    changed.Count = 2
     changed.SetExpanded(true)
-    unchanged := kvitui.NewDisclosure(ui, "What did not")
-    unchanged.Count = 12
+    unchanged := kvitui.NewDisclosure(ui, "Unchanged files", kvitui.NewLabel(ui, "Suppliers.csv"))
+    unchanged.Count = 1
     return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, changed, unchanged))
 }
 ```

@@ -232,7 +232,6 @@ func (s *Sidebar) sync() {
 				show(row, 0)
 			}
 		case *SidebarHeading:
-			row.inTree = nests
 			if !p.Hidden && !s.Collapsed {
 				rows = append(rows, p)
 			}
@@ -357,8 +356,6 @@ type SidebarHeading struct {
 	ui *UI
 	// Text names the group.
 	Text string
-
-	inTree bool // some place of its sidebar holds places; its Sidebar sets it
 }
 
 // NewSidebarHeading returns a heading for the places that follow it.
@@ -380,9 +377,6 @@ func NewSidebarHeading(ui *UI, label string) *SidebarHeading {
 		}
 		// The words start where the places' symbols do.
 		left := r.X + float32(m.SpaceLoose())
-		if h.inTree {
-			left += float32(m.SpaceNear())
-		}
 		l := ui.Fonts.Layout([]text.Span{{Text: h.Text, Style: ui.Type(RoleCaption, text.Semibold, ui.Theme.Tokens().TextMuted)}},
 			text.Options{MaxWidth: max(0, r.Right()-float32(m.Space())-left), Elide: true})
 		// The words stand on the foot of the row, nearer the places they name
@@ -410,9 +404,9 @@ func (h *SidebarHeading) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 // whole item, and an item with only words would vanish.
 //
 // An item holds the places inside it (Add): a folder its folders. It then has
-// a mark before its symbol that opens and closes it, and Right and Left open
+// a chevron after its name in Kvit's look. Right and Left open
 // and close it from the keyboard, Right stepping into an open one and Left
-// out to the item a place is inside. Each level stands a loose space further
+// out to the item a place is inside. Each level stands one step further
 // in. A closed item, and an item in the rail, takes the bar of the selected
 // place when that place is inside it, so the reader sees where they are.
 //
@@ -557,10 +551,12 @@ func NewSidebarItem(ui *UI, label, symbol string) *SidebarItem {
 	it.passPointer(it.badge.AsPanel())
 	it.SetLayout(syncing{Layout: sidebarItemLayout{it}, sync: it.sync})
 	it.DrawCallback = it.draw
-	// In the rail the label is gone, and the tooltip is the only thing that
-	// says where the item goes.
+	// Show the whole name in the rail or when the row cut it short.
 	it.tip = func() string {
-		if it.Collapsed {
+		if it.badge.Hidden && it.Count > 0 {
+			return it.Name()
+		}
+		if it.Collapsed || it.label(it.ContentRect(false), ui.Theme.Tokens().TextPrimary).shortened(it.Text) {
 			return it.Text
 		}
 		return ""
@@ -665,15 +661,21 @@ func (it *SidebarItem) toggle() {
 	}
 }
 
-// onMark reports whether a point is on the open-and-close mark: anywhere
-// before the symbol, or in the Windows look, which has the mark at the end of
-// the row, anywhere in that part of it.
+// onMark gives the chevron the full height of the row. In a system
+// look it has a strip of its own at the start or end of the row.
 func (it *SidebarItem) onMark(where geom.Point) bool {
 	r := it.ContentRect(false)
-	if m, ok := it.ui.lookMetrics(); ok && m.SidebarArrowLast {
-		return it.opens() && where.In(r) && where.X >= it.markBox(r).X
+	if !it.opens() || !where.In(r) {
+		return false
 	}
-	return it.opens() && where.In(r) && where.X < it.symbolBox(r).X
+	if m, ok := it.ui.lookMetrics(); ok {
+		if m.SidebarArrowLast {
+			return where.X >= it.lookMarkBox(m, r).X
+		}
+		return where.X < it.symbolBox(r).X
+	}
+	box := it.label(r, it.ui.Theme.Tokens().TextPrimary).mark
+	return where.X >= box.X && where.X < box.Right()
 }
 
 // stepInOrOut answers Right and Left on an item of a sidebar whose places
@@ -759,34 +761,41 @@ func (l sidebarItemLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefS
 	return geom.NewSize(float32(m.RailWidth()), h), geom.NewSize(float32(m.SidebarWidth()), h), geom.NewSize(unison.DefaultMaxSize, h)
 }
 
-// symbolBox is where the symbol stands in the item's content rectangle r, and
-// what a lead is centred on.
-func (it *SidebarItem) symbolBox(r geom.Rect) geom.Rect {
+// symbolColumn gives the first symbol's inset, its size and the indent
+// for each level. Only the Mac needs space before the symbol for an arrow.
+func (it *SidebarItem) symbolColumn() (inset, side, step float32) {
 	m := it.ui.Interface
 	if l, ok := it.ui.lookMetrics(); ok {
-		return it.lookSymbolBox(l, r)
+		start := m.Px(l.SidebarStart)
+		if it.inTree && !l.SidebarArrowLast {
+			start += m.Px(l.SidebarArrowRoom)
+		}
+		return float32(start), float32(m.Px(l.SidebarSymbol)), float32(m.Px(l.SidebarStep))
 	}
-	s := float32(m.IconSizeSmall())
-	x := r.X + float32(m.SpaceLoose()+it.depth*m.SpaceLoose())
-	if it.inTree {
-		// Room for the open-and-close mark, on every row, so the symbols of
-		// places that open and places that do not stay in one column.
-		x += float32(m.SpaceNear())
-	}
-	if it.Collapsed {
-		x = r.X + (r.Width-s)/2
-	}
-	return geom.NewRect(x, r.Y+(r.Height-s)/2, s, s)
+	return float32(m.SpaceLoose()), float32(m.IconSizeSmall()), float32(m.ViewMargin())
 }
 
-// markBox is where the open-and-close mark stands: against the symbol, on
-// the side the row starts.
-func (it *SidebarItem) markBox(r geom.Rect) geom.Rect {
-	if l, ok := it.ui.lookMetrics(); ok {
-		return it.lookMarkBox(l, r)
+// labelRoom keeps space for the gap, at least an ellipsis and any chevron
+// that follows the name.
+func (it *SidebarItem) labelRoom() float32 {
+	room := it.gap() + float32(it.ui.Size(RoleBody))
+	if it.ui.Look() == LookKvit && it.opens() {
+		room += it.ui.disclosureMarkRoom()
 	}
-	s := float32(it.ui.Interface.SpaceWide())
-	return geom.NewRect(it.symbolBox(r).X-s-float32(it.ui.Interface.SpaceTight()), r.Y+(r.Height-s)/2, s, s)
+	return room
+}
+
+// symbolBox keeps a deep folder's symbol clear of the badge and chevron.
+func (it *SidebarItem) symbolBox(r geom.Rect) geom.Rect {
+	inset, side, step := it.symbolColumn()
+	x := r.X + inset
+	if it.Collapsed {
+		x = r.CenterX() - side/2
+	} else if it.depth > 0 {
+		last := it.labelEnd(r) - side - it.labelRoom()
+		x = max(x, min(last, x+float32(it.depth)*step))
+	}
+	return geom.NewRect(x, r.CenterY()-side/2, side, side)
 }
 
 // gap is the space between the symbol and the label.
@@ -817,11 +826,15 @@ func (l sidebarItemLayout) PerformLayout(target *unison.Panel) {
 	it := l.it
 	r := target.ContentRect(false)
 	_, bp, _ := it.badge.Sizes(geom.Size{})
-	y := (r.Height - bp.Height) / 2
+	badge := geom.NewRect(r.Right()-it.badgeRight()-bp.Width, r.CenterY()-bp.Height/2, bp.Width, bp.Height)
+	it.badge.Hidden = false
 	if it.Collapsed {
-		y -= float32(it.ui.Interface.SpaceNear())
+		badge.Y -= float32(it.ui.Interface.SpaceNear())
+	} else if bp.Width > 0 {
+		inset, side, _ := it.symbolColumn()
+		it.badge.Hidden = badge.X-float32(it.ui.Interface.SpaceNear()) < r.X+inset+side+it.labelRoom()
 	}
-	it.badge.SetFrameRect(geom.NewRect(r.Right()-it.badgeRight()-bp.Width, r.Y+y, bp.Width, bp.Height))
+	it.badge.SetFrameRect(badge)
 	it.placeLead(r)
 }
 
@@ -843,16 +856,6 @@ func (it *SidebarItem) draw(gc *unison.Canvas, _ geom.Rect) {
 	if !it.Selected && it.holdsSelected() {
 		p.fill(geom.NewRect(r.X, r.Y, float32(m.SpaceTight()), r.Height), t.Accent)
 	}
-	if it.opens() {
-		name := "chevron-right"
-		if it.Expanded {
-			name = "chevron-down"
-		}
-		if g, ok := icons.Glyph(name); ok {
-			mark := it.markBox(r)
-			drawGlyph(gc, ui, g, mark.Width, t.TextMuted, mark)
-		}
-	}
 	box := it.symbolBox(r)
 	ink := t.TextMuted
 	if it.Selected {
@@ -864,25 +867,36 @@ func (it *SidebarItem) draw(gc *unison.Canvas, _ geom.Rect) {
 	if it.Collapsed {
 		return
 	}
-	weight, ink := text.Regular, t.TextSecondary
+	ink = t.TextSecondary
 	if it.Selected {
-		weight, ink = text.Bold, t.TextPrimary
+		ink = t.TextPrimary
 	}
-	it.drawLabel(gc, r, weight, ink)
+	it.label(r, ink).draw(p, disclosureOpen(it.Expanded))
 }
 
-// drawLabel draws the item's words in its content rectangle r.
-func (it *SidebarItem) drawLabel(gc *unison.Canvas, r geom.Rect, weight int, ink palette.Color) {
-	ui, m := it.ui, it.ui.Interface
-	left := it.symbolBox(r).Right() + it.gap()
-	// The label stops short of where a badge goes whether or not one is
-	// drawn, so a label does not reach further on an item with no count.
-	_, bp, _ := it.badge.Sizes(geom.Size{})
-	right := r.Right() - it.badgeRight() - max(float32(m.PillHeight()), bp.Width) - float32(m.SpaceNear())
-	l := ui.Fonts.Layout([]text.Span{{Text: it.Text, Style: ui.Type(RoleBody, weight, ink)}},
-		text.Options{MaxWidth: max(0, right-left), Elide: true})
-	_, h := l.Size()
-	l.Draw(gc, left, r.Y+(r.Height-h)/2)
+// labelEnd leaves room for the badge only when it fits.
+func (it *SidebarItem) labelEnd(r geom.Rect) float32 {
+	right := r.Right() - it.badgeRight()
+	if !it.badge.Hidden && it.badge.Shows() {
+		right = it.badge.FrameRect().X - float32(it.ui.Interface.SpaceNear())
+	}
+	return right
+}
+
+func (it *SidebarItem) label(r geom.Rect, ink palette.Color) disclosureLabel {
+	own := it.ui.Look() == LookKvit
+	weight := text.Regular
+	if own && it.Selected {
+		weight = text.Bold
+	}
+	words := []text.Span{{Text: it.Text, Style: it.ui.Type(RoleBody, weight, ink)}}
+	box, right := it.symbolBox(r), it.labelEnd(r)
+	left := box.Right() + it.gap()
+	if it.lead == nil {
+		// On a narrow row the gap can shrink to make the ellipsis fit.
+		left = max(box.Right()+float32(it.ui.Interface.SpaceTight()), min(left, right-it.labelRoom()+it.gap()))
+	}
+	return it.ui.disclosureLabel(r, left, right, words, own && it.opens())
 }
 
 // Name is what a screen reader is told: the label, and the count with its

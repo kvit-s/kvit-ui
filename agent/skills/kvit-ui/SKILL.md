@@ -608,6 +608,20 @@ run, such as Measure taking all the items, or 5, or 10, use
 own, run as it is chosen (Export as CSV, Export as PDF), use `SplitButton`.
 (CMD-17)
 
+**33. Use `NewDisclosure` for a panel that expands down.** Pass the child
+rows or other content in order. The heading opens and closes the panel,
+and its chevron follows the name. Use `SetLead` for an icon or picture
+before the name and `Count` for a number at the right edge. The panel
+indents the content. Put each child’s number in a `ListRow` as its
+`Trailing` label. The numbers line up with the heading’s count, as in
+the catalogue’s mailboxes example. Leave `Group` empty unless the
+reader chose to have only one section open at a time.
+
+Use a collapsible `SectionHeading` when the app already shows and hides
+the rows, or needs a separate action for the group. In navigation, use
+`SidebarItem.Add` so the name opens the place and the chevron shows its
+children. (CTL-16)
+
 **32. Around a card, a `Region` puts its bar over the card's padding.** A
 `Region` normally keeps a strip beside its content for the bar and takes
 whatever height its layout gives it. When it holds one card that should be as

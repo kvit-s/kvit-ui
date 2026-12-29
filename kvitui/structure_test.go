@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/platform"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
@@ -381,7 +382,7 @@ func TestASidebarGroupsItsPlacesAndOpensTheOnesThatHoldPlaces(t *testing.T) {
 		it.OnClick = func() { chosen = label }
 		return it
 	}
-	screen, ui := session(t, func(ui *kvitui.UI) []unison.Paneler {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
 		all = place(ui, "All Notes", "note")
 		all.Selected = true
 		folders = kvitui.NewSidebarHeading(ui, "Folders")
@@ -392,8 +393,9 @@ func TestASidebarGroupsItsPlacesAndOpensTheOnesThatHoldPlaces(t *testing.T) {
 		trash = place(ui, "Trash", "trash")
 		side = kvitui.NewSidebar(ui, all, folders, work, home)
 		side.AddFooter(trash)
-		return []unison.Paneler{side}
+		return side
 	})
+	screen, ui := s.Screen, s.UI
 	rows := func() string {
 		var names []string
 		screen.Do(func() {
@@ -432,19 +434,19 @@ func TestASidebarGroupsItsPlacesAndOpensTheOnesThatHoldPlaces(t *testing.T) {
 
 	// A press on the mark opens the item and goes nowhere; a press on its
 	// words goes there and leaves it as it is.
-	mark := func(it *kvitui.SidebarItem) geom.Point {
-		var at geom.Point
-		screen.Do(func() {
-			at = geom.NewPoint(float32(ui.Interface.SpaceWide()+it.Depth()*ui.Interface.SpaceLoose()), it.FrameRect().Height/2)
-		})
-		return screen.PanelPoint(it, at)
+	lines := drawn(s)
+	g, _ := icons.Glyph("chevron-right")
+	mark := lines[string(g)]
+	if mark.Empty() || mark.X <= lines["Work"].Right() {
+		t.Fatalf("expected the mark %v after Work %v", mark, lines["Work"])
 	}
-	screen.Click(mark(work))
+	screen.Click(screen.PanelPoint(work, mark.Center().Sub(rootRect(work).Point)))
 	want("the mark pressed", "All Notes [Folders] Work Clients Home Trash")
 	if chosen != "" || toggled != 1 {
 		t.Errorf("a press on the mark chose %q and told OnToggle %d times", chosen, toggled)
 	}
-	screen.Click(screen.PanelCenter(clients))
+	name := drawn(s)["Clients"]
+	screen.Click(screen.PanelPoint(clients, name.Center().Sub(rootRect(clients).Point)))
 	want("a place pressed", "All Notes [Folders] Work Clients Home Trash")
 	if chosen != "Clients" {
 		t.Errorf("a press on a place chose %q", chosen)

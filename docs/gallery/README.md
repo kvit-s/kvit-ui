@@ -205,7 +205,7 @@ A bordered box for one piece of content. It can be pressed or selected. [Code](.
 
 ### Disclosure
 
-A section that opens and closes under its heading. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosure)
+Press the heading to show or hide the items below it. The chevron follows the name and the counts line up on the right. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosure)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Disclosure.png">

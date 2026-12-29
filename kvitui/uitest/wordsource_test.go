@@ -259,7 +259,7 @@ var menu = "&Go"
 	near.shown = shownOnScreen([]Word{{Text: "Question keys pick the wrong option"}, {Text: "Commit the change · running"}})
 	for _, c := range []struct{ word, want string }{
 		{"1 needs you", "ui/tokens/tokens.go:11 (formatted, a guess)"},
-		{"Expanded, 1", "ui/card/heading.go:10, kvit-ui/kvitui/sectionheading.go:"},
+		{"Expanded, 1", "ui/card/heading.go:10, kvit-ui/kvitui/disclosure.go:"}, // Disclosure and SectionHeading both say this.
 		{"⟲ Commit the change · 0s", "ui/card/activity.go:9 (formatted)"},
 		{"Question keys pick the wrong option failed", "ui/card/row.go:3 (formatted)"},
 		{"Number keys pick the wrong option failed", ""},

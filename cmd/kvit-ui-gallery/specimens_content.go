@@ -95,7 +95,7 @@ func sectionHeadingForms(ui *kvitui.UI) unison.Paneler {
 }
 
 func sectionHeadingPictures(ui *kvitui.UI) unison.Paneler {
-	// A group with a picture of its own: after the chevron, before the name.
+	// Each picture comes before the name, even on a fixed heading.
 	// Pressing the picture opens and closes the group, as pressing the bar
 	// does, and a screen reader hears the name alone.
 	svg := kvitui.NewSectionHeading(ui, "An SVG picture")
@@ -215,12 +215,34 @@ func paneOpen(ui *kvitui.UI) unison.Paneler {
 	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(160), kvitui.WithPane(ui, nil, pane)))
 }
 
+func disclosureMailboxes(ui *kvitui.UI) unison.Paneler {
+	account := func(name string, count int) *kvitui.ListRow {
+		row := kvitui.NewListRow(ui)
+		row.Rule = false
+		row.Label = name + ", " + ui.CountPhrase(count, "message", "")
+		row.Leading, row.Title = kvitui.NewIcon(ui, "envelope"), kvitui.NewLabel(ui, name)
+		number := kvitui.NewLabel(ui, ui.Number(count))
+		number.Role, number.Tabular, number.Ink = kvitui.RoleCaption, true, kvitui.InkTextMuted
+		row.Trailing = number
+		return row
+	}
+	all := kvitui.NewDisclosure(ui, "All inboxes",
+		account("alex@example.com", 1268), account("orders@northwind.example", 46))
+	all.SetLead(kvitui.NewIcon(ui, "inbox"))
+	all.Count = 1314
+	all.SetExpanded(true)
+	sent := kvitui.NewDisclosure(ui, "Sent", account("alex@example.com", 135), account("orders@northwind.example", 52))
+	sent.SetLead(kvitui.NewIcon(ui, "send"))
+	sent.Count = 187
+	return kvitui.Width(ui, kvitui.SizeSidebarWidth, kvitui.Column(ui, kvitui.Px(0), all, sent))
+}
+
 func disclosureOpenAndClosed(ui *kvitui.UI) unison.Paneler {
-	changed := kvitui.NewDisclosure(ui, "What changed", kvitui.NewLabel(ui, "Three files were rewritten."))
-	changed.Count = 3
+	changed := kvitui.NewDisclosure(ui, "Edited files", kvitui.NewLabel(ui, "Costs.csv"), kvitui.NewLabel(ui, "Orders.csv"))
+	changed.Count = 2
 	changed.SetExpanded(true)
-	unchanged := kvitui.NewDisclosure(ui, "What did not")
-	unchanged.Count = 12
+	unchanged := kvitui.NewDisclosure(ui, "Unchanged files", kvitui.NewLabel(ui, "Suppliers.csv"))
+	unchanged.Count = 1
 	return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, changed, unchanged))
 }
 

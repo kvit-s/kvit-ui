@@ -376,9 +376,8 @@ func TestAScreenReaderHearsTheNameAndNothingOfALead(t *testing.T) {
 	}
 }
 
-// A heading's lead stands after the chevron and before the name, at a stack gap
-// from each, at the smallest and largest interface sizes, and the name is the
-// same pixels moved along by the lead.
+// The pictures and names line up whether or not a heading opens. The
+// picture moves the name along by its width and a stack gap.
 func TestASectionHeadingsLeadStandsBeforeItsName(t *testing.T) {
 	for _, size := range leadSizes {
 		t.Run(fmt.Sprintf("%dpx", size), func(t *testing.T) {
@@ -411,8 +410,8 @@ func TestASectionHeadingsLeadStandsBeforeItsName(t *testing.T) {
 				if d := box.CenterY() - bar.CenterY(); d < -0.5 || d > 0.5 || !wholePixels(box) {
 					t.Errorf("%d px: the lead is at %v in a bar at %v", size, box, bar)
 				}
-				if want := rootRect(open).X + float32(m.Space()+m.IconSizeSmall()+m.StackGap()); rootRect(openLead).X != want {
-					t.Errorf("%d px: the lead after a chevron is at %v, want %v", size, rootRect(openLead).X, want)
+				if want := rootRect(open).X + float32(m.Space()); rootRect(openLead).X != want {
+					t.Errorf("%d px: the collapsible heading’s lead is at %v, want %v", size, rootRect(openLead).X, want)
 				}
 				if !isLeadColour(img.At(int(box.CenterX()), int(box.CenterY()))) {
 					t.Errorf("%d px: the lead is not drawn", size)

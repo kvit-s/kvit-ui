@@ -3,7 +3,6 @@ package kvitui
 import (
 	"time"
 
-	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
@@ -12,10 +11,9 @@ import (
 	"github.com/richardwilkes/unison/enums/role"
 )
 
-// Disclosure is a trigger with a body under it that opens and closes. The
-// chevron turns rather than being swapped for another, so the reader sees
-// the state change happen, and the body grows open rather than appearing;
-// both follow the reduced-motion setting.
+// Disclosure opens and closes a section under its heading. The chevron
+// follows the title and turns as the section opens. With reduced motion
+// the whole change happens at once.
 //
 // Sections that share a Group behave as an accordion: opening one closes the
 // others in the same window.
@@ -26,8 +24,8 @@ type Disclosure struct {
 	Title string
 	// Group makes sections sharing it an accordion; "" stands alone.
 	Group string
-	// Count is how many things are inside, beside the title; below zero
-	// draws none.
+	// Count appears at the right edge, aligned with the end of the content.
+	// A negative count leaves the space for the title.
 	Count int
 	// OnToggle runs after the section opened or closed, with the new state.
 	OnToggle func(expanded bool)
@@ -37,6 +35,7 @@ type Disclosure struct {
 	moving   bool
 	trigger  *disclosureTrigger
 	body     *unison.Panel
+	lead     unison.Paneler
 }
 
 // disclosureTrigger is the row that opens and closes the section.
@@ -45,7 +44,8 @@ type disclosureTrigger struct {
 	d *Disclosure
 }
 
-// NewDisclosure returns a closed section holding content.
+// NewDisclosure returns a closed section holding content. A ListRow
+// directly inside uses the section's margins unless it has its own.
 func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure {
 	d := &Disclosure{ui: ui, Title: title, Count: -1}
 	d.Self = d
@@ -55,12 +55,26 @@ func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure 
 	// On the Windows form Enter belongs to a dialog's focused or default
 	// button, so Space alone opens and closes the section (KEY-6).
 	t.pressKeys = spaceOnWindows
-	t.ringRadius = func() float32 { return 0 }
+	t.ringRadius = func() float32 { return float32(ui.Interface.RadiusCard()) }
+	t.tip = func() string {
+		at := t.arrange(t.ContentRect(false))
+		title := plainWords(d.Title)
+		if d.Count >= 0 && at.count == nil {
+			return title + ", " + ui.Number(d.Count)
+		}
+		if at.label.shortened(title) {
+			return title
+		}
+		return ""
+	}
 	t.DrawCallback = t.draw
 	d.trigger = t
 	d.body = newSpillClip()
 	d.body.SetLayout(oneColumn())
 	for _, p := range content {
+		if row, ok := p.AsPanel().Self.(*ListRow); ok && row.Margins == nil {
+			row.Margins = Padding(ui, Px(0))
+		}
 		if p.AsPanel().LayoutData() == nil {
 			p.AsPanel().SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, HGrab: true})
 		}
@@ -72,6 +86,20 @@ func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure 
 	return d
 }
 
+// SetLead puts a picture or icon before the title. Pressing it opens or
+// closes the section. Pass nil to remove it.
+func (d *Disclosure) SetLead(p unison.Paneler) {
+	d.trigger.swapLead(d.lead, p)
+	d.lead = p
+	if p != nil {
+		silenceLead(p.AsPanel())
+	}
+	d.MarkForLayoutAndRedraw()
+}
+
+// Lead returns the picture before the title, or nil.
+func (d *Disclosure) Lead() unison.Paneler { return d.lead }
+
 // Expanded reports whether the section is open.
 func (d *Disclosure) Expanded() bool { return d.expanded }
 
@@ -82,8 +110,11 @@ func (d *Disclosure) SetExpanded(expanded bool) {
 		return
 	}
 	d.expanded = expanded
-	if expanded && d.Group != "" {
-		if w := d.Window(); w != nil {
+	if w := d.Window(); w != nil {
+		if !expanded && within(w.CurrentFocus(), d.body) {
+			d.trigger.Focus()
+		}
+		if expanded && d.Group != "" {
 			closeGroup(w.Content(), d)
 		}
 	}
@@ -106,10 +137,7 @@ func closeGroup(p *unison.Panel, d *Disclosure) {
 // animate moves the drawn openness towards the state over 140 ms, easing
 // out, or as a system look does; with motion reduced it arrives at once.
 func (d *Disclosure) animate() {
-	target := float32(0)
-	if d.expanded {
-		target = 1
-	}
+	target := disclosureOpen(d.expanded)
 	if d.ui.Theme.MotionScale() == 0 || d.Window() == nil {
 		d.open = target
 		d.MarkForLayoutAndRedraw()
@@ -123,10 +151,7 @@ func (d *Disclosure) animate() {
 	from, start := d.open, d.ui.now()
 	var step func()
 	step = func() {
-		to := float32(0)
-		if d.expanded {
-			to = 1
-		}
+		to := disclosureOpen(d.expanded)
 		if to != target {
 			target, from, start = to, d.open, d.ui.now()
 		}
@@ -152,13 +177,16 @@ func (d *Disclosure) relayoutWindow() {
 	}
 }
 
-// disclosureLayout is the trigger a compact row tall, and under it, indented
-// by the loose space, as much of the body as the section is open.
+// The body starts one level in and ends under the right edge of the
+// count. Measure wrapped content at exactly the width it will get.
 type disclosureLayout struct{ d *Disclosure }
 
-func (l disclosureLayout) bodyHeight(width float32) float32 {
-	_, p, _ := l.d.body.Sizes(geom.NewSize(max(0, width-float32(l.d.ui.Interface.SpaceLoose())), 0))
-	return p.Height
+func (l disclosureLayout) bodyRect(width float32) geom.Rect {
+	m := l.d.ui.Interface
+	left := float32(m.Space() + m.ViewMargin())
+	w := max(0, width-left-float32(m.Space()))
+	_, p, _ := l.d.body.Sizes(geom.NewSize(w, 0))
+	return geom.NewRect(left, float32(m.RowHeightSlim()+m.SpaceSnug()), w, p.Height)
 }
 
 func (l disclosureLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
@@ -167,50 +195,83 @@ func (l disclosureLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize,
 	if hint.Width > 0 {
 		w = hint.Width
 	}
-	h := float32(m.RowHeightCompact()) + l.d.open*(l.bodyHeight(w)+float32(m.Space()))
+	h := float32(m.RowHeightSlim())
+	if l.d.open > 0 {
+		h += l.d.open * (l.bodyRect(w).Height + 2*float32(m.SpaceSnug()))
+	}
 	return geom.NewSize(0, h), geom.NewSize(float32(m.Px(400)), h), geom.NewSize(unison.DefaultMaxSize, h)
 }
 
 func (l disclosureLayout) PerformLayout(target *unison.Panel) {
 	d, m := l.d, l.d.ui.Interface
 	r := target.ContentRect(false)
-	th := float32(m.RowHeightCompact())
-	d.trigger.SetFrameRect(geom.NewRect(r.X, r.Y, r.Width, th))
-	indent := float32(m.SpaceLoose())
-	bh := l.bodyHeight(r.Width)
+	d.trigger.SetFrameRect(geom.NewRect(r.X, r.Y, r.Width, float32(m.RowHeightSlim())))
+	if d.lead != nil {
+		at := d.trigger.arrange(d.trigger.ContentRect(false))
+		d.lead.AsPanel().SetFrameRect(toWholePixels(d.trigger.AsPanel(), at.lead))
+	}
 	d.body.Hidden = d.open == 0
-	d.body.SetFrameRect(geom.NewRect(r.X+indent, r.Y+th+float32(m.SpaceSnug()), max(0, r.Width-indent), bh*d.open))
+	if !d.body.Hidden {
+		body := l.bodyRect(r.Width)
+		body.X += r.X
+		body.Y += r.Y
+		body.Height *= d.open
+		d.body.SetFrameRect(body)
+	}
+}
+
+type disclosureParts struct {
+	lead    geom.Rect
+	label   disclosureLabel
+	count   *text.Layout
+	countAt geom.Point
+}
+
+func (t *disclosureTrigger) arrange(b geom.Rect) disclosureParts {
+	d, ui := t.d, t.ui
+	tk, m := ui.Theme.Tokens(), ui.Interface
+	x, right := b.X+float32(m.Space()), b.Right()-float32(m.Space())
+	gap := float32(m.SpaceNear())
+	var out disclosureParts
+	reserve := ui.disclosureMarkRoom() + float32(ui.Size(RoleBody))
+	if d.Count >= 0 {
+		st := ui.Type(RoleCaption, text.Regular, tk.TextMuted)
+		st.Tabular = true
+		count := ui.Fonts.Layout([]text.Span{{Text: ui.Number(d.Count), Style: st}}, text.Options{})
+		if w, h := count.Size(); right-x >= w+gap+reserve {
+			out.count = count
+			out.countAt = geom.NewPoint(right-w, b.CenterY()-h/2)
+			right -= w + gap
+		}
+	}
+	if d.lead != nil {
+		side := float32(m.IconSize())
+		if right-x >= side+gap+reserve {
+			size := leadSize(d.lead.AsPanel(), geom.NewSize(side, side))
+			out.lead = geom.NewRect(x+(side-size.Width)/2, b.CenterY()-size.Height/2, size.Width, size.Height)
+			x += side + gap
+		}
+	}
+	words := ui.accessSpans(t.AsPanel(), plainWords(d.Title), ui.Type(RoleBody, text.Regular, tk.TextPrimary))
+	out.label = ui.disclosureLabel(b, x, right, words, true)
+	return out
 }
 
 func (t *disclosureTrigger) draw(gc *unison.Canvas, _ geom.Rect) {
 	d, ui := t.d, t.ui
 	tk, m := ui.Theme.Tokens(), ui.Interface
 	b := t.ContentRect(false)
-	if t.hovered {
-		painterFor(gc, ui).fill(b, tk.HoverTint)
+	p := painterFor(gc, ui)
+	switch {
+	case t.hovered:
+		p.round(b, float32(m.RadiusCard()), tk.HoverTint)
+	case d.expanded:
+		p.round(b, float32(m.RadiusCard()), tk.PanelBackground)
 	}
-	s := float32(m.IconSizeSmall())
-	if g, ok := icons.Glyph("chevron-right"); ok {
-		gc.Save()
-		gc.Translate(geom.NewPoint(b.X+s/2, b.Y+b.Height/2))
-		gc.Rotate(90 * d.open)
-		drawGlyph(gc, ui, g, s, tk.TextMuted, geom.NewRect(-s/2, -s/2, s, s))
-		gc.Restore()
-	}
-	x := b.X + s + float32(m.SpaceNear())
-	weight := text.Regular
-	if d.expanded {
-		weight = text.Bold
-	}
-	title := ui.Fonts.Layout(ui.accessSpans(t.AsPanel(), plainWords(d.Title), ui.Type(RoleBody, weight, tk.TextPrimary)), text.Options{})
-	tw, th := title.Size()
-	title.Draw(gc, x, b.Y+(b.Height-th)/2)
-	if d.Count >= 0 {
-		st := ui.Type(RoleCaption, text.Regular, tk.TextFaint)
-		st.Tabular = true
-		count := ui.Fonts.Layout([]text.Span{{Text: ui.Number(d.Count), Style: st}}, text.Options{})
-		_, ch := count.Size()
-		count.Draw(gc, x+tw+float32(m.SpaceNear()), b.Y+(b.Height-ch)/2)
+	at := t.arrange(b)
+	at.label.draw(p, d.open)
+	if at.count != nil {
+		at.count.Draw(gc, at.countAt.X, at.countAt.Y)
 	}
 }
 
@@ -226,6 +287,9 @@ func (t *disclosureTrigger) ProvideAccessibility(b *unison.AccessibilityBuilder)
 	n.Description = "Collapsed"
 	if t.d.expanded {
 		n.Description = "Expanded"
+	}
+	if t.d.Count >= 0 {
+		n.Description += ", " + t.ui.Number(t.d.Count)
 	}
 	if t.Enabled() {
 		n.Actions = n.Actions.With(accessibility.Press)

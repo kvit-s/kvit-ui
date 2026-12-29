@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"strings"
 
-	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
@@ -85,7 +84,7 @@ type SectionHeading struct {
 
 	link   *Link
 	button *IconButton
-	lead   unison.Paneler // drawn after the chevron, before the name (SetLead)
+	lead   unison.Paneler // drawn before the name (SetLead)
 	// heldByAction is set while a press that began on an action that cannot
 	// be taken is held, so its drag and release do nothing to the heading.
 	heldByAction bool
@@ -105,6 +104,18 @@ func NewSectionHeading(ui *UI, label string) *SectionHeading {
 	h.Self = h
 	h.initControl(ui, h.toggle, unison.KeyReturn, unison.KeyNumPadEnter, unison.KeySpace)
 	h.pressKeys = spaceOnWindows
+	h.tip = func() string {
+		at := h.arrange(h.ContentRect(false))
+		if at.count == nil {
+			if words := cmp.Or(h.writtenCount(), h.CountPhrase()); words != "" {
+				return h.Text + ", " + words
+			}
+		}
+		if at.label.shortened(h.Text) {
+			return h.Text
+		}
+		return ""
+	}
 	keyDown := h.KeyDownCallback
 	h.KeyDownCallback = func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool {
 		if !h.Collapsible || !h.Focused() {
@@ -144,6 +155,14 @@ func NewSectionHeading(ui *UI, label string) *SectionHeading {
 	}
 	h.link = NewLink(ui, "")
 	h.link.Role = RoleSmall
+	h.link.tip = func() string {
+		if h.link.Explanation == "" {
+			if w, _ := h.link.layout(0).Size(); w > h.link.ContentRect(false).Width {
+				return h.Action
+			}
+		}
+		return h.link.Explanation
+	}
 	h.link.OnActivate = act
 	h.button = NewIconButton(ui, "dot", "")
 	h.button.Dense = true
@@ -171,7 +190,7 @@ func NewSectionHeading(ui *UI, label string) *SectionHeading {
 	return h
 }
 
-// SetLead draws p after the chevron and before the name: a picture of the
+// SetLead draws p before the name, as a picture of the
 // group's own, such as a project's icon. It is part of the heading: a press on
 // it presses the heading, the pointer resting on it rests on the heading, and a
 // screen reader hears the heading's name and nothing of p. One taller than the
@@ -275,53 +294,55 @@ func (h *SectionHeading) nameStyle() text.Style {
 	return h.ui.Type(RoleSmall, weight, h.ui.Theme.Tokens().TextPrimary)
 }
 
-// texts are the name, the written count, the kind and the count phrase, at
-// their natural widths.
-func (h *SectionHeading) texts() (name, countText, kind, count *text.Layout) {
-	ui := h.ui
-	span := func(s string, ink Ink, tabular bool) text.Span {
-		st := ui.Type(RoleSmall, text.Regular, ink.Of(ui))
-		st.Tabular = tabular
-		return text.Span{Text: s, Style: st}
-	}
-	lay := func(s string, ink Ink, tabular bool) *text.Layout {
-		return ui.Fonts.Layout([]text.Span{span(s, ink, tabular)}, text.Options{})
-	}
+// countLayout returns the count and whether it belongs beside the name.
+// A written count can include several colours.
+func (h *SectionHeading) countLayout() (count *text.Layout, beside bool) {
 	var parts []text.Span
-	for _, part := range h.CountParts {
-		if part.Text == "" {
-			continue
+	add := func(s string, ink Ink) {
+		if s == "" {
+			return
 		}
-		ink := part.Ink
 		if ink == nil {
 			ink = InkTextFaint
 		}
-		parts = append(parts, span(part.Text, ink, true))
+		st := h.ui.Type(RoleSmall, text.Regular, ink.Of(h.ui))
+		st.Tabular = true
+		parts = append(parts, text.Span{Text: s, Style: st})
+	}
+	for _, part := range h.CountParts {
+		add(part.Text, part.Ink)
 	}
 	if len(parts) == 0 {
-		parts = []text.Span{span(h.CountText, InkTextFaint, true)}
+		add(h.CountText, nil)
 	}
-	name = ui.Fonts.Layout([]text.Span{{Text: h.Text, Style: h.nameStyle()}}, text.Options{})
-	return name, ui.Fonts.Layout(parts, text.Options{}), lay(h.Kind, InkTextMuted, false), lay(h.CountPhrase(), InkTextFaint, true)
+	beside = len(parts) > 0
+	if !beside {
+		add(h.CountPhrase(), nil)
+	}
+	if len(parts) == 0 {
+		return nil, false
+	}
+	return h.ui.Fonts.Layout(parts, text.Options{}), beside
 }
 
-// headingParts is where each part of the bar goes.
 type headingParts struct {
-	chevron, lead, name, countText, kind, count, action geom.Rect
+	lead, action geom.Rect
+	label, kind  disclosureLabel
+	count        *text.Layout
+	countAt      geom.Point
 }
 
-// arrange lays the bar out: a space in from each end, parts a stack gap
-// apart, the empty room (or the kind, when there is one) taking what is
-// left, and the action an extra stack gap from what is before it.
+// Keep the action separate from the chevron. Leave out a count that
+// cannot fit in full, and give the kind only the space left after the name.
 func (h *SectionHeading) arrange(b geom.Rect) headingParts {
-	m := h.ui.Interface
+	ui, m := h.ui, h.ui.Interface
 	gap := float32(m.StackGap())
-	name, countText, _, count := h.texts()
-	written := h.writtenCount() != ""
-	var out headingParts
 	x, right := b.X+float32(m.Space()), b.Right()-float32(m.Space())
-	mid := func(w, hgt float32) geom.Rect { return geom.NewRect(0, b.Y+(b.Height-hgt)/2, w, hgt) }
-	// From the right: the action, then the count.
+	var out headingParts
+	reserve := float32(ui.Size(RoleSmall))
+	if h.Collapsible {
+		reserve += ui.disclosureMarkRoom()
+	}
 	if !h.link.Hidden || !h.button.Hidden {
 		var size geom.Size
 		if !h.button.Hidden {
@@ -329,53 +350,43 @@ func (h *SectionHeading) arrange(b geom.Rect) headingParts {
 			size = geom.NewSize(s, s)
 		} else {
 			_, size, _ = h.link.Sizes(geom.Size{})
+			// Leave room for both names when the action itself is long.
+			size.Width = min(size.Width, max(float32(m.Small()), (right-x-2*gap)/2))
 		}
-		out.action = mid(size.Width, size.Height)
-		out.action.X = right - size.Width
-		right = out.action.X - 2*gap
+		size.Width = min(size.Width, max(0, right-x))
+		out.action = geom.NewRect(right-size.Width, b.CenterY()-size.Height/2, size.Width, size.Height)
+		right = out.action.X - min(2*gap, max(0, out.action.X-x-reserve))
 	}
-	if cw, ch := count.Size(); h.CountPhrase() != "" {
-		out.count = mid(cw, ch)
-		out.count.X = right - cw
-		right = out.count.X - gap
-	}
-	if h.Collapsible {
-		s := float32(m.IconSizeSmall())
-		out.chevron = mid(s, s)
-		out.chevron.X = x
-		x += s + gap
+	nameEnd := right
+	count, beside := h.countLayout()
+	if count != nil {
+		if w, height := count.Size(); right-x >= reserve+gap+w {
+			out.count = count
+			out.countAt = geom.NewPoint(right-w, b.CenterY()-height/2)
+			nameEnd = out.countAt.X - gap
+			if !beside {
+				right = nameEnd
+			}
+		}
 	}
 	if h.lead != nil {
-		size := leadSize(h.lead.AsPanel(), geom.NewSize(max(0, right-x), b.Height))
-		out.lead = mid(size.Width, size.Height)
-		out.lead.X = x
-		x += size.Width + gap
+		size := leadSize(h.lead.AsPanel(), b.Size)
+		if nameEnd-x >= size.Width+gap+reserve {
+			out.lead = geom.NewRect(x, b.CenterY()-size.Height/2, size.Width, size.Height)
+			x += size.Width + gap
+		}
 	}
-	nw, nh := name.Size()
-	var tw, th float32
-	if written {
-		tw, th = countText.Size()
+	out.label = ui.disclosureLabel(b, x, nameEnd, []text.Span{{Text: h.Text, Style: h.nameStyle()}}, h.Collapsible)
+	x = out.label.end + gap
+	if beside && out.count != nil {
+		out.countAt.X = x
+		w, _ := out.count.Size()
+		x += w + gap
 	}
-	// The room left is shared by the kind and the empty room; the kind takes
-	// all of it and is cut short, then the name gives way.
-	fixed := nw
-	if written {
-		fixed += gap + tw
+	if h.Kind != "" {
+		st := ui.Type(RoleSmall, text.Regular, ui.Theme.Tokens().TextMuted)
+		out.kind = ui.disclosureLabel(b, x, right, []text.Span{{Text: h.Kind, Style: st}}, false)
 	}
-	room := right - x - fixed - gap
-	if room < 0 {
-		nw = max(0, nw+room)
-		room = 0
-	}
-	out.name = mid(nw, nh)
-	out.name.X = x
-	x += nw + gap
-	if written {
-		out.countText = mid(tw, th)
-		out.countText.X = x
-		x += tw + gap
-	}
-	out.kind = geom.NewRect(x, b.Y, room, b.Height)
 	return out
 }
 
@@ -411,30 +422,10 @@ func (h *SectionHeading) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	p.fill(geom.NewRect(b.X, b.Y, b.Width, float32(m.Hairline())), rule)
 	at := h.arrange(b)
-	if h.Collapsible {
-		symbol := "chevron-right"
-		if h.Expanded {
-			symbol = "chevron-down"
-		}
-		if g, ok := icons.Glyph(symbol); ok {
-			drawGlyph(gc, ui, g, at.chevron.Width, t.TextFaint, at.chevron)
-		}
-	}
-	_, countText, _, count := h.texts()
-	put := func(l *text.Layout, box geom.Rect) {
-		_, hgt := l.Size()
-		l.Draw(gc, box.X, b.Y+(b.Height-hgt)/2)
-	}
-	put(ui.Fonts.Layout([]text.Span{{Text: h.Text, Style: h.nameStyle()}}, text.Options{MaxWidth: at.name.Width, Elide: true}), at.name)
-	if h.writtenCount() != "" {
-		put(countText, at.countText)
-	}
-	if h.Kind != "" && at.kind.Width > 0 {
-		st := ui.Type(RoleSmall, text.Regular, t.TextMuted)
-		put(ui.Fonts.Layout([]text.Span{{Text: h.Kind, Style: st}}, text.Options{MaxWidth: at.kind.Width, Elide: true}), at.kind)
-	}
-	if h.CountPhrase() != "" {
-		put(count, at.count)
+	at.label.draw(p, disclosureOpen(h.Expanded))
+	at.kind.draw(p, 0)
+	if at.count != nil {
+		at.count.Draw(gc, at.countAt.X, at.countAt.Y)
 	}
 }
 

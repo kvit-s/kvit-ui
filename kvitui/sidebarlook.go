@@ -15,20 +15,6 @@ import (
 // list, which has it before the symbol and draws the selected place on a grey
 // ground with its symbol in the accent.
 
-// lookSymbolBox is where the symbol stands in the item's content rectangle r.
-func (it *SidebarItem) lookSymbolBox(l tokens.LookMetrics, r geom.Rect) geom.Rect {
-	m := it.ui.Interface
-	s := float32(m.Px(l.SidebarSymbol))
-	x := r.X + float32(m.Px(l.SidebarStart)+it.depth*m.Px(l.SidebarStep))
-	switch {
-	case it.Collapsed:
-		x = r.X + (r.Width-s)/2
-	case it.inTree && !l.SidebarArrowLast:
-		x += float32(m.Px(l.SidebarArrowRoom))
-	}
-	return geom.NewRect(x, r.Y+(r.Height-s)/2, s, s)
-}
-
 // lookMarkBox is the part of the row the open-and-close mark is centred in.
 func (it *SidebarItem) lookMarkBox(l tokens.LookMetrics, r geom.Rect) geom.Rect {
 	m := it.ui.Interface
@@ -36,7 +22,7 @@ func (it *SidebarItem) lookMarkBox(l tokens.LookMetrics, r geom.Rect) geom.Rect 
 	if l.SidebarArrowLast {
 		return geom.NewRect(r.Right()-float32(m.Px(l.RowInsetX))-room, r.Y, room, r.Height)
 	}
-	return geom.NewRect(it.lookSymbolBox(l, r).X-room, r.Y, room, r.Height)
+	return geom.NewRect(it.symbolBox(r).X-room, r.Y, room, r.Height)
 }
 
 // lookGround is the part of the row its ground is drawn in. The rail is too
@@ -114,7 +100,7 @@ func (it *SidebarItem) drawLook(p painter, l systemLook, r geom.Rect) {
 		drawGlyph(p.gc, it.ui, g, box.Width, symbol, box)
 	}
 	if !it.Collapsed {
-		it.drawLabel(p.gc, r, text.Regular, words)
+		it.label(r, words).draw(p, 0)
 	}
 }
 
@@ -126,7 +112,9 @@ func (it *SidebarItem) marked() bool { return it.Selected || it.holdsSelected() 
 // as far in as the place itself is.
 func (it *SidebarItem) lookMark(l systemLook, r geom.Rect) geom.Rect {
 	ground := it.lookGround(l, r)
-	ground.X += float32(it.depth * it.ui.Interface.Px(l.m.SidebarStep))
+	if it.depth > 0 && !it.Collapsed {
+		ground.X += it.symbolBox(r).X - r.X - l.px(l.m.SidebarStart)
+	}
 	return l.rowMark(ground, false)
 }
 
