@@ -145,10 +145,8 @@ func sectionHeadingWrittenCount(ui *kvitui.UI) unison.Paneler {
 }
 
 func sectionHeadingCountParts(ui *kvitui.UI) unison.Paneler {
-	// The lines added and removed are a diff's figures, in inks of their own
-	// beside their signs. The parts stand where CountText stands and are cut
-	// the same way; a screen reader hears them joined. A part with no ink is
-	// drawn in the faint ink the written count has.
+	// The heading shows the count beside the name when it fits in full.
+	// A screen reader reads the parts together even when the bar is narrow.
 	changes := kvitui.NewSectionHeading(ui, "Changes")
 	changes.CountParts = []kvitui.CountPart{
 		{Text: "3 · "},
@@ -158,6 +156,13 @@ func sectionHeadingCountParts(ui *kvitui.UI) unison.Paneler {
 	}
 	changes.Collapsible = true
 	changes.Action, changes.ActionSymbol = "Open diff", "diff"
+	// Tab reaches the folder button before Open diff. The dot and the
+	// button both take their space out of the room for the name and count.
+	checking := kvitui.NewDot(ui)
+	checking.Label = "Checking files"
+	group := kvitui.NewIconButton(ui, "folder", "Group by folder")
+	group.Checkable, group.Dense, group.Size = true, true, kvitui.Px(20)
+	changes.SetControls(checking, group)
 	added := kvitui.NewSectionHeading(ui, "Only added")
 	added.CountParts = []kvitui.CountPart{
 		{Text: "+5", Ink: kvitui.InkAddedText},

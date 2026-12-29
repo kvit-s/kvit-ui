@@ -221,13 +221,13 @@ var catalog = []entry{
 	{
 		name:    "KvitSectionHeading",
 		group:   "Content",
-		summary: "A heading for a group of rows. The name starts in the same place whether the group opens or stays fixed. When the group opens, the chevron after its name points down. The count and its noun appear on the right, before the action for the whole group. A count that is not a number goes in `CountText` and is drawn beside the name as written, or in `CountParts` where its parts have inks of their own, such as `AddedText` and `RemovedText` for the lines of a diff; `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip, with `ActionExplanation` saying in a sentence what running it does. An action that cannot be taken now stays in place, drawn disabled, with `ActionUnavailableReason` saying why on its tooltip and to a screen reader; a press on it does nothing, and the heading still opens and closes. A collapsible heading joins the tab order and opens on Space. The action runs independently. `SetLead` places a picture before the name. Pressing it presses the heading, and a screen reader hears the name alone.",
+		summary: "A heading for a group of rows. The name starts in the same place whether the group opens or stays fixed. When the group opens, the chevron after its name points down. The count and its noun appear on the right. Use `CountText` for a written count beside the name or `CountParts` to give each part its own ink. If the count cannot fit in full, the tooltip and screen reader still give the whole count. `SetControls` puts the app's buttons and status marks after the count, before the group action or at the right edge. Tab visits the controls in the order given, then the action. `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip. `ActionExplanation` says what the action does. Use `ActionUnavailableReason` to disable the action and explain why in the tooltip and to a screen reader. A collapsible heading joins the tab order and opens on Space. Its controls and action run independently. `SetLead` places a picture before the name. Pressing it presses the heading, and a screen reader hears the name alone.",
 		specimens: []specimen{
 			{caption: "Collapsible, counted, with an action", build: sectionHeadingForms},
 			{caption: "A picture before the name: an SVG and a PNG", build: sectionHeadingPictures},
 			{caption: "Reached by tab, opened by Return", build: sectionHeadingKeyboard},
 			{caption: "A written count, and an action drawn as a symbol", build: sectionHeadingWrittenCount},
-			{caption: "A written count in parts of their own inks", build: sectionHeadingCountParts},
+			{caption: "A count in parts, a status mark and a button before the action", build: sectionHeadingCountParts},
 			{caption: "What the action does, in a sentence", build: sectionHeadingExplanation},
 			{caption: "An action that cannot be taken now, and why", build: sectionHeadingUnavailable},
 		},

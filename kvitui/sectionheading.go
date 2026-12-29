@@ -82,9 +82,10 @@ type SectionHeading struct {
 	// OnAction runs when the hoisted action is taken.
 	OnAction func()
 
-	link   *Link
-	button *IconButton
-	lead   unison.Paneler // drawn before the name (SetLead)
+	link     *Link
+	button   *IconButton
+	lead     unison.Paneler // drawn before the name (SetLead)
+	controls *unison.Panel  // the app's controls before the action
 	// heldByAction is set while a press that began on an action that cannot
 	// be taken is held, so its drag and release do nothing to the heading.
 	heldByAction bool
@@ -207,6 +208,31 @@ func (h *SectionHeading) SetLead(p unison.Paneler) {
 // Lead is the panel SetLead gave, nil for none.
 func (h *SectionHeading) Lead() unison.Paneler { return h.lead }
 
+// SetControls places the app's controls and status marks just before the
+// action, or at the right edge when there is no action. Tab visits the
+// controls in the order given, before the action. Pressing one never opens
+// or closes the group.
+//
+// Use compact controls. The heading measures them at each layout and keeps
+// its usual height. After hiding or resizing one, call MarkForLayoutAndRedraw
+// on the heading. Call SetControls with no arguments to remove them all.
+func (h *SectionHeading) SetControls(controls ...unison.Paneler) {
+	if h.controls != nil {
+		h.controls.RemoveAllChildren()
+		h.RemoveChild(h.controls)
+		h.controls = nil
+	}
+	if len(controls) > 0 {
+		h.controls = Line(h.ui, SizeSpaceSnug, controls...)
+		h.controls.Layout().(*LineLayout).ClipFixed = true
+		// Unison passes a press on a disabled button or a status mark
+		// to its parent. Stop it here before it reaches the heading.
+		h.controls.MouseDownCallback = func(geom.Point, int, int, mod.Modifiers) bool { return true }
+		h.AddChildAtIndex(h.controls, h.IndexOfChild(h.link))
+	}
+	h.MarkForLayoutAndRedraw()
+}
+
 func (h *SectionHeading) takesPress() bool { return h.Collapsible }
 
 func (h *SectionHeading) toggle() {
@@ -326,36 +352,37 @@ func (h *SectionHeading) countLayout() (count *text.Layout, beside bool) {
 }
 
 type headingParts struct {
-	lead, action geom.Rect
-	label, kind  disclosureLabel
-	count        *text.Layout
-	countAt      geom.Point
+	lead        geom.Rect
+	label, kind disclosureLabel
+	count       *text.Layout
+	countAt     geom.Point
 }
 
-// Keep the action separate from the chevron. Leave out a count that
-// cannot fit in full, and give the kind only the space left after the name.
+// nameRoom keeps space for an ellipsis and the whole chevron.
+func (h *SectionHeading) nameRoom() float32 {
+	room := float32(h.ui.Size(RoleSmall))
+	if h.Collapsible {
+		room += h.ui.disclosureMarkRoom()
+	}
+	return room
+}
+
+// Use the same control positions for drawing and for the tooltip. Leave
+// out a count that cannot fit in full, then fit the kind after the name.
 func (h *SectionHeading) arrange(b geom.Rect) headingParts {
 	ui, m := h.ui, h.ui.Interface
 	gap := float32(m.StackGap())
 	x, right := b.X+float32(m.Space()), b.Right()-float32(m.Space())
 	var out headingParts
-	reserve := float32(ui.Size(RoleSmall))
-	if h.Collapsible {
-		reserve += ui.disclosureMarkRoom()
+	reserve := h.nameRoom()
+	// Both forms of the action get the same frame. Keep the wider gap
+	// before a lone action and the usual gap before the app's controls.
+	last, separation := h.link.FrameRect(), 2*gap
+	if h.controls != nil && h.controls.FrameRect().Width > 0 {
+		last, separation = h.controls.FrameRect(), gap
 	}
-	if !h.link.Hidden || !h.button.Hidden {
-		var size geom.Size
-		if !h.button.Hidden {
-			s := float32(m.RowHeightCompact() - 2*m.FocusRingWidth())
-			size = geom.NewSize(s, s)
-		} else {
-			_, size, _ = h.link.Sizes(geom.Size{})
-			// Leave room for both names when the action itself is long.
-			size.Width = min(size.Width, max(float32(m.Small()), (right-x-2*gap)/2))
-		}
-		size.Width = min(size.Width, max(0, right-x))
-		out.action = geom.NewRect(right-size.Width, b.CenterY()-size.Height/2, size.Width, size.Height)
-		right = out.action.X - min(2*gap, max(0, out.action.X-x-reserve))
+	if last.Width > 0 {
+		right = last.X - min(separation, max(0, last.X-x-reserve))
 	}
 	nameEnd := right
 	count, beside := h.countLayout()
@@ -399,11 +426,42 @@ func (l headingLayout) LayoutSizes(*unison.Panel, geom.Size) (minSize, prefSize,
 }
 
 func (l headingLayout) PerformLayout(target *unison.Panel) {
-	at := l.h.arrange(target.ContentRect(false))
-	l.h.link.SetFrameRect(at.action)
-	l.h.button.SetFrameRect(at.action)
-	if l.h.lead != nil {
-		l.h.lead.AsPanel().SetFrameRect(toWholePixels(target, at.lead))
+	h, m := l.h, l.h.ui.Interface
+	b := target.ContentRect(false)
+	x, right := b.X+float32(m.Space()), b.Right()-float32(m.Space())
+	var controls geom.Size
+	if h.controls != nil {
+		_, controls, _ = h.controls.Sizes(geom.Size{})
+	}
+	var action geom.Rect
+	side := float32(m.RowHeightCompact() - 2*m.FocusRingWidth())
+	if !h.link.Hidden || !h.button.Hidden {
+		size := geom.NewSize(side, side)
+		if !h.link.Hidden {
+			_, size, _ = h.link.Sizes(geom.Size{})
+			// Share the space left after the controls between the two names.
+			room := right - x - controls.Width - 2*float32(m.StackGap())
+			size.Width = min(size.Width, max(float32(m.Small()), room/2))
+		}
+		size.Width = min(size.Width, max(0, right-x))
+		action = geom.NewRect(right-size.Width, b.CenterY()-size.Height/2, size.Width, size.Height)
+		right = action.X
+	}
+	h.link.SetFrameRect(action)
+	h.button.SetFrameRect(action)
+	if h.controls != nil {
+		room := max(0, right-x-h.nameRoom())
+		controls.Width = min(controls.Width, room)
+		controls.Height = min(controls.Height, side)
+		if action.Width > 0 {
+			right -= min(float32(m.SpaceSnug()), room-controls.Width)
+		}
+		h.controls.SetFrameRect(geom.NewRect(right-controls.Width, b.CenterY()-controls.Height/2, controls.Width, controls.Height))
+		// Two controls can change size without changing their total width.
+		h.controls.NeedsLayout = true
+	}
+	if h.lead != nil {
+		h.lead.AsPanel().SetFrameRect(toWholePixels(target, h.arrange(b).lead))
 	}
 }
 
@@ -429,21 +487,18 @@ func (h *SectionHeading) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 }
 
-// ProvideAccessibility describes the heading. unison treats a heading as a
-// line of text and leaves its children out, so a heading that holds its
-// action cannot be one: a heading that opens and closes is a button with its
-// expanded state, the usual form of a disclosure, and a fixed heading with an
-// action is a group named by the heading. Only a fixed heading with no action
-// is a heading. The count, written out or a number, is spoken in the
-// description, because Windows gives a button or a heading no value pattern, so
-// a node's Value would never be read there.
+// ProvideAccessibility describes a collapsible heading as a button with its
+// expanded state. Unison omits children of a text node, so a fixed heading
+// needs the group role when it includes an action or the app's controls.
+// Windows doesn't read a button or heading's Value, so the count goes in
+// the description.
 func (h *SectionHeading) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n := b.Node()
 	if n.Role == role.Auto {
 		switch {
 		case h.Collapsible:
 			n.Role = role.Button
-		case h.Action != "":
+		case h.Action != "" || h.controls != nil:
 			n.Role = role.Group
 		default:
 			n.Role = role.Heading

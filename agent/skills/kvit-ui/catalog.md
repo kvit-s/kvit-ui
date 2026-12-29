@@ -1283,7 +1283,7 @@ func pagesTrips(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSectionHeading
 
-A heading for a group of rows. The name starts in the same place whether the group opens or stays fixed. When the group opens, the chevron after its name points down. The count and its noun appear on the right, before the action for the whole group. A count that is not a number goes in `CountText` and is drawn beside the name as written, or in `CountParts` where its parts have inks of their own, such as `AddedText` and `RemovedText` for the lines of a diff; `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip, with `ActionExplanation` saying in a sentence what running it does. An action that cannot be taken now stays in place, drawn disabled, with `ActionUnavailableReason` saying why on its tooltip and to a screen reader; a press on it does nothing, and the heading still opens and closes. A collapsible heading joins the tab order and opens on Space. The action runs independently. `SetLead` places a picture before the name. Pressing it presses the heading, and a screen reader hears the name alone.
+A heading for a group of rows. The name starts in the same place whether the group opens or stays fixed. When the group opens, the chevron after its name points down. The count and its noun appear on the right. Use `CountText` for a written count beside the name or `CountParts` to give each part its own ink. If the count cannot fit in full, the tooltip and screen reader still give the whole count. `SetControls` puts the app's buttons and status marks after the count, before the group action or at the right edge. Tab visits the controls in the order given, then the action. `ActionSymbol` draws the action as a symbol and keeps its words as the button's name and tooltip. `ActionExplanation` says what the action does. Use `ActionUnavailableReason` to disable the action and explain why in the tooltip and to a screen reader. A collapsible heading joins the tab order and opens on Space. Its controls and action run independently. `SetLead` places a picture before the name. Pressing it presses the heading, and a screen reader hears the name alone.
 
 ```go
 func NewSectionHeading(ui *UI, label string) *SectionHeading
@@ -1308,7 +1308,7 @@ func NewSectionHeading(ui *UI, label string) *SectionHeading
 | `OnToggle` | `func(expanded bool)` | OnToggle runs after the heading opened or closed, with the new state. |
 | `OnAction` | `func()` | OnAction runs when the hoisted action is taken. |
 
-Methods: `CountPhrase`, `Focus`, `Hovered`, `KeyboardFocus`, `Lead`, `Pressed`, `SetLead`, `SetTooltip`, `TooltipWords`.
+Methods: `CountPhrase`, `Focus`, `Hovered`, `KeyboardFocus`, `Lead`, `Pressed`, `SetControls`, `SetLead`, `SetTooltip`, `TooltipWords`.
 
 *Collapsible, counted, with an action*
 
@@ -1390,14 +1390,12 @@ func sectionHeadingWrittenCount(ui *kvitui.UI) unison.Paneler {
 }
 ```
 
-*A written count in parts of their own inks*
+*A count in parts, a status mark and a button before the action*
 
 ```go
 func sectionHeadingCountParts(ui *kvitui.UI) unison.Paneler {
-    // The lines added and removed are a diff's figures, in inks of their own
-    // beside their signs. The parts stand where CountText stands and are cut
-    // the same way; a screen reader hears them joined. A part with no ink is
-    // drawn in the faint ink the written count has.
+    // The heading shows the count beside the name when it fits in full.
+    // A screen reader reads the parts together even when the bar is narrow.
     changes := kvitui.NewSectionHeading(ui, "Changes")
     changes.CountParts = []kvitui.CountPart{
         {Text: "3 · "},
@@ -1407,6 +1405,13 @@ func sectionHeadingCountParts(ui *kvitui.UI) unison.Paneler {
     }
     changes.Collapsible = true
     changes.Action, changes.ActionSymbol = "Open diff", "diff"
+    // Tab reaches the folder button before Open diff. The dot and the
+    // button both take their space out of the room for the name and count.
+    checking := kvitui.NewDot(ui)
+    checking.Label = "Checking files"
+    group := kvitui.NewIconButton(ui, "folder", "Group by folder")
+    group.Checkable, group.Dense, group.Size = true, true, kvitui.Px(20)
+    changes.SetControls(checking, group)
     added := kvitui.NewSectionHeading(ui, "Only added")
     added.CountParts = []kvitui.CountPart{
         {Text: "+5", Ink: kvitui.InkAddedText},
