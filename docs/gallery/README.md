@@ -2,7 +2,7 @@
 
 # Component gallery
 
-This page has a picture of every one of kvit-ui's 99 components. They are in the
+This page has a picture of every one of kvit-ui's 101 components. They are in the
 light or the dark theme, whichever your GitHub is set to. "Code" goes to a
 component's fields and working samples.
 
@@ -14,7 +14,7 @@ go run github.com/kvit-s/kvit-ui/cmd/kvit-ui-gallery@latest
 
 **[Windows and navigation](#windows-and-navigation):** [Window](#window), [Header](#header), [Sidebar](#sidebar), [SidebarItem](#sidebaritem), [SidebarHeading](#sidebarheading), [Tab](#tab), [Breadcrumb](#breadcrumb), [History](#history), [Pages](#pages), [ViewHead](#viewhead), [StatusBar](#statusbar)
 
-**[Layout](#layout):** [Stack](#stack), [Transition](#transition), [Line](#line), [FlowLayout](#flowlayout), [SplitView](#splitview), [Pane](#pane), [Panel](#panel), [Card](#card), [Disclosure](#disclosure), [Region](#region), [ScrollBar](#scrollbar), [Divider](#divider)
+**[Layout](#layout):** [Stack](#stack), [Transition](#transition), [Line](#line), [FlowLayout](#flowlayout), [SplitView](#splitview), [Pane](#pane), [Panel](#panel), [Card](#card), [Disclosure](#disclosure), [DisclosureMark](#disclosuremark), [DisclosureName](#disclosurename), [Region](#region), [ScrollBar](#scrollbar), [Divider](#divider)
 
 **[Buttons, menus and commands](#buttons-menus-and-commands):** [Button](#button), [IconButton](#iconbutton), [MenuButton](#menubutton), [SplitButton](#splitbutton), [ChoiceButton](#choicebutton), [Menu](#menu), [MenuItem](#menuitem), [MenuBar](#menubar), [Toolbar](#toolbar), [Command](#command), [UndoStack](#undostack)
 
@@ -210,6 +210,24 @@ Press the heading to show or hide the items below it. The chevron follows the na
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Disclosure.png">
   <img src="pictures/light-Disclosure.png" alt="Disclosure">
+</picture>
+
+### DisclosureMark
+
+A chevron for a row you lay out yourself. It turns as the row opens or closes. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosuremark)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-DisclosureMark.png">
+  <img src="pictures/light-DisclosureMark.png" alt="DisclosureMark">
+</picture>
+
+### DisclosureName
+
+The chevron follows the name in the first column. Press the name for project details or the rest of the row to see the remaining task. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosurename)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-DisclosureName.png">
+  <img src="pictures/light-DisclosureName.png" alt="DisclosureName">
 </picture>
 
 ### Region

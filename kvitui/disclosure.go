@@ -1,10 +1,9 @@
 package kvitui
 
 import (
-	"time"
-
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v2/xreflect"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/align"
@@ -30,12 +29,10 @@ type Disclosure struct {
 	// OnToggle runs after the section opened or closed, with the new state.
 	OnToggle func(expanded bool)
 
-	expanded bool
-	open     float32 // how far open the section is drawn, 0 to 1
-	moving   bool
-	trigger  *disclosureTrigger
-	body     *unison.Panel
-	lead     unison.Paneler
+	disclosureMotion
+	trigger *disclosureTrigger
+	body    *unison.Panel
+	lead    unison.Paneler
 }
 
 // disclosureTrigger is the row that opens and closes the section.
@@ -71,19 +68,61 @@ func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure 
 	d.trigger = t
 	d.body = newSpillClip()
 	d.body.SetLayout(oneColumn())
-	for _, p := range content {
-		if row, ok := p.AsPanel().Self.(*ListRow); ok && row.Margins == nil {
-			row.Margins = Padding(ui, Px(0))
-		}
-		if p.AsPanel().LayoutData() == nil {
-			p.AsPanel().SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, HGrab: true})
-		}
-		d.body.AddChild(p)
-	}
-	d.AddChild(t)
-	d.AddChild(d.body)
+	d.Panel.AddChild(t)
+	d.Panel.AddChild(d.body)
 	d.SetLayout(disclosureLayout{d})
+	d.SetContent(content...)
 	return d
+}
+
+// SetContent replaces the panels below the heading without opening or
+// closing the section. Call it with no arguments to clear the section.
+// Count stays as set by the caller.
+func (d *Disclosure) SetContent(content ...unison.Paneler) {
+	children := make([]*unison.Panel, 0, len(content))
+	for _, p := range content {
+		if child := d.prepareChild(p); child != nil {
+			children = append(children, child)
+		}
+	}
+	w := d.Window()
+	var focus *unison.Panel
+	if w != nil {
+		focus = w.CurrentFocus()
+	}
+	inside := within(focus, d.body)
+	holdOnly(d.body, children)
+	Relayout(d.body, true)
+	if inside && w.CurrentFocus() == nil {
+		// The window restores focus by row key or position when rows
+		// remain. Otherwise return it to the heading, as on closing.
+		if row := listRowOf(focus); row == nil || len(rowsIn(d.body, row.listKind())) == 0 {
+			d.trigger.Focus()
+		}
+	}
+}
+
+// AddChild appends content below the heading, just like passing it to
+// NewDisclosure. If the section is open, it grows to fit the new content.
+func (d *Disclosure) AddChild(p unison.Paneler) {
+	if child := d.prepareChild(p); child != nil {
+		d.body.AddChild(child)
+		Relayout(d, false)
+	}
+}
+
+func (d *Disclosure) prepareChild(p unison.Paneler) *unison.Panel {
+	if xreflect.IsNil(p) {
+		return nil
+	}
+	child := p.AsPanel()
+	if row, ok := child.Self.(*ListRow); ok && row.Margins == nil {
+		row.Margins = Padding(d.ui, Px(0))
+	}
+	if child.LayoutData() == nil {
+		child.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, HGrab: true})
+	}
+	return child
 }
 
 // SetLead puts a picture or icon before the title. Pressing it opens or
@@ -118,7 +157,7 @@ func (d *Disclosure) SetExpanded(expanded bool) {
 			closeGroup(w.Content(), d)
 		}
 	}
-	d.animate()
+	d.animate(d.ui, d.AsPanel(), d.relayoutWindow)
 	if d.OnToggle != nil {
 		d.OnToggle(expanded)
 	}
@@ -134,46 +173,14 @@ func closeGroup(p *unison.Panel, d *Disclosure) {
 	}
 }
 
-// animate moves the drawn openness towards the state over 140 ms, easing
-// out, or as a system look does; with motion reduced it arrives at once.
-func (d *Disclosure) animate() {
-	target := disclosureOpen(d.expanded)
-	if d.ui.Theme.MotionScale() == 0 || d.Window() == nil {
-		d.open = target
-		d.MarkForLayoutAndRedraw()
-		d.relayoutWindow()
-		return
-	}
-	if d.moving {
-		return
-	}
-	d.moving = true
-	from, start := d.open, d.ui.now()
-	var step func()
-	step = func() {
-		to := disclosureOpen(d.expanded)
-		if to != target {
-			target, from, start = to, d.open, d.ui.now()
-		}
-		t := d.ui.course(140*time.Millisecond, fold(d.expanded))(d.ui.now().Sub(start))
-		d.open = from + (target-from)*float32(t)
-		if t >= 1 {
-			d.open, d.moving = target, false
-		}
-		d.relayoutWindow()
-		if d.moving {
-			unison.InvokeTaskAfter(step, 16*time.Millisecond)
-		}
-	}
-	unison.InvokeTaskAfter(step, 16*time.Millisecond)
-}
-
 // relayoutWindow lays the window out again, since the section's height moves
 // what is below it.
 func (d *Disclosure) relayoutWindow() {
 	if w := d.Window(); w != nil {
 		w.Content().MarkForLayoutRecursively()
 		w.MarkForRedraw()
+	} else {
+		d.MarkForLayoutRecursivelyUpward()
 	}
 }
 
@@ -196,7 +203,7 @@ func (l disclosureLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize,
 		w = hint.Width
 	}
 	h := float32(m.RowHeightSlim())
-	if l.d.open > 0 {
+	if l.d.open > 0 && len(l.d.body.Children()) > 0 {
 		h += l.d.open * (l.bodyRect(w).Height + 2*float32(m.SpaceSnug()))
 	}
 	return geom.NewSize(0, h), geom.NewSize(float32(m.Px(400)), h), geom.NewSize(unison.DefaultMaxSize, h)
@@ -210,7 +217,7 @@ func (l disclosureLayout) PerformLayout(target *unison.Panel) {
 		at := d.trigger.arrange(d.trigger.ContentRect(false))
 		d.lead.AsPanel().SetFrameRect(toWholePixels(d.trigger.AsPanel(), at.lead))
 	}
-	d.body.Hidden = d.open == 0
+	d.body.Hidden = d.open == 0 || len(d.body.Children()) == 0
 	if !d.body.Hidden {
 		body := l.bodyRect(r.Width)
 		body.X += r.X
@@ -233,7 +240,7 @@ func (t *disclosureTrigger) arrange(b geom.Rect) disclosureParts {
 	x, right := b.X+float32(m.Space()), b.Right()-float32(m.Space())
 	gap := float32(m.SpaceNear())
 	var out disclosureParts
-	reserve := ui.disclosureMarkRoom() + float32(ui.Size(RoleBody))
+	reserve := ui.DisclosureMarkRoom() + float32(ui.Size(RoleBody))
 	if d.Count >= 0 {
 		st := ui.Type(RoleCaption, text.Regular, tk.TextMuted)
 		st.Tabular = true

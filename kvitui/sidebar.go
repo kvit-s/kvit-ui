@@ -440,6 +440,9 @@ type SidebarItem struct {
 	Counted string
 	// CountedPlural is the word for several; "" adds an s to Counted.
 	CountedPlural string
+	// NoBadge omits the badge in both the sidebar and the rail while a
+	// screen reader still announces Count with its noun.
+	NoBadge bool
 	// CountInRail keeps the badge once the sidebar collapses, on the
 	// symbol's upper corner. Off by default: a rail is a strip of symbols,
 	// and an application whose rail has to keep a backlog in front of the
@@ -731,7 +734,7 @@ func (it *SidebarItem) sync() {
 	it.oneStop()
 	b := it.badge
 	b.Count = 0
-	if it.Count > 0 && (!it.Collapsed || it.CountInRail) {
+	if !it.NoBadge && it.Count > 0 && (!it.Collapsed || it.CountInRail) {
 		b.Count = it.Count
 	}
 	b.Max, b.Counted, b.CountedPlural = it.CountMax, it.Counted, it.CountedPlural
@@ -788,7 +791,7 @@ func (it *SidebarItem) symbolColumn() (inset, side, step float32) {
 func (it *SidebarItem) labelRoom() float32 {
 	room := it.gap() + float32(it.ui.Size(RoleBody))
 	if it.ui.Look() == LookKvit && it.opens() {
-		room += it.ui.disclosureMarkRoom()
+		room += it.ui.DisclosureMarkRoom()
 	}
 	return room
 }
@@ -835,7 +838,7 @@ func (l sidebarItemLayout) PerformLayout(target *unison.Panel) {
 	r := target.ContentRect(false)
 	_, bp, _ := it.badge.Sizes(geom.Size{})
 	badge := geom.NewRect(r.Right()-it.badgeRight()-bp.Width, r.CenterY()-bp.Height/2, bp.Width, bp.Height)
-	it.badge.Hidden = false
+	it.badge.Hidden = it.NoBadge
 	if it.Collapsed {
 		badge.Y -= float32(it.ui.Interface.SpaceNear())
 	} else if bp.Width > 0 {

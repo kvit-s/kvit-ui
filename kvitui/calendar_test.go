@@ -3317,7 +3317,7 @@ func TestClearedStartDoesNotReappearAsEnd(t *testing.T) {
 			t.Errorf("after clearing then clicking: %v to %v, want a half-chosen December 16", picker.Start, picker.End)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestModeSwitchAppliesToTheNextClick(t *testing.T) {
@@ -3359,7 +3359,7 @@ func TestTurningOffTimeStopsStepping(t *testing.T) {
 			t.Errorf("with time turned off, Increase minute gave %v", picker.Date)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestOldSingleDateDoesNotBlockRangeTimeChanges(t *testing.T) {
@@ -3382,7 +3382,7 @@ func TestOldSingleDateDoesNotBlockRangeTimeChanges(t *testing.T) {
 			t.Errorf("end minute is %v, want 17:01", picker.End)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestRejectedEndAdvanceRestoresBothDates(t *testing.T) {
@@ -3410,7 +3410,7 @@ func TestRejectedEndAdvanceRestoresBothDates(t *testing.T) {
 			t.Errorf("the refused step changed the start (saved polluted) to %v", picker.Start)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestLordHoweDecreaseMinuteAcrossTheGap(t *testing.T) {
@@ -3442,7 +3442,7 @@ func TestLordHoweDecreaseMinuteAcrossTheGap(t *testing.T) {
 			t.Errorf("decreasing from 2:30 gave %v, want 1:59", picker.Date)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestChicagoIncreaseMinuteAcrossTheGap(t *testing.T) {
@@ -3466,7 +3466,7 @@ func TestChicagoIncreaseMinuteAcrossTheGap(t *testing.T) {
 			t.Errorf("error %q", picker.Error)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestSamoaWeekdayColumnsStartOnFriday(t *testing.T) {
@@ -3530,7 +3530,7 @@ func TestCaseyRepeatedHourDecrease(t *testing.T) {
 			t.Errorf("decreasing moved the instant by %v, want -1m (%v -> %v)", picker.Date.Sub(before), before, picker.Date)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestRejectedClickKeepsTheAppsNewerStart(t *testing.T) {
@@ -3554,7 +3554,7 @@ func TestRejectedClickKeepsTheAppsNewerStart(t *testing.T) {
 			t.Errorf("the rejected click restored the start to %v, want the app's December 22", picker.Start)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestCompletingWithAClearedStart(t *testing.T) {
@@ -3575,7 +3575,7 @@ func TestCompletingWithAClearedStart(t *testing.T) {
 			t.Errorf("after clearing then clicking: %v to %v, want a half-chosen December 16", picker.Start, picker.End)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestPresetAfterLimitsChangeKeepsItsDays(t *testing.T) {
@@ -3627,7 +3627,7 @@ func TestSwitchingToSingleIgnoresEndSteppers(t *testing.T) {
 			t.Errorf("the obsolete end button changed the appointment to %v", picker.Date)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestSteppingBeforeRedrawUsesTheLatestTime(t *testing.T) {
@@ -3652,7 +3652,7 @@ func TestSteppingBeforeRedrawUsesTheLatestTime(t *testing.T) {
 			t.Errorf("one quarter step from the new 5:58 PM gave %v, want 6:00 PM", picker.Date)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestCaseyFirstRepeatedHourDecrease(t *testing.T) {
@@ -3684,7 +3684,7 @@ func TestCaseyFirstRepeatedHourDecrease(t *testing.T) {
 			t.Errorf("decreasing moved the instant by %v, want -1m", picker.Date.Sub(before))
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestRejectedEndAdvanceKeepsBothDates(t *testing.T) {
@@ -3710,7 +3710,7 @@ func TestRejectedEndAdvanceKeepsBothDates(t *testing.T) {
 			t.Errorf("end changed to %v on a refused step", picker.End)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestDecreasingEndMinuteDoesNotReverseRangeBySeconds(t *testing.T) {
@@ -3734,7 +3734,7 @@ func TestDecreasingEndMinuteDoesNotReverseRangeBySeconds(t *testing.T) {
 			t.Errorf("the start's seconds changed to %v", picker.Start)
 		}
 	})
-	picker.Close()
+	s.Do(picker.Close)
 }
 
 func TestPresetKeepsItsDaysWhenLimitsMove(t *testing.T) {

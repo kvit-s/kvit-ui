@@ -75,7 +75,7 @@ var catalog = []entry{
 	{
 		name:    "KvitLink",
 		group:   "Foundation",
-		summary: "An inline destination or action with link semantics, natural width and optional symbol. Hover and keyboard focus both add accent and an underline; no chevron, button ground or border is invented. `Explanation` says in a sentence where following it goes, shown as the tooltip and announced as the accessible description.",
+		summary: "Use a link to open a page, window or help topic. It can start with a symbol. Hover or move keyboard focus to a shortened link to see its full name. If you set `Explanation`, the tooltip shows it below the name or on its own when the name fits. A screen reader announces it as the link's description.",
 		specimens: []specimen{
 			{caption: "Plain, symbolic and keyboard-focused", build: linkForms},
 			{caption: "Elided in a narrow column", build: linkElided},
@@ -148,7 +148,7 @@ var catalog = []entry{
 	{
 		name:    "KvitSidebarItem",
 		group:   "Structure",
-		summary: "One place in the sidebar. The selected item takes a bar down its leading edge as well as a tint, so the selection is not resting on colour. A count is hidden once the sidebar collapses to the rail unless `CountInRail` asks for it, and `CountMax` raises the badge's cap where the place the item points at states the true number. `Add` puts places inside an item, such as folders inside a folder. In Kvit's look, the chevron follows the name. Press it to open or close the folder, or press the name to go there. Right and Left open and close it and step in and out. When the folder is closed, it shows the selection bar if the selected place is inside. `SetLead` draws a picture of the place instead of the symbol: a press on it presses the item, a screen reader hears the label alone, and the label stays where it is, so names with a picture and names with a symbol line up.",
+		summary: "One place in the sidebar. The selected item takes a bar down its leading edge as well as a tint, so the selection is not resting on colour. Set `NoBadge` when the app writes the count itself. A screen reader still gets the full count. By default the badge disappears once the sidebar collapses to the rail unless `CountInRail` asks for it, and `CountMax` raises the badge's cap where the place the item points at states the true number. `Add` puts places inside an item, such as folders inside a folder. In Kvit's look, the chevron follows the name. Press it to open or close the folder, or press the name to go there. Right and Left open and close it and step in and out. When the folder is closed, it shows the selection bar if the selected place is inside. `SetLead` draws a picture of the place instead of the symbol: a press on it presses the item, a screen reader hears the label alone, and the label stays where it is, so names with a picture and names with a symbol line up.",
 		specimens: []specimen{
 			{caption: "Selected, hovered and counted", build: sidebarItemStates},
 			{caption: "The rail, with and without its counts", build: sidebarItemRail},
@@ -288,10 +288,26 @@ var catalog = []entry{
 	{
 		name:    "KvitDisclosure",
 		group:   "Content",
-		summary: "Use `NewDisclosure` for an expandable panel. Pass the items in order. The whole heading opens and closes the section, with the chevron just after the name. `SetLead` puts an icon or picture before the name. The items start one level in and end under the count. Sections open independently unless you give them the same `Group`.",
+		summary: "Use `NewDisclosure` for an expandable panel. Pass the items in order or append them later with `AddChild`. Use `SetContent` to replace all the items without changing whether the section is open. Pass nothing to clear them. The whole heading opens and closes the section, with the chevron just after the name. `SetLead` puts an icon or picture before the name. The items start one level in and end under the count. Sections open independently unless you give them the same `Group`.",
 		specimens: []specimen{
 			{caption: "Mailboxes and message counts", build: disclosureMailboxes},
 			{caption: "Open and closed", build: disclosureOpenAndClosed},
+		},
+	},
+	{
+		name:    "KvitDisclosureMark",
+		group:   "Content",
+		summary: "Use the chevron alone when your row places or draws its own parts. The row takes the press and tells screen readers whether it is open. `SetExpanded` turns the mark, immediately with reduced motion. Reserve `ui.DisclosureMarkRoom()` and pass the end of the visible name to `ui.DisclosureMarkBox`. To paint it yourself, call `ui.DrawDisclosureMark(gc, box, open)` with 0 for closed, 1 for open or the fraction open.",
+		specimens: []specimen{
+			{caption: "A row that places its own chevron", build: disclosureMarkPlacement},
+		},
+	},
+	{
+		name:    "KvitDisclosureName",
+		group:   "Content",
+		summary: "Use this for a row with its own columns or a link as its name. The chevron follows the name, even when it ends in an ellipsis. Hide the mark to give the name the full width. Use `Disclosure` to show and hide content automatically or `SectionHeading` for a group heading with a count or action.",
+		specimens: []specimen{
+			{caption: "Press a project name for its details or the row for its remaining task", build: disclosureNameProjects},
 		},
 	},
 	{

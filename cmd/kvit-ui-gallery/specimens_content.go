@@ -4,6 +4,7 @@ package main
 
 import (
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/align"
 )
@@ -243,12 +244,87 @@ func disclosureMailboxes(ui *kvitui.UI) unison.Paneler {
 }
 
 func disclosureOpenAndClosed(ui *kvitui.UI) unison.Paneler {
-	changed := kvitui.NewDisclosure(ui, "Edited files", kvitui.NewLabel(ui, "Costs.csv"), kvitui.NewLabel(ui, "Orders.csv"))
+	changed := kvitui.NewDisclosure(ui, "Edited files")
+	changed.AddChild(kvitui.NewLabel(ui, "Costs.csv"))
+	changed.AddChild(kvitui.NewLabel(ui, "Orders.csv"))
 	changed.Count = 2
 	changed.SetExpanded(true)
 	unchanged := kvitui.NewDisclosure(ui, "Unchanged files", kvitui.NewLabel(ui, "Suppliers.csv"))
 	unchanged.Count = 1
 	return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, changed, unchanged))
+}
+
+func disclosureMarkPlacement(ui *kvitui.UI) unison.Paneler {
+	name := kvitui.NewLabel(ui, "Travel expenses")
+	mark := kvitui.NewDisclosureMark(ui)
+	row := kvitui.NewListRow(ui, name, mark)
+	row.Label = name.Text
+	row.Interactive, row.Expandable, row.NoOpensMark = true, true, true
+	row.Place = func(column geom.Rect) {
+		room := max(0, column.Width-ui.DisclosureMarkRoom())
+		w, _ := name.Layout(room).Size()
+		if w > room {
+			w = 0
+		}
+		name.SetFrameRect(geom.NewRect(column.X, column.Y, w, column.Height))
+		mark.SetFrameRect(ui.DisclosureMarkBox(column, column.X+w))
+	}
+	detail := kvitui.NewListRow(ui)
+	detail.Form, detail.Height = kvitui.RowSub, kvitui.SizeRowHeightSlim
+	detail.Label = "Train tickets, £48.00"
+	detail.Title = kvitui.NewLabel(ui, "Train tickets")
+	detail.Trailing = kvitui.NewLabel(ui, "£48.00")
+	list := kvitui.Stack(ui, kvitui.Px(0), row, detail)
+	setOpen := func(open bool) {
+		row.Expanded, detail.Hidden = open, !open
+		mark.SetExpanded(open)
+		kvitui.Relayout(list, false)
+	}
+	setOpen(true)
+	row.OnActivate = func() { setOpen(!row.Expanded) }
+	return kvitui.Width(ui, kvitui.SizeSidebarWidth, list)
+}
+
+func disclosureNameProjects(ui *kvitui.UI) unison.Paneler {
+	list := kvitui.Stack(ui, kvitui.Px(0))
+	view := kvitui.NewTransition(ui, list)
+	view.Ground = kvitui.InkListBackground
+	project := func(title, stage, progress, task string, open bool) {
+		link := kvitui.NewLink(ui, title)
+		link.OnActivate = func() {
+			info := kvitui.NewPopover(ui, title, kvitui.NewLabel(ui, title),
+				kvitui.NewLabel(ui, stage+" · "+progress))
+			info.Open(link, kvitui.PlaceBelow(ui, link))
+		}
+		name := kvitui.NewDisclosureName(ui, link)
+		row := kvitui.NewListRow(ui)
+		row.RefKey, row.Label = title, title+", "+stage+", "+progress
+		row.Title = kvitui.Line(ui, kvitui.SizeSpace, kvitui.Grow(name),
+			kvitui.FixedWidth(kvitui.NewLabel(ui, stage), kvitui.Px(110)))
+		row.Trailing = kvitui.NewLabel(ui, progress)
+		row.Interactive, row.Expandable, row.NoOpensMark = task != "", task != "", true
+		list.AddChild(row)
+		if !row.Expandable {
+			name.Mark.SetHidden(true)
+			return
+		}
+		next := kvitui.NewListRow(ui)
+		next.Form, next.Height = kvitui.RowSub, kvitui.SizeRowHeightSlim
+		next.RefKey, next.Label, next.Title = task, task, kvitui.NewLabel(ui, task)
+		list.AddChild(next)
+		setOpen := func(open bool) {
+			row.Expanded, next.Hidden = open, !open
+			name.Mark.SetExpanded(open)
+		}
+		setOpen(open)
+		row.OnActivate = func() {
+			view.Change(func() { setOpen(!row.Expanded) })
+		}
+	}
+	project("Town map", "Printing", "3 of 4 tasks done", "Approve the proof", true)
+	project("Walking routes along the northern coast", "Editing", "5 of 6 tasks done", "Check the distances", false)
+	project("Station signs", "Installed", "8 of 8 tasks done", "", false)
+	return kvitui.Width(ui, kvitui.Px(440), view)
 }
 
 func emptyStateWithAction(ui *kvitui.UI) unison.Paneler {

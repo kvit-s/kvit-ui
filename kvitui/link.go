@@ -28,7 +28,8 @@ type Link struct {
 	Role TypeRole
 	// Explanation says in a sentence where following the link goes, for a
 	// destination its words alone do not describe. It is the tooltip and the
-	// accessible description.
+	// accessible description. If the link ends in an ellipsis, the tooltip
+	// shows the full name above the explanation.
 	Explanation string
 	// OnActivate runs when the link is followed.
 	OnActivate func()
@@ -59,7 +60,16 @@ func NewLink(ui *UI, s string) *Link {
 		}
 		return unison.PointingCursor()
 	}
-	l.tip = func() string { return l.Explanation }
+	l.tip = func() string {
+		width := l.ContentRect(false).Width
+		if width > 0 && l.Text != l.Explanation {
+			room := width - l.symbolWidth()
+			if room <= 0 || l.layout(room).Text() != l.Text {
+				return joinLines(l.Text, l.Explanation)
+			}
+		}
+		return l.Explanation
+	}
 	return l
 }
 

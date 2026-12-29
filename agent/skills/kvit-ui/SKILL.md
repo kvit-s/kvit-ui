@@ -614,13 +614,41 @@ and its chevron follows the name. Use `SetLead` for an icon or picture
 before the name and `Count` for a number at the right edge. The panel
 indents the content. Put each child’s number in a `ListRow` as its
 `Trailing` label. The numbers line up with the heading’s count, as in
-the catalogue’s mailboxes example. Leave `Group` empty unless the
-reader chose to have only one section open at a time.
+the catalogue’s mailboxes example. To append content later, call
+`section.AddChild(panel)` on the `Disclosure`. Use `section.SetContent(rows...)`
+to replace all the rows or `section.SetContent()` to clear them. The section
+keeps its open or closed state. Update `Count` separately if it changes.
+Leave `Group` empty unless the reader chose to have only one section
+open at a time.
 
-Use a collapsible `SectionHeading` when the app already shows and hides
-the rows, or needs a separate action for the group. In navigation, use
-`SidebarItem.Add` so the name opens the place and the chevron shows its
-children. (CTL-16)
+Use a collapsible `SectionHeading` for a group heading when the app shows
+and hides the rows or needs a separate action for the group. In navigation,
+use `SidebarItem.Add` so the name opens the place and the chevron shows its
+children. If the app writes its own count, set `SidebarItem.NoBadge` and
+keep `Count` and `Counted` for screen readers. (CTL-16)
+
+When the row has its own columns or the name is a link, use
+`name := kvitui.NewDisclosureName(ui, labelOrLink)` in the name column.
+The chevron follows the last visible letter or the ellipsis. Pressing a
+link follows it. Pressing the chevron activates the row. If a link ends in
+an ellipsis, its tooltip shows the full name on hover or keyboard focus.
+Use `Explanation` for extra detail. It appears below the full name.
+
+- On a `ListRow`, set `Label`, `Interactive`, `Expandable` and `NoOpensMark`.
+  The last field removes the separate arrow at the far right. In
+  `OnActivate`, update `row.Expanded` for screen readers, call
+  `name.Mark.SetExpanded(row.Expanded)` and show or hide the child rows.
+  The catalogue's project example uses `Transition.Change` to move the
+  rows below. The chevron turns on its own and follows reduced motion.
+- If there is nothing to open, use `name.Mark.SetHidden(true)` to give
+  the name the full width and leave `Expandable` false.
+- If the app places the parts itself, use `kvitui.NewDisclosureMark(ui)`.
+  Subtract `ui.DisclosureMarkRoom()` from the column width before laying
+  out the name. Pass the column and the end of the text as drawn to
+  `box := ui.DisclosureMarkBox(column, nameEnd)`. Use `mark.SetFrameRect(box)`
+  to place the component. If the app paints the whole row, use
+  `ui.DrawDisclosureMark(gc, box, open)` with 0 for closed and 1 for open.
+  Pass a fraction between them only during the app's own animation.
 
 **32. Around a card, a `Region` puts its bar over the card's padding.** A
 `Region` normally keeps a strip beside its content for the bar and takes

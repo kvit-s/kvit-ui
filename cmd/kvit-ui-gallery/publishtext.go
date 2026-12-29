@@ -61,6 +61,8 @@ var publicGroups = []publicGroup{
 		{name: "KvitPanel", about: "An area with a background of its own, such as a toolbar strip."},
 		{name: "KvitCard", about: "A bordered box for one piece of content. It can be pressed or selected."},
 		{name: "KvitDisclosure", about: "Press the heading to show or hide the items below it. The chevron follows the name and the counts line up on the right.", pick: []int{0, 1}},
+		{name: "KvitDisclosureMark", about: "A chevron for a row you lay out yourself. It turns as the row opens or closes."},
+		{name: "KvitDisclosureName", about: "The chevron follows the name in the first column. Press the name for project details or the rest of the row to see the remaining task."},
 		{name: "KvitRegion", about: "An area that scrolls when its content does not fit."},
 		{name: "KvitScrollBar", about: "A scroll bar in a strip of its own, so it never covers the content."},
 		{name: "KvitDivider", about: "A thin line between two things."},

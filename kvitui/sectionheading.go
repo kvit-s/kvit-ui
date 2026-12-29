@@ -156,14 +156,6 @@ func NewSectionHeading(ui *UI, label string) *SectionHeading {
 	}
 	h.link = NewLink(ui, "")
 	h.link.Role = RoleSmall
-	h.link.tip = func() string {
-		if h.link.Explanation == "" {
-			if w, _ := h.link.layout(0).Size(); w > h.link.ContentRect(false).Width {
-				return h.Action
-			}
-		}
-		return h.link.Explanation
-	}
 	h.link.OnActivate = act
 	h.button = NewIconButton(ui, "dot", "")
 	h.button.Dense = true
@@ -362,7 +354,7 @@ type headingParts struct {
 func (h *SectionHeading) nameRoom() float32 {
 	room := float32(h.ui.Size(RoleSmall))
 	if h.Collapsible {
-		room += h.ui.disclosureMarkRoom()
+		room += h.ui.DisclosureMarkRoom()
 	}
 	return room
 }

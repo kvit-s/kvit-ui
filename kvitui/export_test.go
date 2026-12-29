@@ -94,6 +94,9 @@ func GrownFrame(box, from geom.Rect, at float32) geom.Rect {
 // Moving reports whether a section is opening or closing.
 func Moving(d *Disclosure) bool { return d.moving }
 
+// TurnForTest is the fraction of the quarter turn drawn so far.
+func (m *DisclosureMark) TurnForTest() float32 { return m.open }
+
 // WholeTipsTold are the tooltips with Whole that the window last told the
 // pointer is on their panels.
 func (w *Window) WholeTipsTold() (tips []*Tooltip) {

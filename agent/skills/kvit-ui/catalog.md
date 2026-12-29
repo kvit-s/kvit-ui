@@ -16,11 +16,11 @@ the build.
 
 ## What there is
 
-99 components, grouped by what they are for.
+101 components, grouped by what they are for.
 
 **Foundation** — `KvitLabel`, `KvitIcon`, `KvitIconButton`, `KvitLink`
 **Structure** — `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`, `KvitPages`, `KvitTransition`
-**Content** — `KvitSectionHeading`, `KvitRow`, `KvitSlimRow`, `KvitCard`, `KvitPanel`, `KvitPane`, `KvitDivider`, `KvitDisclosure`, `KvitEmptyState`
+**Content** — `KvitSectionHeading`, `KvitRow`, `KvitSlimRow`, `KvitCard`, `KvitPanel`, `KvitPane`, `KvitDivider`, `KvitDisclosure`, `KvitDisclosureMark`, `KvitDisclosureName`, `KvitEmptyState`
 **Marks** — `KvitChip`, `KvitTag`, `KvitBadge`, `KvitSlug`, `KvitDot`, `KvitSignal`, `KvitPip`
 **Quantities** — `KvitFigure`, `KvitBeforeAfter`
 **Controls** — `KvitButton`, `KvitChipButton`, `KvitStepper`, `KvitField`, `KvitTextArea`, `KvitSearchField`, `KvitCheck`, `KvitSelect`, `KvitCalendar`, `KvitCalendarPicker`, `KvitTab`, `KvitFormRow`, `KvitSettingRow`, `KvitSettingsWindow`
@@ -328,7 +328,7 @@ func iconButtonExplanation(ui *kvitui.UI) unison.Paneler {
 
 ### KvitLink
 
-An inline destination or action with link semantics, natural width and optional symbol. Hover and keyboard focus both add accent and an underline; no chevron, button ground or border is invented. `Explanation` says in a sentence where following it goes, shown as the tooltip and announced as the accessible description.
+Use a link to open a page, window or help topic. It can start with a symbol. Hover or move keyboard focus to a shortened link to see its full name. If you set `Explanation`, the tooltip shows it below the name or on its own when the name fits. A screen reader announces it as the link's description.
 
 ```go
 func NewLink(ui *UI, s string) *Link
@@ -764,7 +764,7 @@ func sidebarHeadings(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSidebarItem
 
-One place in the sidebar. The selected item takes a bar down its leading edge as well as a tint, so the selection is not resting on colour. A count is hidden once the sidebar collapses to the rail unless `CountInRail` asks for it, and `CountMax` raises the badge's cap where the place the item points at states the true number. `Add` puts places inside an item, such as folders inside a folder. In Kvit's look, the chevron follows the name. Press it to open or close the folder, or press the name to go there. Right and Left open and close it and step in and out. When the folder is closed, it shows the selection bar if the selected place is inside. `SetLead` draws a picture of the place instead of the symbol: a press on it presses the item, a screen reader hears the label alone, and the label stays where it is, so names with a picture and names with a symbol line up.
+One place in the sidebar. The selected item takes a bar down its leading edge as well as a tint, so the selection is not resting on colour. Set `NoBadge` when the app writes the count itself. A screen reader still gets the full count. By default the badge disappears once the sidebar collapses to the rail unless `CountInRail` asks for it, and `CountMax` raises the badge's cap where the place the item points at states the true number. `Add` puts places inside an item, such as folders inside a folder. In Kvit's look, the chevron follows the name. Press it to open or close the folder, or press the name to go there. Right and Left open and close it and step in and out. When the folder is closed, it shows the selection bar if the selected place is inside. `SetLead` draws a picture of the place instead of the symbol: a press on it presses the item, a screen reader hears the label alone, and the label stays where it is, so names with a picture and names with a symbol line up.
 
 ```go
 func NewSidebarCommand(ui *UI, c *Command) *SidebarItem
@@ -780,6 +780,7 @@ func NewSidebarItem(ui *UI, label, symbol string) *SidebarItem
 | `Count` | `int` | Count is how many things are waiting there, drawn as a badge; below zero draws none, and zero draws no badge but is still announced. |
 | `Counted` | `string` | Counted is the word for one of the things counted, so a screen reader hears "Review, 1 decision"; "" says "items". |
 | `CountedPlural` | `string` | CountedPlural is the word for several; "" adds an s to Counted. |
+| `NoBadge` | `bool` | NoBadge omits the badge in both the sidebar and the rail while a screen reader still announces Count with its noun. |
 | `CountInRail` | `bool` | CountInRail keeps the badge once the sidebar collapses, on the symbol's upper corner. |
 | `CountMax` | `int` | CountMax is the largest count the badge writes out, 99 unless set. |
 | `OnClick` | `func()` | OnClick runs when the item is pressed. |
@@ -1743,7 +1744,7 @@ func dividerBothWays(ui *kvitui.UI) unison.Paneler {
 
 ### KvitDisclosure
 
-Use `NewDisclosure` for an expandable panel. Pass the items in order. The whole heading opens and closes the section, with the chevron just after the name. `SetLead` puts an icon or picture before the name. The items start one level in and end under the count. Sections open independently unless you give them the same `Group`.
+Use `NewDisclosure` for an expandable panel. Pass the items in order or append them later with `AddChild`. Use `SetContent` to replace all the items without changing whether the section is open. Pass nothing to clear them. The whole heading opens and closes the section, with the chevron just after the name. `SetLead` puts an icon or picture before the name. The items start one level in and end under the count. Sections open independently unless you give them the same `Group`.
 
 ```go
 func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure
@@ -1756,7 +1757,7 @@ func NewDisclosure(ui *UI, title string, content ...unison.Paneler) *Disclosure
 | `Count` | `int` | Count appears at the right edge, aligned with the end of the content. |
 | `OnToggle` | `func(expanded bool)` | OnToggle runs after the section opened or closed, with the new state. |
 
-Methods: `Expanded`, `Lead`, `SetExpanded`, `SetLead`.
+Methods: `AddChild`, `Expanded`, `Lead`, `SetContent`, `SetExpanded`, `SetLead`.
 
 *Mailboxes and message counts*
 
@@ -1788,12 +1789,117 @@ func disclosureMailboxes(ui *kvitui.UI) unison.Paneler {
 
 ```go
 func disclosureOpenAndClosed(ui *kvitui.UI) unison.Paneler {
-    changed := kvitui.NewDisclosure(ui, "Edited files", kvitui.NewLabel(ui, "Costs.csv"), kvitui.NewLabel(ui, "Orders.csv"))
+    changed := kvitui.NewDisclosure(ui, "Edited files")
+    changed.AddChild(kvitui.NewLabel(ui, "Costs.csv"))
+    changed.AddChild(kvitui.NewLabel(ui, "Orders.csv"))
     changed.Count = 2
     changed.SetExpanded(true)
     unchanged := kvitui.NewDisclosure(ui, "Unchanged files", kvitui.NewLabel(ui, "Suppliers.csv"))
     unchanged.Count = 1
     return kvitui.FullWidth(kvitui.Column(ui, kvitui.SizeSpace, changed, unchanged))
+}
+```
+
+### KvitDisclosureMark
+
+Use the chevron alone when your row places or draws its own parts. The row takes the press and tells screen readers whether it is open. `SetExpanded` turns the mark, immediately with reduced motion. Reserve `ui.DisclosureMarkRoom()` and pass the end of the visible name to `ui.DisclosureMarkBox`. To paint it yourself, call `ui.DrawDisclosureMark(gc, box, open)` with 0 for closed, 1 for open or the fraction open.
+
+```go
+func NewDisclosureMark(ui *UI) *DisclosureMark
+```
+
+Methods: `Expanded`, `SetExpanded`, `SetHidden`.
+
+*A row that places its own chevron*
+
+```go
+func disclosureMarkPlacement(ui *kvitui.UI) unison.Paneler {
+    name := kvitui.NewLabel(ui, "Travel expenses")
+    mark := kvitui.NewDisclosureMark(ui)
+    row := kvitui.NewListRow(ui, name, mark)
+    row.Label = name.Text
+    row.Interactive, row.Expandable, row.NoOpensMark = true, true, true
+    row.Place = func(column geom.Rect) {
+        room := max(0, column.Width-ui.DisclosureMarkRoom())
+        w, _ := name.Layout(room).Size()
+        if w > room {
+            w = 0
+        }
+        name.SetFrameRect(geom.NewRect(column.X, column.Y, w, column.Height))
+        mark.SetFrameRect(ui.DisclosureMarkBox(column, column.X+w))
+    }
+    detail := kvitui.NewListRow(ui)
+    detail.Form, detail.Height = kvitui.RowSub, kvitui.SizeRowHeightSlim
+    detail.Label = "Train tickets, £48.00"
+    detail.Title = kvitui.NewLabel(ui, "Train tickets")
+    detail.Trailing = kvitui.NewLabel(ui, "£48.00")
+    list := kvitui.Stack(ui, kvitui.Px(0), row, detail)
+    setOpen := func(open bool) {
+        row.Expanded, detail.Hidden = open, !open
+        mark.SetExpanded(open)
+        kvitui.Relayout(list, false)
+    }
+    setOpen(true)
+    row.OnActivate = func() { setOpen(!row.Expanded) }
+    return kvitui.Width(ui, kvitui.SizeSidebarWidth, list)
+}
+```
+
+### KvitDisclosureName
+
+Use this for a row with its own columns or a link as its name. The chevron follows the name, even when it ends in an ellipsis. Hide the mark to give the name the full width. Use `Disclosure` to show and hide content automatically or `SectionHeading` for a group heading with a count or action.
+
+```go
+func NewDisclosureName(ui *UI, name unison.Paneler) *DisclosureName
+```
+
+| Field | Type | |
+|---|---|---|
+| `Mark` | `*DisclosureMark` | Mark is the chevron to update with SetExpanded and SetHidden. |
+
+*Press a project name for its details or the row for its remaining task*
+
+```go
+func disclosureNameProjects(ui *kvitui.UI) unison.Paneler {
+    list := kvitui.Stack(ui, kvitui.Px(0))
+    view := kvitui.NewTransition(ui, list)
+    view.Ground = kvitui.InkListBackground
+    project := func(title, stage, progress, task string, open bool) {
+        link := kvitui.NewLink(ui, title)
+        link.OnActivate = func() {
+            info := kvitui.NewPopover(ui, title, kvitui.NewLabel(ui, title),
+                kvitui.NewLabel(ui, stage+" · "+progress))
+            info.Open(link, kvitui.PlaceBelow(ui, link))
+        }
+        name := kvitui.NewDisclosureName(ui, link)
+        row := kvitui.NewListRow(ui)
+        row.RefKey, row.Label = title, title+", "+stage+", "+progress
+        row.Title = kvitui.Line(ui, kvitui.SizeSpace, kvitui.Grow(name),
+            kvitui.FixedWidth(kvitui.NewLabel(ui, stage), kvitui.Px(110)))
+        row.Trailing = kvitui.NewLabel(ui, progress)
+        row.Interactive, row.Expandable, row.NoOpensMark = task != "", task != "", true
+        list.AddChild(row)
+        if !row.Expandable {
+            name.Mark.SetHidden(true)
+            return
+        }
+        next := kvitui.NewListRow(ui)
+        next.Form, next.Height = kvitui.RowSub, kvitui.SizeRowHeightSlim
+        next.RefKey, next.Label, next.Title = task, task, kvitui.NewLabel(ui, task)
+        list.AddChild(next)
+        setOpen := func(open bool) {
+            row.Expanded, next.Hidden = open, !open
+            name.Mark.SetExpanded(open)
+        }
+        setOpen(open)
+        row.OnActivate = func() {
+            view.Change(func() { setOpen(!row.Expanded) })
+        }
+    }
+    project("Town map", "Printing", "3 of 4 tasks done", "Approve the proof", true)
+    project("Walking routes along the northern coast", "Editing", "5 of 6 tasks done", "Check the distances", false)
+    project("Station signs", "Installed", "8 of 8 tasks done", "", false)
+    return kvitui.Width(ui, kvitui.Px(440), view)
 }
 ```
 

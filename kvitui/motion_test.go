@@ -507,6 +507,45 @@ func TestASectionOpensInItsLooksTime(t *testing.T) {
 	}
 }
 
+func TestDisclosureMarkTurnsAndReverses(t *testing.T) {
+	var mark *kvitui.DisclosureMark
+	m := openMovingWith(t, kvitui.LookKvit, true, func(_ *moving, ui *kvitui.UI) unison.Paneler {
+		mark = kvitui.NewDisclosureMark(ui)
+		return kvitui.Left(mark)
+	})
+	closed := m.picture()
+	m.Do(func() { mark.SetExpanded(true) })
+	m.pass(30 * time.Millisecond)
+	m.WaitFor("the chevron to turn", func() bool { return mark.TurnForTest() > 0 })
+	turning := m.picture()
+	var from float32
+	m.Do(func() {
+		from = mark.TurnForTest()
+		mark.SetExpanded(false)
+	})
+	if from >= 1 || alike(closed, turning) || !alike(turning, m.picture()) {
+		t.Fatalf("the chevron skipped part of the turn or jumped on reversal at %f", from)
+	}
+	m.pass(30 * time.Millisecond)
+	m.WaitFor("the chevron to turn back", func() bool { return mark.TurnForTest() < from })
+	m.pass(110 * time.Millisecond)
+	m.WaitFor("the chevron to close", func() bool { return mark.TurnForTest() == 0 })
+	if !alike(closed, m.picture()) {
+		t.Fatal("the chevron didn't return to its original position")
+	}
+	m.Do(func() {
+		m.UI.Theme.SetReducedMotion(true)
+		mark.SetExpanded(true)
+		if mark.TurnForTest() != 1 {
+			t.Error("reduced motion left the chevron partway open")
+		}
+	})
+	m.Sync()
+	if open := m.picture(); alike(open, closed) || alike(open, turning) {
+		t.Fatal("the open chevron needs to differ from both earlier frames")
+	}
+}
+
 // The ground of a button changes its colour when the pointer comes, goes or
 // presses over 120 ms in Kvit's own look, and over 83 ms in Windows', as
 // WinUI's BrushTransition has it. What WinUI gives no transition changes at

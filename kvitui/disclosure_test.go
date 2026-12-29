@@ -186,6 +186,132 @@ func TestNarrowSidebarKeepsTheChevronClearOfTheCount(t *testing.T) {
 	}
 }
 
+func TestDisclosureAddChildGrowsTheOpenSection(t *testing.T) {
+	var section *kvitui.Disclosure
+	var first, second *kvitui.ListRow
+	var below *kvitui.Label
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		section = kvitui.NewDisclosure(ui, "Finished")
+		first = kvitui.NewListRow(ui, kvitui.NewLabel(ui, "Draw the map"))
+		second = kvitui.NewListRow(ui, kvitui.NewLabel(ui, "Print the map"))
+		below = kvitui.NewLabel(ui, "Next week")
+		return kvitui.Stack(ui, kvitui.Px(0), section, below)
+	})
+	s.Do(func() { section.AddChild(first) })
+	s.Sync()
+	if s.Node(first) != nil || !drawn(s)["Draw the map"].Empty() {
+		t.Fatal("the closed section exposed its new row")
+	}
+	s.Do(func() { section.SetExpanded(true) })
+	s.Sync()
+	before := rootRect(below).Y
+	if drawn(s)["Draw the map"].Empty() {
+		t.Fatal("opening the section didn't show the first row")
+	}
+	s.Do(func() { section.AddChild(second) })
+	s.Sync()
+	lines := drawn(s)
+	a, b := rootRect(first), rootRect(second)
+	if a.Empty() || b.Empty() || a.Bottom() != b.Y || a.X != b.X || a.Width != b.Width ||
+		lines["Draw the map"].X != a.X || lines["Print the map"].X != b.X ||
+		rootRect(below).Y != before+b.Height {
+		t.Fatalf("expected two aligned rows and space below, got %v, %v and %v", a, b, lines)
+	}
+	s.Do(func() { section.SetExpanded(false) })
+	s.Sync()
+	if s.Node(second) != nil || !drawn(s)["Print the map"].Empty() {
+		t.Fatal("closing the section left the second row visible")
+	}
+}
+
+func TestSidebarItemNoBadgeKeepsTheSpokenCount(t *testing.T) {
+	var it *kvitui.SidebarItem
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		it = kvitui.NewSidebarItem(ui, "Inbox", "envelope")
+		it.Count, it.Counted, it.CountInRail = 12, "message", true
+		return kvitui.Width(ui, kvitui.SizeSidebarWidth, it)
+	})
+	for _, look := range []kvitui.Look{kvitui.LookKvit, kvitui.LookWindows, kvitui.LookMac} {
+		s.SetLook(look)
+		for _, rail := range []bool{false, true} {
+			for _, hide := range []bool{true, false} {
+				s.Do(func() {
+					it.Collapsed, it.NoBadge = rail, hide
+					kvitui.Relayout(it, true)
+				})
+				s.Sync()
+				lines := drawn(s)
+				if n := s.Node(it); n == nil || n.Name != "Inbox, 12 messages" ||
+					lines["12"].Empty() != hide || (hide && s.Named("12 messages") != nil) {
+					t.Errorf("%s, rail %t, NoBadge %t: item %+v, drew %v", look, rail, hide, n, lines)
+				}
+			}
+		}
+	}
+}
+
+func TestDisclosureSetContentKeepsStateAndFocus(t *testing.T) {
+	var d *kvitui.Disclosure
+	var draft, proof, revised *kvitui.ListRow
+	var below *kvitui.Label
+	toggles := 0
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		item := func(key, title string) *kvitui.ListRow {
+			r := kvitui.NewListRow(ui)
+			r.RefKey, r.Label, r.Title = key, title, kvitui.NewLabel(ui, title)
+			r.Interactive, r.NoOpensMark = true, true
+			return r
+		}
+		draft, proof = item("draft", "Draft"), item("proof", "Proof")
+		revised = item("proof", "Revised proof")
+		d = kvitui.NewDisclosure(ui, "Prints", draft, proof)
+		d.SetExpanded(true)
+		d.Count, d.OnToggle = 17, func(bool) { toggles++ }
+		below = kvitui.NewLabel(ui, "Next week")
+		return kvitui.Stack(ui, kvitui.Px(0), d, below)
+	})
+	s.Do(func() { proof.Focus() })
+	s.Sync()
+	before := rootRect(below).Y
+	first := rootRect(draft)
+	s.Do(func() { d.SetContent(revised, draft) })
+	s.Sync()
+	if n := s.Focused(); n == nil || n.Name != "Revised proof" || rootRect(revised) != first {
+		t.Fatalf("focus didn't follow the replacement row's key to the first position: %+v", n)
+	}
+	s.Do(func() { d.SetContent(revised) })
+	s.Sync()
+	lines := drawn(s)
+	if !d.Expanded() || toggles != 0 || d.Count != 17 || rootRect(revised) != first ||
+		!lines["Draft"].Empty() || !lines["Proof"].Empty() || lines["Revised proof"].X != first.X ||
+		rootRect(below).Y != before-first.Height || s.Node(proof) != nil {
+		t.Fatalf("expected only the replacement row under the open heading, got %v", lines)
+	}
+	if n := s.Focused(); n == nil || n.Name != "Revised proof" {
+		t.Fatalf("removing another row disturbed focus: %+v", n)
+	}
+	s.Do(func() { d.SetContent() })
+	s.Sync()
+	if n := s.Focused(); n == nil || n.Name != "Prints" || !n.Expanded || toggles != 0 ||
+		rootRect(below).Y != rootRect(d.Children()[0]).Bottom() || s.Node(revised) != nil {
+		t.Fatalf("clearing should leave just the open heading with focus, got %+v and %v", n, drawn(s))
+	}
+	s.Do(func() {
+		d.SetExpanded(false)
+		d.SetContent(proof, draft)
+	})
+	s.Sync()
+	if d.Expanded() || toggles != 1 || s.Node(proof) != nil || s.Node(draft) != nil {
+		t.Fatal("replacing content opened a closed section or exposed its rows")
+	}
+	s.Do(func() { d.SetExpanded(true) })
+	s.Sync()
+	if rootRect(proof) != first || rootRect(draft).Y != first.Bottom() || rootRect(below).Y != before || toggles != 2 {
+		t.Fatalf("reopening didn't restore the two rows in the new order: %v", drawn(s))
+	}
+	s.CheckNamed()
+}
+
 func TestScrollingSidebarKeepsCountsAndChevronsClearOfTheBar(t *testing.T) {
 	var side *kvitui.Sidebar
 	var archive, folder *kvitui.SidebarItem

@@ -235,6 +235,66 @@ func TestHowATooltipLearnsOfTheKeyboard(t *testing.T) {
 	}
 }
 
+func TestShortenedLinkShowsItsFullName(t *testing.T) {
+	const title = "Walking routes along the northern coast"
+	const explanation = "Opens the map."
+	var link *kvitui.Link
+	var name *kvitui.DisclosureName
+	s := uitest.Open(t, uitest.Options{InterfaceSize: 12}, func(ui *kvitui.UI) unison.Paneler {
+		link = kvitui.NewLink(ui, title)
+		link.Symbol = "folder"
+		name = kvitui.NewDisclosureName(ui, link)
+		// The words alone fit. Beside the symbol and chevron they don't.
+		_, pref, _ := name.Sizes(geom.Size{})
+		column := kvitui.Width(ui, kvitui.Px(int(pref.Width)-ui.Interface.IconSizeSmall()/2), name)
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewButton(ui, "Back"), column)
+	})
+	screen := s.Screen
+	check := func(want string) {
+		t.Helper()
+		waitFor(t, screen, "the full link name", func() bool { return len(s.Window.Popups()) > 0 })
+		if got := tipWords(screen, s.Window); !slices.Equal(got, []string{want}) {
+			t.Fatalf("link tooltip %q, want %q", got, want)
+		}
+	}
+	if !drawn(s)[title].Empty() {
+		t.Fatal("expected a shortened link beside the chevron")
+	}
+	screen.MouseMove(screen.PanelCenter(link), 0)
+	check(title)
+	screen.MouseMove(geom.NewPoint(600, 400), 0)
+	s.Sync()
+	s.Do(func() {
+		link.Explanation = explanation
+		link.Focus()
+	})
+	check(title + "\n" + explanation)
+	if n := s.Node(link); n == nil || n.Name != title || n.Description != explanation {
+		t.Fatalf("the link's name and explanation should stay separate: %+v", n)
+	}
+	s.Do(func() {
+		link.SetTooltip(func() string { return "View route details" })
+		if got := link.TooltipWords(); got != "View route details" {
+			t.Errorf("custom tooltip replaced by %q", got)
+		}
+		link.SetTooltip(nil)
+		name.Mark.SetHidden(true)
+	})
+	s.Sync()
+	if drawn(s)[title].Empty() {
+		t.Fatal("the whole name should fit once the chevron is hidden")
+	}
+	s.Do(func() {
+		if got := link.TooltipWords(); got != explanation {
+			t.Errorf("full link tooltip %q, want just the explanation", got)
+		}
+		link.Explanation = ""
+		if got := kvitui.TooltipWordsOf(link); got != "" {
+			t.Errorf("a link that fits repeats its name in %q", got)
+		}
+	})
+}
+
 func TestAControlsTooltipCanBeSet(t *testing.T) {
 	var check *kvitui.Check
 	var toggle *kvitui.Switch

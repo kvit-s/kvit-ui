@@ -27,7 +27,7 @@ type group struct {
 var groups = []group{
 	{"Foundation", []string{"Foundations", "KvitLabel", "KvitIcon", "KvitIconButton", "KvitLink"}},
 	{"Structure", []string{"KvitHeader", "KvitSidebar", "KvitSidebarItem", "KvitSidebarHeading", "KvitBreadcrumb", "KvitRegion", "KvitViewHead", "KvitStatusBar", "KvitWindow", "KvitHistory", "KvitPages", "KvitTransition"}},
-	{"Content", []string{"KvitSectionHeading", "KvitRow", "KvitSlimRow", "KvitCard", "KvitPanel", "KvitPane", "KvitDivider", "KvitDisclosure", "KvitEmptyState"}},
+	{"Content", []string{"KvitSectionHeading", "KvitRow", "KvitSlimRow", "KvitCard", "KvitPanel", "KvitPane", "KvitDivider", "KvitDisclosure", "KvitDisclosureMark", "KvitDisclosureName", "KvitEmptyState"}},
 	{"Marks", []string{"KvitChip", "KvitTag", "KvitBadge", "KvitSlug", "KvitDot", "KvitSignal", "KvitPip"}},
 	{"Quantities", []string{"KvitFigure", "KvitBeforeAfter"}},
 	{"Controls", []string{"KvitButton", "KvitChipButton", "KvitStepper", "KvitField", "KvitTextArea", "KvitSearchField", "KvitCheck", "KvitSelect", "KvitCalendar", "KvitCalendarPicker", "KvitTab", "KvitFormRow", "KvitSettingRow", "KvitSettingsWindow"}},
