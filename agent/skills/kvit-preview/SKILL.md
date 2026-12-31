@@ -1,6 +1,6 @@
 ---
 name: kvit-preview
-description: Look at what you built. Renders a kvit HTML mockup to a PNG, runs the gallery's or an application's screenshot pass across all four themes, or opens one component in the gallery. Use after changing anything that draws, before saying a screen is done, and whenever asking whether a screen looks right.
+description: Check screens in all four themes. In replies, normally show each screen once in the light or dark mode your instructions specify for pictures. Render a Kvit HTML mockup to a PNG, run the gallery's or an application's screenshot pass, or open one component in the gallery. Use after changing anything that draws, before saying a screen is done, and whenever asking whether a screen looks right.
 ---
 
 # Seeing what you built
@@ -133,6 +133,21 @@ an em dash.
 
 **Then the 24 px shots.** A size read once when a panel was built stays at
 the size it had, and at twice the interface size it is obvious.
+
+## Pictures in your reply
+
+Check each screen in all four themes. In your reply, show each screen once,
+in the light or dark mode your instructions specify for pictures. If they
+don't specify a mode, choose one theme for all the pictures in the reply.
+
+Show another theme only if the person asks for it, you're comparing themes,
+or you're showing a problem that appears only in that theme.
+
+- For a mockup, use `<body class="theme-light">` or `<body class="theme-dark">`.
+  Without a theme class, the mockup renders dark.
+- For one component in the gallery, pass `--theme light` or `--theme dark`.
+- After a screenshot pass, pick the file by its theme name, for example
+  `light-KvitLabel.png` or `dark-KvitLabel.png` in the gallery.
 
 ## When it will not run
 
