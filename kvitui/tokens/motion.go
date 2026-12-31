@@ -21,8 +21,7 @@ import "time"
 // Apple publishes no lengths for its controls. Everything that moves in the
 // Mac's look takes AppKit's default length for an animation, a quarter of a
 // second, on Core Animation's default curve, and what it moves is not from a
-// published source; all of it is to be checked against a Mac
-// (docs/system-look-plan.md).
+// published source; all of it is to be checked against a Mac.
 
 // Curve is a cubic Bézier curve from 0 to 1, given by its two control points
 // as XAML's KeySpline and CSS's cubic-bezier give it. The zero Curve is a

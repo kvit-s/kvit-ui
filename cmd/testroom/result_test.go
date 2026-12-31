@@ -10,7 +10,7 @@ import (
 
 // go test does not say that it keeps results of tests started with -exec, so this fails
 // when a later Go no longer does (keepResult). Then every whole run tests everything
-// again, and CLAUDE.md has to say so.
+// again, and README.md has to say so.
 func TestResultsAreReused(t *testing.T) {
 	t.Run("go test with -exec", func(t *testing.T) {
 		resultsAreReused(t, "go", "test", "-exec", "'"+testBinary(t)+"' -timeout 1m", "./...")

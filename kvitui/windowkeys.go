@@ -10,8 +10,8 @@ import (
 // windowKeys are the keys a window answers itself when no command has
 // them: Ctrl+Tab and Ctrl+Shift+Tab choose the next or previous tab of a row
 // of tabs on every system, and Ctrl+Page Down and Ctrl+Page Up do on the
-// Windows form (KEY-9, decided Q-18); Find's keys put the keyboard in the
-// window's search field with its text selected (KEY-13, decided Q-20). A
+// Windows form (KEY-9); Find's keys put the keyboard in the
+// window's search field with its text selected (KEY-13). A
 // find bar's command (Command.FindBar) has Find's first key, so only the
 // rest, Ctrl+E on the Windows form, comes here. A Find key the focused
 // control keeps for itself (KeepsFindKey) is left to that control.

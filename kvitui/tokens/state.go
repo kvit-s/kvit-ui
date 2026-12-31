@@ -287,7 +287,7 @@ func (t *Theme) refresh() {
 		t.tokens.HighlightBackground = palette.Hex(t.highlightOverride)
 	}
 	// A system look's accent is the desktop's, so it comes after the reader's
-	// own (L-4 in docs/system-look-plan.md).
+	// own.
 	if t.look != nil {
 		t.tokens = t.look(t.resolved, t.tokens)
 	}

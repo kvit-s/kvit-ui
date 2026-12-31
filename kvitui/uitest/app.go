@@ -256,8 +256,7 @@ func symbolMeaning(symbol, name string) string {
 }
 
 // App lists where an app's screens, read together, break the rules that
-// need every screen at once (rules.md, the "test, all screens of an app"
-// entries): one command written two ways or with two symbols or keys
+// need every screen at once (docs/ui-guidelines/rules.md): one command written two ways or with two symbols or keys
 // (CON-1), one symbol with two meanings (CON-2), one key for two commands
 // (KEY-5), a standard command made by hand without its standard key (KEY-2),
 // a command on no command surface (CMD-1), and a menu bar of more than ten

@@ -274,8 +274,10 @@ the build.
 	b.WriteString("\n\n## Symbols\n\n" +
 		"`NewIcon` and every component that takes a `Symbol` accept these names.\n" +
 		"They say what a symbol means rather than what it looks like, so the drawing\n" +
-		"can change without touching a call site. A name outside this list draws a\n" +
-		"marked placeholder and logs a warning, which fails the gallery's tests.\n\n")
+		"can change without touching a call site. The name of a Phosphor glyph works too,\n" +
+		"for a symbol that has no name here yet. For any other name, `Icon` draws a\n" +
+		"marked placeholder and logs a warning, which fails the gallery's tests, and\n" +
+		"some components, such as `Button`, draw no symbol and log nothing.\n\n")
 	var symbols []string
 	for _, s := range icons.MeaningNames() {
 		symbols = append(symbols, "`"+s+"`")

@@ -53,16 +53,21 @@ unmute unpair unpin unstar unsubscribe update upgrade upload use validate verify
 write zoom`)
 
 // Verbless are the labels that may stand without a verb (WRD-1): the
-// standard ones on the Windows form, and the formatting commands.
+// standard ones on the Windows form, the formatting commands, and "Not now",
+// a dialog's safe button (WIN-3). A single word covers every label it starts,
+// and a phrase, in lower case, only the label that is that phrase.
 var Verbless = wordSet(`ok yes no about advanced back details forward full less more new next personalize previous
-properties settings help done bold italic underline strikethrough code heading`)
+properties settings help done bold italic underline strikethrough code heading`, "not now")
 
 // ProperNouns are words a sentence-case label may capitalise inside it, such
 // as the app's own name; an app adds its own.
 var ProperNouns = wordSet(`Kvit Windows Linux Mac macOS Apple Microsoft Tailscale`)
 
-func wordSet(words string) map[string]bool {
+func wordSet(words string, phrases ...string) map[string]bool {
 	out := map[string]bool{}
+	for _, p := range phrases {
+		out[p] = true
+	}
 	for _, w := range strings.Fields(words) {
 		out[w] = true
 	}
@@ -70,8 +75,8 @@ func wordSet(words string) map[string]bool {
 }
 
 // Labels lists where a window's screen breaks the interface rules on words,
-// dialogs, menus, tooltips, help links and the Tab order (rules.md, the
-// "test, one screen" entries), in the form its UI follows now. It reads
+// dialogs, menus, tooltips, help links and the Tab order
+// (docs/ui-guidelines/rules.md), in the form its UI follows now. It reads
 // what is shown: the controls in the window, its menu bar's menus and any
 // menu open. Call it on the interface's thread, as Session.Do does.
 func Labels(w *kvitui.Window) []Problem {
@@ -516,7 +521,7 @@ func (c *labelCheck) dialog(d *kvitui.Dialog) {
 	}
 	if c.form == kvitui.FormMac {
 		for _, w := range []string{"OK", "Yes", "No"} {
-			if has(w) && !(w == "OK" && d.Kind == kvitui.DialogInform && len(words) == 1) && d.Kind != kvitui.DialogProperties {
+			if has(w) && !(w == "OK" && d.Kind == kvitui.DialogInform && len(words) == 1) {
 				c.add("WRD-7", where, quote(w)+" on the macOS form, which names the action")
 			}
 		}
@@ -796,8 +801,7 @@ func (c *labelCheck) menu(where string, lines []kvitui.MenuItem, context bool, d
 		words, _, _ := kvitui.AccessText(it.Text)
 		line := where + ", line " + quote(words)
 		if it.Danger {
-			last := i == len(lines)-1 || lines[len(lines)-1].Danger
-			if !last {
+			if slices.ContainsFunc(lines[i+1:], func(o kvitui.MenuItem) bool { return !o.Separator && !o.Danger }) {
 				c.add("CMD-23", line, "a destructive line that is not last")
 			} else if i > 0 && !lines[i-1].Separator && !lines[i-1].Danger {
 				c.add("CMD-23", line, "no separator before the destructive line")
@@ -809,9 +813,6 @@ func (c *labelCheck) menu(where string, lines []kvitui.MenuItem, context bool, d
 			}
 			if depth > 0 {
 				c.add("CMD-12", line, "a submenu inside a submenu")
-			}
-			if context && c.form == kvitui.FormWindows {
-				c.add("CMD-12", line, "a submenu in a context menu on the Windows form")
 			}
 			if n := countLines(it.Items); n > 7 {
 				c.add("CMD-12", line, fmt.Sprintf("a submenu of %d lines", n))

@@ -59,7 +59,7 @@ The list of places down the left side, with headings and folders. When the windo
 
 ### SidebarItem
 
-One place in the sidebar: a symbol or a picture, a name and an optional count. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsidebaritem)
+A single place in the sidebar: a symbol or a picture, a name and an optional count. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsidebaritem)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-SidebarItem.png">
@@ -77,7 +77,7 @@ The name above a group of places in the sidebar. [Code](../../agent/skills/kvit-
 
 ### Tab
 
-One tab in a row of tabs, with an optional count. [Code](../../agent/skills/kvit-ui/catalog.md#kvittab)
+A tab in a row of tabs, with an optional count. [Code](../../agent/skills/kvit-ui/catalog.md#kvittab)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Tab.png">
@@ -95,7 +95,7 @@ The path to the current page. A long path is shortened in the middle. [Code](../
 
 ### History
 
-A Back button that returns to the places already visited. [Code](../../agent/skills/kvit-ui/catalog.md#kvithistory)
+The places already visited, and a Back button for returning to them. [Code](../../agent/skills/kvit-ui/catalog.md#kvithistory)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-History.png">
@@ -133,7 +133,7 @@ The strip along the bottom: what the app is doing, and facts that can be links. 
 
 ### Stack
 
-Puts parts one under another. A hidden part takes no room. [Code](../../agent/skills/kvit-ui/catalog.md#kvitstack)
+Puts parts one under another. A hidden part takes no space. [Code](../../agent/skills/kvit-ui/catalog.md#kvitstack)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Stack.png">
@@ -160,7 +160,7 @@ Puts parts side by side. Any part can grow to fill the width left over. [Code](.
 
 ### FlowLayout
 
-Puts parts left to right and starts a new line when the next one does not fit. [Code](../../agent/skills/kvit-ui/catalog.md#kvitflowlayout)
+Puts parts left to right and starts a new line when the next one doesn't fit. [Code](../../agent/skills/kvit-ui/catalog.md#kvitflowlayout)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-FlowLayout.png">
@@ -169,7 +169,7 @@ Puts parts left to right and starts a new line when the next one does not fit. [
 
 ### SplitView
 
-Two panes with a divider that can be dragged. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsplitview)
+Two panes with a draggable divider between them. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsplitview)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-SplitView.png">
@@ -178,7 +178,7 @@ Two panes with a divider that can be dragged. [Code](../../agent/skills/kvit-ui/
 
 ### Pane
 
-A side pane with the details of the selected thing. [Code](../../agent/skills/kvit-ui/catalog.md#kvitpane)
+A side pane with details of the selected thing. [Code](../../agent/skills/kvit-ui/catalog.md#kvitpane)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Pane.png">
@@ -196,7 +196,7 @@ An area with a background of its own, such as a toolbar strip. [Code](../../agen
 
 ### Card
 
-A bordered box for one piece of content. It can be pressed or selected. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcard)
+A bordered box that holds one thing. It can be pressed or selected. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcard)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Card.png">
@@ -205,7 +205,7 @@ A bordered box for one piece of content. It can be pressed or selected. [Code](.
 
 ### Disclosure
 
-Press the heading to show or hide the items below it. The chevron follows the name and the counts line up on the right. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosure)
+A heading you press to show or hide the items below it. The chevron follows the name, and the counts line up on the right. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosure)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Disclosure.png">
@@ -214,7 +214,7 @@ Press the heading to show or hide the items below it. The chevron follows the na
 
 ### DisclosureMark
 
-A chevron for a row you lay out yourself. It turns as the row opens or closes. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosuremark)
+A chevron for a row that you lay out yourself. It turns as the row opens or closes. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosuremark)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-DisclosureMark.png">
@@ -223,7 +223,7 @@ A chevron for a row you lay out yourself. It turns as the row opens or closes. [
 
 ### DisclosureName
 
-The chevron follows the name in the first column. Press the name for project details or the rest of the row to see the remaining task. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosurename)
+A name with a chevron after it, for the first column of a row. In the picture, pressing the name shows the project's details, and pressing the rest of the row shows the remaining task. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdisclosurename)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-DisclosureName.png">
@@ -232,7 +232,7 @@ The chevron follows the name in the first column. Press the name for project det
 
 ### Region
 
-An area that scrolls when its content does not fit. [Code](../../agent/skills/kvit-ui/catalog.md#kvitregion)
+An area that scrolls when its content doesn't fit. [Code](../../agent/skills/kvit-ui/catalog.md#kvitregion)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Region.png">
@@ -261,7 +261,7 @@ A thin line between two things. [Code](../../agent/skills/kvit-ui/catalog.md#kvi
 
 ### Button
 
-A button in three styles, with an optional symbol, a busy state and a red version for deleting. [Code](../../agent/skills/kvit-ui/catalog.md#kvitbutton)
+A button in three styles, and a fourth without an outline for toolbars. It can have a symbol, a busy state and a red version for deleting. [Code](../../agent/skills/kvit-ui/catalog.md#kvitbutton)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Button.png">
@@ -270,7 +270,7 @@ A button in three styles, with an optional symbol, a busy state and a red versio
 
 ### IconButton
 
-A button that shows only a symbol. Its name appears as a tooltip. [Code](../../agent/skills/kvit-ui/catalog.md#kviticonbutton)
+A button that only shows a symbol. Its name appears as a tooltip. [Code](../../agent/skills/kvit-ui/catalog.md#kviticonbutton)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-IconButton.png">
@@ -315,7 +315,7 @@ A menu with symbols, shortcuts and access keys. A Mac shows its own menus instea
 
 ### MenuItem
 
-One line of a menu. It can have a submenu, a tick, or a dot for the chosen option. [Code](../../agent/skills/kvit-ui/catalog.md#kvitmenuitem)
+A line in a menu. It can have a submenu, a tick, or a dot for the chosen option. [Code](../../agent/skills/kvit-ui/catalog.md#kvitmenuitem)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-MenuItem.png">
@@ -333,7 +333,7 @@ The window's menus, in the order each system uses. On a Mac they are in the bar 
 
 ### Toolbar
 
-The main commands as buttons. A narrow toolbar drops the words, then moves the least important buttons into a menu. [Code](../../agent/skills/kvit-ui/catalog.md#kvittoolbar)
+The main commands as buttons. A narrow toolbar drops the words, and then puts the least important buttons in a menu. [Code](../../agent/skills/kvit-ui/catalog.md#kvittoolbar)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Toolbar.png">
@@ -351,7 +351,7 @@ An action written once, with its name, symbol and shortcut, and then shown on a 
 
 ### UndoStack
 
-The edits that can be undone. The menu names the edit, as in “Undo delete transaction”. [Code](../../agent/skills/kvit-ui/catalog.md#kvitundostack)
+The changes that can be undone. The menu names the change, as in “Undo delete transaction”. [Code](../../agent/skills/kvit-ui/catalog.md#kvitundostack)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-UndoStack.png">
@@ -389,7 +389,7 @@ A search box with a button that clears it. [Code](../../agent/skills/kvit-ui/cat
 
 ### NumberField
 
-A number, checked against a smallest and a largest value. [Code](../../agent/skills/kvit-ui/catalog.md#kvitnumberfield)
+A number that is checked against a smallest and a largest value. [Code](../../agent/skills/kvit-ui/catalog.md#kvitnumberfield)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-NumberField.png">
@@ -425,7 +425,7 @@ A drop-down list, at full size or as plain text inside a table. [Code](../../age
 
 ### Calendar
 
-A month of days to choose from — one day, a range, or two months at once — with buttons to the month before and after. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcalendar)
+A month of days, or two months side by side, for picking one day or a range. It has buttons for the previous and next month. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcalendar)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Calendar.png">
@@ -434,7 +434,7 @@ A month of days to choose from — one day, a range, or two months at once — w
 
 ### CalendarPicker
 
-A field showing a date or a range, typed or chosen from its calendar, with a time of day where the form asks for one. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcalendarpicker)
+A field for a date or a range, typed or picked from its calendar. It can include a time of day. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcalendarpicker)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-CalendarPicker.png">
@@ -443,7 +443,7 @@ A field showing a date or a range, typed or chosen from its calendar, with a tim
 
 ### Segmented
 
-Two to five short options, all visible, with one chosen. An option can have a picture before its words. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsegmented)
+Two to five short options, all shown at once, with one chosen. An option can have a picture before its words. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsegmented)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Segmented.png">
@@ -452,7 +452,7 @@ Two to five short options, all visible, with one chosen. An option can have a pi
 
 ### RadioGroup
 
-A few options with room to explain each one. [Code](../../agent/skills/kvit-ui/catalog.md#kvitradiogroup)
+A few options, with space to explain each one. [Code](../../agent/skills/kvit-ui/catalog.md#kvitradiogroup)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-RadioGroup.png">
@@ -497,7 +497,7 @@ A value chosen by dragging, with the number beside it. [Code](../../agent/skills
 
 ### DualList
 
-Two lists, for choosing items and putting them in order, with the buttons or by dragging. [Code](../../agent/skills/kvit-ui/catalog.md#kvitduallist)
+Two lists for choosing items and putting them in order, either with buttons or by dragging. [Code](../../agent/skills/kvit-ui/catalog.md#kvitduallist)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-DualList.png">
@@ -515,7 +515,7 @@ A field with its label, which is above the field on Windows and Linux and beside
 
 ### SettingRow
 
-One line of a settings page: the name, a short explanation and the control. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsettingrow)
+A row on a settings page, with the setting's name, a short explanation and the control. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsettingrow)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-SettingRow.png">
@@ -533,7 +533,7 @@ A settings window with a row of sections across the top, as Mac apps have. [Code
 
 ### PhoneSettings
 
-Settings for pages the app serves to a paired iPhone over Tailscale. [Code](../../agent/skills/kvit-ui/catalog.md#kvitphonesettings)
+Settings for the pages your app serves to a paired iPhone over Tailscale. [Code](../../agent/skills/kvit-ui/catalog.md#kvitphonesettings)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-PhoneSettings.png">
@@ -553,7 +553,7 @@ A table whose columns can be sorted, resized, moved and hidden. The first one pi
 
 ### Cell
 
-One cell of a table: text, a date, a reference, a number, money or a status. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcell)
+A cell in a table. It can hold text, a date, a reference, a number, money or a status. [Code](../../agent/skills/kvit-ui/catalog.md#kvitcell)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Cell.png">
@@ -562,7 +562,7 @@ One cell of a table: text, a date, a reference, a number, money or a status. [Co
 
 ### Row
 
-A row in a list, with room for a symbol, two lines of text and something at the end. [Code](../../agent/skills/kvit-ui/catalog.md#kvitrow)
+A row in a list. It can hold a symbol, two lines of text and something at the end. [Code](../../agent/skills/kvit-ui/catalog.md#kvitrow)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Row.png">
@@ -580,7 +580,7 @@ A one-line row: a name, what it is, its state and one figure. [Code](../../agent
 
 ### Tree
 
-A nested list whose branches open and close, and whose items can be dragged into order. [Code](../../agent/skills/kvit-ui/catalog.md#kvittree)
+A nested list. You can open and close its branches, and drag its items into order. [Code](../../agent/skills/kvit-ui/catalog.md#kvittree)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Tree.png">
@@ -607,7 +607,7 @@ What happened, newest first, and who did it. [Code](../../agent/skills/kvit-ui/c
 
 ### EmptyState
 
-What an empty page says, with a button for adding the first item. It can also be a place to drop files. [Code](../../agent/skills/kvit-ui/catalog.md#kvitemptystate)
+What an empty page says, with a button for adding the first item. It can also be used for dropping files. [Code](../../agent/skills/kvit-ui/catalog.md#kvitemptystate)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-EmptyState.png">
@@ -618,7 +618,7 @@ What an empty page says, with a button for adding the first item. It can also be
 
 ### Trend
 
-A line chart of one or two series. Values appear as the pointer moves over it. [Code](../../agent/skills/kvit-ui/catalog.md#kvittrend)
+A line chart of one or two series. The values are shown as the pointer moves over it. [Code](../../agent/skills/kvit-ui/catalog.md#kvittrend)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Trend.png">
@@ -645,7 +645,7 @@ A tiny bar chart that fits in a row. A period with no data is left empty. [Code]
 
 ### StatTile
 
-One figure on a card, with its change and its recent history. [Code](../../agent/skills/kvit-ui/catalog.md#kvitstattile)
+A single figure on a card, with its change and recent history. [Code](../../agent/skills/kvit-ui/catalog.md#kvitstattile)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-StatTile.png">
@@ -654,7 +654,7 @@ One figure on a card, with its change and its recent history. [Code](../../agent
 
 ### Gauge
 
-How much of a budget is used. The tick is where an even rate would be by now. [Code](../../agent/skills/kvit-ui/catalog.md#kvitgauge)
+How much of a budget has been used. The tick shows where an even rate would be by now. [Code](../../agent/skills/kvit-ui/catalog.md#kvitgauge)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Gauge.png">
@@ -663,7 +663,7 @@ How much of a budget is used. The tick is where an even rate would be by now. [C
 
 ### Bar
 
-One amount on a scale. [Code](../../agent/skills/kvit-ui/catalog.md#kvitbar)
+A single amount on a scale. [Code](../../agent/skills/kvit-ui/catalog.md#kvitbar)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Bar.png">
@@ -699,7 +699,7 @@ A change up or down, coloured by whether it is good news. [Code](../../agent/ski
 
 ### Figure
 
-A number with its unit. A value nobody measured is a dash rather than a zero. [Code](../../agent/skills/kvit-ui/catalog.md#kvitfigure)
+A number with its unit. A value that wasn't measured is shown as a dash rather than a zero. [Code](../../agent/skills/kvit-ui/catalog.md#kvitfigure)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Figure.png">
@@ -708,7 +708,7 @@ A number with its unit. A value nobody measured is a dash rather than a zero. [C
 
 ### FigureBlock
 
-A large number with its name under it. [Code](../../agent/skills/kvit-ui/catalog.md#kvitfigureblock)
+A large number with its name below. [Code](../../agent/skills/kvit-ui/catalog.md#kvitfigureblock)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-FigureBlock.png">
@@ -728,7 +728,7 @@ The current value beside the one that would replace it. [Code](../../agent/skill
 
 ### Label
 
-Text in seven sizes. Text that does not fit is shortened at the end, in the middle or after a number of lines. [Code](../../agent/skills/kvit-ui/catalog.md#kvitlabel)
+Text in seven sizes. Text that doesn't fit is shortened at the end, in the middle or after a number of lines. [Code](../../agent/skills/kvit-ui/catalog.md#kvitlabel)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Label.png">
@@ -755,7 +755,7 @@ A symbol from the Phosphor icon font, which is built into the library. [Code](..
 
 ### Chip
 
-A small label for a kind or a state. It does nothing when pressed, so it has no outline. If the label ends in an ellipsis, hover to read it in full. [Code](../../agent/skills/kvit-ui/catalog.md#kvitchip)
+A small label for a kind or a state. It does nothing when pressed, so it has no outline. If the label ends in an ellipsis, hover over it to read it in full. [Code](../../agent/skills/kvit-ui/catalog.md#kvitchip)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Chip.png">
@@ -773,7 +773,7 @@ A chip that opens something when pressed. Its outline tells it from a plain chip
 
 ### Tag
 
-A label in a colour the user chose. The × on the last one removes it. [Code](../../agent/skills/kvit-ui/catalog.md#kvittag)
+A label in a colour the user chose. The last one has an × for removing it. [Code](../../agent/skills/kvit-ui/catalog.md#kvittag)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Tag.png">
@@ -800,7 +800,7 @@ A reference number or a code, in a fixed-width font. [Code](../../agent/skills/k
 
 ### Dot
 
-A small mark for a state. Its shape changes with its colour, for people who cannot tell the colours apart. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdot)
+A small mark for a state. Its shape changes with its colour, for people who can't tell the colours apart. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdot)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Dot.png">
@@ -829,7 +829,7 @@ A row of dots for a small count, such as three days out of five. [Code](../../ag
 
 ### Dialog
 
-A question that has to be answered first. Its buttons are in the order each system uses. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdialog)
+A question that has to be answered before you continue. Its buttons are in the order each system uses. [Code](../../agent/skills/kvit-ui/catalog.md#kvitdialog)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Dialog.png">
@@ -838,7 +838,7 @@ A question that has to be answered first. Its buttons are in the order each syst
 
 ### Popover
 
-A small panel that opens beside a control. [Code](../../agent/skills/kvit-ui/catalog.md#kvitpopover)
+A small panel that opens next to a control. [Code](../../agent/skills/kvit-ui/catalog.md#kvitpopover)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Popover.png">
@@ -847,7 +847,7 @@ A small panel that opens beside a control. [Code](../../agent/skills/kvit-ui/cat
 
 ### FloatingView
 
-The details of one item, shown over the list it came from. [Code](../../agent/skills/kvit-ui/catalog.md#kvitfloatingview)
+The details of a single item, shown over the list it came from. [Code](../../agent/skills/kvit-ui/catalog.md#kvitfloatingview)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-FloatingView.png">
@@ -856,7 +856,7 @@ The details of one item, shown over the list it came from. [Code](../../agent/sk
 
 ### Notice
 
-A message that stays until the problem is gone. [Code](../../agent/skills/kvit-ui/catalog.md#kvitnotice)
+A message that stays until the problem is fixed. [Code](../../agent/skills/kvit-ui/catalog.md#kvitnotice)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Notice.png">
@@ -865,7 +865,7 @@ A message that stays until the problem is gone. [Code](../../agent/skills/kvit-u
 
 ### Toast
 
-A short message that goes away by itself. One with an Undo button stays until it is closed. [Code](../../agent/skills/kvit-ui/catalog.md#kvittoast)
+A short message that goes away by itself. A toast with an Undo button stays until you close it. [Code](../../agent/skills/kvit-ui/catalog.md#kvittoast)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Toast.png">
@@ -892,7 +892,7 @@ A progress bar, with the time left and buttons to pause or stop. [Code](../../ag
 
 ### ProgressRing
 
-A turning ring, for work that may take any length of time. [Code](../../agent/skills/kvit-ui/catalog.md#kvitprogressring)
+A turning ring for a task that may take any length of time. [Code](../../agent/skills/kvit-ui/catalog.md#kvitprogressring)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-ProgressRing.png">
@@ -910,7 +910,7 @@ A short label that appears when the pointer rests on a control. [Code](../../age
 
 ### HoverCard
 
-More about the thing under the pointer. [Code](../../agent/skills/kvit-ui/catalog.md#kvithovercard)
+More information about the thing under the pointer. [Code](../../agent/skills/kvit-ui/catalog.md#kvithovercard)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-HoverCard.png">
@@ -928,7 +928,7 @@ An information symbol that opens an explanation. [Code](../../agent/skills/kvit-
 
 ### Tip
 
-A tip that points out a feature. Once closed, it does not come back. [Code](../../agent/skills/kvit-ui/catalog.md#kvittip)
+A tip that points out a feature. An app shows it until the user closes it. [Code](../../agent/skills/kvit-ui/catalog.md#kvittip)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Tip.png">
@@ -946,7 +946,7 @@ A link to the help page for one place in the app. On a Mac it is the round quest
 
 ### Spotlight
 
-Darkens everything except one part of the window, for a guided tour. [Code](../../agent/skills/kvit-ui/catalog.md#kvitspotlight)
+Darkens everything but one part of the window, for a guided tour. [Code](../../agent/skills/kvit-ui/catalog.md#kvitspotlight)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-Spotlight.png">
@@ -957,14 +957,10 @@ Darkens everything except one part of the window, for a guided tour. [Code](../.
 
 The same controls in kvit-ui's own look, in Windows 11's and in macOS's. An app
 chooses with `ui.SetLook`, and can let people choose with a settings row,
-`NewLookSetting`. The text fields, check boxes, radio
-buttons, sliders, steppers, progress bars, progress rings, menus, menu bars,
-tooltips, popovers, hover cards, lists, tables, trees, sidebars, tabs, toolbars,
-buttons with only a symbol, headers, status bars, breadcrumbs, scroll bars,
-dialogs, toasts, notices and cards have these looks too, and in the light and
-dark themes so do the window's backgrounds. The other components, such as
-chips, badges and charts, keep kvit-ui's shapes, in the system's font and accent
-colour.
+`NewLookSetting`. Most other controls have these looks too, such as text
+fields, menus, tables, sidebars and toolbars. In the light and dark themes so do
+the window's backgrounds. The other components, such as chips, badges and charts,
+keep kvit-ui's shapes, in the system's font and accent colour.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-looks.png">

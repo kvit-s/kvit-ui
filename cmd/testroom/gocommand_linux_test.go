@@ -171,13 +171,13 @@ func TestAnotherProjectBuildsTheTestroomThatGoModNames(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("there is no go command here")
 	}
-	guide, err := os.ReadFile("../../CLAUDE.md")
+	guide, err := os.ReadFile("README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	lines := regexp.MustCompile(`(?ms)^ *testroom=\$\(go list .*?^ *build_testroom$`).FindString(string(guide))
 	if lines == "" {
-		t.Fatal("CLAUDE.md has no lines that build testroom")
+		t.Fatal("README.md has no lines that build testroom")
 	}
 	functions, err := os.ReadFile("testroom.sh")
 	if err != nil {

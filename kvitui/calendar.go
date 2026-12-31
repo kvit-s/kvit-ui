@@ -121,12 +121,9 @@ type Calendar struct {
 	// where a single calendar draws them muted, so no day is shown twice.
 	TwoMonths bool
 	// ShowPresets shows preset ranges above the footer, in range mode:
-	// Today and, except for This week, Last 7 days and Last 30 days,
-	// each ending today; This week is the whole week today stands in
-	// (by WeekStartsOn), including its future days,
-	// Last 7 days and Last 30 days, each ending today; This week is
-	// the exception, the whole week today stands in, including its
-	// future days. A preset is
+	// Today, This week, Last 7 days and Last 30 days. This week is the
+	// whole week today stands in (by WeekStartsOn), including its future
+	// days; the last two end today. A preset is
 	// held inside Min and Max, and the one matching the choice is
 	// marked; a preset wholly outside the bounds is dimmed, saying why.
 	ShowPresets bool

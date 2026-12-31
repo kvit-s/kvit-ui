@@ -10,7 +10,7 @@ import (
 )
 
 // HelpLink opens the help topic for the place it stands, where the window
-// cannot say what the topic says (HLP-6, decided Q-34). On the Windows form,
+// cannot say what the topic says (HLP-6). On the Windows form,
 // which Linux takes, it is a link worded as the question the topic answers,
 // "How is the balance worked out?", at the bottom of the content or under
 // the group it concerns; on the macOS form it is the round question-mark

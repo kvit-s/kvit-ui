@@ -85,7 +85,7 @@ type MenuItem struct {
 	// ticks it while Checked (WRD-12).
 	TurnOn, TurnOff string
 	// Default marks what double-clicking or Return on the item does, drawn
-	// in bold in a context menu on the Windows form (CMD-10, Q-33).
+	// in bold in a context menu on the Windows form (CMD-10).
 	Default bool
 	// Disabled draws the line and does nothing when chosen. A context menu
 	// leaves a line that cannot act out instead (CMD-10), except Cut, Copy and
@@ -207,7 +207,7 @@ func (u *UI) openMenuAt(owner unison.Paneler, part geom.Rect, title string, item
 	if w := owner.AsPanel().Window(); w != nil {
 		focus = w.CurrentFocus()
 	}
-	items = u.menuLines(items, context, focus)
+	items = u.menuLines(items, context, focus, u.windowOf(owner))
 	if runtime.GOOS == "darwin" || u.windowOf(owner) == nil {
 		return u.nativeMenuAt(owner, part, title, items)
 	}
@@ -224,7 +224,7 @@ func (u *UI) openMenuAt(owner unison.Paneler, part geom.Rect, title string, item
 // as a context menu when context is set; see menuLines. The checks in uitest
 // read menus through it.
 func (u *UI) MenuLines(items []MenuItem, context bool) []MenuItem {
-	return u.menuLines(items, context, nil)
+	return u.menuLines(items, context, nil, nil)
 }
 
 // menuLines are a menu's lines as they are shown now in the app's form:
@@ -234,20 +234,21 @@ func (u *UI) MenuLines(items []MenuItem, context bool) []MenuItem {
 // on the macOS form) and no shortcut on the macOS form; and a separator
 // before a destructive line at the end. focus is what held the keyboard
 // before the menu opened, which carries out a standard command such as
-// Copy itself.
-func (u *UI) menuLines(items []MenuItem, context bool, focus *unison.Panel) []MenuItem {
+// Copy itself. A key that w, the window the menu is shown in, refused the
+// command is left out.
+func (u *UI) menuLines(items []MenuItem, context bool, focus *unison.Panel, w *Window) []MenuItem {
 	var out []MenuItem
 	for _, it := range items {
 		if it.Separator {
 			out = append(out, it)
 			continue
 		}
-		it = u.menuLine(it, context, focus)
+		it = u.menuLine(it, context, focus, w)
 		if context && it.Disabled && len(it.Items) == 0 && !(u.Mac() && isClipboardLine(it)) {
 			continue
 		}
 		if len(it.Items) > 0 {
-			it.Items = u.menuLines(it.Items, context, focus)
+			it.Items = u.menuLines(it.Items, context, focus, w)
 		}
 		out = append(out, it)
 	}
@@ -255,7 +256,7 @@ func (u *UI) menuLines(items []MenuItem, context bool, focus *unison.Panel) []Me
 }
 
 // menuLine is one line as it is shown now; see menuLines.
-func (u *UI) menuLine(it MenuItem, context bool, focus *unison.Panel) MenuItem {
+func (u *UI) menuLine(it MenuItem, context bool, focus *unison.Panel, w *Window) MenuItem {
 	if c := it.Command; c != nil {
 		if it.Text == "" {
 			it.Text = c.name(u)
@@ -269,7 +270,7 @@ func (u *UI) menuLine(it MenuItem, context bool, focus *unison.Panel) MenuItem {
 			it.Explanation = c.Explanation
 		}
 		if it.Shortcut.IsZero() && it.Key.KeyCode == 0 {
-			it.Shortcut = c.FirstShortcut(u.form)
+			it.Shortcut = u.shownKey(c, w)
 		}
 		if !it.Disabled {
 			it.Disabled = !c.CanRun() && !focusedCan(c, focus, u)

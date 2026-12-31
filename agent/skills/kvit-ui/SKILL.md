@@ -16,9 +16,13 @@ and the fonts, and every colour and size by name (`kvitui.InkTextMuted`,
 
 `catalog.md` beside this file is the reference. It says how many components
 there are and lists every one of them: what it is for, the fields and
-constructor it has, and a working sample. It is written by
-`kvit-ui-gallery --catalog`, from the same list the gallery draws, so it
-describes what actually exists.
+constructor it has, and a working sample. It is written from the same list
+the gallery draws, so it describes what actually exists. In a checkout of
+kvit-ui, this writes it again:
+
+```sh
+go run ./cmd/kvit-ui-gallery --catalog agent/skills/kvit-ui/catalog.md
+```
 
 ## Ask for a screen in the vocabulary, not in measurements
 
@@ -66,21 +70,26 @@ everything around it grows.
 radii and the reflow breakpoints, each a `Measure` read at layout time.
 `kvitui.Px(n)` is for a measurement that has no name yet; a `Px` with a
 literal in it that a second view will also need is a design value waiting to
-be added. A size read once when a panel is built keeps the size it had then,
-and `TestPagesFollowTheInterfaceSize` fails.
+be added. A size read once when a panel is built keeps the size it had then.
+`TestPagesFollowTheInterfaceSize` finds this in the gallery's pages where it
+changes a page's height, and does not look at an app's screens.
 
 **Every distinction carries a second channel besides hue.** About one man in
 twelve cannot separate red from green, and every screenshot is judged in
 grayscale by somebody eventually. So a selected tab has an underline as well
-as a colour, a health level has a shape as well as a hue, a bounded figure is
-hatched as well as tinted, a link is underlined on hover, and a chip's word
+as a colour, a health level has a shape as well as a hue, a `Bar` that shows an
+upper bound is hatched and a `Figure` that does has a "~" before it (`Bounded`
+on both), a link is underlined under the pointer or the keyboard, and all the
+time inside a sentence (`Underline` in its `text.Style`), and a chip's word
 says the state its colour stands for. When adding a state, say what its second
 channel is.
 
 **A value that was not measured is not zero.** `Figure` draws an em dash,
 `Bar` draws a tick at the origin, `Spark` draws a baseline tick, a chart
-takes `kvitui.NotMeasured` for a hole, and a chart with no data shows an
-`EmptyState` rather than an axis drawn around zeros. A balance nobody has
+takes `kvitui.NotMeasured` for a hole, and a `Trend` with no data shows an
+`EmptyState` rather than an axis drawn around zeros. The other charts do not:
+an empty `Spark` draws nothing and an empty `NetFlow` its baseline alone, so
+show an `EmptyState` in their place. A balance nobody has
 computed and a balance of zero are different facts, and drawing them the
 same way states something false.
 
@@ -88,10 +97,10 @@ same way states something false.
 phrase.** The components that say how many of something there is —
 `ViewHead`, `SectionHeading`, `Badge`, `SidebarItem`, `SearchField` — take the
 number in `Count` (or `Matches`) and the word for one of the things in
-`Counted` (or `MatchedNoun`), plus `CountedPlural` where English's suffixed s
-is wrong. The component groups the digits the way the reader's locale groups
-them (`ui.Number`) and picks the form, so one account reads "1 account" and
-twelve hundred read "1,200 accounts".
+`Counted` (or `MatchedNoun`), plus `CountedPlural` (or `MatchedNounPlural`)
+where English's suffixed s is wrong. The component groups the digits the way
+the reader's locale groups them (`ui.Number`) and picks the form, so one
+account reads "1 account" and twelve hundred read "1,200 accounts".
 
 **A control is a control, not a panel with a mouse handler.** Use `Button`,
 `IconButton`, `Check`, `Switch` and the rest. A bare panel with a mouse
@@ -118,9 +127,11 @@ reader wrote, does nothing either and has no outline; its round ends tell it
 from a chip, and the × of a removable one is what is pressed.
 
 **A symbol is asked for by meaning.** `kvitui.NewIcon(ui, "chevron-right")`,
-never a literal `›`. The catalogue lists the names. An unknown name draws a
-marked placeholder and logs a warning, which fails the gallery's screenshot
-test.
+never a literal `›`. The catalogue lists the names. The name of a Phosphor
+glyph works too, for a symbol that has no meaning name yet. For an unknown name
+`Icon` draws a marked placeholder and logs a warning, which fails the gallery's
+screenshot test. Some components, such as `Button`, draw no symbol then and log
+nothing, so look at the picture.
 
 **A mark an app draws itself takes its colour from `UI.WordInk`.** For a logo
 in one colour that the font has no symbol for, write a panel and fill it with
@@ -150,16 +161,18 @@ supporting text, `TextMuted` context, `TextFaint` a count or a timestamp,
 `TextDisabled` a control that cannot be used.
 
 **Lines.** `Border` is decorative: a rule between two panels, a separator. It
-is deliberately below 3:1 in every theme. `BorderStrong` is the
+is deliberately below 3:1 in every theme but high contrast, where both borders
+are white. `BorderStrong` is the
 control-boundary colour: the outline that says where a button, field,
 checkbox or card-you-can-click is, held to 3:1 by the contrast floors in the
 theme test. A control outlined in `Border` has invisible edges; a separator
 drawn in `BorderStrong` looks clickable.
 
-**Meaning.** `Accent` is progress and selection and never a target. `Link` is
-a target. `Success` is finished and nothing else. `Warning` is something to
-look at. `Danger` is stalled or destructive, and appears only where something
-can be settled today. `FocusRing` is the keyboard, and nothing else uses it.
+**Meaning.** `Accent` is progress, selection and the fill of a primary button.
+`Link` is words that can be pressed. `Success` is finished and nothing else.
+`Warning` is something to look at. `Danger` is stalled or destructive, and
+appears only where something can be settled today. `FocusRing` is the keyboard,
+and nothing else uses it.
 
 **Versions of the same text.** `ChangedTextBackground` marks text that
 differs from another version without saying in which direction;
@@ -179,13 +192,15 @@ up rather than being planned. `SignalHard`, `SignalSoft` and `SignalHygiene`
 are the three severities.
 
 **Charts.** Three ramps, per theme, all checked by `kvitui/palette/palette_test.go`
-against that theme's surfaces and against every hue that already means
-something. `kvitui.InkCategorical(i)` for series identity, and
-`ui.InkBesideAccent()` for one drawn beside a series in the accent, which in a
-system look is whatever the desktop is set to; the sequential ramp for
-magnitude, the diverging ramp for distance from a reference. Never a
-meaning colour for a chart series: a bar in `Danger` says "stalled" to anyone
-who has read the conventions, whatever the key claims.
+against that theme's surfaces. The categorical ramp is also checked against
+every hue that already means something, in a system look without the accent,
+the link and the focus ring, which follow the desktop there.
+`kvitui.InkCategorical(i)` for series identity, and `ui.InkBesideAccent()` for
+one drawn beside a series in the accent, which in a system look is whatever the
+desktop is set to; the sequential ramp for magnitude, the diverging ramp for
+distance from a reference. Never a meaning colour for a chart series: a bar in
+`Danger` says "stalled" to anyone who has read the conventions, whatever the
+key claims.
 
 ## Motion
 
@@ -237,7 +252,8 @@ one page that takes the place of another, and to give a table's model a
     Shift with Right or Left moves it in or out. `NodeMoveItems` are the lines
     for a context menu of the app's own.
   - `DualList` needs nothing: its items can be dragged from either list to their
-    place, and its buttons and Alt with an arrow key do the same.
+    place, and its buttons do the same. Enter or Space moves an item to the
+    other list, and Alt with Up or Down moves it within the chosen one.
   - The components tell a screen reader where a thing went, such as "Lamp, 3 of
     6", so do not announce it again.
 - **Do not blur what is behind a dialog.** The window is shaded there. A blur
@@ -274,11 +290,13 @@ examples of labels and explains each suggested revision. Read it before writing 
 
 The rules below hold on every system unless they say Windows or macOS; Linux
 takes the Windows form. Each names its rules in
-`docs/ui-guidelines/rules.md`, where the reasoning and sources are. The
+`docs/ui-guidelines/rules.md`, which links to their sources. The
 library follows the system the app runs on (`UI.Form`: `FormWindows`, also
 Linux's, or `FormMac`); a test draws either form on any system with
-`uitest.Options{Form: kvitui.FormMac}`, and `Session.CheckLabels` and
-`uitest.CheckApp` check a screen and an app against these rules in both.
+`uitest.Options{Form: kvitui.FormMac}`. `Session.CheckLabels` checks a screen
+against these rules in both forms by itself. `uitest.CheckApp` checks an app's
+screens in the form each was in when `Collect` read it, so collect every screen
+in both, with `UI.SetForm` in between.
 Two more checks cover layout and responses.
 `Session.CheckReach` shrinks the window to its smallest size and fails a
 control, scroll view, dialog or menu cut off
@@ -358,14 +376,16 @@ needs neither. (WRD-6)
   `Verbatim`
 
 **7. Confirming buttons name the action; never Confirm.** The button that
-carries out a dialog says what it does, so always set Dialog's ConfirmText;
-there is no default, and a dialog without one is warned about. A message
-that only informs is `NewMessage`: one button, Close on Windows, OK on
-macOS. OK, Cancel and Apply belong only to `DialogProperties`. Yes and No
-appear only together, on Windows, where no specific answer is possible. The
-abandoning button is Cancel; once the work is done, `Done()` turns it into
-Close (Done on macOS). Every dialog has a safe button that leaves without
-acting. (WRD-7, WRD-8)
+carries out a dialog says what it does, so always set the ConfirmText of a
+dialog that asks (`NewDialog`); there is no default, and one without it is
+warned about. A message that only informs is `NewMessage`: one button, Close on
+Windows, OK on macOS. A `DialogProperties` has OK, or Save on macOS, unless
+ConfirmText says otherwise, Cancel, and Apply on Windows and Linux; no other
+dialog has Apply,
+or OK beside Cancel. Yes and No appear only together, on Windows, where no
+specific answer is possible. The abandoning button is Cancel; once the work is
+done, `Done()` turns it into Close (Done on macOS). Every dialog has a safe
+button that leaves without acting. (WRD-7, WRD-8)
 
 - "OK" on Insert link → "Insert"
 - "OK" on Confirm import → "Import"
@@ -442,7 +462,9 @@ menu bar. On Windows and Linux it is the menu bar for an app with many
 commands, or a `Toolbar` and its More menu for one with few. Buttons and
 context menus are extra routes to commands that also live there; a command
 reached only from a context menu or a hover button cannot be found.
-`Window.OffSurface` lists the ones that are. (CMD-1)
+`Window.OffSurface` lists the commands the window has a key for or shows on a
+button that are on no menu bar, toolbar or sidebar. It cannot see a command
+that is in a context menu alone. (CMD-1)
 
 **16. Standard commands in the standard menus.** Give a standard command its
 `Std` (StdSave, StdUndo, StdFind…) and `MenuBar.Add` puts it in its menu at
@@ -458,27 +480,28 @@ Copy, Paste, Delete or Select all itself, such as an editor, installs a
 handler for the command's ID (`kvitui.UndoItemID`, `kvitui.RedoItemID`,
 `unison.CutItemID`, `unison.CopyItemID` and the others) with
 `InstallCmdHandlers`, and gets the key and the menu line while it has the
-keyboard. On
+keyboard. A text field undoes and redoes what was typed by itself, with or
+without these commands in the window; `SetText` from the app clears that. On
 Windows and Linux, Settings is the last item of the sidebar
 (`Sidebar.AddFooter(NewSidebarCommand(ui, settings))`) or of Tools, and About
 is `NewAboutSection` at the bottom of the Settings page; on macOS both are in
 the app menu. Exit on Windows, Quit on macOS. (CMD-2 to CMD-8)
 
 **17. Menus: most used first, grouped, short, destructive last.** Separate
-groups with separators; at most one level of submenu, none in a context
-menu on Windows; a destructive item goes last, after a separator. A context
-menu holds only what applies to what was clicked. (CMD-10, CMD-12, CMD-13,
+groups with separators; at most one level of submenu, in a context menu
+too; a destructive item goes last, after a separator. A context menu holds only what applies to what was clicked. (CMD-10, CMD-12, CMD-13,
 CMD-23)
 
 A menu that lists things by name, such as every project, grows past seven
 lines to a group and 25 to a level. Make its lines with `SplitMenu(names,
 first, line)`: up to seven names stay one list, and of more, up to seven of
-`first` stand at the top and the others go into submenus called by their first
-and last name ("krok – kvit-notes"). Put the current choice first in `first`,
-so its mark is not hidden in a submenu. It is for a menu that a press on a
-control opens: a `MenuButton`, or `ShowMenu` from a button or from a command
-at the end of a `Select`. In a context menu, and for more than 133 names, use
-a line or button that opens a dialog with a `TypeAhead` instead.
+`first` stand at the top and the others follow after a separator. Up to seven
+others are lines of the menu itself; more go into submenus called by their
+first and last name ("krok – kvit-notes"). Put the current choice first in
+`first`, so its mark is not hidden in a submenu. It is for a menu that a press
+on a control opens: a `MenuButton`, or `ShowMenu` from a button or from a
+command at the end of a `Select`. In a context menu, and for more than 133
+names, use a line or button that opens a dialog with a `TypeAhead` instead.
 
 **18. A toggle says what it does.** On Windows and Linux a menu item keeps
 its name and shows a tick ("Sidebar" ✓); on macOS it swaps its words ("Show
@@ -492,18 +515,19 @@ off and its menu picks the style. (WRD-12, CMD-15, CMD-17)
 
 **19. Standard commands get the standard shortcut.** A Command with `Std`
 has its platform's keys without choosing them: StdSave is Ctrl+S on
-Windows and Linux and Cmd-S on macOS; Redo is both Ctrl+Y and Ctrl+Shift+Z.
+Windows and Linux and Cmd-S on macOS; Redo is both Ctrl+Y and Ctrl+Shift+Z
+there, and Shift-Cmd-Z on macOS.
 A window answers the keys of the commands on its menu bar
 (`Window.SetMenuBar`), on a toolbar it shows, and given to
 `Window.AddCommands`, wherever the focus is, leaving typing keys to a
-focused field. Ctrl+F and Ctrl+E go to the window's search field by
-themselves; a window that also has a find bar gives it a Command with
-`Std: StdFind` and `FindBar: true`, which takes Ctrl+F (Cmd-F) and leaves
-Ctrl+E to the search field. A control that uses a Find key itself, as an
-editor uses Ctrl+E for inline code, says so with
-`KeepsFindKey(editor, Keys(unison.KeyE, ModPrimary))` and gets the key
-while the keyboard is in it. A shortcut whose command cannot act does nothing, silently.
-(KEY-2, KEY-13)
+focused field. Ctrl+F and Ctrl+E (Cmd-F alone on macOS) go to the window's
+search field by themselves; a window that also has a find bar gives it a
+Command with `Std: StdFind` and `FindBar: true`, which takes Ctrl+F (Cmd-F) and
+on Windows and Linux leaves Ctrl+E to the search field. A control that uses a
+Find key itself, as an editor uses Ctrl+E for inline code, says so with
+`KeepsFindKey(editor, Keys(unison.KeyE, ModPrimary))` and gets the key while
+the keyboard is in it. A shortcut whose command cannot act does nothing,
+silently. (KEY-2, KEY-13)
 
 - Save with no Ctrl+S → Save on Ctrl+S
 - a window with search but no Ctrl+F → Ctrl+F focuses its SearchField
@@ -518,14 +542,17 @@ show none, by themselves. (KEY-14, CMD-11)
 Never type a key into words: "Ctrl+Z" reads wrong on the macOS form, where
 it is "⌘Z". A command's key goes in its `Shortcut`. An Explanation that
 names another command's key writes it with `ui.ShortcutText`, taking a
-standard command's key from `kvitui.StdKeys(kvitui.StdUndo, ui.Form())`.
+standard command's key from `kvitui.StdKeys(kvitui.StdUndo, ui.Form())[0]`:
+`StdKeys` gives all of a command's keys, and none where the form has no key for
+it.
 `uitest.CheckRules` flags a key typed into a command's words, an
 explanation, or any other words a component shows, such as a field's label
 or a dialog's detail; a field's `Shortcut`, shown on the Windows form only,
 is the one place to type one. (WRD-24)
 
 - Explanation "Remove this card (Ctrl+Z undoes it)" → "Remove this card ("
-  + ui.ShortcutText(undo) + " undoes it)"
+  + ui.ShortcutText(undo) + " undoes it)", where `undo` is
+  `kvitui.StdKeys(kvitui.StdUndo, ui.Form())[0]`
 
 **21. Few new shortcuts, and never the system's.** Give a new shortcut only
 to a frequent command, on a letter that recalls its name, written once for
@@ -536,16 +563,18 @@ key the system owns, and a key another command or a standard one already
 has. (KEY-3, KEY-4, KEY-5)
 
 **22. Access keys on Windows and Linux.** Every control with words has one:
-kvit-ui gives each the first free letter of its words, unique in the
-window, underlines it while Alt is held (always, where Windows'
-"Underline access keys" setting is on), and Alt with the letter operates
-the control. To choose the letter, put "&" before it ("&Import") in a
-Button, Check, Switch, radio option, FormRow label or MenuItem; macOS draws
-the words without it. OK, Cancel, Close, links, tabs and symbol buttons take
-none, and neither does a `Verbatim` button or line unless you choose its
+kvit-ui gives each the first letter of its words that is still free in the
+window, or in the dialog that is open, underlines it while Alt is held (always,
+where Windows' "Underline access keys" setting is on), and Alt with the letter
+operates the control. When all letters of its words are taken, it shares one,
+and Alt with that letter moves the keyboard from one of the controls to the
+next. To choose the letter, put "&" before it ("&Import") in a Button, Check,
+Switch, radio option, FormRow label or MenuItem; macOS draws the words without
+it. OK, Cancel, Close, links, tabs, symbol buttons and what is on a toolbar
+take none, and neither does a `Verbatim` button or line unless you choose its
 letter. Text that comes from the reader's data goes through `PlainMenuText`.
-Never write an access key in a tooltip or Explanation ("Alt+F"): the
-underline shows it, and the macOS form has none. (KEY-15)
+Never write an access key in a tooltip or Explanation ("Alt+F"): the underline
+shows it, and the macOS form has none. (KEY-15)
 
 ### Controls
 
@@ -567,8 +596,9 @@ An option's `Picture` is drawn in the open list, on the chosen line too,
 beside its mark. Where the reader knows the choices by their pictures, such
 as the programs that can run a task, set `ShowPicture` on the `Select` to
 draw the chosen option's picture before its words in the closed control too,
-in all three forms. In the compact form it stands in place of `Symbol`. An
-option without a picture shows its words alone.
+in all three forms. In the compact form it stands in place of `Symbol`. When
+the chosen option has no picture, the compact form draws its `Symbol`, if it
+has one, and the other two show the words alone.
 
 A `Segmented` draws an option's `Picture` before its segment's words as soon as
 it has one, with no field to set, and options without one can stand in the same
@@ -732,7 +762,9 @@ with the whole reason in its tooltip. Each setting is a `SettingRow`: its
 label, a one-line description where needed, and the control. `NewInterfaceSizeStepper` is the control for the
 interface size, and `NewLookSetting` the row that lets a person choose between
 Kvit's look and the system's; it returns false on Linux, where the row is left
-out. Both save the choice. A form's field is a `FormRow`, its label
+out. Until the person chooses, the app draws in the look it set with
+`ui.SetLook(kvitui.SystemLook())`, or in Kvit's without that call. A test opens
+a window in a look with `uitest.Options{Look: kvitui.LookMac}`. Both save the choice. A form's field is a `FormRow`, its label
 above the field on Windows and beside it on macOS, with `Required` for an
 asterisk. (WIN-16, WIN-23, CTL-2, WRD-22, LAY-6)
 
@@ -767,7 +799,7 @@ model.Beds(func(names []string) {
 	for _, n := range names {
 		bed.Options = append(bed.Options, kvitui.Option{Value: n, Label: n})
 	}
-	summary.SetText(ui.Number(len(names)) + " beds to choose from")
+	summary.SetText(ui.CountPhrase(len(names), "bed", "") + " to choose from")
 })
 ```
 
@@ -777,8 +809,12 @@ kept answer once it is built. The same goes for a pane, a popover or a page that
 asks while it is built.
 
 Test each such dialog over the model that answers at once.
-`Session.CheckOpens("the New plant dialog", open)` in `uitest` fails when the
-dialog does not open and when anything panics on the way.
+`Session.CheckOpens("the New plant dialog", open)` in `uitest` fails when
+nothing opens and when anything panics on the way. The first argument is only
+what the failure calls it: any dialog, popover, menu or window that opens
+passes, so check the title or the contents too where the wrong one could open.
+Start the headless screen without a `unison.RecoveryCallback`, which would get
+the panics instead.
 
 ## The workflow for a new screen
 
@@ -814,24 +850,27 @@ holds `d` weakly, so the function must reach it only through its argument.
 
 **4. Finish with a screenshot run in four themes.** `./build.sh --shots` in
 the application, or `./build.sh --shots` here for the components. Look at the
-high-contrast pass in particular: it is where a distinction resting on hue
-alone becomes obvious.
+high-contrast pass in particular: it is where a distinction resting on a subtle
+tint becomes obvious. Success, danger and warning have different hues there
+too, so check that each also has a shape or a word.
 
 ## Improving an app's screens
 
 `ux-process.md` explains how to replay a task, check each screen and
 compare the result with the previous version. Use it when reviewing
-an app or improving its screens. Keep app-specific evidence with the app.
+an app or improving its screens. Keep app-specific evidence with the app, or
+outside its repository when that is public.
 
 ## Where things live
 
-- `agent/skills/kvit-ui/catalog.md`: every component, written by
-  `kvit-ui-gallery --catalog`.
+- `agent/skills/kvit-ui/catalog.md`: every component, written by the gallery
+  (the command is at the top of this page).
 - `agent/skills/kvit-ui/ux-process.md`: how a round of interface work on an
   app is done, with checks for common problems.
 - `agent/skills/kvit-ui/wording.md`: how to choose the words on a screen,
   with examples and suggested revisions.
-- `kvitui/`: the components, one file each, and `UI`.
+- `kvitui/`: the components and `UI`. Most components have a file of their own,
+  and related ones share one, as most charts do in `data.go`.
 - `kvitui/tokens/`: `Theme`, `Interface` and `Typography`; `kvitui/palette/`:
   the colour arithmetic the chart ramps are checked with.
 - `ux/`: `tokens.css` (generated), `frame.css`, `render.sh`, `PATTERN.md`,
@@ -841,9 +880,10 @@ an app or improving its screens. Keep app-specific evidence with the app.
 - The tests beside each file, and `kvitui/rules_test.go`: what holds all of the above
   to the rules on this page.
 - `docs/ui-guidelines/`: the interface rules behind "Words, symbols, commands
-  and shortcuts", merged from Apple's and Microsoft's guidelines, with the
-  library's decisions and a reviewer's checklist.
+  and shortcuts", merged from Apple's and Microsoft's guidelines, with a
+  reviewer's checklist.
 
 An application keeps its own mockups, its own data packs and its own
 components built on top; only the stylesheets, the render script and the two
-prose documents are shared.
+prose documents are shared. `render.sh` draws the pages in its own folder, so
+copy it and the two stylesheets to where the app's mockups are.

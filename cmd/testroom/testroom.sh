@@ -1,6 +1,6 @@
 # The functions with which a bash script builds testroom and then builds programs through it.
 # kvit-ui's build.sh loads this file, and so do the scripts of other projects, each from the
-# kvit-ui that its go.mod names (CLAUDE.md, "Another project uses it"). They call the
+# kvit-ui that its go.mod names (README.md, "Use in a project"). They call the
 # functions from the project's top folder.
 #
 # go works in folders in build/ whose names start with a dot, since the searches of go build

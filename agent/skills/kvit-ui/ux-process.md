@@ -74,19 +74,23 @@ the app's usual window size and at its smallest. Move the pointer off every
 control first, so no hover or tooltip is in the picture. When a step
 panics, unison recovers it and the window goes on showing the screen before, so
 `Session.Capture` and `Session.WriteWords` fail the test instead of writing that
-screen under the wrong name. Leave a screen that was not captured out of the
-review, and say that it was. On every screen a
-task passes through, run the checks below. A new problem a
-check finds is a finding like any other. A problem it already knows about
-stays on that check's list of known problems until it is fixed.
+screen under the wrong name. They learn of the panic only when the headless
+screen was started without a `unison.RecoveryCallback`, which would get it
+instead. Both also fail on a screen drawn below full size, so leave
+`KVIT_UITEST_SCALE` at 1 for a replay that takes pictures. Leave a screen that
+was not captured out of the review, and say that it was. On every screen a task
+passes through, run the checks below. A new problem a check finds is a finding
+like any other. A problem it already knows about stays on that check's list of
+known problems until it is fixed.
 
 | Check | What it catches |
 |---|---|
 | `Session.CheckLabels` | wording, dialogs, menus, tooltips, access keys, Tab order, disabled buttons that do not say why (R19), and a select, radio group or segmented control with the same value on two options. A capitalised name from the test data inside a label ("Keep Garden") can be reported as wrong capitals |
+| `Session.CheckNamed` | a control without a role or a name, and one that a screen reader is not told about |
 | `Session.CheckReach` | anything cut off at the window's smallest size where nothing scrolls it into view (R06). A control whose cut-off part is blank is not reported. A scroll view is always reported when it is cut, so where the app hides a scroll view's margin on purpose, look at the picture once and list the report as known. When the app has a panel that scrolls one of its children itself, controls scrolled out of sight in it are reported until the panel names that child with a `ScrolledChild` method (`kvitui.Scroller`, described in `SKILL.md`); add the method rather than listing them as known. It does not find a floating button that covers text (R31) |
 | `Session.CheckResponds` | an action that changes nothing a screen reader is told about (R16); it says that something changed, not where, so whether the result shows where the user looks is the reviewer's to judge, and whether the right project changed takes the recorded requests described below |
-| `Session.CheckOpens` | a dialog, popover, menu or window that does not open, or that panics while it is built. Use it for every dialog that asks the app for choices ("Choices a dialog asks for" in `SKILL.md`) |
-| `uitest.CheckApp` over `Collect`ed screens | one name, symbol and key per command across the app. A command whose name follows its state, "Publish and close" that reads "Close" with nothing to publish, counts as one. Two commands on different screens with one key are reported and are a fault: a key means one thing across the app. A key that the app takes from one command and gives to another while both are on the screen is not reported, so ask whether a reader would expect what it does in each state |
+| `Session.CheckOpens` | a dialog, popover, menu or window that does not open, or that panics while it is built. It passes when anything opens, so check the title too where the wrong one could. Use it for every dialog that asks the app for choices ("Choices a dialog asks for" in `SKILL.md`) |
+| `uitest.CheckApp` over `Collect`ed screens | one name, symbol and key per command across the app. It reads each screen in the form it was collected in, so collect every screen in the Windows form and in the macOS form (`UI.SetForm`); `CheckLabels` does both by itself. A command whose name follows its state, "Publish and close" that reads "Close" with nothing to publish, counts as one. Two commands on different screens with one key are reported and are a fault: a key means one thing across the app. A key that the app takes from one command and gives to another while both are on the screen is not reported, so ask whether a reader would expect what it does in each state |
 | `uitest.CheckRules`, `uitest.CheckGeometry` | colour literals, numeric font sizes, unnamed sizes and forbidden wording in the source |
 
 At each step, also call `Session.WriteWords`, which writes the screen's
@@ -154,6 +158,9 @@ screens, started with nothing but these inputs:
 - the review checklist below;
 - each task's pictures in order, with their screen-reader trees;
 - the previous version of each picture, when the screen has changed;
+- what the recorded requests and the saved files showed, where step 3 compares
+  them;
+- screenshots of the products `UX.md` names, for R29;
 - the decisions in the logs of earlier reviews, so that a finding the user
   turned down is not raised again unless the screen has changed since.
 
@@ -180,7 +187,9 @@ screen reader announces, such as the name of an icon button.
 beside the affected screen. Ask in a few multiple-choice questions, one per
 screen or group of findings, with each option worded as the fix. The user can
 then decide without reading the whole review, or answer with a design of
-their own. An option left unpicked is a finding turned down. Where the choice
+their own. When the user was shown a finding's fix and did not pick it, the
+finding is turned down. When the user put it off or was not asked about it, it
+stays open, and the log says so. Where the choice
 depends on the layout, show both versions at the same size.
 
 **7. Apply and verify the fixes.** Use the library's components. Repeat
@@ -190,7 +199,10 @@ beside its previous version, and list the choices made while fixing it, such
 as the word for a state or what a new button sends.
 
 **8. Write the log and send the lessons.** Write the log in the app, as
-`ux/rounds/<date>-<subject>.md`. It records:
+`ux/rounds/<date>-<subject>.md`. When the app's repository is public, use
+fictional examples in the log and in `ux/wording-pairs.md`, and keep names,
+quotations, usage figures and pictures of real work outside the repository. The
+log records:
 
 - each finding by its number in the checklist, and whether the user picked it,
   turned it down or left it open;
@@ -220,7 +232,7 @@ the kvit-ui project or as an issue on GitHub:
 
 Describe each one with a small fictional example that shows the problem.
 kvit-ui is public, so leave names, quotations, usage figures and pictures of
-real work in the app's own log. End the log with a section "Sent to kvit-ui"
+real work out of what you send. End the log with a section "Sent to kvit-ui"
 that lists what was sent, or says that nothing applied to other apps. The
 review is finished once that section is written.
 
@@ -448,19 +460,23 @@ than showing an example that looks like a default. *Caught by:* a reviewer.
 ### Controls
 
 **R23 Links open everywhere.** Every file name, path, picture reference
-or link shown as text opens the same way wherever it appears: Ctrl+click on
-the desktop, a tap on the phone. It shows that it can be clicked, and a name
+or link shown as text opens the same way wherever it appears: a click on the
+desktop, as on a kvit-ui `Link`, or Ctrl+click in text where a click places the
+caret, and a tap on the phone. It shows that it can be clicked, and a name
 that refers to something is itself the link. *Caught by:* the component
 that draws text, so every place finds paths and links by the same rule.
 
 **R24 Desktop basics.** Text the user may need, such as logs and output,
 can be selected and copied. Pressing the control that opened a dropdown
-closes it, and Enter presses the primary button. A hover card or tooltip opens
+closes it, and Enter presses the default button of a dialog that has one. On
+Windows and Linux an asking dialog has one only with `DefaultConfirm`, and one
+with a destructive action never has. A hover card or tooltip opens
 anywhere over its control, including over the symbol drawn in it, and a
 tooltip never covers the control it describes. Every
 overlay and panel has a close button and closes on Esc. A picture viewer
 opens at 100% with a way to fit the picture to the window. *Caught by:*
-kvit-ui's components, each with a behaviour test.
+kvit-ui's components for menus, dialogs, tooltips and hover cards; a reviewer
+for the rest, such as a picture viewer, which kvit-ui does not have.
 
 **R25 Actions keep working.** An action stays available while
 background work runs unless it depends on that work's result, and a button

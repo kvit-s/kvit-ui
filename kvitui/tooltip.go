@@ -2,7 +2,6 @@ package kvitui
 
 import (
 	"slices"
-	"time"
 	"weak"
 
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -12,11 +11,12 @@ import (
 )
 
 // Tooltip is a tooltip on any panel, given with AddTooltip: shown beside the
-// panel half a second after the pointer comes to rest on it or the keyboard
+// panel half a second, or as long as Windows' hover time asks for, after the pointer comes to rest on it or the keyboard
 // reaches it, placed and drawn as a control's own tooltip is. With every
 // field at its zero value it behaves as a control's own does: the keyboard
 // focus is watched, and the tooltip goes after long enough to read it and
-// when the panel is pressed.
+// when the panel is pressed. Escape takes it away too while no popup is open,
+// and so does Ctrl on the Windows form.
 //
 // Its words are read when it shows and not again while it is up. A tooltip
 // may name something and may not be the only place its meaning lives.
@@ -32,7 +32,8 @@ type Tooltip struct {
 	FocusAtOnce bool
 	// Stays keeps the tooltip shown for as long as the pointer rests or the
 	// keyboard stays. Without it the tooltip also goes after the time it
-	// takes to read, at least three seconds, and when a button goes down on
+	// takes to read, at least three seconds or as long as Windows shows a
+	// notification, and when a button goes down on
 	// the panel.
 	Stays bool
 	// Whole shows the tooltip while the pointer rests anywhere over the panel,
@@ -266,20 +267,19 @@ func (t *Tooltip) update(wait bool) {
 		case t.Leading:
 			place = placeBefore(t.ui, t.owner)
 		}
-		t.hide = t.ui.showTooltipAt(t.owner, say, place)
+		t.hide = t.ui.showTooltipAt(t.owner, say, place, t.Hide)
 		if t.Stays {
 			return
 		}
-		// For long enough to read: at least three seconds, and longer for
-		// more words.
-		Later(t, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(t *Tooltip) {
+		// For long enough to read (tiptimes.go).
+		Later(t, t.ui.tips.stay(say), func(t *Tooltip) {
 			if gen == t.gen && !t.Stays {
 				t.Hide()
 			}
 		})
 	}
 	if wait {
-		unison.InvokeTaskAfter(show, 500*time.Millisecond)
+		unison.InvokeTaskAfter(show, t.ui.tips.wait)
 	} else {
 		show()
 	}

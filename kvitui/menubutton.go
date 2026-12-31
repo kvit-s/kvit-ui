@@ -73,7 +73,7 @@ func (b *MenuButton) PerformAccessibilityAction(req accessibility.ActionRequest)
 // SplitButton runs one of several variants of a command: its main part runs
 // the variant it shows, and its arrow opens a menu of them all, the one the
 // main part runs marked as the default (CMD-17). On the Windows form the
-// main part runs the variant last chosen (decided Q-46); on the macOS form
+// main part runs the variant last chosen; on the macOS form
 // it runs the likeliest, the first, unless RememberLast is set for a
 // variant people repeat. The two parts are drawn as one control, one
 // outline around both and a line between them, as a ChoiceButton is.

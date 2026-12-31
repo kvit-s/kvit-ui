@@ -42,7 +42,7 @@ var catalog = []entry{
 	{
 		name:    "KvitLabel",
 		group:   "Foundation",
-		summary: "A run of chrome text at one of the seven type roles. Every other component uses it, which is what keeps the chrome family, the colour and the eliding rule in one place. `Middle` cuts one line short in its middle, `MaxLines` a wrapping label after so many lines, and a label cut short shows its whole text as a tooltip unless `NoTooltip` says not. `Italic`, `Align`, `WeightedMono` and `Size` change how the text is set; `Top` and `WrapOwnWidth` how a wrapping label sits and how wide it asks to be. `Name`, `Heading` and `Ignored` say what a screen reader is told, `EmptyTakesNoRoom` makes an empty label vanish, and `SetText` changes the words and lays out again.",
+		summary: "A run of chrome text at one of the seven type roles. It sets its words in the interface's font and, unless it wraps, cuts them short with an ellipsis where they do not fit. `Middle` cuts one line short in its middle, `MaxLines` a wrapping label after so many lines, and a label cut short shows its whole text as a tooltip unless `NoTooltip` says not. `Italic`, `Align`, `WeightedMono` and `Size` change how the text is set; `Top` and `WrapOwnWidth` how a wrapping label sits and how wide it asks to be. `Name`, `Heading` and `Ignored` say what a screen reader is told, `EmptyTakesNoRoom` makes an empty label vanish, and `SetText` changes the words and lays out again.",
 		specimens: []specimen{
 			{caption: "The seven roles", build: labelRoles},
 			{caption: "Monospace and tabular numerals", build: labelMonoAndTabular},
@@ -359,7 +359,7 @@ var catalog = []entry{
 	{
 		name:    "KvitDot",
 		group:   "Marks",
-		summary: "A small filled circle standing for one thing's state. The shape is the second channel: a level that differs only by hue says nothing to a reader who cannot separate red from amber.",
+		summary: "A small shape standing for one thing's state: a filled circle unless `Shape` makes it a square or a diamond, or `Hollow` draws its outline alone. The shape is the second channel: a level that differs only by hue says nothing to a reader who cannot separate red from amber.",
 		specimens: []specimen{
 			{caption: "Three shapes, three levels", build: dotLevels},
 		},
@@ -400,7 +400,7 @@ var catalog = []entry{
 	{
 		name:    "KvitButton",
 		group:   "Controls",
-		summary: "A button with words on it, in three forms. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can be any of the three. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too. `Verbatim` is for a button whose words are a name the reader gave: it keeps them as written on a Mac too, and takes no access key of kvit-ui's choosing.",
+		summary: "A button with words on it, in four forms: ordinary, primary, quiet and flat. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can have any of them. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too. `Verbatim` is for a button whose words are a name the reader gave: it keeps them as written on a Mac too, and takes no access key of kvit-ui's choosing.",
 		specimens: []specimen{
 			{caption: "Text, icon plus text, and busy text in every form", build: buttonForms},
 			{caption: "Destructive and disabled", build: buttonDanger},
@@ -425,7 +425,7 @@ var catalog = []entry{
 	{
 		name:    "KvitStepper",
 		group:   "Controls",
-		summary: "A number with a minus and a plus beside it, for a small range a reader adjusts by one or two. The range comes from whatever owns it rather than being repeated at the call site.",
+		summary: "A number with a minus and a plus beside it, for a small range a reader adjusts by one or two. The range comes from whatever owns it rather than being repeated at the call site. Holding a button keeps changing the number. On Windows and Linux, Up and Down change the number too, and Page Up and Page Down change it by ten steps.",
 		specimens: []specimen{
 			{caption: "The interface-size row, pointed at the right setting", build: stepperInterfaceSize},
 		},
@@ -519,7 +519,7 @@ var catalog = []entry{
 	{
 		name:    "KvitTab",
 		group:   "Controls",
-		summary: "One tab in a row of them. The selected tab is marked by an underline as well as by colour and weight — selection shown by colour alone is the most common place the rule gets broken. `Explanation` is one sentence saying what the view behind the tab shows, which two or three words cannot.",
+		summary: "One tab in a row of them. In Kvit's look the selected tab is marked by an underline as well as by colour and weight, since selection shown by colour alone is the most common place the rule gets broken. A system look marks it as the system does. `Explanation` is one sentence saying what the view behind the tab shows, which two or three words cannot.",
 		specimens: []specimen{
 			{caption: "Selected, counted and plain", build: tabForms},
 			{caption: "Each tab saying what its view shows", build: tabExplanations},
@@ -681,7 +681,7 @@ var catalog = []entry{
 	{
 		name:    "KvitDialog",
 		group:   "Feedback",
-		summary: "A modal surface that has to be answered first. Expensive, and worth it only where the answer really does come first. Its buttons follow the platform: the action first and Cancel at the right end on Windows and Linux, Cancel and then the action at the trailing end on a Mac. `ConfirmText` names the action; there is no Confirm to fall back on. A message that only informs (`NewMessage`) has one button, Close on Windows and Linux and OK on a Mac. A properties dialog of one object (`DialogProperties`) has OK and Cancel, and on Windows and Linux Apply, which is enabled once `MarkChanged` says something changed and leaves the dialog open. Return presses the default button on a Mac (the action, unless destructive); on Windows and Linux Enter presses the focused button, and the action only where `DefaultConfirm` marks it. Escape cancels everywhere, and so does the close symbol beside the title on Windows and Linux. `Help` takes a KvitHelpLink: the question at the bottom of the content on Windows and Linux, which Tab reaches after the buttons, and the round help button at the leading end of the buttons on a Mac. The keyboard starts in the first field, stays inside, and goes back to the opener; `OnDiscard` is asked before the close symbol or Escape throws away typed input; one dialog is open at a time. An open dialog moves when its title row is dragged, staying inside the window; it opens in the middle unless the application says where with MoveTo, and OnMove tells the application where the reader left it, for it to keep.",
+		summary: "A modal surface that has to be answered first. Expensive, and worth it only where the answer really does come first. Its buttons follow the platform: the action first and Cancel at the right end on Windows and Linux, Cancel and then the action at the trailing end on a Mac. `ConfirmText` names the action; there is no Confirm to fall back on. A message that only informs (`NewMessage`) has one button, Close on Windows and Linux and OK on a Mac. A properties dialog of one object (`DialogProperties`) has Save and Cancel on a Mac. On Windows and Linux it has OK, Cancel and Apply, which is enabled once `MarkChanged` says something changed and leaves the dialog open. Return presses the default button on a Mac (the action, unless destructive); on Windows and Linux Enter presses the focused button, and the action only where `DefaultConfirm` marks it. Escape cancels everywhere, and so does the close symbol beside the title on Windows and Linux. `Help` takes a KvitHelpLink: the question at the bottom of the content on Windows and Linux, which Tab reaches after the buttons, and the round help button at the leading end of the buttons on a Mac. The keyboard starts in the first field, stays inside, and goes back to the opener; `OnDiscard` is asked before the close symbol or Escape throws away typed input; one dialog is open at a time. An open dialog moves when its title row is dragged, staying inside the window; it opens in the middle unless the application says where with MoveTo, and OnMove tells the application where the reader left it, for it to keep.",
 		specimens: []specimen{
 			{caption: "A destructive confirmation", build: dialogDestructive},
 			{caption: "A second answer, in the form's order", build: dialogSecondAnswer},
@@ -694,7 +694,7 @@ var catalog = []entry{
 	{
 		name:    "KvitTip",
 		group:   "Feedback",
-		summary: "A teaching tip beside a feature that is not obvious: a title, a sentence, a close button and at most one action. It blocks nothing, so the window goes on working around it; it closes when what it points at scrolls, and once closed it is not shown again unless `ResetTips` is called. Spotlight is for a guided tour.",
+		summary: "A teaching tip beside a feature that is not obvious: a title, a sentence, a close button and at most one action. It blocks nothing, so the window goes on working around it; it closes when what it points at scrolls. Where that can scroll, the tip has no close button, and a press elsewhere or a key closes it. Once closed it is not shown again unless `ResetTips` is called. Spotlight is for a guided tour.",
 		specimens: []specimen{
 			{caption: "Beside the button it explains", build: tipBeside},
 		},
@@ -831,7 +831,7 @@ var catalog = []entry{
 	{
 		name:    "KvitMenu",
 		group:   "Flow",
-		summary: "A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole. `SplitMenu` makes the lines of a menu that lists things by name, such as every project: up to seven names are one list, and of more the ones to put first stand at the top and the others are in submenus of seven, each called by its first and last name. It is for a menu a press on a control opens, not for a context menu, and for up to 133 names; for a longer list use KvitTypeAhead.",
+		summary: "A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole. `SplitMenu` makes the lines of a menu that lists things by name, such as every project: up to seven names are one list, and of more the ones to put first stand at the top and the others follow after a separator. Up to seven others are lines of the menu itself. More are in submenus of seven, each called by its first and last name, and one left over at the end is a line of its own. It is for a menu a press on a control opens, not for a context menu, and for up to 133 names; for a longer list use KvitTypeAhead.",
 		specimens: []specimen{
 			{caption: "Opened, with shortcuts and a destructive item", build: menuOpened},
 			{caption: "Long, capped at fifteen lines with a handle for the rest", build: menuLong},
@@ -889,7 +889,7 @@ var catalog = []entry{
 	{
 		name:    "KvitProgressRing",
 		group:   "Flow",
-		summary: "Work of unknown length that holds up the window, or a large part of it, shown where its result will appear (FDB-2): a faint circle in the accent with a quarter of it at full strength going round. A component of its own rather than a form of KvitProgress, since it draws no words and has no buttons; the words saying what is under way are the caller's, beside the ring or under it, and `Name` tells them to a screen reader, which hears a busy progress bar. `Diameter` is 14 design pixels unless set, to sit beside a line of body or small text. The quarter moves a twelfth of a turn every 100 ms, read from the clock so every ring turns together, and asks for one redraw at a time, so a hidden or removed ring stops asking. With motion reduced it stands still at the top right, which is how the gallery's screenshots, taken with motion reduced, draw it.",
+		summary: "Work of unknown length that holds up the window, or a large part of it, shown where its result will appear (FDB-2). In Kvit's look it is a faint circle in the accent with a quarter of it at full strength going round. Windows' look draws an arc that grows and shrinks as it goes round, and the Mac's eight spokes, neither smaller than 20 design pixels across. A component of its own rather than a form of KvitProgress, since it draws no words and has no buttons; the words saying what is under way are the caller's, beside the ring or under it, and `Name` tells them to a screen reader, which hears a busy progress bar. `Diameter` is 14 design pixels unless set, to sit beside a line of body or small text. The quarter moves a twelfth of a turn every 100 ms, read from the clock so every ring turns together, and asks for one redraw at a time, so a hidden or removed ring stops asking. With motion reduced it stands still at the top right, which is how the gallery's screenshots, taken with motion reduced, draw it.",
 		specimens: []specimen{
 			{caption: "Beside the words of what is under way", build: progressRingBesideWords},
 			{caption: "Larger, where a pane's result will appear", build: progressRingInPlace},
@@ -956,7 +956,7 @@ var catalog = []entry{
 	{
 		name:    "KvitMoneyField",
 		group:   "Flow",
-		summary: "An amount of money, in minor units. The reader types 12.34 and the field reports 1234, an integer — money in floating point drifts by a penny somewhere nobody can find. The decimal count comes from the currency.",
+		summary: "An amount of money, in minor units. The reader types 12.34 and the field reports 1234, an integer — money in floating point drifts by a penny somewhere nobody can find. The caller gives the number of decimal places with the currency (`minorDigits`): 2 for most, 0 for the yen, 3 for the dinar. `Currency` is only the code shown in the field.",
 		specimens: []specimen{
 			{caption: "Sterling, yen and dinar", build: moneyFieldCurrencies},
 		},

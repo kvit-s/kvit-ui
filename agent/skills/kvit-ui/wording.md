@@ -121,7 +121,7 @@ only a screen reader announces.
 | Edit, on a pencil beside one section | Edit dates | Name the section it opens. |
 | Accept, after one item of the group was skipped | Accept remaining | Say that the skipped item stays out. |
 | Stop and send | Send now, with “Interrupt the export.” on hover | The first reads as cancelling the message. |
-| An undo arrow for Withdraw | A ✕ for Withdraw | The arrow does not say that the message will not be sent. |
+| A ✕ for Withdraw | The undo arrow for Withdraw | ✕ only ever means close. |
 | Review all, which opens a comparison, beside Review, which starts a check | Open combined changes | Two commands that share a word are taken for two sizes of one thing. |
 
 ### Status and progress
@@ -220,8 +220,8 @@ In a round of interface work (`ux-process.md`):
    its one paragraph. Each control's own hover is listed under it, even
    when another control shows the same words. A disabled button's tooltip,
    its label above the reason, is not marked as repeating what is drawn.
-   From the second screen of a task on, the table puts first the strings
-   that are new or changed since the screen before, with a column saying
+   From a `Session`'s second `WriteWords` on, the table puts first the strings
+   that are new or changed since its last one, with a column saying
    what changed ("new", `was "Commit"`, "was selected"), lists in short
    the ones as they were, with where a string moved when only its place
    changed, and lists the ones that have gone, with where each was when
@@ -260,6 +260,9 @@ In a round of interface work (`ux-process.md`):
    `Session.TestData`, so they get no place from a literal that spells them
    the same way; an app names the files that never hold a screen's words,
    such as a screenshot tool's script, in `uitest.SourceWithoutWords`.
+   When you write the words at two window sizes, use a second `Session` over
+   the same window (`uitest.Attach`) for the second size, so that each table is
+   compared with the step before rather than with the other size.
 2. An agent that did not write the strings goes through the list screen by
    screen, with the pictures, against this file. For each string it marks
    keep, change (with the proposed words and the principle) or remove. It

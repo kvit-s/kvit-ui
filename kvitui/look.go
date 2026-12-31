@@ -19,8 +19,7 @@ import (
 // Look is how the components are drawn: in Kvit's own look, or in the look
 // of a system, as Windows 11 or macOS draws its own controls. It is beside
 // the Form, which says whose conventions the app follows; the look changes
-// how a control is drawn and never what it does or says. docs/system-look-plan.md
-// says what a look changes and what stays the theme's.
+// how a control is drawn and never what it does or says.
 //
 // Kvit's own look is the default, and an app that does not choose draws as
 // it always has. In a system look all text takes the system's font and type
@@ -60,7 +59,7 @@ func (l Look) String() string {
 
 // SystemLook is the look of the system the app runs on: Windows' on Windows
 // and the Mac's on a Mac. Linux uses Kvit's own look because Linux
-// desktops have no single system look (docs/system-look-plan.md, L-1).
+// desktops have no single system look.
 func SystemLook() Look {
 	switch runtime.GOOS {
 	case "windows":
@@ -135,7 +134,7 @@ func (u *UI) systemLook() (systemLook, bool) {
 
 // lookColors are the system look's colours in a theme, with the accent the
 // desktop is set to, as the system fills a control with it in that theme
-// (L-4). The high-contrast theme keeps its own colours.
+// The high-contrast theme keeps its own colours.
 func (u *UI) lookColors(resolved string, t tokens.Tokens) tokens.LookColors {
 	c := tokens.WindowsColors(resolved, t)
 	if u.look == LookMac {
@@ -246,7 +245,7 @@ func lookType(m tokens.LookMetrics, r TypeRole) tokens.LookType {
 // Type is the style of a run of the interface's text in a type role, in a
 // weight and a colour. In Kvit's own look it is the role's size in the
 // chrome's family, as Chrome gives it. In a system look it is the system's
-// text style for the role (docs/system-look-plan.md has the table): the
+// text style for the role (WindowsMetrics and MacMetrics in tokens have them): the
 // system's font and size, and a weight no lighter than the style's own, so
 // the strong role, which a system sets at the body's size, is still told
 // from the body by its weight. It is no heavier than the look's heaviest
@@ -264,7 +263,7 @@ func (u *UI) Type(r TypeRole, weight int, color palette.Color) text.Style {
 // pixels in Kvit's own look ("12", "px"), where it is the body text's size,
 // and in a system look as a percentage of the system's own sizes ("100",
 // "%"), where the body text is the system's size at 12 and so no longer the
-// interface size (docs/system-look-plan.md, L-6).
+// interface size.
 func (u *UI) InterfaceSizeShown(size int) (number, unit string) {
 	if u.look == LookKvit {
 		return strconv.Itoa(size), "px"

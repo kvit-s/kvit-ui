@@ -5,8 +5,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui"
+	"github.com/kvit-s/kvit-ui/kvitui/uitest"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
@@ -343,6 +345,60 @@ func TestATypeAheadOffersMatchesAndTakesOne(t *testing.T) {
 	}
 }
 
+// A screen reader finds the matches as rows it can press, with the row that
+// makes a new value after them, and says the match the arrow keys reach.
+func TestATypeAheadsRowsAreToldToAScreenReader(t *testing.T) {
+	var cat *kvitui.TypeAhead
+	var chosen []string
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		cat = kvitui.NewTypeAhead(ui, "Category", true,
+			kvitui.Suggestion{Value: "Groceries"}, kvitui.Suggestion{Value: "transport", Label: "Transport"}, kvitui.Suggestion{Value: "Travel"})
+		cat.OnChoose = func(v string) { chosen = append(chosen, v) }
+		return []unison.Paneler{kvitui.Width(ui, kvitui.Px(240), cat)}
+	})
+	rows := func() (names []string, selected string) {
+		for _, n := range nodes(screen, w, role.ListItem) {
+			names = append(names, n.Name)
+			if n.Selected {
+				selected += n.Name
+			}
+		}
+		return names, selected
+	}
+	press := func(i int) {
+		t.Helper()
+		n := nodes(screen, w, role.ListItem)[i]
+		if !screen.PerformAccessibilityAction(accessibility.ActionRequest{Node: n.ID, Action: accessibility.Press}) {
+			t.Errorf("a press on %q was refused", n.Name)
+		}
+		screen.Sync()
+	}
+	screen.Click(screen.PanelCenter(cat.Edit()))
+	screen.Type("tr")
+	want := []string{"Transport", "Travel", "Create \"tr\""}
+	if names, selected := rows(); !slices.Equal(names, want) || selected != "Transport" {
+		t.Fatalf("the rows are %q with %q selected, want %q", names, selected, want)
+	}
+	screen.Announcements()
+	screen.KeyPress(unison.KeyDown, 0)
+	if got := screen.Announcements(); !slices.Contains(got, "Travel") {
+		t.Errorf("Down said %q", got)
+	}
+	if _, selected := rows(); selected != "Travel" {
+		t.Errorf("after Down %q is selected", selected)
+	}
+	press(0)
+	if !slices.Equal(chosen, []string{"transport"}) || cat.Text() != "Transport" || len(w.Popups()) != 0 {
+		t.Errorf("a press on the first row chose %q, left %q and %d lists", chosen, cat.Text(), len(w.Popups()))
+	}
+	screen.Do(func() { cat.SetText("") })
+	screen.Type("tram")
+	press(0)
+	if !slices.Equal(chosen, []string{"transport", "tram"}) {
+		t.Errorf("a press on Create chose %q", chosen)
+	}
+}
+
 // A type-ahead is a combo box to a screen reader, saying whether its list of
 // matches is showing; a reader can close the list and open it again.
 func TestATypeAheadSaysWhetherItsListIsOpen(t *testing.T) {
@@ -467,6 +523,154 @@ func TestNumberAndMoneyFieldsSayWhatIsWrong(t *testing.T) {
 	screen.Do(func() {
 		if fare.Text() != "18.750" {
 			t.Errorf("leaving the field left %q", fare.Text())
+		}
+	})
+}
+
+// Up and Down step a number field on the Windows form, and Page Up and Page
+// Down ten steps, stopping at the bounds; on the macOS form they move the
+// caret, as in any of its text fields.
+func TestANumberFieldStepsWithTheArrowKeys(t *testing.T) {
+	var days, rate *kvitui.NumberField
+	screen, ui, _ := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		days, rate = kvitui.NewNumberField(ui), kvitui.NewNumberField(ui)
+		days.Label, days.Minimum, days.Maximum = "Days", 1, 30
+		rate.Label, rate.Decimals, rate.Step = "Rate", 2, 0.25
+		return []unison.Paneler{kvitui.Left(days), kvitui.Left(rate)}
+	})
+	press := func(f *kvitui.NumberField, key unison.KeyCode, want string) {
+		t.Helper()
+		screen.KeyPress(key, 0)
+		if got := f.Text(); got != want {
+			t.Errorf("%s says %q, want %q", f.Label, got, want)
+		}
+	}
+	screen.Click(screen.PanelCenter(days.Edit()))
+	press(days, unison.KeyUp, "1")
+	press(days, unison.KeyUp, "2")
+	press(days, unison.KeyPageUp, "12")
+	press(days, unison.KeyDown, "11")
+	press(days, unison.KeyPageUp, "21")
+	press(days, unison.KeyPageUp, "30")
+	screen.KeyPress(unison.KeyZ, mod.Control)
+	if days.Text() != "21" {
+		t.Errorf("Ctrl+Z after a step left %q", days.Text())
+	}
+	screen.Do(func() { days.SetText("ten") })
+	press(days, unison.KeyUp, "ten")
+	screen.Do(func() { rate.SetText("4.25") })
+	screen.Click(screen.PanelCenter(rate.Edit()))
+	press(rate, unison.KeyUp, "4.50")
+	press(rate, unison.KeyPageDown, "2.00")
+	screen.Do(func() { rate.ReadOnly = true })
+	press(rate, unison.KeyUp, "2.00")
+	screen.Do(func() { rate.ReadOnly = false; ui.SetForm(kvitui.FormMac) })
+	press(rate, unison.KeyUp, "2.00")
+}
+
+func TestAStepperStepsWithTheArrowKeys(t *testing.T) {
+	var s *kvitui.Stepper
+	screen, ui, _ := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		s = kvitui.NewStepper(ui, "Copies", 1, 24)
+		return []unison.Paneler{kvitui.Left(s)}
+	})
+	press := func(key unison.KeyCode, mods mod.Modifiers, want int) {
+		t.Helper()
+		screen.KeyPress(key, mods)
+		if s.Value != want {
+			t.Errorf("the stepper says %d, want %d", s.Value, want)
+		}
+	}
+	screen.KeyPress(unison.KeyTab, 0)
+	press(unison.KeyUp, 0, 2)
+	press(unison.KeyPageUp, 0, 12)
+	press(unison.KeyUp, mod.Control, 12)
+	press(unison.KeyPageUp, 0, 22)
+	// The button with the keyboard is disabled at the end of the range, and
+	// the keys still bring the number back.
+	press(unison.KeyPageUp, 0, 24)
+	press(unison.KeyUp, 0, 24)
+	press(unison.KeyDown, 0, 23)
+	press(unison.KeyPageDown, 0, 13)
+	press(unison.KeyPageDown, 0, 3)
+	press(unison.KeyPageDown, 0, 1)
+	press(unison.KeyDown, 0, 1)
+	press(unison.KeyUp, 0, 2)
+	// Ten steps would run past the end of a dial that goes on into the
+	// neighbouring value.
+	low, high := 2, 23
+	screen.Do(func() { s.AnnouncedFrom, s.AnnouncedTo = &low, &high })
+	press(unison.KeyPageUp, 0, 2)
+	press(unison.KeyUp, 0, 3)
+	screen.Do(func() { ui.SetForm(kvitui.FormMac) })
+	press(unison.KeyUp, 0, 3)
+}
+
+func TestAStepperGoesOnWhileAButtonIsHeld(t *testing.T) {
+	var s, fixed *kvitui.Stepper
+	asked := 0
+	session := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		s = kvitui.NewStepper(ui, "Copies", 1, 9)
+		// The owner of this one keeps its value as it is.
+		fixed = kvitui.NewStepper(ui, "Days", 1, 9)
+		fixed.Follow = func() int { return 5 }
+		fixed.OnChange = func(int) { asked++ }
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.Left(s), kvitui.Left(fixed))
+	})
+	screen := session.Screen
+	value := func() (v int) { session.Do(func() { v = s.Value }); return v }
+	minus, plus := s.Children()[0], s.Children()[2]
+	on, off := screen.PanelCenter(plus), geom.NewPoint(1, 1)
+
+	// A click is one step, and counts when the button is released.
+	screen.MouseDown(on, unison.ButtonLeft, 0)
+	if v := value(); v != 1 {
+		t.Errorf("the press alone made it %d", v)
+	}
+	screen.MouseUp(on, unison.ButtonLeft, 0)
+	if v := value(); v != 2 {
+		t.Errorf("a click made it %d, want 2", v)
+	}
+
+	// Held, it goes on, and the release is not a step of its own.
+	screen.MouseDown(on, unison.ButtonLeft, 0)
+	session.WaitFor("two steps", func() bool { return s.Value >= 4 })
+	var before, after int
+	screen.MouseMove(off, 0)
+	before = value()
+	time.Sleep(250 * time.Millisecond)
+	if after = value(); after != before {
+		t.Errorf("it went from %d to %d with the pointer off the button", before, after)
+	}
+	screen.MouseUp(off, unison.ButtonLeft, 0)
+	time.Sleep(250 * time.Millisecond)
+	if after = value(); after != before {
+		t.Errorf("it went from %d to %d after the release", before, after)
+	}
+
+	// It stops at the end of the range, and the button is not left pressed.
+	screen.MouseDown(on, unison.ButtonLeft, 0)
+	session.WaitFor("the end of the range", func() bool { return s.Value == 9 })
+	screen.MouseUp(on, unison.ButtonLeft, 0)
+	session.Do(func() {
+		if plus.Self.(*kvitui.IconButton).Pressed() {
+			t.Error("the plus is still pressed after the release")
+		}
+	})
+	screen.Click(screen.PanelCenter(minus))
+	if v := value(); v != 8 {
+		t.Errorf("the minus then made it %d, want 8", v)
+	}
+
+	// An owner that does not take the change is asked once.
+	up := screen.PanelCenter(fixed.Children()[2])
+	screen.MouseDown(up, unison.ButtonLeft, 0)
+	session.WaitFor("the first step", func() bool { return asked > 0 })
+	time.Sleep(250 * time.Millisecond)
+	screen.MouseUp(up, unison.ButtonLeft, 0)
+	session.Do(func() {
+		if asked != 1 {
+			t.Errorf("the owner was asked %d times, want 1", asked)
 		}
 	})
 }

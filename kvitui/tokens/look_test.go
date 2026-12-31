@@ -45,7 +45,7 @@ func TestEveryTokenPairMeetsItsFloorInALook(t *testing.T) {
 			tk := lookTokens(look, id)
 			pairs := slices.Clone(tokenPairs)
 			if look == "macOS" {
-				// The Mac's white words on Apple's blue (L-3).
+				// The Mac's white words on Apple's blue.
 				pairs[0].floor = 3.5
 			}
 			checkPairs(t, look+" look, "+id, tk, pairs)
@@ -163,7 +163,7 @@ func TestSelectedWordsAreWhiteWhereWhiteCanBeRead(t *testing.T) {
 // The words on Windows' accent fill contrast with it by 4.5:1 or more in
 // every theme, as Kvit's own words must. The Mac's white words on Apple's
 // blue are below that, 4.0:1 on light and 3.7:1 on dark. The test sets a floor
-// of 3.5:1 to catch a loss of contrast (L-3 in docs/system-look-plan.md).
+// of 3.5:1 to catch a loss of contrast.
 func TestWordsOnTheAccentCanBeRead(t *testing.T) {
 	looks := []struct {
 		name   string

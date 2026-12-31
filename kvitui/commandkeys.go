@@ -3,6 +3,7 @@ package kvitui
 import (
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/richardwilkes/unison"
@@ -14,9 +15,10 @@ import (
 // while the command cannot act (KEY-2). A command is refused, with a
 // warning, when one of its keys in either form is already another
 // command's, a standard command's that it is not (KEY-5), or one the system
-// or the access keys own (KEY-3, KEY-4); the error lists every refusal. A
-// refused command is still added for its other keys, and still runs from
-// its menu line and buttons.
+// or the access keys own (KEY-3, KEY-4); the error lists every refusal. The
+// refused key does not run the command in this window, from its toolbar
+// either. The command is still added for its other keys, and still runs from
+// its menu line and buttons, which show the first key it has left, or none.
 //
 // A key a text field uses, typing and moving the caret, goes to a focused
 // text field rather than to a command. A standard command a focused control
@@ -32,6 +34,7 @@ func (w *Window) AddCommands(cmds ...*Command) error {
 			for _, s := range c.Shortcuts(f) {
 				if why := w.refusal(c, f, s); why != "" {
 					refused = append(refused, why)
+					w.refusedKeys = append(w.refusedKeys, refusedKey{c, f, s})
 				}
 			}
 		}
@@ -49,6 +52,30 @@ func (w *Window) AddCommands(cmds ...*Command) error {
 // Commands are the commands the window answers the keys of, in the order
 // they were added.
 func (w *Window) Commands() []*Command { return append([]*Command(nil), w.commands...) }
+
+// refusedKey is a key a window refused a command in one form.
+type refusedKey struct {
+	command *Command
+	form    Form
+	key     Shortcut
+}
+
+// refusedTo reports whether the window refused a command a key in a form.
+func (w *Window) refusedTo(c *Command, f Form, s Shortcut) bool {
+	return slices.Contains(w.refusedKeys, refusedKey{c, f, s})
+}
+
+// shownKey is the key a menu line and a tooltip in a window show for a command
+// in the app's form: the first the window did not refuse it, or the zero
+// shortcut. w is nil outside a Kvit window, where nothing is refused.
+func (u *UI) shownKey(c *Command, w *Window) Shortcut {
+	for _, s := range c.Shortcuts(u.form) {
+		if w == nil || !w.refusedTo(c, u.form, s) {
+			return s
+		}
+	}
+	return Shortcut{}
+}
 
 func (w *Window) hasCommand(c *Command) bool {
 	for _, have := range w.commands {
@@ -73,7 +100,7 @@ func (w *Window) refusal(c *Command, f Form, s Shortcut) string {
 	}
 	for _, other := range w.commands {
 		for _, o := range other.Shortcuts(f) {
-			if sameShortcut(o, s, f) {
+			if sameShortcut(o, s, f) && !w.refusedTo(other, f, o) {
 				oname := other.Name
 				if oname == "" {
 					oname = stdName(other.Std, f)
@@ -146,7 +173,7 @@ func systemKey(f Form, s Shortcut) string {
 	switch {
 	case m == mod.Command && (key == unison.KeySpace || key == unison.KeyTab || key == unison.KeyH || key == unison.KeyM || key == unison.KeyBackQuote):
 		return "the system's"
-	case m == mod.Control && key == unison.KeySpace:
+	case (m == mod.Control && key == unison.KeySpace) || (m == mod.Command && (key == unison.KeyLeft || key == unison.KeyRight)):
 		return "it switches input sources"
 	case m == mod.Shift|mod.Command && (key == unison.Key3 || key == unison.Key4 || key == unison.Key5):
 		return "it takes a screenshot"
@@ -163,13 +190,14 @@ func systemKey(f Form, s Shortcut) string {
 }
 
 // commandFor is the command whose key a press is in the app's form, or nil:
-// one added to the window first, then one on a toolbar shown in it.
+// one added to the window first, then one on a toolbar shown in it. A key the
+// window refused a command does not count as that command's.
 func (w *Window) commandFor(key unison.KeyCode, mods mod.Modifiers) *Command {
 	f := w.ui.form
 	find := func(cmds []*Command) *Command {
 		for _, c := range cmds {
 			for _, s := range c.Shortcuts(f) {
-				if s.Matches(f, key, mods) {
+				if s.Matches(f, key, mods) && !w.refusedTo(c, f, s) {
 					return c
 				}
 			}
@@ -236,17 +264,8 @@ func runFocused(c *Command, focus *unison.Panel, src any) bool {
 	if focus == nil {
 		return false
 	}
-	if (c.Std == StdUndo || c.Std == StdRedo) && isTextField(focus) {
-		if m := unison.UndoManagerFor(focus); m != nil {
-			if c.Std == StdUndo && m.CanUndo() {
-				m.Undo()
-				return true
-			}
-			if c.Std == StdRedo && m.CanRedo() {
-				m.Redo()
-				return true
-			}
-		}
+	if (c.Std == StdUndo || c.Std == StdRedo) && isTextField(focus) && undoInField(c.Std, focus) {
+		return true
 	}
 	if id := stdInfoOf(c.Std).focused; id != 0 && focus.CanPerformCmd(src, id) {
 		focus.PerformCmd(src, id)

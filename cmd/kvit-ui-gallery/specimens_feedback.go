@@ -93,8 +93,8 @@ func dialogMessage(ui *kvitui.UI) unison.Paneler {
 }
 
 func dialogProperties(ui *kvitui.UI) unison.Paneler {
-	// The settings of one account: OK, Cancel and, on Windows and Linux,
-	// Apply, which waits until something has changed. A Mac has no Apply.
+	// The settings of one account: OK, Cancel and, once something has
+	// changed, Apply on Windows and Linux; Cancel and Save on a Mac.
 	name := kvitui.NewField(ui)
 	name.SetText("Joint checking")
 	hidden := kvitui.NewCheck(ui, "Hide from reports")

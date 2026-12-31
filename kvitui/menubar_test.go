@@ -936,3 +936,31 @@ func TestAControlOfTheAppsOwnTakesTheStandardEditCommands(t *testing.T) {
 		t.Errorf("Ctrl+C with the keyboard in an empty text field did %v, want %v", did, want)
 	}
 }
+
+// Every standard command a menu lists in its standard order is one that goes
+// in that menu, on both forms, so it is shown in its place rather than after
+// the rest of another menu.
+func TestRenameAndTheTabCommandsAreInTheMacsMenus(t *testing.T) {
+	screen, ui, _ := windowSession(t, func(ui *kvitui.UI) []unison.Paneler { return nil })
+	_ = screen
+	ui.AppName = "Ledger"
+	run := func() {}
+	b := kvitui.NewMenuBar(ui).Add(
+		&kvitui.Command{Std: kvitui.StdSave, Run: run}, &kvitui.Command{Std: kvitui.StdRename, Run: run},
+		&kvitui.Command{Std: kvitui.StdPrint, Run: run}, &kvitui.Command{Std: kvitui.StdFind, Run: run},
+		&kvitui.Command{Std: kvitui.StdNextTab, Run: run}, &kvitui.Command{Std: kvitui.StdPreviousTab, Run: run},
+		&kvitui.Command{Std: kvitui.StdZoomIn, Run: run})
+	s := shape(ui, b)
+	if !slices.Equal(s["Edit"], []string{"Rename", "-", "Find"}) || !slices.Contains(s["View"], "Next tab") {
+		t.Errorf("on the Windows form Edit is %v and View %v", s["Edit"], s["View"])
+	}
+	ui.SetForm(kvitui.FormMac)
+	s = shape(ui, b)
+	if want := []string{"Save", "Rename", "-", "Print…"}; !slices.Equal(s["File"], want) {
+		t.Errorf("on the macOS form File is %v, want %v", s["File"], want)
+	}
+	if slices.Contains(s["Edit"], "Rename") || slices.Contains(s["View"], "Next Tab") ||
+		!slices.Contains(s["Window"], "Next Tab") || !slices.Contains(s["Window"], "Previous Tab") {
+		t.Errorf("on the macOS form Edit is %v, View %v and Window %v", s["Edit"], s["View"], s["Window"])
+	}
+}

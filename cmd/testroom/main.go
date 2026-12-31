@@ -86,7 +86,7 @@
 // go test prints "(cached)" for a package when all it noted about the tests is as before.
 // testroom has it note which files the tests read (keepResult), gives the folder it builds
 // in the same name in every run (buildFolder), and keeps git status from changing .git.
-// CLAUDE.md says what a project's script has to see to.
+// README.md says what a project's script has to see to.
 //
 // # Other systems
 //

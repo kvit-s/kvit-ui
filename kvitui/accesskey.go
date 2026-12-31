@@ -13,7 +13,7 @@ import (
 // On the Windows form, which Linux takes, every control with words has an
 // access key: Alt and a letter of its words, unique in the window, which
 // operates the control at once, or moves the keyboard to it when several
-// share the letter (KEY-15, decided Q-11). The letter is underlined while
+// share the letter (KEY-15). The letter is underlined while
 // Alt is held. An app chooses the letter by writing "&" before it in the
 // words, "&Import"; a control without one gets the first free letter of its
 // words, the first letters of the words first. OK, Cancel and Close take

@@ -71,6 +71,79 @@ func TestTheLabelChecksFindWhatIsPlanted(t *testing.T) {
 	}
 }
 
+// "Not now", a dialog's safe button (WIN-3), needs no verb on either form,
+// while other labels starting with "not" do.
+func TestNotNowNeedsNoVerb(t *testing.T) {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		return kvitui.Column(ui, kvitui.SizeSpace, kvitui.NewButton(ui, "Not now"), kvitui.NewButton(ui, "Not today"))
+	})
+	for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
+		s.SetForm(form)
+		var problems []uitest.Problem
+		s.Do(func() { problems = uitest.Labels(s.Window) })
+		if found(problems, "WRD-1", "Not now") || found(problems, "WRD-1", "Not Now") {
+			t.Errorf("on the %s form Not now was reported", form)
+		}
+		if !found(problems, "WRD-1", "Not today") && !found(problems, "WRD-1", "Not Today") {
+			t.Errorf("on the %s form Not today was not reported", form)
+		}
+	}
+}
+
+// Each destructive line has nothing but destructive lines after it (CMD-23):
+// one further up is found though the last line is destructive too.
+func TestADestructiveLineAmongOthersIsFound(t *testing.T) {
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler { return kvitui.NewButton(ui, "Import") })
+	check := func(lines ...kvitui.MenuItem) []uitest.Problem {
+		var problems []uitest.Problem
+		s.Do(func() {
+			s.Window.SetMenuBar(kvitui.NewMenuBar(s.UI).AddMenu("Statement", lines...))
+			problems = uitest.Labels(s.Window)
+		})
+		return problems
+	}
+	remove, erase := kvitui.MenuItem{Text: "Remove statement", Danger: true}, kvitui.MenuItem{Text: "Erase history", Danger: true}
+	line, sep := kvitui.MenuItem{Text: "Export statement"}, kvitui.MenuItem{Separator: true}
+	if !found(check(remove, line, sep, erase), "CMD-23", "Remove statement") {
+		t.Error("a destructive line above a plain one was not found")
+	}
+	if problems := check(line, sep, remove, erase); found(problems, "CMD-23", "") {
+		t.Errorf("destructive lines at the end were reported: %v", problems)
+	}
+}
+
+// A context menu may have a submenu on both forms, one level deep (CMD-12).
+func TestAContextMenuMayHaveASubmenu(t *testing.T) {
+	var row *kvitui.Button
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		row = kvitui.NewButton(ui, "Open")
+		return row
+	})
+	into := []kvitui.MenuItem{{Text: "2026", Verbatim: true}}
+	deeper := []kvitui.MenuItem{{Text: "Archive", Items: []kvitui.MenuItem{{Text: "2025", Verbatim: true}}}}
+	for _, form := range []kvitui.Form{kvitui.FormWindows, kvitui.FormMac} {
+		s.SetForm(form)
+		for _, c := range []struct {
+			items []kvitui.MenuItem
+			want  bool
+		}{{into, false}, {deeper, true}} {
+			var problems []uitest.Problem
+			s.Do(func() {
+				s.UI.SetContextMenu(row, func(geom.Point) (string, []kvitui.MenuItem) {
+					return "Statement", []kvitui.MenuItem{{Text: "Move to", Items: c.items}}
+				})
+				row.Focus()
+			})
+			s.Screen.KeyPress(unison.KeyMenu, 0)
+			s.Do(func() { problems = uitest.Labels(s.Window) })
+			s.Screen.KeyPress(unison.KeyEscape, 0)
+			if got := found(problems, "CMD-12", ""); got != c.want {
+				t.Errorf("on the %s form a submenu of %d levels is reported: %v", form, map[bool]int{false: 1, true: 2}[c.want], got)
+			}
+		}
+	}
+}
+
 // A Verbatim button's words are a name the reader gave, so they are not
 // checked as a command's, on a page or in a dialog, where two names may
 // differ only in their capitals. What is not about the words still is: a

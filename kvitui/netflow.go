@@ -39,9 +39,10 @@ type NetFlow struct {
 	// RisingInk and FallingInk are the bars' colours: the first two
 	// categorical colours unless set, never a meaning colour by default,
 	// since success and danger mean finished and stalled everywhere else. A
-	// caller whose directions are good and bad news says so. NetInk is the
-	// line's; the primary text colour unless set.
-	RisingInk, FallingInk, NetInk Ink
+	// caller whose directions are good and bad news says so.
+	RisingInk, FallingInk Ink
+	// NetInk is the net line's colour; the primary text colour unless set.
+	NetInk Ink
 	// Label names the chart for a screen reader.
 	Label string
 	// PlotHeight is the plot's height without the key and the names; 64

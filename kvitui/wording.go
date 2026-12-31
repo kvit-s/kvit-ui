@@ -8,7 +8,7 @@ import (
 // An app writes every label once, in sentence case, which is the Windows
 // form for all text, and kvit-ui turns the labels the macOS form writes in
 // title case into title case there: a menu bar's titles, menu lines, buttons,
-// tabs, segments and column headings (WRD-6, decided Q-3). Tooltips, field
+// tabs, segments and column headings (WRD-6). Tooltips, field
 // labels and messages stay in sentence case on both forms.
 
 // TitleCaseKept lists words title case leaves as they are written, by their

@@ -31,7 +31,7 @@ package tokens
 // a window, of a list and of text, the colour of a link and the ground of
 // selected text are the colours AppKit printed on a Mac,
 // which others published; the rest is not from a published source and is to be
-// checked against a screenshot taken on a Mac (docs/system-look-plan.md).
+// checked against a screenshot taken on a Mac.
 
 import (
 	"fmt"
@@ -1290,7 +1290,7 @@ func WindowsSurfaces(resolved string, t Tokens) Tokens {
 // background, its main content the ground of a list or of text, and a card
 // the ground AppKit draws under every other row of a list. The values are
 // those AppKit printed on a Mac running macOS 11 and 12, and a menu's on light
-// the one WebKit's tests drew (docs/system-look-plan.md, "Sources"). No value
+// the one WebKit's tests drew. No value
 // was found for a menu on dark, which has the window background here.
 func MacSurfaces(resolved string, t Tokens) Tokens {
 	switch resolved {
@@ -1483,8 +1483,8 @@ type LookAccent struct {
 // On windows, links and selected text take the accent's own shades, and the
 // words and the knob on the accent are white or black, whichever contrasts
 // more with it, which is always 4.5:1 or more. Otherwise the words keep the
-// system's own colour, as the Mac keeps white (L-3 in
-// docs/system-look-plan.md) and its link blue, and the ground of selected text
+// system's own colour, as the Mac keeps white
+// and its link blue, and the ground of selected text
 // moves with the accent by the share of it the Mac draws there.
 func (c LookColors) WithAccent(a LookAccent, windows bool) LookColors {
 	accent, old := a.Fill, c.Accent.Color
@@ -1579,7 +1579,7 @@ func (t Tokens) WithAccentOf(resolved string, c LookColors) Tokens {
 // markFloor is the least contrast of a mark or a control's edge with what is
 // behind it, and wordFloor that of words (WCAG 2.1 AA). accentWordFloor is
 // where the Mac's white words on its accent give way to Kvit's own choice,
-// below what they reach on Apple's blue (L-3).
+// below what they reach on Apple's blue.
 const markFloor, wordFloor, accentWordFloor = 3.0, 4.5, 3.5
 
 // accentShares is how much of the accent is in each of the theme's tinted

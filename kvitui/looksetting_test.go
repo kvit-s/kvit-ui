@@ -40,7 +40,7 @@ func saved(t *testing.T, ui *kvitui.UI) string {
 
 // The look an app sets is the one drawn until the reader chooses; the
 // reader's choice then wins over it, is saved, and is there at the next
-// start, before the app has set its own (L-7).
+// start, before the app has set its own.
 func TestTheLookAReaderChoosesIsKept(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "ui.json")
 	ui := keptIn(t, file)

@@ -1,8 +1,6 @@
 package kvitui
 
 import (
-	"time"
-
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 )
@@ -21,8 +19,7 @@ type partTip struct {
 }
 
 // tooltip shows words beside a part after the pointer rests, as a control's
-// tooltip shows, for long enough to read: at least three seconds, and longer
-// for more words. box is the part's box in the owner's coordinates, asked on
+// tooltip shows, for long enough to read (tiptimes.go). box is the part's box in the owner's coordinates, asked on
 // every layout so the tooltip follows the part as the owner scrolls. The same
 // key again changes nothing; a nil key or no words takes the tooltip away.
 func (t *partTip) tooltip(key any, words string, box func() geom.Rect) {
@@ -71,12 +68,12 @@ func (t *partTip) say(key any, words func() string, box func() geom.Rect,
 			return
 		}
 		t.show(newTooltip(t.ui, say, ""), place(t.ui, func() geom.Rect { return partIn(t.owner, box()) }))
-		Later(t, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(t *partTip) {
+		Later(t, t.ui.tips.stay(say), func(t *partTip) {
 			if gen == t.gen {
 				t.clear()
 			}
 		})
-	}, 500*time.Millisecond)
+	}, t.ui.tips.wait)
 }
 
 // card shows a panel under a part at once, its right edge at the part's
@@ -99,8 +96,17 @@ func (t *partTip) card(key any, panel func() unison.Paneler, box func() geom.Rec
 
 func (t *partTip) show(p unison.Paneler, place func(bounds geom.Rect, size geom.Size) geom.Rect) {
 	if w := t.ui.windowOf(t.owner); w != nil {
-		t.hide = w.Show(&Popup{Panel: p, Place: place, Anchor: t.owner, Passive: true})
+		t.hide = w.Show(&Popup{Panel: p, Place: place, Anchor: t.owner, Passive: true, dismiss: t.dismiss})
 	}
+}
+
+// dismiss takes the surface away because the reader asked with a key. It
+// keeps the part's key, so the surface stays away until the pointer or the
+// keyboard goes to another part.
+func (t *partTip) dismiss() {
+	key := t.key
+	t.clear()
+	t.key = key
 }
 
 // clear takes the surface away, and cancels one about to show.

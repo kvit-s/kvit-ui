@@ -18,9 +18,11 @@ import (
 
 // Field is a single line of text the reader types.
 //
-// The editing is unison's field: the caret, selection, the clipboard, undo
-// and what a screen reader is told about the text. The Kvit part is how it
-// looks and what it says around the text: an outline in the strong border
+// The editing is unison's field: the caret, selection, the clipboard and what
+// a screen reader is told about the text. The field takes back and does again
+// what the reader typed on Undo's and Redo's keys and from its context menu,
+// without anything from the application (UndoManager). The Kvit part is also
+// how it looks and what it says around the text: an outline in the strong border
 // colour, since a field outlined in the ordinary border colour is below 3:1
 // in every theme and its edges cannot be found; the focus ring whenever it
 // holds the focus, since typing goes there; a placeholder in the faint text
@@ -70,8 +72,8 @@ type Field struct {
 	edit    *unison.Field
 	message *Label
 	// clear empties a plain single-line field: shown on the Windows form
-	// while the field holds the keyboard and some text (CTL-7, decided
-	// Q-44). nil for the fields that have their own.
+	// while the field holds the keyboard and some text (CTL-7). nil for
+	// the fields that have their own.
 	clear *IconButton
 	// overLimit is the error the length limit set, kept apart from the
 	// application's own.
@@ -103,6 +105,8 @@ type Field struct {
 	// hovered says the pointer is over the field, which a system look
 	// draws, as Windows draws a text box under the pointer.
 	hovered bool
+	// undo is the reader's changes to the text (fieldundo.go).
+	undo fieldUndo
 }
 
 // fieldFontKey is the family and pixel size the field's unison font was made
@@ -146,7 +150,7 @@ func NewField(ui *UI) *Field {
 	// Not a stop in the Tab order: the keyboard empties a field another way.
 	f.clear.SetFocusable(false)
 	f.clear.OnClick = func() {
-		f.SetText("")
+		f.replaceText("")
 		f.edit.RequestFocus()
 	}
 	f.AddChildAtIndex(f.clear, 0)
@@ -227,16 +231,7 @@ func (f *Field) initField(ui *UI, multi bool) {
 		f.pointed(false)
 		return false
 	}
-	e.ModifiedCallback = func(_, after *unison.FieldState) {
-		f.checkLength()
-		if f.changed != nil {
-			f.changed()
-		}
-		if f.OnChange != nil {
-			f.OnChange(after.Text)
-		}
-		f.MarkForLayoutAndRedraw()
-	}
+	e.ModifiedCallback = f.modified
 	e.UpdateTooltipCallback = func(geom.Point, geom.Rect) geom.Rect {
 		e.Tooltip = nil
 		if f.Shortcut != "" && ui.form == FormWindows {
@@ -283,6 +278,9 @@ func (f *Field) initField(ui *UI, multi bool) {
 	keyDown := e.KeyDownCallback
 	e.KeyDownCallback = func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool {
 		f.caretInput()
+		if f.undoKeys(key, mods) {
+			return true
+		}
 		if f.ReadOnly {
 			switch key {
 			case unison.KeyBackspace, unison.KeyDelete, unison.KeyReturn, unison.KeyNumPadEnter:
@@ -415,11 +413,16 @@ func (f *Field) checkLength() {
 func (f *Field) Text() string { return f.edit.Text() }
 
 // SetText replaces what is typed in the field. In a text area every line
-// break in s becomes a line feed (text.LineFeeds).
+// break in s becomes a line feed (text.LineFeeds). Other text than the field
+// has makes it forget what the reader typed, so Undo does not go back to it,
+// except in OnChange, where it is part of the reader's change.
 func (f *Field) SetText(s string) {
 	if f.area != nil {
 		s = text.LineFeeds(s)
 	}
+	was := f.undo.filling
+	f.undo.filling = true
+	defer func() { f.undo.filling = was }()
 	f.edit.SetText(s)
 }
 

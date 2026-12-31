@@ -27,7 +27,7 @@ func TestGoTestStartsTheTestsThroughTestroom(t *testing.T) {
 	}
 }
 
-// The testroom of a script's last run builds the new one in its own place (CLAUDE.md).
+// The testroom of a script's last run builds the new one in its own place (README.md).
 func TestTestroomIsReplacedWhileItRuns(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("there is no go command here")

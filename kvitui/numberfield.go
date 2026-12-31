@@ -10,6 +10,7 @@ import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/align"
+	"github.com/richardwilkes/unison/enums/mod"
 )
 
 // NumberField is a number the reader types, right-aligned, as a Figure is,
@@ -29,6 +30,10 @@ type NumberField struct {
 	// Decimals is how many decimal places the value has; 0 for a whole
 	// number.
 	Decimals int
+	// Step is how far Up and Down move the value on the Windows form, 1
+	// unless set; Page Up and Page Down move it ten times as far (CTL-9).
+	// They stop at Minimum and Maximum, and an empty field counts from 0.
+	Step float64
 }
 
 // NewNumberField returns an empty number field with no bounds.
@@ -48,9 +53,64 @@ func (n *NumberField) initNumber() {
 	n.edit.LostFocusCallback = func() {
 		lost()
 		if v, ok := n.Value(); ok && n.Valid() {
-			n.SetText(n.format(v))
+			n.replaceText(n.format(v))
+			n.check()
 		}
 	}
+	keyDown := n.edit.KeyDownCallback
+	n.edit.KeyDownCallback = func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool {
+		if n.stepKey(key, mods) {
+			return true
+		}
+		return keyDown(key, mods, repeat)
+	}
+}
+
+// stepKey moves the value by a step or a large one when a key press is one
+// that does, and reports whether it is.
+func (n *NumberField) stepKey(key unison.KeyCode, mods mod.Modifiers) bool {
+	if n.ui.form != FormWindows || n.ReadOnly || mods&mod.NonSticky != 0 {
+		return false
+	}
+	steps := keySteps(key)
+	if steps == 0 {
+		return false
+	}
+	by := n.Step
+	if by <= 0 {
+		by = 1
+	}
+	by *= float64(steps)
+	v, ok := n.Value()
+	if !ok && strings.TrimSpace(n.Text()) != "" {
+		return true // not a number: its error says so
+	}
+	if !ok {
+		v = 0
+	}
+	if to := n.format(max(n.Minimum, min(n.Maximum, v+by))); to != n.Text() {
+		n.replaceText(to)
+	}
+	return true
+}
+
+// largeStep is how many steps Page Up and Page Down move a number at once.
+const largeStep = 10
+
+// keySteps is how many steps a key moves a number field's or a stepper's
+// number: up for more, down for less, and 0 for any other key.
+func keySteps(key unison.KeyCode) int {
+	switch key {
+	case unison.KeyUp:
+		return 1
+	case unison.KeyDown:
+		return -1
+	case unison.KeyPageUp:
+		return largeStep
+	case unison.KeyPageDown:
+		return -largeStep
+	}
+	return 0
 }
 
 // SetText replaces the text and checks it.

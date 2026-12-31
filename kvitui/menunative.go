@@ -285,5 +285,5 @@ func (u *UI) nativeLines(key barKey) []MenuItem {
 	if aw := unison.ActiveWindow(); aw != nil {
 		focus = aw.CurrentFocus()
 	}
-	return u.menuLines(items, false, focus)
+	return u.menuLines(items, false, focus, b.window)
 }

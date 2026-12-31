@@ -21,7 +21,7 @@ const (
 const keyLook = "interface.look"
 
 // CanChooseLook reports whether the reader has a look to choose: the system
-// has a look of its own, as Windows and macOS have and Linux does not (L-1).
+// has a look of its own, as Windows and macOS have and Linux does not.
 // Where it is false a choice saved on another system is kept but changes
 // nothing, and NewLookSetting makes no row.
 func (u *UI) CanChooseLook() bool { return u.systemsLook() != LookKvit }

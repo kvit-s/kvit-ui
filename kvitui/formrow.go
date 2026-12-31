@@ -99,7 +99,7 @@ func (r *FormRow) sync() {
 	case *TypeAhead:
 		f.Label, f.Required = name, r.Required
 	case *Select:
-		f.Label = name
+		f.Label, f.Required = name, r.Required
 	}
 }
 

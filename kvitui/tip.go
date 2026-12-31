@@ -9,11 +9,13 @@ import (
 )
 
 // Tip teaches one feature that is not obvious, or is new, beside what it
-// explains (HLP-4, decided Q-48): a card with a title, a sentence or two, a
+// explains (HLP-4): a card with a title, a sentence or two, a
 // close button and at most one action. It covers and blocks nothing: the
 // window goes on working around it, Escape and Tab pass it by, and a press
-// elsewhere leaves it. Inside a scrolling region it closes as soon as what
-// it points at moves. Once closed it is not shown again: the settings file
+// elsewhere leaves it. Beside something in an area that scrolls it has no
+// close button, and closes as soon as what it points at moves, on a press
+// elsewhere, on Escape and on any other key but Tab, which reaches its
+// action. Once closed it is not shown again: the settings file
 // keeps its ID, and ResetTips brings every tip back. Spotlight is for a
 // guided tour.
 type Tip struct {
@@ -27,7 +29,7 @@ type Tip struct {
 	// Action is the words of the tip's one action, "" for none.
 	Action string
 	// OnAction runs when the action is taken, after the tip closes;
-	// OnClose when the tip closes by its close button or its target moving.
+	// OnClose when the tip closes in any other way.
 	OnAction, OnClose func()
 
 	title, words *Label
@@ -36,6 +38,7 @@ type Tip struct {
 	hide         func()
 	anchor       unison.Paneler
 	anchoredAt   geom.Rect // where the target was when the tip was shown
+	passing      bool      // it has no close button, and goes on any use of the window
 }
 
 // tipsSeenKey is the settings key under which the IDs of the tips seen are
@@ -58,16 +61,14 @@ func NewTip(ui *UI, id, title, words string) *Tip {
 		}
 	}
 	t.close = NewIconButton(ui, "close", "Close")
-	t.close.OnClick = func() {
-		t.dismiss()
-		if t.OnClose != nil {
-			t.OnClose()
-		}
-	}
+	t.close.OnClick = t.leave
 	t.SetBorder(Padding(ui, SizeSpaceLoose))
 	t.SetLayout(syncing{Layout: tipLayout{t}, sync: func() {
 		t.title.Text, t.words.Text, t.action.Text = t.Title, t.Text, t.Action
-		parts := []unison.Paneler{t.title, t.close, t.words}
+		parts := []unison.Paneler{t.title, t.words}
+		if !t.passing {
+			parts = []unison.Paneler{t.title, t.close, t.words}
+		}
 		if t.Action != "" {
 			parts = append(parts, t.action)
 		}
@@ -99,7 +100,12 @@ func (t *Tip) ShowBeside(anchor unison.Paneler) bool {
 	}
 	t.anchor = anchor
 	t.anchoredAt = anchorIn(anchor)
-	t.hide = w.Show(&Popup{Panel: t, Anchor: anchor, Ambient: true, Place: func(bounds geom.Rect, size geom.Size) geom.Rect {
+	t.passing = canScroll(anchor.AsPanel())
+	p := &Popup{Panel: t, Anchor: anchor, Ambient: true}
+	if t.passing {
+		p.dismiss, p.onUse = t.leave, t.leave
+	}
+	p.Place = func(bounds geom.Rect, size geom.Size) geom.Rect {
 		a := anchorIn(anchor)
 		width := min(float32(t.ui.Interface.Px(300)), bounds.Width)
 		_, pref, _ := t.Sizes(geom.NewSize(width, 0))
@@ -110,7 +116,8 @@ func (t *Tip) ShowBeside(anchor unison.Paneler) bool {
 		}
 		x := max(bounds.X, min(a.X, bounds.Right()-width))
 		return geom.NewRect(x, y, width, pref.Height)
-	}})
+	}
+	t.hide = w.Show(p)
 	return true
 }
 
@@ -120,7 +127,7 @@ func (t *Tip) ShowInWindow(w *Window) bool {
 	if w == nil || t.Seen() || t.hide != nil {
 		return false
 	}
-	t.anchor = nil
+	t.anchor, t.passing = nil, false
 	t.hide = w.Show(&Popup{Panel: t, Ambient: true, Place: func(bounds geom.Rect, size geom.Size) geom.Rect {
 		width := min(float32(t.ui.Interface.Px(360)), bounds.Width)
 		_, pref, _ := t.Sizes(geom.NewSize(width, 0))
@@ -142,6 +149,42 @@ func (t *Tip) dismiss() {
 	t.ui.markTipSeen(t.ID)
 }
 
+// leave takes the tip away and tells the application.
+func (t *Tip) leave() {
+	if t.hide == nil {
+		return
+	}
+	t.dismiss()
+	if t.OnClose != nil {
+		t.OnClose()
+	}
+}
+
+// canScroll reports whether something around a panel can scroll it now.
+func canScroll(p *unison.Panel) bool {
+	for p = p.Parent(); p != nil; p = p.Parent() {
+		switch s := p.Self.(type) {
+		case *unison.ScrollPanel:
+			past := func(b *unison.ScrollBar) bool { return b.Max() > b.Extent()+1 }
+			// A Region has a second bar it does not use unless Horizontal.
+			var r *Region
+			if around := s.Parent(); around != nil {
+				r, _ = around.Self.(*Region)
+			}
+			if past(s.Bar(false)) || (r == nil || r.Horizontal) && past(s.Bar(true)) {
+				return true
+			}
+		case *Sidebar:
+			if s.travel() > 0 {
+				return true
+			}
+		case Scroller:
+			return true
+		}
+	}
+	return false
+}
+
 // watchAnchor closes the tip once what it points at has moved, as when the
 // region holding it scrolls.
 func (t *Tip) watchAnchor() {
@@ -149,32 +192,30 @@ func (t *Tip) watchAnchor() {
 		return
 	}
 	if a := anchorIn(t.anchor); a.Point != t.anchoredAt.Point {
-		unison.InvokeTask(func() {
-			if t.hide != nil {
-				t.dismiss()
-				if t.OnClose != nil {
-					t.OnClose()
-				}
-			}
-		})
+		unison.InvokeTask(t.leave)
 	}
 }
 
 type tipLayout struct{ t *Tip }
 
-// arrange places the title with the close button at its end, the words
+// arrange places the title with the close button, if any, at its end, the words
 // under it, and the action under them, and returns the height.
 func (l tipLayout) arrange(r geom.Rect, set bool) float32 {
 	t, m := l.t, l.t.ui.Interface
-	_, cp, _ := t.close.Sizes(geom.Size{})
 	gap := float32(m.SpaceNear())
-	_, tp, _ := t.title.Sizes(geom.NewSize(r.Width-cp.Width-gap, 0))
+	var cp geom.Size
+	room := r.Width
+	if !t.passing {
+		_, cp, _ = t.close.Sizes(geom.Size{})
+		room -= cp.Width + gap
+	}
+	_, tp, _ := t.title.Sizes(geom.NewSize(room, 0))
 	row := max(tp.Height, cp.Height)
 	_, wp, _ := t.words.Sizes(geom.NewSize(r.Width, 0))
 	y := r.Y + row + gap
 	h := row + gap + wp.Height
 	if set {
-		t.title.SetFrameRect(geom.NewRect(r.X, r.Y+(row-tp.Height)/2, r.Width-cp.Width-gap, tp.Height))
+		t.title.SetFrameRect(geom.NewRect(r.X, r.Y+(row-tp.Height)/2, room, tp.Height))
 		t.close.SetFrameRect(geom.NewRect(r.Right()-cp.Width, r.Y+(row-cp.Height)/2, cp.Width, cp.Height))
 		t.words.SetFrameRect(geom.NewRect(r.X, y, r.Width, wp.Height))
 	}

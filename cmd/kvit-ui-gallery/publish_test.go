@@ -39,6 +39,26 @@ func TestTheGalleryHasEveryComponent(t *testing.T) {
 	}
 }
 
+// Every page is in the sidebar's groups, once and in the group its entry
+// names: a page missing there is in neither the sidebar nor the catalogue's
+// index.
+func TestEveryPageIsInItsGroup(t *testing.T) {
+	in := map[string][]string{}
+	for _, g := range groups {
+		for _, page := range g.pages {
+			in[page] = append(in[page], g.name)
+			if !hasPage(page) {
+				t.Errorf("the group %s lists %s, which has no page", g.name, page)
+			}
+		}
+	}
+	for _, e := range catalog {
+		if got := in[e.name]; len(got) != 1 || got[0] != e.group {
+			t.Errorf("%s is in the groups %v, want %s alone", e.name, got, e.group)
+		}
+	}
+}
+
 // docs/gallery is what --publish writes: the page's words, and a picture for
 // everything on it. Whether a picture is still how its component looks is
 // not checked, since its text is drawn in the fonts of the machine that drew

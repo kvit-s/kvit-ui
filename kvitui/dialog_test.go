@@ -302,7 +302,7 @@ func TestADialogPlacesItsHelpByForm(t *testing.T) {
 
 // A properties dialog has OK, Cancel and Apply on the Windows form, Apply
 // enabled once something changed and again after it is pressed, which
-// leaves the dialog open; the macOS form leaves Apply out (WIN-23).
+// leaves the dialog open; the macOS form has Save, and no Apply (WIN-23, WRD-7).
 func TestApplyWaitsForAChange(t *testing.T) {
 	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
 		return []unison.Paneler{kvitui.NewButton(ui, "Open")}
@@ -351,7 +351,7 @@ func TestApplyWaitsForAChange(t *testing.T) {
 	screen.KeyPress(unison.KeyEscape, 0)
 	screen.Do(func() { ui.SetForm(kvitui.FormMac) })
 	open()
-	if got := d.ButtonWords(); len(got) != 2 || got[1] != "OK" {
+	if got := d.ButtonWords(); len(got) != 2 || got[1] != "Save" {
 		t.Errorf("on the macOS form a properties dialog has %v", got)
 	}
 	screen.KeyPress(unison.KeyEscape, 0)

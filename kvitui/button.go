@@ -36,7 +36,7 @@ const (
 )
 
 // Button is a button with words on it. Danger is separate from the form,
-// because a destructive action can take any of the three: a primary Delete
+// because a destructive action can take any of them: a primary Delete
 // in a confirmation, an ordinary one in a settings row, a quiet one in a
 // strip. The words on a filled button take the colour that contrasts with
 // its own fill, so a filled danger button stays readable.
@@ -60,7 +60,7 @@ type Button struct {
 	// Asks marks a button that asks for more before acting, such as one
 	// opening a dialog: "…" is added to its words (WRD-4).
 	Asks bool
-	// Form is ordinary, primary or quiet.
+	// Form is ordinary, primary, quiet or flat.
 	Form ButtonForm
 	// Danger draws the button in the danger colour.
 	Danger bool
@@ -127,7 +127,7 @@ func NewButton(ui *UI, label string) *Button {
 			if b.Busy && b.BusyText != "" {
 				drawn = b.BusyText
 			}
-			if say := b.Command.tooltip(ui, plainWords(b.label())); say != drawn {
+			if say := b.Command.tooltip(ui, plainWords(b.label()), ui.windowOf(b)); say != drawn {
 				return say
 			}
 			return ""

@@ -2,7 +2,6 @@ package kvitui
 
 import (
 	"slices"
-	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
@@ -226,11 +225,11 @@ func (c *control) showTipSoon() {
 		if gen == c.tipGen && c.tipHide == nil {
 			c.showTip()
 		}
-	}, 500*time.Millisecond)
+	}, c.ui.tips.wait)
 }
 
-// showTip puts the tooltip beside the control, for long enough to read: at
-// least three seconds, and longer for more words. A tooltip that vanishes
+// showTip puts the tooltip beside the control, for long enough to read
+// (tiptimes.go). A tooltip that vanishes
 // while somebody is reading it is worse than none.
 func (c *control) showTip() {
 	w := c.ui.windowOf(c)
@@ -241,10 +240,10 @@ func (c *control) showTip() {
 	if say == "" {
 		return
 	}
-	hide := w.Show(&Popup{Panel: newTooltip(c.ui, say, ""), Place: PlaceBeside(c.ui, c), Anchor: c, Passive: true})
+	hide := w.Show(&Popup{Panel: newTooltip(c.ui, say, ""), Place: PlaceBeside(c.ui, c), Anchor: c, Passive: true, dismiss: c.hideTip})
 	c.tipHide = hide
 	gen := c.tipGen
-	Later(c, time.Duration(max(3000, len([]rune(say))*60))*time.Millisecond, func(c *control) {
+	Later(c, c.ui.tips.stay(say), func(c *control) {
 		if gen == c.tipGen {
 			c.hideTip()
 		}
@@ -281,7 +280,7 @@ func (c *control) leaveTip() {
 
 // buttonKeys are the keys that press a focused button: Space, and on the
 // Windows form Enter too; on the macOS form Return presses only a dialog's
-// default button (KEY-6, decided Q-7).
+// default button (KEY-6).
 func buttonKeys(ui *UI) []unison.KeyCode {
 	if ui.form == FormWindows {
 		return []unison.KeyCode{unison.KeySpace, unison.KeyReturn, unison.KeyNumPadEnter}

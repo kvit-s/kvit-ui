@@ -32,7 +32,7 @@ type Popup struct {
 	// OnPressOutside runs when the pointer is pressed outside it. The press
 	// closes the popup and goes no further, so it never presses a button
 	// behind it, except on a control that opens a popup of its own, which
-	// opens in the same press (PTR-13, decided Q-43; see OpensPopup).
+	// opens in the same press (PTR-13; see OpensPopup).
 	OnPressOutside func()
 	// PressPasses lets the press that runs OnPressOutside go on to what is
 	// under the pointer, whatever that is. It is for a field shown over the
@@ -58,6 +58,14 @@ type Popup struct {
 	// while it is the topmost, as a popover does until it closes (KEY-8); a
 	// modal popup always does.
 	HoldsKeyboard bool
+
+	// dismiss takes a tooltip or a hover card away for the reader, who asked
+	// with a key (HLP-1), through what showed it, so that it does not come
+	// back before the pointer or the keyboard has left and returned.
+	dismiss func()
+	// onUse runs when the reader presses somewhere else, or presses a key
+	// that does not go to the popup, and the press or the key goes on.
+	onUse func()
 }
 
 // windowOf is the Kvit window a panel is shown in, or nil.
@@ -194,7 +202,8 @@ func (w *Window) layoutPopups(r geom.Rect) {
 // the macOS form (KEY-7), before any control sees the key. Passive popups
 // are passed by. A popup that is not passive and has no OnEscape leaves the
 // key to the focused control, as the typeahead's list does for its field,
-// which closes the list.
+// which closes the list. With no popup but passive ones open, Escape takes a
+// tooltip away and goes no further.
 func (w *Window) popupKeys(key unison.KeyCode, mods mod.Modifiers) bool {
 	cmdPeriod := w.ui.form == FormMac && key == unison.KeyPeriod && mods&mod.NonSticky == mod.Command
 	if key != unison.KeyEscape && !cmdPeriod {
@@ -211,7 +220,49 @@ func (w *Window) popupKeys(key unison.KeyCode, mods mod.Modifiers) bool {
 		}
 		return false
 	}
-	return false
+	return w.dismissTips()
+}
+
+// dismissTips takes away the tooltips and hover cards shown in the window,
+// and reports whether there were any.
+func (w *Window) dismissTips() bool {
+	any := false
+	for _, p := range slices.Clone(w.popups) {
+		if p.dismiss != nil {
+			p.dismiss()
+			any = true
+		}
+	}
+	return any
+}
+
+// tellOfUse runs onUse of each popup that has one, but those the use was in.
+func (w *Window) tellOfUse(in func(p *Popup) bool) {
+	for _, p := range slices.Clone(w.popups) {
+		if p.onUse != nil && !in(p) {
+			p.onUse()
+		}
+	}
+}
+
+// isModifier reports whether a key only changes what others do.
+func isModifier(key unison.KeyCode) bool {
+	return key >= unison.KeyLShift && key <= unison.KeyRCommand
+}
+
+// tipKeys tells the popups that go when the window is used of a key press,
+// and takes the tooltips away when Ctrl is pressed on the Windows form,
+// as Windows 11 does (HLP-1). The key goes on, since it may be the start of a
+// shortcut. unison takes its own tooltip away on every other key by itself.
+func (w *Window) tipKeys(key unison.KeyCode, repeat bool) {
+	if key != unison.KeyEscape && key != unison.KeyTab && !isModifier(key) {
+		w.tellOfUse(func(p *Popup) bool { return within(w.CurrentFocus(), p.Panel.AsPanel()) })
+	}
+	if repeat || w.ui.form != FormWindows || (key != unison.KeyLControl && key != unison.KeyRControl) {
+		return
+	}
+	w.dismissTips()
+	w.ClearTooltip()
 }
 
 // popupTab moves the keyboard to the next or previous control inside the
@@ -255,6 +306,7 @@ func (w *Window) popupPress(where geom.Point) bool {
 			w.rebuild()
 		}
 	}
+	w.tellOfUse(func(p *Popup) bool { return where.In(p.Panel.AsPanel().FrameRect()) })
 	closed := false
 	for i := len(w.popups) - 1; i >= 0; i-- {
 		if i >= len(w.popups) {

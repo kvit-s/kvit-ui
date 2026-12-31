@@ -79,7 +79,7 @@ func NewSearchField(ui *UI) *SearchField {
 	// field.
 	s.clear = NewIconButton(ui, "close", "Clear")
 	s.clear.OnClick = func() {
-		s.SetText("")
+		s.replaceText("")
 		s.edit.RequestFocus()
 	}
 	s.AddChildAtIndex(s.clear, 0)
@@ -111,7 +111,7 @@ func NewSearchField(ui *UI) *SearchField {
 	keyDown := s.edit.KeyDownCallback
 	s.edit.KeyDownCallback = func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool {
 		if key == unison.KeyEscape && s.Text() != "" {
-			s.SetText("")
+			s.replaceText("")
 			return true
 		}
 		return keyDown(key, mods, repeat)

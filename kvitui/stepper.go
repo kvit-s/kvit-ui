@@ -3,12 +3,14 @@ package kvitui
 import (
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/align"
+	"github.com/richardwilkes/unison/enums/mod"
 	"github.com/richardwilkes/unison/enums/role"
 )
 
@@ -25,6 +27,16 @@ import (
 // on the Mac the number with the two halves of one small button after it, up
 // above down. The number is not typed in any look, so the frame on Windows
 // has a button's outline rather than the line that marks a text field.
+//
+// A click on a button changes the number by a step. When the button is held,
+// the number goes on changing until it is released, the pointer leaves the
+// button or the number reaches the end of the range.
+//
+// On the Windows form, while the keyboard is on either button, Up and Down
+// change the number by a step, and Page Up and Page Down by ten (CTL-9).
+// They stop at the ends of the range. With AnnouncedFrom or AnnouncedTo set,
+// Page Up and Page Down do nothing, since ten steps would run past an end
+// that is there only to reach the neighbouring value.
 type Stepper struct {
 	unison.Panel
 	ui *UI
@@ -57,6 +69,7 @@ type Stepper struct {
 	figure      *Figure
 	room        *fixedSize    // holds the number's width
 	holder      *unison.Panel // the panel it is the layout of
+	presses     int           // counts presses of the buttons, so a late repeat can tell its press is over
 }
 
 // NewInterfaceSizeStepper returns the stepper an app's settings show the
@@ -84,6 +97,8 @@ func NewStepper(ui *UI, label string, from, to int) *Stepper {
 	}
 	s.minus.OnClick = func() { s.apply(s.Value - s.Step) }
 	s.plus.OnClick = func() { s.apply(s.Value + s.Step) }
+	s.repeatWhileHeld(s.minus, -1)
+	s.repeatWhileHeld(s.plus, 1)
 	s.figure = NewFigure(ui, "", "")
 	// One width for every number of the range, so what is beside it does not
 	// shuffle sideways each time the number gains or loses a digit. sync sets
@@ -97,6 +112,9 @@ func NewStepper(ui *UI, label string, from, to int) *Stepper {
 	own := &spaced{FlexLayout: unison.FlexLayout{Columns: 3, VAlign: align.Middle}, ui: ui, gap: SizeSpaceSnug, horizontal: true}
 	s.SetLayout(syncing{Layout: stepperLayout{Layout: own, s: s}, sync: s.sync})
 	s.DrawCallback = s.drawLook
+	// The keys are the stepper's rather than its buttons', since a button is
+	// disabled at the end of the range and unison gives it none there.
+	s.KeyDownCallback = s.stepKey
 	for _, b := range []*IconButton{s.minus, s.plus} {
 		draw := b.DrawCallback
 		b.DrawCallback = func(gc *unison.Canvas, dirty geom.Rect) {
@@ -261,6 +279,78 @@ func (s *Stepper) shown(value int) (number, unit string) {
 		return s.Shown(value)
 	}
 	return strconv.Itoa(value), s.Unit
+}
+
+// How long a button is held before the number goes on changing, and how long
+// there is between two changes then.
+const (
+	holdBeforeRepeat = 500 * time.Millisecond
+	repeatEvery      = 100 * time.Millisecond
+)
+
+// repeatWhileHeld makes a button change the value again and again while it is
+// held. A shorter press is the button's own and counts when it is released, so
+// it can still be taken back by leaving the button first.
+func (s *Stepper) repeatWhileHeld(b *IconButton, way int) {
+	repeated := false
+	was := 0 // the value before the last repeat
+	down, up := b.MouseDownCallback, b.MouseUpCallback
+	b.MouseDownCallback = func(where geom.Point, button, count int, mods mod.Modifiers) bool {
+		if !down(where, button, count, mods) {
+			return false
+		}
+		repeated = false
+		s.presses++
+		press := s.presses
+		var again func()
+		again = func() {
+			if s.presses != press || b.Window() == nil {
+				return
+			}
+			if b.pressed {
+				s.sync()
+				refused := repeated && s.Value == was
+				repeated, was = true, s.Value
+				if !refused && b.Enabled() && b.Window() != nil {
+					s.apply(was + way*s.Step)
+				}
+				// It ends at the end of the range, once the stepper has left
+				// its window, or when the owner of the value did not take the
+				// last change.
+				if refused || !b.Enabled() || b.Window() == nil {
+					// unison tells a disabled button nothing of the release.
+					b.pressed = false
+					b.MarkForRedraw()
+					return
+				}
+			}
+			unison.InvokeTaskAfter(again, repeatEvery)
+		}
+		unison.InvokeTaskAfter(again, holdBeforeRepeat)
+		return true
+	}
+	b.MouseUpCallback = func(where geom.Point, button int, mods mod.Modifiers) bool {
+		s.presses++
+		if repeated {
+			// The release ends the changes and is not one more of them.
+			b.pressed = false
+		}
+		return up(where, button, mods)
+	}
+}
+
+// stepKey changes the value when a key press is one that does, and reports
+// whether it is.
+func (s *Stepper) stepKey(key unison.KeyCode, mods mod.Modifiers, _ bool) bool {
+	steps := keySteps(key)
+	if steps == 0 || s.ui.form != FormWindows || mods&mod.NonSticky != 0 {
+		return false
+	}
+	if (steps == largeStep || steps == -largeStep) && (s.AnnouncedFrom != nil || s.AnnouncedTo != nil) {
+		return false
+	}
+	s.apply(s.Value + steps*s.Step)
+	return true
 }
 
 // apply moves the value within the range, and reports a change.

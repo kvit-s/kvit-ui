@@ -1278,7 +1278,7 @@ func TestASelectsChosenLineCanBeReadAndToldFromTheLitOne(t *testing.T) {
 				ink, ground := inkOn(img, box)
 				least := 4.45
 				if i == 0 && look == kvitui.LookMac {
-					least = 3.5 // the Mac's own white on its blue (decision L-3)
+					least = 3.5 // the Mac's own white on its blue
 				}
 				if got := palette.ContrastRatio(ink, ground); got < least {
 					t.Errorf("%s: the words of %s, %s on %s, are %.2f:1, want %.1f:1", where, line.name, ink, ground, got, least)

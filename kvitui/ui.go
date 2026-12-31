@@ -41,9 +41,11 @@ type UI struct {
 	HelpRoot string
 	// FullKeyboardAccess says Tab reaches every control on the macOS form;
 	// false keeps it to text fields and lists, as the Mac does with its
-	// Keyboard navigation setting off (KEY-10, decided Q-16). It is read
+	// Keyboard navigation setting off (KEY-10). It is read
 	// from the Mac, and true elsewhere and with IgnoreDesktop.
 	FullKeyboardAccess bool
+
+	tips tipTimes // how long tooltips wait and stay
 	// UnderlineAccessKeys underlines the access keys on the Windows form at
 	// all times, rather than only while Alt is held, as Windows does with
 	// its "Underline access keys" setting on (KEY-15). It is read from
@@ -160,6 +162,7 @@ func New(opt Options) (*UI, error) {
 		ignoreDesktop: opt.IgnoreDesktop,
 		// Read from the system below unless the desktop is ignored.
 		FullKeyboardAccess: true,
+		tips:               ownTipTimes,
 	}
 	if opt.IgnoreDesktop {
 		u.Appearance.Set(false, false, false)
@@ -169,6 +172,7 @@ func New(opt Options) (*UI, error) {
 	} else {
 		u.FullKeyboardAccess = platform.FullKeyboardAccess()
 		u.UnderlineAccessKeys = platform.UnderlineAccessKeys()
+		u.tips = systemTipTimes()
 		if tag, err := language.Parse(platform.Locale()); err == nil {
 			u.Locale = tag
 		}

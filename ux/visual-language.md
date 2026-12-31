@@ -1,16 +1,17 @@
 # Visual language for the mockups
 
-The HTML mockups in [PATTERN.md](PATTERN.md) use the library's colours
-and sizes so a proposed layout can be compared with an application window.
+The HTML mockups in [PATTERN.md](PATTERN.md) use the library's colours and
+sizes, so you can compare a proposed layout with an application window.
 `tools/tokens-to-css` writes `tokens.css` from `kvitui/tokens`. The classes
 in `frame.css` use those values for controls, text and charts.
 
 ## Token map
 
-Every colour token keeps its field name in `Tokens`, kebab-cased. `WindowBackground`
-becomes `--window-background`, `AxisAttentionText` becomes `--axis-attention-text`.
-The table below gives the ones a mockup actually reaches for; the stylesheet carries the full
-set, including the five code-highlighting colours a mockup of the document panel would need.
+Every colour variable is named after its field in `Tokens`, in kebab case.
+`WindowBackground` becomes `--window-background`, `AxisAttentionText` becomes
+`--axis-attention-text`. The table below gives the ones a mockup usually needs. The
+stylesheet has the full set, including the five code-highlighting colours for a mockup of
+the document panel.
 
 | `Tokens` field | CSS variable | dark (default) | light |
 |---|---|---|---|
@@ -19,12 +20,12 @@ set, including the five code-highlighting colours a mockup of the document panel
 | `ListBackground` | `--list-background` | `#212122` | `#fafafa` |
 | `PopupBackground` | `--popup-background` | `#2d2d30` | `#ffffff` |
 | `ChipBackground` | `--chip-background` | `#37373a` | `#f2f2f0` |
-| `TextPrimary` | `--text-primary` | `#e8e8e8` | `#1a1a1a` |
+| `TextPrimary` | `--text-primary` | `#eeeeee` | `#1a1a1a` |
 | `TextSecondary` | `--text-secondary` | `#c8c8c8` | `#555555` |
 | `TextMuted` | `--text-muted` | `#a8a8a8` | `#666666` |
-| `TextFaint` | `--text-faint` | `#848484` | `#999999` |
+| `TextFaint` | `--text-faint` | `#858585` | `#767676` |
 | `Border` | `--border` | `#3c3c3c` | `#dddddd` |
-| `BorderStrong` | `--border-strong` | `#5a5a5a` | `#b0b0b0` |
+| `BorderStrong` | `--border-strong` | `#696969` | `#949494` |
 | `HoverTint` | `--hover-tint` | `#333336` | `#ebebeb` |
 | `FocusTint` | `--focus-tint` | `#263544` | `#eaf2fb` |
 | `FocusRing` | `--focus-ring` | `#58a6ff` | `#1f6feb` |
@@ -32,8 +33,8 @@ set, including the five code-highlighting colours a mockup of the document panel
 | `Accent` | `--accent` | `#5c9fe0` | `#4a90d9` |
 | `Link` | `--link` | `#6fb1ff` | `#2970c8` |
 | `Danger` | `--danger` | `#e06c60` | `#b3261e` |
-| `Success` | `--success` | `#5abd82` | `#27ae60` |
-| `Warning` | `--warning` | `#e0a34c` | `#f39c12` |
+| `Success` | `--success` | `#5abd82` | `#1e874b` |
+| `Warning` | `--warning` | `#e0a34c` | `#a66908` |
 | `AddedText` | `--added-text` | `#6cc086` | `#1f7a3d` |
 | `RemovedText` | `--removed-text` | `#f0847a` | `#b42318` |
 | `AxisAttention` | `--axis-attention` | `#d9a04c` | `#d99a3d` |
@@ -46,31 +47,33 @@ set, including the five code-highlighting colours a mockup of the document panel
 | `SignalHygiene` | `--signal-hygiene` | `#a37fd4` | `#8a5cc0` |
 | `HatchAlt` | `--hatch-alt` | `#1e1e1e` | `#ffffff` |
 
-Two pairs deserve a note. Each axis has a **bar hue** and a **text hue**: the bar hue is what
-a filled bar is painted with, and the text hue is a shifted version legible as small type on
-the theme's background. Attention text in light is `#b06a10`, much darker than the bar's
-`#d99a3d`; in dark it is `#e6b877`, lighter. A figure printed in the bar hue would be
-unreadable in one theme or the other, so `.figure--attention` and `.figure--agent` use the
-text hue and `.bar` uses the bar hue. And `--hatch-alt` is the stroke colour of the hatch
-that marks an upper bound; it is the theme's own background colour, which is what keeps the
-hatch visible on every ground a bar can sit on.
+Each axis has a **bar hue** and a **text hue**. The bar hue is what a filled bar is painted
+with, and the text hue is a shifted version of it, legible as small text on the theme's
+background. Attention text is `#b06a10` in the light theme, much darker than the bar's
+`#d99a3d`, and `#e6b877` in the dark theme, which is lighter than the bar. A figure printed
+in the bar hue would be unreadable in one theme or the other. `.figure--attention` and
+`.figure--agent` therefore use the text hue and `.bar` uses the bar hue.
 
-Sepia and high contrast are in the stylesheet as `.theme-sepia` and `.theme-contrast` with
+`--hatch-alt` is the stroke colour of the hatch that marks an upper bound. It is the theme's
+own background colour, which keeps the hatch visible on any ground a bar can sit on.
+
+Sepia and high contrast are in the stylesheet as `.theme-sepia` and `.theme-contrast`, with
 their full tables. High contrast is the accessibility check: pure black ground, white body
-text, white structural borders, a yellow focus ring. Rendering a mockup with
-`class="theme-contrast"` on `<body>` is the cheapest way to prove that nothing in it depends
-on colour alone.
+text, white structural borders and a yellow focus ring. Render a mockup with
+`class="theme-contrast"` on `<body>` to see what depends on a subtle tint. It doesn't show
+what depends on hue, because success, danger and warning have different hues there too.
+Check that each of these also has a shape, a label or a pattern.
 
 ## The default theme
 
-The default theme is dark. Set the class on `<body>` to `theme-light`,
-`theme-dark`, `theme-sepia` or `theme-contrast` to choose a theme.
+The default theme is dark. To choose a theme, set the class on `<body>` to
+`theme-light`, `theme-dark`, `theme-sepia` or `theme-contrast`.
 
 ## Type
 
-The type scale is seven roles, each a size in pixels at the default interface size of 12,
-taken from `Interface` in the `tokens` package. A mockup asks for a role rather than doing
-arithmetic.
+The type scale has seven roles. Each is a size in pixels at the default interface size of
+12, taken from `Interface` in the `tokens` package. Use a role in a mockup, and don't do the
+arithmetic yourself.
 
 | Interface role | CSS variable | px | Where it is used |
 |---|---|---|---|
@@ -82,14 +85,14 @@ arithmetic.
 | `Headline` | `--type-headline` | 17 | a pane title, the wordmark |
 | `Display` | `--type-display` | 20 | a page title |
 
-The stylesheet includes aliases for earlier type names. Use the seven
-roles above in new mockups. Keep the local font stacks from `frame.css`
-so the browser can render the page offline. Use the monospace family
-for identifiers and code.
+The stylesheet includes aliases for older type names. Use the seven roles
+above in new mockups. Keep the local font stacks from `frame.css` so that
+the browser can render the page offline. Use the monospace family for
+identifiers and code.
 
 ## Density
 
-The following sizes apply at the default interface size of 12 px.
+These sizes apply at the default interface size of 12 px.
 
 | Measure | CSS variable | px | `Interface` method |
 |---|---|---|---|
@@ -113,7 +116,7 @@ Radii are `--radius-bar` 2, `--radius-chip` 3, `--radius-control` 4, `--radius-c
 row is `--border-strong`.
 
 For a two-line row, use a bold name and a smaller description in
-`--text-muted`. A single line can use `.row--slim`.
+`--text-muted`. For a single line, use `.row--slim`.
 
 ## Time charts
 
@@ -121,10 +124,11 @@ In a chart of work time, distinguish time a person spent on the task
 (`AxisAttention`) from elapsed time for an automated task (`AxisAgent`).
 They can overlap. Give each its own row, label and scale.
 
-Use `.bar` for the track. Set `--spent` and `--remaining` to percentages
-of a scale shared by the rows in that column. The spent part is solid
-and the remaining part has an outline. For an upper bound, add
-`.is-bounded` to the spent part and prefix the number with ≤.
+Use `.bar` for the track. Set `--spent` and `--remaining` to percentages of
+a scale shared by the rows in that column. The spent part is solid and the
+remaining part has an outline. To show an upper bound, add `.is-bounded` to
+the spent part, which hatches it as the application's `Bar` does, and put ~
+before the number, as its `Figure` does.
 
 Use `.figure` for the label. Its tabular numerals line up across rows.
 For a chart of hours, show whole hours at 10 h and above and one decimal
@@ -133,8 +137,10 @@ open counts next to the progress bar.
 
 ## Missing measurements
 
-Use `<span class="dash"></span>` for a missing value. Leave the track
-empty and omit the unit. Show a measured zero as 0 with its unit.
+Use `<span class="dash"></span>` for a missing value and omit the unit. In
+the application, `Bar` draws a missing value as an empty track with a thin
+mark at its start. In a mockup, give the spent part `style="width: 2px;
+background: var(--text-faint)"`. Show a measured zero as 0 with its unit.
 
 ## Status colours
 
@@ -145,25 +151,26 @@ Reserve `--danger` for errors such as a file the app cannot open.
 
 ## Interactive states
 
-The application distinguishes four states, and a static mockup cannot hover, so the
-stylesheet exposes each as a class you paint deliberately.
+The application distinguishes four states. A static mockup can't respond to the pointer, so
+the stylesheet has a class for each state that you add yourself.
 
-- **A link** is `--link` coloured with no underline. `.is-hover` on it turns it `--accent`
-  and underlines it. Every drill-in in the application is a link of this kind, including the
+- **A link** is `--link` coloured, with no underline. `class="link is-hover"` makes it
+  `--accent` coloured and underlined. An `<a>` needs the `link` class for this too. Inside
+  a sentence, underline it all the time with `style="text-decoration: underline"`. If
+  pressing something in the application opens it, it is a link of this kind, including the
   project name in a ledger row.
-- **A row** is transparent, `--hover-tint` under the pointer (`.is-hover`), `--focus-tint`
-  when it holds keyboard focus (`.is-focus`). A row that expands carries `▸` / `▾` at its
-  left, in a fixed 14 px slot.
-- **A button** is `.btn`: 26 px, one-pixel `--border-strong`, `--footer-background` fill.
-  `.btn--primary` fills with `--accent` and takes `--on-accent` text. `.btn--quiet` drops the
-  border and is what the header tools (`?`, `↻`, `⛭`) look like. Keyboard focus is a two-pixel
-  `--focus-ring` outline, which `.is-keyboard-focus` paints.
-- **A tab** is a pill at `--radius-control`; the current one fills with `--selection-tint` and
-  goes bold. A count riding on a tab is a `--signal-soft` badge.
+- **A row** is transparent, `--hover-tint` under the pointer (`.is-hover`), and
+  `--focus-tint` when it holds keyboard focus (`.is-focus`). A row that expands shows `▸` or
+  `▾` at its left, in a fixed 14 px space.
+- **A button** is `.btn`: 26 px high, with a one-pixel `--border-strong` border and a
+  `--footer-background` fill. `.btn--primary` has an `--accent` fill and `--on-accent` text.
+  `.btn--quiet` has no border, like the header tools (`?`, `↻`, `⛭`). Keyboard focus is a
+  two-pixel `--focus-ring` outline, which `.is-keyboard-focus` paints.
+- **A tab** is a pill with a `--radius-control` radius. The current tab is filled with
+  `--selection-tint` and is bold. A count on a tab is a `--signal-soft` badge.
 
-A screenshot cannot respond to a pointer. Make essential information
-visible at rest and draw a separate example when a hover or focus state
-matters.
+A screenshot can't respond to a pointer. Make essential information visible
+at rest, and draw a separate example when a hover or focus state matters.
 
 ## Checks
 
@@ -173,6 +180,6 @@ matters.
   as a colour.
 - Explain abbreviations and give each row a readable title before any
   identifier. Check that text fits at the intended window size.
-- Run `./render.sh` and inspect the PNGs in `renders/`. The default
-  viewport is 1440 × 960. When changing `WIDTH` or `HEIGHT`, match
-  `--page-width` and `--page-height` in the page so the frame fits.
+- Run `./render.sh` and look at the PNGs in `renders/`. The default viewport
+  is 1440 × 960. If you change `WIDTH` or `HEIGHT`, change `--page-width`
+  and `--page-height` in the page to match, so that the frame fits.

@@ -8,6 +8,7 @@ import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/align"
+	"github.com/richardwilkes/unison/enums/mod"
 	"github.com/richardwilkes/unison/enums/role"
 )
 
@@ -78,6 +79,72 @@ func TestATooltipShowsForTheKeyboardBesideItsControl(t *testing.T) {
 	})
 	screen.KeyPress(unison.KeyTab, 0)
 	waitFor(t, screen, "the tooltip to go", func() bool { return len(w.Popups()) == 0 })
+}
+
+// Escape takes a tooltip away without moving the keyboard, and goes no
+// further; on the Windows form Ctrl takes it away too, and goes on. It is the
+// same for the tooltip of a control and one added to a panel.
+func TestEscapeAndCtrlTakeATooltipAway(t *testing.T) {
+	var edit, remove *kvitui.IconButton
+	var chip *kvitui.Label
+	var passed []unison.KeyCode
+	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		edit = kvitui.NewIconButton(ui, "pencil", "Edit")
+		remove = kvitui.NewIconButton(ui, "trash", "Delete")
+		chip = kvitui.NewLabel(ui, "Overdue")
+		kvitui.AddTooltip(ui, chip, func() string { return "Due on 3 March" })
+		return []unison.Paneler{kvitui.Left(edit), kvitui.Left(remove), kvitui.Left(chip)}
+	})
+	screen.Do(func() {
+		w.OnKeyDown = func(key unison.KeyCode, _ mod.Modifiers, _ bool) bool { passed = append(passed, key); return false }
+	})
+	shown := func() (n int) {
+		screen.Do(func() { n = len(w.Popups()) })
+		return n
+	}
+	for _, c := range []struct {
+		name string
+		on   unison.Paneler
+	}{{"a control", edit}, {"a panel", chip}} {
+		for _, key := range []unison.KeyCode{unison.KeyEscape, unison.KeyLControl} {
+			passed = nil
+			screen.MouseMove(geom.NewPoint(900, 700), 0)
+			screen.MouseMove(screen.PanelCenter(c.on), 0)
+			waitFor(t, screen, "the tooltip of "+c.name, func() bool { return len(w.Popups()) == 1 })
+			screen.KeyPress(key, 0)
+			if n := shown(); n != 0 {
+				t.Errorf("key %v left %d tooltips of %s", key, n, c.name)
+			}
+			if went := len(passed) != 0; went != (key == unison.KeyLControl) {
+				t.Errorf("over the tooltip of %s key %v went on: %v", c.name, key, went)
+			}
+			// It stays away while the pointer rests there.
+			time.Sleep(600 * time.Millisecond)
+			screen.Sync()
+			if n := shown(); n != 0 {
+				t.Errorf("the tooltip of %s came back after key %v", c.name, key)
+			}
+			screen.KeyPress(key, 0)
+			if len(passed) == 0 {
+				t.Errorf("with no tooltip key %v went nowhere", key)
+			}
+		}
+	}
+	screen.Do(func() { edit.Focus() })
+	screen.KeyPress(unison.KeyTab, 0)
+	waitFor(t, screen, "the tooltip for the keyboard", func() bool { return len(w.Popups()) == 1 })
+	screen.KeyPress(unison.KeyEscape, 0)
+	if shown() != 0 || !remove.Focused() {
+		t.Errorf("Escape left %d tooltips, and the keyboard on the button: %v", shown(), remove.Focused())
+	}
+	screen.Do(func() { ui.SetForm(kvitui.FormMac) })
+	screen.MouseMove(geom.NewPoint(900, 700), 0)
+	screen.MouseMove(screen.PanelCenter(edit), 0)
+	waitFor(t, screen, "the tooltip on the macOS form", func() bool { return len(w.Popups()) == 1 })
+	screen.KeyPress(unison.KeyLControl, 0)
+	if shown() != 1 {
+		t.Error("on the macOS form Control took the tooltip away")
+	}
 }
 
 // A control at the window's trailing edge, as a pane's close button is, has

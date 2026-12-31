@@ -217,6 +217,29 @@ func TestAFormRowLabelsItsField(t *testing.T) {
 	})
 }
 
+// A form row marks a choice list required for a screen reader too.
+func TestAFormRowMarksItsSelectRequired(t *testing.T) {
+	var account *kvitui.Select
+	var row *kvitui.FormRow
+	screen, _, _ := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		account = kvitui.NewSelect(ui, "", kvitui.Option{Label: "Savings", Value: "savings"})
+		row = kvitui.NewFormRow(ui, "Account", account)
+		return []unison.Paneler{kvitui.Width(ui, kvitui.Px(300), row)}
+	})
+	if n := screen.AccessibilityNodeFor(account); n == nil || n.Name != "Account" || n.Description != "" {
+		t.Errorf("the optional select is %+v", n)
+	}
+	screen.Do(func() {
+		row.Required = true
+		row.MarkForLayoutRecursively()
+		row.MarkForRedraw()
+	})
+	screen.Sync()
+	if n := screen.AccessibilityNodeFor(account); n == nil || n.Description != "Required" {
+		t.Errorf("the required select is %+v", n)
+	}
+}
+
 // A field masks a secret, reports text past its limit without cutting it,
 // and shows a clear button while focused with text on the Windows form only
 // (CTL-7).
@@ -375,6 +398,103 @@ func TestATipBlocksNothingAndIsShownOnce(t *testing.T) {
 	})
 	if !shown {
 		t.Error("ResetTips did not bring the tip back")
+	}
+}
+
+// Beside something in an area that scrolls, a tip has no close button and goes
+// on any use of the window: a press elsewhere, which still does what it does, a
+// key, Escape or a scroll. Tab reaches its action. In a region that shows
+// everything it holds, the tip is as anywhere else (HLP-4).
+func TestATipWhereThingsScrollGoesOnAnyUse(t *testing.T) {
+	var target, other *kvitui.Button
+	var region *kvitui.Region
+	var filler *unison.Panel
+	pressed, closed, tried := 0, 0, 0
+	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		target, other = kvitui.NewButton(ui, "Split"), kvitui.NewButton(ui, "Merge")
+		other.OnClick = func() { pressed++ }
+		filler = kvitui.Height(ui, kvitui.Px(900), unison.NewPanel())
+		region = kvitui.NewRegion(ui, kvitui.Column(ui, kvitui.SizeSpace, kvitui.Height(ui, kvitui.Px(150), unison.NewPanel()),
+			kvitui.Row(ui, kvitui.SizeSpace, target, other), filler))
+		return []unison.Paneler{kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(400), region))}
+	})
+	tip := kvitui.NewTip(ui, "split", "Split a transaction", "Share one payment among several categories.")
+	tip.Action = "Try it"
+	tip.OnClose = func() { closed++ }
+	tip.OnAction = func() { tried++ }
+	show := func() {
+		t.Helper()
+		screen.Do(func() {
+			ui.ResetTips()
+			region.ScrollTo(0)
+		})
+		screen.Sync()
+		screen.Do(func() {
+			closed = 0
+			if !tip.ShowBeside(target) {
+				t.Error("the tip was not shown")
+			}
+		})
+		screen.Sync()
+	}
+	closeButton := func() bool {
+		return slices.ContainsFunc(nodes(screen, w, role.Button), func(n *accessibility.Node) bool { return n.Name == "Close" })
+	}
+	gone := func(what string) {
+		t.Helper()
+		screen.Sync()
+		if tip.Shown() || !tip.Seen() || closed != 1 {
+			t.Errorf("after %s the tip is shown: %v, and OnClose ran %d times", what, tip.Shown(), closed)
+		}
+	}
+	show()
+	if closeButton() {
+		t.Error("where things scroll the tip has a close button")
+	}
+	screen.Click(screen.PanelCenter(other))
+	gone("a press elsewhere")
+	if pressed != 1 {
+		t.Errorf("the press that closed the tip pressed the button %d times", pressed)
+	}
+	show()
+	screen.KeyPress(unison.KeyEscape, 0)
+	gone("Escape")
+	show()
+	screen.KeyPress(unison.KeyLShift, 0)
+	if !tip.Shown() {
+		t.Error("Shift alone closed the tip")
+	}
+	screen.KeyPress(unison.KeyDown, 0)
+	gone("the Down key")
+	show()
+	screen.Do(func() { region.ScrollTo(40) })
+	waitFor(t, screen, "the tip to go with the scroll", func() bool { return !tip.Shown() })
+	show()
+	screen.Do(func() { w.SetFocus(nil) })
+	for range 5 {
+		screen.KeyPress(unison.KeyTab, 0)
+		if n := focusedNode(screen, w); n != nil && n.Name == "Try it" {
+			break
+		}
+	}
+	screen.KeyPress(unison.KeySpace, 0)
+	if tried != 1 || tip.Shown() || closed != 0 {
+		t.Errorf("Tab and Space took the action %d times, and OnClose ran %d times", tried, closed)
+	}
+	screen.Do(func() {
+		content := filler.Parent()
+		filler.RemoveFromParent()
+		content.MarkForLayoutRecursivelyUpward()
+		w.MarkForRedraw()
+	})
+	screen.Sync()
+	show()
+	if !closeButton() {
+		t.Error("in a region that shows everything the tip has no close button")
+	}
+	screen.Click(screen.PanelCenter(other))
+	if !tip.Shown() {
+		t.Error("in a region that shows everything a press elsewhere closed the tip")
 	}
 }
 

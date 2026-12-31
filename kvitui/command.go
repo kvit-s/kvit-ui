@@ -254,14 +254,19 @@ func StdKeys(s StdCommand, f Form) []Shortcut {
 	return info.win
 }
 
-// StdMenuOf is the menu a standard command goes in on a form: Settings and
-// About go in the app menu on the macOS form, and on the Windows form
+// StdMenuOf is the menu a standard command goes in on a form: on the macOS
+// form Settings and About go in the app menu, Rename in File, as Finder and
+// document apps have it, and the next and previous tab in Window; on the Windows form
 // Settings goes last in Tools, Exit last in File, and About in no menu,
 // since it is a section of the Settings page there (CMD-3).
 func StdMenuOf(s StdCommand, f Form) StdMenu {
 	switch {
 	case f == FormMac && (s == StdSettings || s == StdAbout || s == StdQuit):
 		return MenuApp
+	case f == FormMac && s == StdRename:
+		return MenuFile
+	case f == FormMac && (s == StdNextTab || s == StdPreviousTab):
+		return MenuWindow
 	case f == FormWindows && s == StdAbout:
 		return MenuNone
 	}
@@ -335,7 +340,8 @@ func (c *Command) Shortcuts(f Form) []Shortcut {
 }
 
 // FirstShortcut is the key a menu line and a tooltip show for the command
-// in a form, or the zero shortcut.
+// in a form, or the zero shortcut. In a window that refused it that key
+// (Window.AddCommands), they show the command's next key, or none.
 func (c *Command) FirstShortcut(f Form) Shortcut {
 	if keys := c.Shortcuts(f); len(keys) > 0 {
 		return keys[0]
@@ -376,10 +382,10 @@ func (u *UI) Refresh() {
 // tooltip is what a control running the command says while the pointer
 // rests on it: the name, with the shortcut in parentheses on the Windows
 // form ("Bold (Ctrl+B)", KEY-14, WRD-13), and the explanation on a line of
-// its own.
-func (c *Command) tooltip(u *UI, name string) string {
+// its own. A key that w, the control's window, refused the command is left out.
+func (c *Command) tooltip(u *UI, name string, w *Window) string {
 	if u.form == FormWindows {
-		if s := c.FirstShortcut(u.form); !s.IsZero() {
+		if s := u.shownKey(c, w); !s.IsZero() {
 			name += " (" + u.ShortcutText(s) + ")"
 		}
 	}

@@ -15,17 +15,27 @@ import (
 // by its tooltip is unusable on a keyboard, a screen reader or a touch screen.
 // It does nothing outside a Kvit window.
 func (u *UI) ShowTooltip(anchor unison.Paneler, words string) (hide func()) {
-	return u.showTooltipAt(anchor, words, PlaceBeside(u, anchor))
+	return u.showTooltipAt(anchor, words, PlaceBeside(u, anchor), nil)
 }
 
-// showTooltipAt is ShowTooltip with the tooltip where place puts it.
-func (u *UI) showTooltipAt(anchor unison.Paneler, words string, place func(bounds geom.Rect, size geom.Size) geom.Rect) (hide func()) {
+// showTooltipAt is ShowTooltip with the tooltip where place puts it. dismiss
+// runs when the reader takes it away with a key; nil hides it.
+func (u *UI) showTooltipAt(anchor unison.Paneler, words string, place func(bounds geom.Rect, size geom.Size) geom.Rect, dismiss func()) (hide func()) {
 	var hidden bool
 	var remove func()
+	hide = func() {
+		hidden = true
+		if remove != nil {
+			remove()
+		}
+	}
+	if dismiss == nil {
+		dismiss = hide
+	}
 	show := func() {
 		if w := u.windowOf(anchor); w != nil && words != "" && !hidden {
 			remove = w.Show(&Popup{Panel: newTooltip(u, words, ""), Place: place, Anchor: anchor,
-				Passive: true})
+				Passive: true, dismiss: dismiss})
 		}
 	}
 	// An anchor not in a window yet shows it once it is.
@@ -34,12 +44,7 @@ func (u *UI) showTooltipAt(anchor unison.Paneler, words string, place func(bound
 	} else {
 		show()
 	}
-	return func() {
-		hidden = true
-		if remove != nil {
-			remove()
-		}
-	}
+	return hide
 }
 
 // Popover is a small surface anchored to a control, holding something the

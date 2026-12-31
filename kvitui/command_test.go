@@ -146,8 +146,87 @@ func TestAWindowRefusesKeysThatAreTaken(t *testing.T) {
 			t.Errorf("%s on its key was not refused", c.Name)
 		}
 	}
+	// Cmd-Left switches the Mac's input source, while Ctrl+Left is only Windows'
+	// word key in text.
+	var err error
+	screen.Do(func() {
+		err = w.AddCommands(&kvitui.Command{Name: "Earlier month", Shortcut: kvitui.Keys(unison.KeyLeft, kvitui.ModPrimary), Run: run})
+	})
+	if err == nil || !strings.Contains(err.Error(), "macOS") || strings.Contains(err.Error(), "Windows") {
+		t.Errorf("Ctrl+Left and Cmd-Left were answered with %v", err)
+	}
 	if refused(&kvitui.Command{Name: "Quick capture", Shortcut: kvitui.Keys(unison.KeyK, kvitui.ModPrimary|kvitui.ModShift), Run: run}) {
 		t.Error("Ctrl+Shift+K was refused")
+	}
+}
+
+// A key the window refused does not run its command, from a toolbar either,
+// while the command's other key does.
+func TestARefusedKeyRunsNothing(t *testing.T) {
+	refreshed, copied := 0, 0
+	refresh := &kvitui.Command{Std: kvitui.StdRefresh, Shortcut: kvitui.Keys(unison.KeyQ, kvitui.ModPrimary), Run: func() { refreshed++ }}
+	copyPath := &kvitui.Command{Name: "Copy path", Symbol: "copy", Shortcut: kvitui.Keys(unison.KeyC, kvitui.ModPrimary), Run: func() { copied++ }}
+	screen, _, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		bar := kvitui.NewToolbar(ui, "Files")
+		bar.Add(kvitui.ToolLeading, copyPath)
+		return []unison.Paneler{bar}
+	})
+	screen.Do(func() {
+		if w.AddCommands(refresh, copyPath) == nil {
+			t.Error("Ctrl+Q and Ctrl+C were not refused")
+		}
+	})
+	screen.KeyPress(unison.KeyQ, mod.Control)
+	screen.KeyPress(unison.KeyC, mod.Control)
+	if refreshed != 0 || copied != 0 {
+		t.Errorf("the refused keys refreshed %d times and copied %d times", refreshed, copied)
+	}
+	screen.KeyPress(unison.KeyF5, 0)
+	if refreshed != 1 {
+		t.Errorf("F5, Refresh's own key, refreshed %d times", refreshed)
+	}
+}
+
+// A menu line and a tooltip leave out a key their window refused the command,
+// and show the next one it has.
+func TestARefusedKeyIsNotShown(t *testing.T) {
+	run := func() {}
+	quick := &kvitui.Command{Name: "Quick capture", Symbol: "plus", Shortcut: kvitui.Keys(unison.KeyQ, kvitui.ModPrimary), Run: run}
+	find := &kvitui.Command{Std: kvitui.StdFind, Run: run}
+	first := &kvitui.Command{Name: "Filter", Symbol: "search", Shortcut: kvitui.Keys(unison.KeyF, kvitui.ModPrimary), Run: run}
+	var button *kvitui.Button
+	var icon, filter *kvitui.IconButton
+	screen, ui, w := windowSession(t, func(ui *kvitui.UI) []unison.Paneler {
+		button, icon, filter = kvitui.NewCommandButton(ui, quick), kvitui.NewCommandIconButton(ui, quick), kvitui.NewCommandIconButton(ui, first)
+		return []unison.Paneler{button, icon, filter}
+	})
+	if got := icon.TooltipWords(); got != "Quick capture (Ctrl+Q)" {
+		t.Errorf("before the window refused the key the tooltip is %q", got)
+	}
+	lines := func() string {
+		screen.Do(func() {
+			ui.ShowMenu(button, "Commands", []kvitui.MenuItem{{Command: quick}, {Command: find}, {Command: first}})
+		})
+		screen.Sync()
+		var out []string
+		for _, n := range nodes(screen, w, role.MenuItem) {
+			out = append(out, n.Name+"|"+n.Description)
+		}
+		screen.KeyPress(unison.KeyEscape, 0)
+		return strings.Join(out, ", ")
+	}
+	screen.Do(func() { _ = w.AddCommands(quick, first, find) })
+	if got := []string{button.TooltipWords(), icon.TooltipWords(), filter.TooltipWords()}; !slices.Equal(got, []string{"", "Quick capture", "Filter"}) {
+		t.Errorf("the tooltips are %q", got)
+	}
+	found := 0
+	find.Run = func() { found++ }
+	screen.KeyPress(unison.KeyF, mod.Control)
+	if found != 1 {
+		t.Errorf("Ctrl+F, refused to Filter before Find was added, ran Find %d times", found)
+	}
+	if got, want := lines(), "Quick capture|, Find|Ctrl+F, Filter|"; got != want {
+		t.Errorf("the menu is %q, want %q", got, want)
 	}
 }
 

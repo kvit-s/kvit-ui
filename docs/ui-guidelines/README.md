@@ -1,30 +1,45 @@
 # Desktop interface guidelines
 
-This folder condenses Apple's and Microsoft's published desktop guidelines (Apple's Human Interface Guidelines, Microsoft's Windows 7 UX guide, and Microsoft's current Fluent and WinUI guidance) into rules for the Kvit apps, each traced to its source, and compares each rule with what kvit-ui does today. The rules are turned into behaviour in kvit-ui's components, automated tests (`uitest`), a section of the kvit-ui skill and a reviewer's checklist.
+This folder condenses the desktop interface guidelines published by Apple and Microsoft (Apple's Human Interface Guidelines, Microsoft's Windows 7 UX guide, and Microsoft's current Fluent and WinUI guidance) into rules for the Kvit apps. Each rule links to its sources. The rules are implemented in kvit-ui's components, its automated tests (`uitest`), a section of the kvit-ui skill and a reviewer's checklist.
 
 The library follows these conventions.
 
 - The apps behave as close to each platform's defaults as possible. Where Apple and Microsoft differ, a rule has a Windows form and a macOS form, and the app uses the one for the system it runs on.
-- The rules cover behaviour, wording, keyboard shortcuts, commands, windows, dialogs, feedback and layout. The 334 records about visual appearance are treated separately in `docs/system-look-plan.md`.
+- The rules cover behaviour, wording, keyboard shortcuts, commands, windows, dialogs, feedback and layout. The guidelines about visual appearance are left out.
 - Menus are the system's own on macOS and Kvit-drawn on Windows and Linux.
-- Linux takes the Windows form (decided 2026-10-23, Q-40); open-questions.md lists every rule where that matters.
+- Linux takes the Windows form. `rules.md` marks the Windows form of each rule that has one.
 
 ## The files
 
 | File | What it holds |
 |---|---|
-| `extracted.jsonl` | Every rule found on every page read, one JSON object per line, including those left out and why. Each record names the merged rules it went into (`merged_into`). A record from Microsoft's guidance holds a short quote from its page (`quote`), used under the licence described under "Licence of the text quoted from Microsoft" below; a record from Apple's guidelines has no quote, only the rule in our own words and the link to the section it came from, because Apple's terms do not allow republishing its text. |
-| `rules.md` | The merged rules, grouped by topic, each with its Windows and macOS forms, its sources, where it should be enforced and what kvit-ui does now. |
-| `open-questions.md` | Every question the rules raised, with options, what each changes, the recommendation and the decision of 2026-10-23 (a table of decisions comes first), and the questions the current Microsoft guidance settled. |
+| `rules.md` | The 200 rules, grouped by topic, each with its Windows and macOS forms and its sources. |
 | `checklist.md` | 47 judgment items for a reviewer agent looking at a screenshot and the screen reader's list of controls. |
 
-The extracted records are the evidence; the merged rules are what later work builds on; the open questions say what was decided. The rules reach code through kvit-ui's components and `uitest`, review through the checklist, and agents through the section "Words, symbols, commands and shortcuts" of `agent/skills/kvit-ui/SKILL.md`.
+The rules reach code through kvit-ui's components and `uitest`, review through the checklist, and agents through the section "Words, symbols, commands and shortcuts" of `agent/skills/kvit-ui/SKILL.md`.
+
+## Tests
+
+The package `uitest` has the checks that an app's own tests call. They see only the screens a test opens, and what a program can't judge is left to the checklist.
+
+- `Session.CheckLabels` reads one screen in both forms and fails the test for every problem `uitest.Labels` finds.
+- `Session.CheckNamed` does the same for what a screen reader is told about the screen.
+- `uitest.CheckApp` reads the screens of an app together, each read with `Session.Collect`, and fails the test for every problem `uitest.App` finds.
+- `uitest.CheckRules` reads the Go source of a folder.
+
+`uitest.Labels` leaves out some words when it reads commands (WRD-1 to WRD-3, CMD-22, CTL-26):
+
+- A busy button is checked for its busy words alone (WRD-25).
+- When a button or menu line is marked `Verbatim`, its words are a name the reader gave, and they are not checked.
+- A dialog's buttons are checked for their capitals, for the 26 characters and by CMD-22 and the dialog rules, but not for a verb, for three words or for articles.
+- The line that opens a submenu is checked for its capitals and for an ellipsis.
+- A standard command, and a button or menu line that turns something on and off, need not start with a verb.
 
 ## Sources
 
 ### Apple Human Interface Guidelines
 
-75 pages, fetched on 2026-10-23 as JSON from `https://developer.apple.com/tutorials/data/design/human-interface-guidelines/<page>.json` (the website draws its pages with JavaScript). From each page the general rules and the macOS subsection were taken; rules under other platforms' subsections were recorded and left out. The second column is the latest date in the page's change log; 21 pages have no change log.
+75 pages were fetched on 2026-10-23 as JSON from `https://developer.apple.com/tutorials/data/design/human-interface-guidelines/<page>.json` (the website draws its pages with JavaScript). The general rules and the macOS subsection of each page were taken. Rules under other platforms' subsections were left out. The second column shows the latest date in the page's change log; 21 pages have no change log.
 
 | Page | Latest change |
 |---|---|
@@ -106,9 +121,9 @@ The extracted records are the evidence; the merged rules are what later work bui
 
 ### Microsoft Windows 7 UX guide
 
-The 46 pages include the UX checklist (top-violations), Microsoft's own selection of its most important rules. The guide says it "was created for Windows 7 and has not been updated"; its behaviour and wording guidance is taken, its look is not.
+The 46 pages include the UX checklist (top-violations), Microsoft's own selection of its most important rules. The guide says it "was created for Windows 7 and has not been updated"; its behaviour and wording guidance is used, and its look is not.
 
-The review used two EPUB files from the MicrosoftDocs/win32 source (CC BY 4.0) on 2026-10-23. The files have no per-page dates. The page addresses use anchors derived from the headings. These anchors were not checked against the live site.
+The review used two EPUB files from the MicrosoftDocs/win32 source (CC BY 4.0) on 2026-10-23. The files have no per-page dates. The page addresses use anchors derived from the headings, which were not checked against the live site.
 
 Pages: how-to-design-desktop-ux, top-violations, ctrl-balloons, ctrl-check-boxes, ctrl-command-buttons, ctrl-command-links, ctrl-drop, ctrl-group-boxes, ctrl-links, ctrl-list-boxes, ctrl-list-views, progress-bars, ctrl-progressive-disclosure-controls, ctrl-radio-buttons, ctrl-search-boxes, ctrl-sliders, ctrl-spin-controls, ctrl-status-bars, ctrl-tabs, ctrl-text-boxes, ctrl-tooltips-and-infotips, ctrl-tree-views, cmd-menus, cmd-toolbars, text-ui, text-style-tone, mess-error, mess-warn, mess-confirm, mess-notif, inter-keyboard, inter-mouse, inter-accessibility, win-window-mgt, win-window-frames, win-dialog-box, win-wizards, win-property-win, vis-layout, vis-fonts, vis-color, vis-std-icons, exper-first-exper, exper-printing, winenv-help, winenv-notification. All under `https://learn.microsoft.com/en-us/windows/win32/uxguide/`.
 
@@ -116,45 +131,21 @@ Pages: how-to-design-desktop-ux, top-violations, ctrl-balloons, ctrl-check-boxes
 
 The review used two EPUB files from MicrosoftDocs/windows-dev-docs (CC BY 4.0) on 2026-10-23, “Windows App Design Guidance (Fluent, Windows 11)” and “WinUI Controls and Patterns Library (Fluent, Windows 11)”. They have no per-page dates. The page addresses under `https://learn.microsoft.com/en-us/windows/apps/design/` and their anchors come from the file names and headings. Neither was checked against the live site.
 
-83 pages were read: the 31 design pages that state behaviour or wording (design principles, guidelines overview, commanding, navigation, content and app silhouette, title bar, layout and responsive design, usability, accessibility, app settings, bidirectional text, in-app help, writing style, and the colour, typography, motion, materials and iconography overviews, whose visual rules were recorded and left out), and the 52 WinUI control pages for the controls kvit-ui has or the rules name. Left unread: app-icon construction, icon fonts, widgets and downloads (appearance or not applicable), and the control pages for media, images, shapes, date and time pickers, flip view, pips pager, swipe, pull to refresh, inverted lists, semantic zoom, two-pane view, item templates and item repeaters.
+83 pages were read: the 31 design pages that state behaviour or wording (design principles, guidelines overview, commanding, navigation, content and app silhouette, title bar, layout and responsive design, usability, accessibility, app settings, bidirectional text, in-app help, writing style, and the colour, typography, motion, materials and iconography overviews, whose visual rules were left out), and the 52 WinUI control pages for the controls kvit-ui has or the rules name. Left unread: app-icon construction, icon fonts, widgets and downloads (appearance or not applicable), and the control pages for media, images, shapes, date and time pickers, flip view, pips pager, swipe, pull to refresh, inverted lists, semantic zoom, two-pane view, item templates and item repeaters.
 
-The copy omitted six pages on keyboard accessibility, keyboard interactions, access keys, keyboard accelerators, focus navigation, and guidelines for visual feedback. The keyboard rules that depend on them still rest on the Windows 7 guide (open-questions.md, Q-39).
+The copy omitted six pages on keyboard accessibility, keyboard interactions, access keys, keyboard accelerators, focus navigation, and guidelines for visual feedback. The keyboard rules that depend on them still rest on the Windows 7 guide.
 
-Where the current guidance and the Windows 7 guide disagree on behaviour, the current guidance wins for the Windows form. It changed the Windows forms of about forty rules and settled eleven open questions; the biggest changes are listed in open-questions.md under "Settled by Microsoft's current guidance".
+Where the current guidance and the Windows 7 guide disagree on behaviour, the Windows form follows the current guidance.
 
 ### Other sources
 
-The counts and `extracted.jsonl` cover the three sets of guidelines above. WRD-28 also cites the Apple Style Guide, Microsoft Writing Style Guide and Google developer documentation style guide on the passive voice. These additional sources appear in `rules.md` under **Other sources**. WRD-30 (as little prose as possible) comes from none of them: it is the Kvit apps' own rule.
+WRD-28 also cites the Apple Style Guide, Microsoft Writing Style Guide and Google developer documentation style guide on the passive voice. These additional sources appear in `rules.md` under **Other sources**. WRD-30 (as little prose as possible) comes from none of these guidelines: it is the Kvit apps' own rule.
 
-### Licence of the text quoted from Microsoft
+### Licence of Microsoft's text
 
-The quotes in the Microsoft records of `extracted.jsonl` (`quote`) and the sentence quoted above from the Windows 7 guide are excerpts from Microsoft's documentation, © Microsoft Corporation and the contributors to its documentation repositories. Microsoft publishes that documentation under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0), as the LICENSE file of each repository states:
+The sentence quoted above from the Windows 7 guide is from Microsoft's documentation, © Microsoft Corporation and the contributors to its documentation repositories. Microsoft publishes that documentation under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0), as the LICENSE file of each repository states:
 
 - the Windows 7 UX guide: [MicrosoftDocs/win32](https://github.com/MicrosoftDocs/win32), folder `desktop-src/uxguide`;
 - the current design guidance and the WinUI control pages: [MicrosoftDocs/windows-dev-docs](https://github.com/MicrosoftDocs/windows-dev-docs), folders `hub/apps/design` and `hub/apps/develop/ui/controls`.
 
-Each record's `url` links the page and section its quote comes from. The quotes are shortened: each is at most 25 words, and some stop partway through a sentence. The rules in this folder (each record's `rule`, the merged rules in rules.md and everything built from them) are our rewording of the guidance, adapted for the Kvit apps; they are not Microsoft's text, and Microsoft has not reviewed or endorsed them. As section 5 of the licence says, Microsoft provides the material as it is, without warranties.
-
-## How the rules were made
-
-1. **Extraction.** Every guideline on every page became one record: a paragraph led by a bold sentence, a guideline bullet, a guidance sentence, a table of standard items. Each record has the rule in our own words (`rule`), the address of the section it came from (`url`) and that section's heading (`section`), its platform, its topic, and whether it is kept. A record from the Windows 7 guide or the current Microsoft guidance also has a quote of at most 25 words from the page (`quote`); a record from Apple's guidelines has none, because Apple's terms do not allow republishing its text, and its `url` leads to the passage instead. Six agents read the Apple pages and eight the Windows 7 pages, one group of pages each; a ninth read Microsoft's checklist and marked every record whose rule appears there (`in_windows_checklist`).
-2. **Merging.** The Apple records were merged first into draft rules. Each Windows record was then mapped onto a draft rule, noted where Windows does it differently (the Windows form) or contradicts it, or marked new. Six agents, one per family of topics, folded the new Windows records into the rules under a cap that kept the total under 200, wrote the Windows forms and raised open questions. Last, the current Microsoft guidance was read the same way (seven agents) and each record mapped onto the merged rules as agreeing, adding, changing or removing part of a Windows form, answering an open question, or new; six agents, one per family, applied those changes, and one new rule (LAY-10, in-app navigation) came of it. Every kept record ends in at least one merged rule.
-3. **Comparison with kvit-ui.** An agent surveyed the library (every component, default string, key binding and platform switch, with file:line); each merged rule's "kvit-ui now" was written against it and checked in the code.
-4. **Enforcement.** Each rule in `rules.md` identifies where it applies and what kvit-ui checks. See `open-questions.md` for the decisions behind the rules.
-
-## Counts
-
-| | Apple | Windows 7 | Fluent and WinUI | Total |
-|---|---|---|---|---|
-| Pages read | 75 | 46 | 83 | 204 |
-| Rules extracted | 1,267 | 2,479 | 1,045 | 4,791 |
-| Kept | 881 | 2,336 | 854 | 4,071 |
-| Left out: visual appearance | 116 | 108 | 110 | 334 |
-| Left out: other platforms (iOS, watchOS, visionOS, tvOS; pen, touch, gamepad) | 245 | 6 | 35 | 286 |
-| Left out: not applicable (Apple-only services; Windows-only technology such as UAC, the Ribbon, widgets; XAML API choices) | 25 | 29 | 46 | 100 |
-| On Microsoft's Windows 7 checklist | | 458 (131 of them the checklist page's own items) | | |
-
-- Merged rules: 200 (WRD 29, CMD 25, KEY 15, PTR 15, WIN 24, MSG 17, CTL 26, FDB 10, LAY 10, A11Y 8, CON 8, HLP 8, OTH 5). 94 have a separate Windows and macOS form.
-- kvit-ui today: enforces 85, partly covers 82, contradicts 1 (CTL-22, a link underlined only on hover), does not cover 32, counted from the "kvit-ui now" line of each rule in rules.md.
-- Where each rule should be enforced (a rule can have several): a component 143, a test reading one screen's controls 67, a test reading the Go source 24, a test reading every screen of an app 18, a reviewer 124.
-- Of the 52 questions, Microsoft's current guidance resolved 11. The other 41 required library design decisions.
+The rules in this folder are our rewording of the guidance, adapted for the Kvit apps. They are not Microsoft's text, and Microsoft has not reviewed or endorsed them. As section 5 of the licence says, Microsoft provides the material as it is, without warranties.

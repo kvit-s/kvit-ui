@@ -44,6 +44,9 @@ type Select struct {
 	// Label names the choice, and the list that opens, for a screen reader, as
 	// written on both forms.
 	Label string
+	// Required tells a screen reader that the reader has to choose something.
+	// A FormRow sets it from its own Required.
+	Required bool
 	// Options are the choices.
 	Options []Option
 	// Commands are lines drawn after the options, below a separator, that run
@@ -647,6 +650,9 @@ func (s *Select) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 		n.Role = role.ComboBox
 	}
 	n.Name, n.Value = s.Label, s.shown()
+	if s.Required {
+		n.Description = joinWords("Required", n.Description)
+	}
 	n.Expandable, n.Expanded = true, s.menuOpen()
 	if s.Enabled() {
 		n.Actions = n.Actions.With(accessibility.Press, accessibility.Expand, accessibility.Collapse)

@@ -19,12 +19,12 @@ const (
 	// required, never "Confirm" or "OK"), and the safe button, Cancel.
 	DialogAsk DialogKind = iota
 	// DialogInform only tells the reader something: one button, Close on
-	// the Windows form and OK on the macOS form (WRD-7, decided Q-5).
+	// the Windows form and OK on the macOS form (WRD-7).
 	DialogInform
-	// DialogProperties shows the settings of one object: OK, Cancel and,
-	// on the Windows form, Apply, the one place those words belong (WRD-7,
-	// WIN-23). Apply is enabled once MarkChanged says something changed;
-	// the macOS form leaves it out.
+	// DialogProperties shows the settings of one object. The Windows form
+	// has OK, Cancel and Apply, the one place OK and Apply belong (WRD-7,
+	// WIN-23), and Apply is enabled once MarkChanged says something changed.
+	// The macOS form has Cancel and Save.
 	DialogProperties
 )
 
@@ -58,12 +58,13 @@ type Dialog struct {
 	// Kind is what the dialog is for: asking (the default), informing, or
 	// showing an object's properties.
 	Kind DialogKind
-	// Title names the question or what happened, on every dialog (WIN-6,
-	// decided Q-42); Detail says more.
+	// Title names the question or what happened, on every dialog
+	// (WIN-6); Detail says more.
 	Title, Detail string
 	// ConfirmText names the action the dialog confirms, "Import" or
 	// "Delete": a dialog that asks needs it, and has no "Confirm" to fall
-	// back on (WRD-7). A properties dialog's is OK unless set.
+	// back on (WRD-7). A properties dialog's is OK on the Windows
+	// form and Save on the macOS form unless set.
 	ConfirmText string
 	// CancelText is the safe button's words, Cancel unless set; a dialog
 	// that asks always has one (WIN-3).
@@ -229,6 +230,9 @@ func (d *Dialog) words() (confirm, cancel, apply string) {
 		confirm = d.ConfirmText
 		if confirm == "" {
 			confirm = "OK"
+			if mac {
+				confirm = "Save"
+			}
 		}
 		if !mac {
 			apply = "Apply"

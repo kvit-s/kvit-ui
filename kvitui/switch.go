@@ -213,7 +213,7 @@ func (s *Switch) label() *text.Layout {
 
 // state is what the switch says after its words, and whether the app gave
 // it: OnText or OffText, or else On or Off on the Windows form, which says
-// the state beside a switch (CTL-6, decided Q-44).
+// the state beside a switch (CTL-6).
 func (s *Switch) state() (string, bool) {
 	own := s.OffText
 	if s.Checked {

@@ -392,7 +392,7 @@ func (b *MenuBar) openMenu(i int, first bool) {
 	focus := b.previous
 	// The lines are made now, as the menu opens, so lines that a function
 	// gives are as they are at this moment.
-	items := b.ui.menuLines(b.linesOf(menus[i]), false, focus)
+	items := b.ui.menuLines(b.linesOf(menus[i]), false, focus, b.window)
 	title, _ := b.ui.barTitle(menus[i])
 	mn := newMenu(b.ui, title, items)
 	mn.previous = b.previous

@@ -115,7 +115,7 @@ func NewIconButton(ui *UI, symbol, label string) *IconButton {
 		}
 		if c := b.Command; c != nil {
 			b.sync()
-			say := c.tooltip(ui, plainWords(c.name(ui)))
+			say := c.tooltip(ui, plainWords(c.name(ui)), ui.windowOf(b))
 			if b.Explanation != "" {
 				say = joinLines(say, b.Explanation)
 			}

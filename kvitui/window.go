@@ -69,6 +69,7 @@ type Window struct {
 	beforeFullScreen              geom.Rect               // where the window was before it filled the screen
 	titledIn                      Form                    // the form the title was last given in
 	commands                      []*Command              // the commands whose keys the window answers
+	refusedKeys                   []refusedKey            // the keys AddCommands refused, which run nothing
 	panel                         *Panel                  // the sidebar's ground, ruled on its right
 	stage                         *unison.Panel           // holds the body, and draws what spills out of its components
 	railHovered, railFocused      bool
@@ -156,6 +157,7 @@ func newWindow(ui *UI, title string, options ...unison.WindowOption) (*Window, e
 	}
 	w.watchPointer()
 	uw.KeyDownCallback = func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool {
+		w.tipKeys(key, repeat)
 		if w.dragKeys(key) || w.popupKeys(key, mods) || w.popupTab(key, mods) || w.limitedTab(key, mods) {
 			return true
 		}

@@ -36,8 +36,8 @@ const menuGroupLines = 7
 //
 // The lines are for a menu that a press on a control opens: a MenuButton's
 // Items, or ShowMenu from a button or from a command at the end of a Select's
-// list, on both forms. They are not for a context menu, which has no submenus
-// on the Windows form (CMD-12) and at most about 15 lines (CMD-10), nor for
+// list, on both forms. They are not for a context menu, which has at most
+// about 15 lines (CMD-10), nor for
 // the Items of another line, since a submenu has none of its own. There, a
 // line that Asks, such as "Move into…", opens a dialog with a TypeAhead.
 func SplitMenu(names, first []string, line func(name string) MenuItem) []MenuItem {

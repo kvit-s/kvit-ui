@@ -19,11 +19,11 @@ the build.
 101 components, grouped by what they are for.
 
 **Foundation** — `KvitLabel`, `KvitIcon`, `KvitIconButton`, `KvitLink`
-**Structure** — `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`, `KvitPages`, `KvitTransition`
+**Structure** — `KvitStack`, `KvitLine`, `KvitFlowLayout`, `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`, `KvitPages`, `KvitTransition`
 **Content** — `KvitSectionHeading`, `KvitRow`, `KvitSlimRow`, `KvitCard`, `KvitPanel`, `KvitPane`, `KvitDivider`, `KvitDisclosure`, `KvitDisclosureMark`, `KvitDisclosureName`, `KvitEmptyState`
 **Marks** — `KvitChip`, `KvitTag`, `KvitBadge`, `KvitSlug`, `KvitDot`, `KvitSignal`, `KvitPip`
 **Quantities** — `KvitFigure`, `KvitBeforeAfter`
-**Controls** — `KvitButton`, `KvitChipButton`, `KvitStepper`, `KvitField`, `KvitTextArea`, `KvitSearchField`, `KvitCheck`, `KvitSelect`, `KvitCalendar`, `KvitCalendarPicker`, `KvitTab`, `KvitFormRow`, `KvitSettingRow`, `KvitSettingsWindow`
+**Controls** — `KvitButton`, `KvitChipButton`, `KvitStepper`, `KvitField`, `KvitTextArea`, `KvitSearchField`, `KvitCheck`, `KvitSelect`, `KvitCalendar`, `KvitCalendarPicker`, `KvitTab`, `KvitFormRow`, `KvitSettingRow`, `KvitSettingsWindow`, `KvitPhoneSettings`
 **Commands** — `KvitCommand`, `KvitMenuBar`, `KvitToolbar`, `KvitMenuButton`, `KvitSplitButton`, `KvitChoiceButton`, `KvitUndoStack`
 **Feedback** — `KvitTooltip`, `KvitPopover`, `KvitHint`, `KvitHoverCard`, `KvitToast`, `KvitNotice`, `KvitDialog`, `KvitTip`, `KvitHelpLink`, `KvitFloatingView`
 **Data** — `KvitBar`, `KvitStackedBar`, `KvitSpark`, `KvitNetFlow`, `KvitTrend`, `KvitDistribution`, `KvitGauge`, `KvitDelta`, `KvitStatTile`, `KvitFigureBlock`, `KvitCell`, `KvitTable`
@@ -33,8 +33,10 @@ the build.
 
 `NewIcon` and every component that takes a `Symbol` accept these names.
 They say what a symbol means rather than what it looks like, so the drawing
-can change without touching a call site. A name outside this list draws a
-marked placeholder and logs a warning, which fails the gallery's tests.
+can change without touching a call site. The name of a Phosphor glyph works too,
+for a symbol that has no name here yet. For any other name, `Icon` draws a
+marked placeholder and logs a warning, which fails the gallery's tests, and
+some components, such as `Button`, draw no symbol and log nothing.
 
 `plus`, `messages-square`, `message-square`, `send`, `chevron-right`, `chevron-down`, `zoom-in`, `zoom-out`, `pencil`, `check`, `archive`, `inbox`, `rotate-ccw`, `chevron-left`, `chevron-up`, `close`, `sidebar`, `list`, `search`, `note`, `tag`, `caret-sort`, `sort-ascending`, `sort-descending`, `dot`, `dot-outline`, `circle`, `square`, `minus`, `info`, `warning`, `error`, `success`, `question`, `settings`, `filter`, `columns`, `calendar`, `clock`, `user`, `robot`, `folder`, `file`, `link`, `external`, `copy`, `trash`, `undo`, `redo`, `refresh`, `more`, `more-vertical`, `drag`, `pin`, `star`, `eye`, `eye-off`, `lock`, `arrow-up`, `arrow-down`, `arrow-left`, `arrow-right`, `trend-up`, `trend-down`, `chart`, `wallet`, `coins`, `bank`, `receipt`, `repeat`, `split`, `merge`, `play`, `pause`, `stop`, `attachment`, `diff`, `git`, `agent`, `ask`, `ask-in`, `rename`, `terminal`, `chat`, `open`, `save`, `print`, `cut`, `paste`, `full-screen`, `bold`, `italic`, `underline`, `strikethrough`, `code`, `heading`
 
@@ -42,7 +44,7 @@ marked placeholder and logs a warning, which fails the gallery's tests.
 
 ### KvitLabel
 
-A run of chrome text at one of the seven type roles. Every other component uses it, which is what keeps the chrome family, the colour and the eliding rule in one place. `Middle` cuts one line short in its middle, `MaxLines` a wrapping label after so many lines, and a label cut short shows its whole text as a tooltip unless `NoTooltip` says not. `Italic`, `Align`, `WeightedMono` and `Size` change how the text is set; `Top` and `WrapOwnWidth` how a wrapping label sits and how wide it asks to be. `Name`, `Heading` and `Ignored` say what a screen reader is told, `EmptyTakesNoRoom` makes an empty label vanish, and `SetText` changes the words and lays out again.
+A run of chrome text at one of the seven type roles. It sets its words in the interface's font and, unless it wraps, cuts them short with an ellipsis where they do not fit. `Middle` cuts one line short in its middle, `MaxLines` a wrapping label after so many lines, and a label cut short shows its whole text as a tooltip unless `NoTooltip` says not. `Italic`, `Align`, `WeightedMono` and `Size` change how the text is set; `Top` and `WrapOwnWidth` how a wrapping label sits and how wide it asks to be. `Name`, `Heading` and `Ignored` say what a screen reader is told, `EmptyTakesNoRoom` makes an empty label vanish, and `SetText` changes the words and lays out again.
 
 ```go
 func NewLabel(ui *UI, s string) *Label
@@ -2169,7 +2171,7 @@ func slugGrounds(ui *kvitui.UI) unison.Paneler {
 
 ### KvitDot
 
-A small filled circle standing for one thing's state. The shape is the second channel: a level that differs only by hue says nothing to a reader who cannot separate red from amber.
+A small shape standing for one thing's state: a filled circle unless `Shape` makes it a square or a diamond, or `Hollow` draws its outline alone. The shape is the second channel: a level that differs only by hue says nothing to a reader who cannot separate red from amber.
 
 ```go
 func NewDot(ui *UI) *Dot
@@ -2366,7 +2368,7 @@ func beforeAfterForms(ui *kvitui.UI) unison.Paneler {
 
 ### KvitButton
 
-A button with words on it, in three forms. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can be any of the three. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too. `Verbatim` is for a button whose words are a name the reader gave: it keeps them as written on a Mac too, and takes no access key of kvit-ui's choosing.
+A button with words on it, in four forms: ordinary, primary, quiet and flat. One primary per screen region: it is the action the screen is for. `Danger` is separate from the form, because a destructive action can have any of them. `Explanation` is one sentence saying what the words cannot — why it is disabled, or what pressing it opens — and it is read on a disabled button too. `Verbatim` is for a button whose words are a name the reader gave: it keeps them as written on a Mac too, and takes no access key of kvit-ui's choosing.
 
 ```go
 func NewButton(ui *UI, label string) *Button
@@ -2379,7 +2381,7 @@ func NewCommandButton(ui *UI, c *Command) *Button
 | `Text` | `string` | Text is what the button says, in sentence case: kvit-ui writes it in title case on the macOS form (WRD-6). |
 | `Verbatim` | `bool` | Verbatim leaves Text as written on both forms, for a button naming the reader's own thing, such as a recent search or a label they made; pass such words through PlainMenuText too. |
 | `Asks` | `bool` | Asks marks a button that asks for more before acting, such as one opening a dialog: "…" is added to its words (WRD-4). |
-| `Form` | `ButtonForm` | Form is ordinary, primary or quiet. |
+| `Form` | `ButtonForm` | Form is ordinary, primary, quiet or flat. |
 | `Danger` | `bool` | Danger draws the button in the danger colour. |
 | `Symbol` | `string` | Symbol is an optional meaning name drawn before the words. |
 | `Busy` | `bool` | Busy says the button is doing something: it stays enabled so its name can say what, and the words change to BusyText rather than a spinner appearing, since a spinner says "wait" without saying for what. |
@@ -2609,7 +2611,7 @@ func chipButtonExplanation(ui *kvitui.UI) unison.Paneler {
 
 ### KvitStepper
 
-A number with a minus and a plus beside it, for a small range a reader adjusts by one or two. The range comes from whatever owns it rather than being repeated at the call site.
+A number with a minus and a plus beside it, for a small range a reader adjusts by one or two. The range comes from whatever owns it rather than being repeated at the call site. Holding a button keeps changing the number. On Windows and Linux, Up and Down change the number too, and Page Up and Page Down change it by ten steps.
 
 ```go
 func NewInterfaceSizeStepper(ui *UI) *Stepper
@@ -2662,7 +2664,7 @@ func NewField(ui *UI) *Field
 | `MaxLength` | `int` | MaxLength is the most characters the field takes, 0 for no limit. |
 | `OnChange` | `func(text string)` | OnChange runs after every change to the text. |
 
-Methods: `Edit`, `Focus`, `Paste`, `RequestFocus`, `SetEnabled`, `SetText`, `Text`.
+Methods: `Edit`, `Focus`, `Paste`, `RequestFocus`, `SetEnabled`, `SetText`, `Text`, `UndoManager`.
 
 *Resting, filled and in error*
 
@@ -2859,6 +2861,7 @@ func NewSelect(ui *UI, label string, options ...Option) *Select
 | Field | Type | |
 |---|---|---|
 | `Label` | `string` | Label names the choice, and the list that opens, for a screen reader, as written on both forms. |
+| `Required` | `bool` | Required tells a screen reader that the reader has to choose something. |
 | `Options` | `[]Option` | Options are the choices. |
 | `Commands` | `[]MenuItem` | Commands are lines drawn after the options, below a separator, that run something rather than choose a value, such as "Add agent…" at the end of a list of agents, for the reader whose option is not there. |
 | `Current` | `string` | Current is the Value of the chosen option. |
@@ -3042,7 +3045,7 @@ func NewCalendar(ui *UI, label string) *Calendar
 | `WeekStartsOn` | `time.Weekday` | WeekStartsOn is the first column of the grid, Sunday unless set. |
 | `WeekNumbers` | `bool` | WeekNumbers shows the week's number at the head of each row, in the ISO week reckoning, for apps that plan by week. |
 | `TwoMonths` | `bool` | TwoMonths shows the month after the shown one beside it, for choosing a range that crosses a month end without paging. |
-| `ShowPresets` | `bool` | ShowPresets shows preset ranges above the footer, in range mode: Today and, except for This week, Last 7 days and Last 30 days, each ending today; This week is the whole week today stands in (by WeekStartsOn), including its future days, Last 7 days and Last 30 days, each ending today; This week is the exception, the whole week today stands in, including its future days. |
+| `ShowPresets` | `bool` | ShowPresets shows preset ranges above the footer, in range mode: Today, This week, Last 7 days and Last 30 days. |
 | `CustomPresets` | `[]CalendarPreset` | CustomPresets are preset ranges the app supplies, shown in the same row after the built-in ones, in range mode, whether or not ShowPresets is set. |
 | `DisabledWeekdays` | `[]time.Weekday` | DisabledWeekdays are the weekdays that cannot be chosen, such as Sunday for a calendar that closes on Sundays. |
 | `MarkedSpans` | `[]CalendarSpan` | MarkedSpans are runs of days marked alike. |
@@ -3412,7 +3415,7 @@ func calendarPickerDayOfYear(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTab
 
-One tab in a row of them. The selected tab is marked by an underline as well as by colour and weight — selection shown by colour alone is the most common place the rule gets broken. `Explanation` is one sentence saying what the view behind the tab shows, which two or three words cannot.
+One tab in a row of them. In Kvit's look the selected tab is marked by an underline as well as by colour and weight, since selection shown by colour alone is the most common place the rule gets broken. A system look marks it as the system does. `Explanation` is one sentence saying what the view behind the tab shows, which two or three words cannot.
 
 ```go
 func NewTab(ui *UI, label string) *Tab
@@ -4247,7 +4250,7 @@ func noticeForms(ui *kvitui.UI) unison.Paneler {
 
 ### KvitDialog
 
-A modal surface that has to be answered first. Expensive, and worth it only where the answer really does come first. Its buttons follow the platform: the action first and Cancel at the right end on Windows and Linux, Cancel and then the action at the trailing end on a Mac. `ConfirmText` names the action; there is no Confirm to fall back on. A message that only informs (`NewMessage`) has one button, Close on Windows and Linux and OK on a Mac. A properties dialog of one object (`DialogProperties`) has OK and Cancel, and on Windows and Linux Apply, which is enabled once `MarkChanged` says something changed and leaves the dialog open. Return presses the default button on a Mac (the action, unless destructive); on Windows and Linux Enter presses the focused button, and the action only where `DefaultConfirm` marks it. Escape cancels everywhere, and so does the close symbol beside the title on Windows and Linux. `Help` takes a KvitHelpLink: the question at the bottom of the content on Windows and Linux, which Tab reaches after the buttons, and the round help button at the leading end of the buttons on a Mac. The keyboard starts in the first field, stays inside, and goes back to the opener; `OnDiscard` is asked before the close symbol or Escape throws away typed input; one dialog is open at a time. An open dialog moves when its title row is dragged, staying inside the window; it opens in the middle unless the application says where with MoveTo, and OnMove tells the application where the reader left it, for it to keep.
+A modal surface that has to be answered first. Expensive, and worth it only where the answer really does come first. Its buttons follow the platform: the action first and Cancel at the right end on Windows and Linux, Cancel and then the action at the trailing end on a Mac. `ConfirmText` names the action; there is no Confirm to fall back on. A message that only informs (`NewMessage`) has one button, Close on Windows and Linux and OK on a Mac. A properties dialog of one object (`DialogProperties`) has Save and Cancel on a Mac. On Windows and Linux it has OK, Cancel and Apply, which is enabled once `MarkChanged` says something changed and leaves the dialog open. Return presses the default button on a Mac (the action, unless destructive); on Windows and Linux Enter presses the focused button, and the action only where `DefaultConfirm` marks it. Escape cancels everywhere, and so does the close symbol beside the title on Windows and Linux. `Help` takes a KvitHelpLink: the question at the bottom of the content on Windows and Linux, which Tab reaches after the buttons, and the round help button at the leading end of the buttons on a Mac. The keyboard starts in the first field, stays inside, and goes back to the opener; `OnDiscard` is asked before the close symbol or Escape throws away typed input; one dialog is open at a time. An open dialog moves when its title row is dragged, staying inside the window; it opens in the middle unless the application says where with MoveTo, and OnMove tells the application where the reader left it, for it to keep.
 
 ```go
 func NewDialog(ui *UI, title string, content ...unison.Paneler) *Dialog
@@ -4257,8 +4260,8 @@ func NewMessage(ui *UI, title, detail string) *Dialog
 | Field | Type | |
 |---|---|---|
 | `Kind` | `DialogKind` | Kind is what the dialog is for: asking (the default), informing, or showing an object's properties. |
-| `Title` | `string` | Title names the question or what happened, on every dialog (WIN-6, decided Q-42); Detail says more. |
-| `Detail` | `string` | Title names the question or what happened, on every dialog (WIN-6, decided Q-42); Detail says more. |
+| `Title` | `string` | Title names the question or what happened, on every dialog (WIN-6); Detail says more. |
+| `Detail` | `string` | Title names the question or what happened, on every dialog (WIN-6); Detail says more. |
 | `ConfirmText` | `string` | ConfirmText names the action the dialog confirms, "Import" or "Delete": a dialog that asks needs it, and has no "Confirm" to fall back on (WRD-7). |
 | `CancelText` | `string` | CancelText is the safe button's words, Cancel unless set; a dialog that asks always has one (WIN-3). |
 | `OtherText` | `string` | OtherText is an optional second answer, such as "Don't save", beside the action on the Windows form and at the leading end on the macOS form; "" for none. |
@@ -4337,8 +4340,8 @@ func dialogHelp(ui *kvitui.UI) unison.Paneler {
 
 ```go
 func dialogProperties(ui *kvitui.UI) unison.Paneler {
-    // The settings of one account: OK, Cancel and, on Windows and Linux,
-    // Apply, which waits until something has changed. A Mac has no Apply.
+    // The settings of one account: OK, Cancel and, once something has
+    // changed, Apply on Windows and Linux; Cancel and Save on a Mac.
     name := kvitui.NewField(ui)
     name.SetText("Joint checking")
     hidden := kvitui.NewCheck(ui, "Hide from reports")
@@ -4378,7 +4381,7 @@ func dialogMoved(ui *kvitui.UI) unison.Paneler {
 
 ### KvitTip
 
-A teaching tip beside a feature that is not obvious: a title, a sentence, a close button and at most one action. It blocks nothing, so the window goes on working around it; it closes when what it points at scrolls, and once closed it is not shown again unless `ResetTips` is called. Spotlight is for a guided tour.
+A teaching tip beside a feature that is not obvious: a title, a sentence, a close button and at most one action. It blocks nothing, so the window goes on working around it; it closes when what it points at scrolls. Where that can scroll, the tip has no close button, and a press elsewhere or a key closes it. Once closed it is not shown again unless `ResetTips` is called. Spotlight is for a guided tour.
 
 ```go
 func NewTip(ui *UI, id, title, words string) *Tip
@@ -4390,8 +4393,8 @@ func NewTip(ui *UI, id, title, words string) *Tip
 | `Title` | `string` | Title says what the feature is; Text says what it does for the reader. |
 | `Text` | `string` | Title says what the feature is; Text says what it does for the reader. |
 | `Action` | `string` | Action is the words of the tip's one action, "" for none. |
-| `OnAction` | `func()` | OnAction runs when the action is taken, after the tip closes; OnClose when the tip closes by its close button or its target moving. |
-| `OnClose` | `func()` | OnAction runs when the action is taken, after the tip closes; OnClose when the tip closes by its close button or its target moving. |
+| `OnAction` | `func()` | OnAction runs when the action is taken, after the tip closes; OnClose when the tip closes in any other way. |
+| `OnClose` | `func()` | OnAction runs when the action is taken, after the tip closes; OnClose when the tip closes in any other way. |
 
 Methods: `Seen`, `ShowBeside`, `ShowInWindow`, `Shown`.
 
@@ -4597,7 +4600,7 @@ func NewNetFlow(ui *UI, ins, outs []float64, periods ...string) *NetFlow
 | `NetLabel` | `string` | RisingLabel, FallingLabel and NetLabel name the parts in a key above the plot; all empty draws no key. |
 | `RisingInk` | `Ink` | RisingInk and FallingInk are the bars' colours: the first two categorical colours unless set, never a meaning colour by default, since success and danger mean finished and stalled everywhere else. |
 | `FallingInk` | `Ink` | RisingInk and FallingInk are the bars' colours: the first two categorical colours unless set, never a meaning colour by default, since success and danger mean finished and stalled everywhere else. |
-| `NetInk` | `Ink` | RisingInk and FallingInk are the bars' colours: the first two categorical colours unless set, never a meaning colour by default, since success and danger mean finished and stalled everywhere else. |
+| `NetInk` | `Ink` | NetInk is the net line's colour; the primary text colour unless set. |
 | `Label` | `string` | Label names the chart for a screen reader. |
 | `PlotHeight` | `Measure` | PlotHeight is the plot's height without the key and the names; 64 design pixels unless set. |
 
@@ -5162,7 +5165,7 @@ func scrollBarBesideColumn(ui *kvitui.UI) unison.Paneler {
 
 ### KvitMenu
 
-A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole. `SplitMenu` makes the lines of a menu that lists things by name, such as every project: up to seven names are one list, and of more the ones to put first stand at the top and the others are in submenus of seven, each called by its first and last name. It is for a menu a press on a control opens, not for a context menu, and for up to 133 names; for a longer list use KvitTypeAhead.
+A list of commands opened by a button, a right-click, the Menu key or Shift+F10. Kvit draws menus on Windows and Linux. macOS draws its own. A long menu scrolls, showing up to fifteen lines at a time. A menu is never wider than its window: words too long for it are cut, the shortcut after them is not, and the line's tooltip shows them whole. `SplitMenu` makes the lines of a menu that lists things by name, such as every project: up to seven names are one list, and of more the ones to put first stand at the top and the others follow after a separator. Up to seven others are lines of the menu itself. More are in submenus of seven, each called by its first and last name, and one left over at the end is a line of its own. It is for a menu a press on a control opens, not for a context menu, and for up to 133 names; for a longer list use KvitTypeAhead.
 
 ```go
 func (u *UI) ShowMenu(anchor unison.Paneler, title string, items []MenuItem) (closeMenu func())
@@ -5268,7 +5271,7 @@ One line of a menu, carrying its shortcut on the right — which is how a menu t
 | `Mixed` | `bool` | Mixed marks an option that is on for only part of the selection: no mark on the Windows form, a dash on the macOS form (CMD-15). |
 | `TurnOn` | `string` | TurnOn and TurnOff are an on-and-off line's words on the macOS form, where the line says what choosing it does: TurnOn while it is off, TurnOff while it is on, with no tick. |
 | `TurnOff` | `string` | TurnOn and TurnOff are an on-and-off line's words on the macOS form, where the line says what choosing it does: TurnOn while it is off, TurnOff while it is on, with no tick. |
-| `Default` | `bool` | Default marks what double-clicking or Return on the item does, drawn in bold in a context menu on the Windows form (CMD-10, Q-33). |
+| `Default` | `bool` | Default marks what double-clicking or Return on the item does, drawn in bold in a context menu on the Windows form (CMD-10). |
 | `Disabled` | `bool` | Disabled draws the line and does nothing when chosen. |
 | `Separator` | `bool` | Separator makes the line a divider between groups instead. |
 | `OnSelect` | `func()` | OnSelect runs when the line is chosen. |
@@ -5577,7 +5580,7 @@ func progressStopped(ui *kvitui.UI) unison.Paneler {
 
 ### KvitProgressRing
 
-Work of unknown length that holds up the window, or a large part of it, shown where its result will appear (FDB-2): a faint circle in the accent with a quarter of it at full strength going round. A component of its own rather than a form of KvitProgress, since it draws no words and has no buttons; the words saying what is under way are the caller's, beside the ring or under it, and `Name` tells them to a screen reader, which hears a busy progress bar. `Diameter` is 14 design pixels unless set, to sit beside a line of body or small text. The quarter moves a twelfth of a turn every 100 ms, read from the clock so every ring turns together, and asks for one redraw at a time, so a hidden or removed ring stops asking. With motion reduced it stands still at the top right, which is how the gallery's screenshots, taken with motion reduced, draw it.
+Work of unknown length that holds up the window, or a large part of it, shown where its result will appear (FDB-2). In Kvit's look it is a faint circle in the accent with a quarter of it at full strength going round. Windows' look draws an arc that grows and shrinks as it goes round, and the Mac's eight spokes, neither smaller than 20 design pixels across. A component of its own rather than a form of KvitProgress, since it draws no words and has no buttons; the words saying what is under way are the caller's, beside the ring or under it, and `Name` tells them to a screen reader, which hears a busy progress bar. `Diameter` is 14 design pixels unless set, to sit beside a line of body or small text. The quarter moves a twelfth of a turn every 100 ms, read from the clock so every ring turns together, and asks for one redraw at a time, so a hidden or removed ring stops asking. With motion reduced it stands still at the top right, which is how the gallery's screenshots, taken with motion reduced, draw it.
 
 ```go
 func NewProgressRing(ui *UI, name string) *ProgressRing
@@ -5851,6 +5854,7 @@ func NewNumberField(ui *UI) *NumberField
 | `Minimum` | `float64` | Minimum and Maximum bound the value; no bound unless set. |
 | `Maximum` | `float64` | Minimum and Maximum bound the value; no bound unless set. |
 | `Decimals` | `int` | Decimals is how many decimal places the value has; 0 for a whole number. |
+| `Step` | `float64` | Step is how far Up and Down move the value on the Windows form, 1 unless set; Page Up and Page Down move it ten times as far (CTL-9). |
 
 Methods: `SetText`, `Valid`, `Value`.
 
@@ -5874,7 +5878,7 @@ func numberFieldForms(ui *kvitui.UI) unison.Paneler {
 
 ### KvitMoneyField
 
-An amount of money, in minor units. The reader types 12.34 and the field reports 1234, an integer — money in floating point drifts by a penny somewhere nobody can find. The decimal count comes from the currency.
+An amount of money, in minor units. The reader types 12.34 and the field reports 1234, an integer — money in floating point drifts by a penny somewhere nobody can find. The caller gives the number of decimal places with the currency (`minorDigits`): 2 for most, 0 for the yen, 3 for the dinar. `Currency` is only the code shown in the field.
 
 ```go
 func NewMoneyField(ui *UI, currency string, minorDigits int) *MoneyField

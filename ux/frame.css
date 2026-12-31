@@ -376,7 +376,7 @@ tbody tr:hover { background: var(--hover-tint); }
                      background: color-mix(in srgb, var(--scope-discovered) 35%, transparent); }
 
 /* The hatch marks a figure as an upper bound. It is the second channel that
- * makes the bound survive grayscale; the ≤ prefix travels with it. */
+ * makes the bound survive grayscale; put ~ before the number. */
 .hatch,
 .bar .spent.is-bounded,
 .scope .discovered {
@@ -517,8 +517,9 @@ body {
  * illegible on the light and sepia grounds: #d99a3d on white is about 2.5:1.
  * This is the missing partner, derived from the same two tokens rather than
  * invented, and declared on <body> so it recomputes when the theme class
- * changes. --signal-hard and --signal-hygiene clear 4.5:1 on every ground and
- * are used for text as they stand.
+ * changes. --signal-hard and --signal-hygiene are used for text as they stand:
+ * they reach 4.5:1 on every ground but two, the dark theme's popup, at 4.2:1,
+ * and for --signal-hygiene the light theme's panel, at 4.4:1.
  */
 body {
   --signal-soft-text: color-mix(in srgb, var(--signal-soft) 62%, var(--text-primary));
@@ -850,8 +851,8 @@ a.row-name, .row-name.link { color: var(--link); }
 }
 
 /* ── a disclosure ───────────────────────────────────────────────────
- * The one-gesture layer: a reason, a basis, a note. Closed shows the trigger
- * line alone; .is-open adds the body. The bar down the left is what says the
+ * The one-gesture layer: a reason, a basis, a note. Draw it closed by
+ * leaving .body out, and open with it. The bar down the left is what says the
  * body belongs to the line above it. */
 .disclosure {
   border-left: 2px solid var(--border-strong);

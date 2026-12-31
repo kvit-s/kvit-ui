@@ -233,14 +233,12 @@ func (a *TypeAhead) keyDown(key unison.KeyCode) bool {
 		if a.hide == nil {
 			return false
 		}
-		a.cursor = min(n-1, a.cursor+1)
-		a.list.reveal(a.cursor)
+		a.moveTo(min(n-1, a.cursor+1))
 	case unison.KeyUp:
 		if a.hide == nil {
 			return false
 		}
-		a.cursor = max(0, a.cursor-1)
-		a.list.reveal(a.cursor)
+		a.moveTo(max(0, a.cursor-1))
 	case unison.KeyReturn, unison.KeyNumPadEnter:
 		a.accept()
 	case unison.KeyEscape:
@@ -257,6 +255,17 @@ func (a *TypeAhead) keyDown(key unison.KeyCode) bool {
 	return true
 }
 
+// moveTo puts the list's cursor on a match, and has a screen reader say its
+// words: the keyboard stays in the field, so nothing else would tell its
+// reader which match Return takes.
+func (a *TypeAhead) moveTo(i int) {
+	a.cursor = i
+	a.list.reveal(i)
+	if matches := a.Matches(); i >= 0 && i < len(matches) {
+		unison.AnnounceForAccessibility(matches[i].words())
+	}
+}
+
 // accept takes the match under the cursor, or makes what was typed where
 // that is allowed.
 func (a *TypeAhead) accept() {
@@ -270,7 +279,7 @@ func (a *TypeAhead) accept() {
 }
 
 func (a *TypeAhead) choose(s Suggestion) {
-	a.SetText(s.words())
+	a.fill(s.words(), a.replaceText)
 	if a.OnChoose != nil {
 		a.OnChoose(s.Value)
 	}
@@ -288,9 +297,12 @@ func (a *TypeAhead) chooseNew() {
 // SetText replaces the text and shuts the list until the reader types: a
 // field filled by the application, as a record pane fills its fields, opens
 // no list that nobody asked for.
-func (a *TypeAhead) SetText(s string) {
+func (a *TypeAhead) SetText(s string) { a.fill(s, a.Field.SetText) }
+
+// fill puts words in the field with set and shuts the list.
+func (a *TypeAhead) fill(s string, set func(string)) {
 	a.setting = true
-	a.Field.SetText(s)
+	set(s)
 	a.setting = false
 	a.shut = true
 	a.update()
@@ -320,17 +332,32 @@ func newTypeAheadList(a *TypeAhead) *typeAheadList {
 	l.MouseExitCallback = func() bool { l.hover(-1); return false }
 	l.MouseDownCallback = func(where geom.Point, _, _ int, _ mod.Modifiers) bool { return true }
 	l.MouseUpCallback = func(where geom.Point, _ int, _ mod.Modifiers) bool {
-		i := l.rowAt(where)
-		matches := a.Matches()
-		switch {
-		case i >= 0 && i < len(matches):
-			a.choose(matches[i])
-		case i == len(matches) && a.offersNew():
-			a.chooseNew()
-		}
+		l.take(l.rowAt(where))
 		return true
 	}
 	return l
+}
+
+// take chooses the match in a row, or makes what was typed in the row after
+// the matches, and reports whether there is such a row.
+func (l *typeAheadList) take(i int) bool {
+	matches := l.a.Matches()
+	switch {
+	case i >= 0 && i < len(matches):
+		l.a.choose(matches[i])
+	case i == len(matches) && l.a.offersNew():
+		l.a.chooseNew()
+	default:
+		return false
+	}
+	return true
+}
+
+// newWords are the words of the row that makes what was typed. They say what
+// it will make, in quotes: a row reading "Create" under a list of matches does
+// not say which of them it means.
+func (l *typeAheadList) newWords() string {
+	return "Create \"" + strings.TrimSpace(l.a.Text()) + "\""
 }
 
 func (l *typeAheadList) rows() int {
@@ -487,8 +514,6 @@ func (l *typeAheadList) draw(gc *unison.Canvas, _ geom.Rect) {
 	}
 	gc.Restore()
 	if a.offersNew() {
-		// The row says what it will make, in quotes: a row reading "Create"
-		// under a list of matches does not say which of them it means.
 		box := geom.NewRect(r.X, r.Y+l.view(), r.Width, rowH)
 		ink := t.Accent
 		switch {
@@ -504,7 +529,7 @@ func (l *typeAheadList) draw(gc *unison.Canvas, _ geom.Rect) {
 		if g, ok := icons.Glyph("plus"); ok {
 			drawGlyph(gc, ui, g, s, ink, geom.NewRect(box.X+near, box.Y+(rowH-s)/2, s, s))
 		}
-		lay := ui.Fonts.Layout([]text.Span{{Text: "Create \"" + strings.TrimSpace(a.Text()) + "\"", Style: ui.Type(RoleBody, text.Regular, ink)}},
+		lay := ui.Fonts.Layout([]text.Span{{Text: l.newWords(), Style: ui.Type(RoleBody, text.Regular, ink)}},
 			text.Options{MaxWidth: max(1, box.Width-3*near-s), Elide: true})
 		_, h := lay.Size()
 		lay.Draw(gc, box.X+2*near+s, box.Y+(rowH-h)/2)
@@ -512,9 +537,35 @@ func (l *typeAheadList) draw(gc *unison.Canvas, _ geom.Rect) {
 	gc.Restore()
 }
 
-// ProvideAccessibility describes the list of matches.
+// ProvideAccessibility describes the list of matches, each a row a screen
+// reader can press, with the row that makes what was typed after them.
 func (l *typeAheadList) ProvideAccessibility(b *unison.AccessibilityBuilder) {
 	n := b.Node()
 	n.Role = role.List
 	n.Name = "Suggestions"
+	r := l.rowsRect()
+	rowH := l.rowHeight()
+	row := func(i int, words string, y float32) {
+		b.AddVirtualChild(i, func(v *accessibility.Node) {
+			v.Role = role.ListItem
+			v.Name = words
+			v.RowIndex = i
+			v.Bounds = geom.NewRect(r.X, y, r.Width, rowH)
+			v.Selectable, v.Selected = true, i == l.a.cursor
+			v.Actions = v.Actions.With(accessibility.Press)
+		})
+	}
+	matches := l.a.Matches()
+	for i, s := range matches {
+		row(i, s.words(), r.Y+float32(i)*rowH-l.scrollY)
+	}
+	if l.a.offersNew() {
+		row(len(matches), l.newWords(), r.Y+l.view())
+	}
+}
+
+// PerformAccessibilityAction takes a row for a screen reader.
+func (l *typeAheadList) PerformAccessibilityAction(req accessibility.ActionRequest) bool {
+	i, ok := req.Key.(int)
+	return ok && req.Action == accessibility.Press && l.take(i)
 }

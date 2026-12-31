@@ -3630,6 +3630,83 @@ func TestSwitchingToSingleIgnoresEndSteppers(t *testing.T) {
 	s.Do(picker.Close)
 }
 
+// The arrow keys step the time as the buttons do, past the hour's end too.
+func TestTheArrowKeysStepAPickersTime(t *testing.T) {
+	t.Cleanup(kvitui.SetCalendarNow(func() time.Time { return calendarDate(2026, time.December, 27) }))
+	var picker *kvitui.CalendarPicker
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		picker = kvitui.NewCalendarPicker(ui, "Appointment")
+		picker.ShowTime = true
+		picker.Date = time.Date(2026, time.December, 18, 9, 58, 0, 0, time.Local)
+		return kvitui.Width(ui, kvitui.Px(380), picker)
+	})
+	openPicker(t, s, picker)
+	onMinute := func() (on bool) {
+		s.Do(func() {
+			if f := s.Window.CurrentFocus(); f != nil && f.Parent() != nil {
+				st, ok := f.Parent().Self.(*kvitui.Stepper)
+				on = ok && st.Label == "Minute"
+			}
+		})
+		return on
+	}
+	for range 40 {
+		if onMinute() {
+			break
+		}
+		s.Screen.KeyPress(unison.KeyTab, 0)
+	}
+	if !onMinute() {
+		t.Fatal("Tab does not reach the minute")
+	}
+	for _, step := range []struct {
+		key  unison.KeyCode
+		want string
+	}{{unison.KeyUp, "09:59"}, {unison.KeyUp, "10:00"}, {unison.KeyDown, "09:59"}, {unison.KeyPageUp, "09:59"}} {
+		s.Screen.KeyPress(step.key, 0)
+		s.Sync()
+		if got := picker.Date.Format("15:04"); got != step.want {
+			t.Errorf("the key made the time %s, want %s", got, step.want)
+		}
+	}
+	s.Do(picker.Close)
+}
+
+// Holding a time stepper's button goes on past the end of the hour, and stops
+// where the next step would be on a day that cannot be chosen.
+func TestHoldingATimeStepperStopsAtADayThatCannotBeChosen(t *testing.T) {
+	t.Cleanup(kvitui.SetCalendarNow(func() time.Time { return calendarDate(2026, time.December, 27) }))
+	var picker *kvitui.CalendarPicker
+	s := uitest.Open(t, uitest.Options{}, func(ui *kvitui.UI) unison.Paneler {
+		picker = kvitui.NewCalendarPicker(ui, "Appointment")
+		picker.ShowTime = true
+		picker.Max = calendarDate(2026, time.December, 18)
+		picker.Date = time.Date(2026, time.December, 18, 22, 58, 0, 0, time.Local)
+		return kvitui.Width(ui, kvitui.Px(380), picker)
+	})
+	hold := func(button string, until func() bool) {
+		t.Helper()
+		openPicker(t, s, picker)
+		n := s.Named(button)
+		if n == nil {
+			t.Fatalf("there is no %q", button)
+		}
+		at := n.Bounds.Center()
+		s.Screen.MouseDown(at, unison.ButtonLeft, 0)
+		s.WaitFor(button, until)
+		s.Screen.MouseUp(at, unison.ButtonLeft, 0)
+		s.Sync()
+	}
+	hold("Increase minute", func() bool { return picker.Date.Hour() == 23 && picker.Date.Minute() == 1 })
+	s.Do(picker.Close)
+	hold("Increase hour", func() bool { return picker.Error != "" })
+	s.Do(func() {
+		if d := picker.Date; d.Day() != 18 || d.Hour() != 23 {
+			t.Errorf("the date is %v, want the last hour of the last day", d)
+		}
+	})
+}
+
 func TestSteppingBeforeRedrawUsesTheLatestTime(t *testing.T) {
 	t.Cleanup(kvitui.SetCalendarNow(func() time.Time { return calendarDate(2026, time.December, 27) }))
 	t.Cleanup(kvitui.SetCalendarNow(func() time.Time { return calendarDate(2026, time.December, 27) }))

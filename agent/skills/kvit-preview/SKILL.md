@@ -5,8 +5,9 @@ description: Check screens in all four themes. In replies, normally show each sc
 
 # Seeing what you built
 
-An interface application's only output is what it draws. Its test suite says
-whether the code runs; it says nothing about whether a view is right. An agent
+An interface application's only output is what it draws. Its tests can find a
+blank picture, a control that is cut off or one without a name, and cannot say
+whether a view looks right. An agent
 that cannot see its own output is guessing, and this is what stops that.
 
 Use it after any change that draws, before reporting a screen as finished, and
@@ -21,21 +22,24 @@ A proposal for a screen, before any Go is written. Static HTML against the
 shared stylesheets, rendered headless at the size the design assumes.
 
 ```
-kvit-ui/ux/render.sh                  # every mockup in the directory
-kvit-ui/ux/render.sh today-a.html     # just these
+./render.sh                  # every mockup in the script's folder
+./render.sh today-a.html     # just these
 ```
 
-PNGs land in `renders/` beside the source. The viewport is 1440×960, which is
-the desktop size every drawing in the set uses; `WIDTH` and `HEIGHT` override
-it.
+The script is `ux/render.sh` in kvit-ui. It draws only pages in its own folder,
+whatever folder you name, so for an app's mockups copy it, `tokens.css` and
+`frame.css` to the folder they are in. PNGs land in `renders/` there. The
+viewport is 1440×960, which is the desktop size every drawing in the set uses.
+`WIDTH` and `HEIGHT` change the viewport alone, so set `--page-width` and
+`--page-height` in the page to the same size.
 
 It needs a headless Chromium. The script finds one under
 `~/.cache/ms-playwright/`, or takes `HEADLESS_SHELL` pointing at one.
 
 A mockup loads nothing over the network: no web fonts, no remote images, no
-fetched scripts. That is what makes it render the same here and on any other
-machine, and a mockup that breaks the rule renders differently for the person
-reviewing it than it did for whoever drew it.
+fetched scripts. That is what makes it render the same on every machine with
+the same fonts installed, and a mockup that breaks the rule renders differently
+for the person reviewing it than it did for whoever drew it.
 
 To see the same mockup in another theme, put `theme-light`, `theme-dark`,
 `theme-sepia` or `theme-contrast` on its `<body>`. A drawing with no theme
@@ -63,21 +67,23 @@ The gallery opens a window, which needs a desktop. Under WSL,
 
 ## Every component, or every screen
 
-The screenshot pass. One image per page per theme, at three interface sizes,
-under the gallery's file names.
+The screenshot pass. Every page gets 21 images under the gallery's file names:
+in Kvit's own look each theme at three interface sizes, and the macOS form
+once; in Windows' look and in the Mac's each theme once.
 
 ```
-./build.sh --shots                                  # into build/shots
-go run ./cmd/kvit-ui-gallery --shots <directory>    # anywhere
+./build.sh --shots                                  # empties and fills
+build/shots go run ./cmd/kvit-ui-gallery --shots <directory>    # anywhere
 ```
 
-It runs headless, with no window and no desktop.
+It runs headless, with no window and no desktop. `./build.sh --shots` also
+writes pictures that compare the looks, into `build/shots/looks`.
 
 The names are stable on purpose. What gets reviewed after a change to a
 design value is the difference from the previous run, not the whole set
-looked at again — seventy-odd pages in four themes is more images than anyone
-judges carefully twice. So: keep the previous run, write the new one beside
-it, and compare.
+looked at again — about a hundred pages make over two thousand images, more
+than anyone judges carefully twice. So: keep the previous run, write the new
+one beside it, and compare.
 
 ```
 mv build/shots build/shots-before
@@ -89,8 +95,10 @@ When a page panics, the run prints `FAILED`, the picture's name and the panic,
 writes no picture for it, goes on with the others, and exits with status 1. So
 look at the exit status and the output before the pictures.
 
-The gallery's `TestShots` writes the same set into a temporary directory and
-fails on any warning logged while it does, and on a panic.
+The gallery's `TestShots` writes the pages' images into a temporary directory,
+or into the one `KVIT_SHOTS` names. It fails on a panic, on a blank picture and
+on any warning logged meanwhile, except the one the icon page causes on purpose
+with the unknown name `not-a-symbol`.
 
 **An application's own screenshot program** takes each picture through a `Run`
 of `kvitui/uitest/capture`, which does the same for it:
@@ -116,12 +124,17 @@ the picture named after a dialog shows the window behind it. Have `setUp` return
 an error when it cannot find what it should press, or when the dialog it opens
 is not open afterwards. A `Run` cannot see by itself that a step did nothing.
 
+Start the headless screen without a `unison.RecoveryCallback`: unison gives the
+panics to that function alone, and the `Run` then saves the wrong picture
+without an error. Call the `Run` from the goroutine that drives the screen, not
+from inside `screen.Do`.
+
 ## What to look at
 
-**The high-contrast pass first.** It is where a distinction resting on colour
-alone becomes obvious: everything that was carrying meaning through a subtle
-tint goes flat, and what survives is what also had a shape, a weight, an
-outline or a position.
+**The high-contrast pass first.** It is where a distinction resting on a subtle
+tint becomes obvious: the tint goes flat, and what survives is what also had a
+shape, a weight, an outline or a position. Success, danger and warning have
+different hues there too, so check that each also has a shape or a word.
 
 **Then the light theme against the dark one.** A hardcoded colour looks
 correct in exactly one of them.

@@ -2,8 +2,9 @@
 # Render every mockup in this directory to a PNG under renders/.
 #
 # The mockups are static HTML with no network access of any kind: no web fonts,
-# no scripts fetched from anywhere, no images that are not inlined. That is what
-# lets them render identically here and on any machine.
+# no scripts fetched from anywhere, no images that are not inlined. They use the
+# fonts installed on the machine, so the same page can look a little different
+# on another one.
 #
 # Usage:
 #   ./render.sh                # render every *.html in this directory
