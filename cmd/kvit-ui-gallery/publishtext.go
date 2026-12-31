@@ -184,17 +184,17 @@ func pictureTag(folder, name, alt string) string {
 func renderGallery() string {
 	const catalogue = "../../agent/skills/kvit-ui/catalog.md"
 	var b strings.Builder
-	fmt.Fprintf(&b, `<!-- Written by ./build.sh --publish from cmd/kvit-ui-gallery/publishtext.go. Edit that file instead. -->
+	b.WriteString(`<!-- Written by ./build.sh --publish from cmd/kvit-ui-gallery/publishtext.go. Edit that file instead. -->
 
 # Component gallery
 
-This page has a picture of every one of kvit-ui's %d components. They are in the
+This page has a picture of every kvit-ui component. The pictures are in the
 light or the dark theme, whichever your GitHub is set to. "Code" goes to a
 component's fields and working samples.
 
 To try the components themselves, run the gallery app:
 
-`+"```sh\ngo run github.com/kvit-s/kvit-ui/cmd/kvit-ui-gallery@latest\n```\n", len(catalog))
+` + "```sh\ngo run github.com/kvit-s/kvit-ui/cmd/kvit-ui-gallery@latest\n```\n")
 	for _, g := range publicGroups {
 		var links []string
 		for _, c := range g.components {

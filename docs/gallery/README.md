@@ -2,7 +2,7 @@
 
 # Component gallery
 
-This page has a picture of every one of kvit-ui's 101 components. They are in the
+This page has a picture of every kvit-ui component. The pictures are in the
 light or the dark theme, whichever your GitHub is set to. "Code" goes to a
 component's fields and working samples.
 

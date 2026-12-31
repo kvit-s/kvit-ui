@@ -1,6 +1,7 @@
 # kvit-ui
 
-A Go library of 101 components for desktop apps on Windows, Linux and macOS.
+A Go component library for desktop apps on Windows, Linux and macOS: windows,
+menus, forms, tables, charts and more.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/pictures/dark-sample.png">
@@ -11,7 +12,7 @@ Everything in this window is a kvit-ui component, from the menu bar to the
 charts. It is a sample with made-up figures, and its code is in
 [sample.go](cmd/kvit-ui-gallery/sample.go).
 
-**[See pictures of all 101 components](docs/gallery/README.md)**
+**[See pictures of every component](docs/gallery/README.md)**
 
 ## Features
 

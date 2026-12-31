@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -100,8 +99,9 @@ func TestThePublishedGalleryIsCurrent(t *testing.T) {
 	}
 }
 
-// The README gives the right number of components, and its pictures and the
-// files and headings it links to are there; so are the gallery's.
+// The README's pictures and the files and headings it links to are there, and so
+// are the gallery's. Neither says how many components there are, since the number
+// changes whenever one is added.
 func TestTheREADMEsLinksLead(t *testing.T) {
 	root, err := moduleRoot()
 	if err != nil {
@@ -109,14 +109,15 @@ func TestTheREADMEsLinksLead(t *testing.T) {
 	}
 	link := regexp.MustCompile(`\]\(([^)\s]+)\)|(?:src|srcset)="([^"]+)"`)
 	heading := regexp.MustCompile(`(?m)^#+ (.+)$`)
+	count := regexp.MustCompile(`\d+\s+components\b`)
 	headings := map[string][]string{}
 	for _, page := range []string{"README.md", filepath.Join(publishPath, "README.md")} {
 		text, err := os.ReadFile(filepath.Join(root, page))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := fmt.Sprintf("%d components", len(catalog)); !strings.Contains(string(text), want) {
-			t.Errorf("%s does not say %q", page, want)
+		if said := count.FindString(string(text)); said != "" {
+			t.Errorf("%s says %q; leave the number out, as it changes with each new component", page, said)
 		}
 		for _, m := range link.FindAllStringSubmatch(string(text), -1) {
 			to := m[1] + m[2]
