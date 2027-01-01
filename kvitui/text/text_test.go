@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -426,6 +427,57 @@ func TestLinesAlignAcrossTheWidth(t *testing.T) {
 	}
 }
 
+// A short text in two columns of different widths is unbroken, or cut short at
+// the same place, in both, so both are laid out from the same kept layout.
+// Each is to have its own place in its own width, whichever was made last,
+// and the kept layouts they came from are to stay at the start.
+func TestAlignedTextKeepsItsPlaceWhenAnotherWidthIsLaidOut(t *testing.T) {
+	f := sharedFonts(t)
+	cases := []struct {
+		name, words, reads string
+		more               float32 // how much wider than what is read the second width is
+		middle             bool
+	}{
+		{name: "fits", words: "$0", reads: "$0", more: 40},
+		{name: "cut at its end", words: "WWWWWWWW", reads: "WWW…", more: 2},
+		{name: "cut to the ellipsis", words: "WWWWWWWW", reads: "…", more: 2},
+		{name: "cut in the middle", words: "WWWWWWWW", reads: "WW…W", more: 2, middle: true},
+	}
+	for _, c := range cases {
+		spans := plain(c.reads, 14)
+		if start, cut := strings.CutSuffix(c.reads, "…"); cut && start != "" {
+			spans = append(plain(start, 14), plain("…", 14)...)
+		}
+		w, _ := f.LayoutFresh(spans, text.Options{}).Size()
+		first, second := w+1, w+c.more
+		// The same text asked for with no alignment, before and after.
+		before := f.Layout(plain(c.words, 14), text.Options{})
+		starts := before.LineStops(0)
+		for name, align := range map[string]text.Alignment{"middle": text.AlignMiddle, "end": text.AlignEnd} {
+			lay := func(width float32) *text.Layout {
+				return f.Layout(plain(c.words, 14), text.Options{MaxWidth: width, Elide: true, ElideMiddle: c.middle, Align: align})
+			}
+			check := func(when string, l *text.Layout, width float32) {
+				t.Helper()
+				if l.Text() != c.reads {
+					t.Fatalf("%s, %s, in %.2f: reads %q, want %q", c.name, name, width, l.Text(), c.reads)
+				}
+				alone := f.LayoutFresh(spans, text.Options{MaxWidth: width, Align: align})
+				if differ := text.Differ(l, alone); differ != "" {
+					t.Errorf("%s, %s, in %.2f, %s: %s", c.name, name, width, when, differ)
+				}
+			}
+			narrow := lay(first)
+			check("laid out first", narrow, first)
+			check("laid out second", lay(second), second)
+			check("the first after the second", narrow, first)
+		}
+		if after := before.LineStops(0); !slices.Equal(after, starts) {
+			t.Errorf("%s: the text with no alignment moved from %v to %v", c.name, starts, after)
+		}
+	}
+}
+
 func TestAnIdentifierIsCutInTheMiddle(t *testing.T) {
 	f := sharedFonts(t)
 	id := "a1b2c3d4e5f6a7b8c9d0e1f2"
@@ -565,6 +617,38 @@ func TestLayoutFreshIsNotKept(t *testing.T) {
 		if fw != kw || fh != kh || fresh[i].LineCount() != kept.LineCount() {
 			t.Errorf("line %d: fresh layout %.2f × %.2f in %d lines, kept one %.2f × %.2f in %d",
 				i, fw, fh, fresh[i].LineCount(), kw, kh, kept.LineCount())
+		}
+	}
+}
+
+// Keeping a text to one line lays it out more than once, whole and cut short,
+// and LayoutFresh keeps none of those either.
+func TestLayoutFreshKeepsNothingOfTextOnOneLine(t *testing.T) {
+	f := sharedFonts(t)
+	for name, opt := range map[string]text.Options{
+		"fits":                {MaxWidth: 400, Elide: true},
+		"cut at its end":      {MaxWidth: 60, Elide: true},
+		"cut to the ellipsis": {MaxWidth: 1, Elide: true},
+		"cut in the middle":   {MaxWidth: 60, Elide: true, ElideMiddle: true},
+		"cut, at the end":     {MaxWidth: 60, Elide: true, Align: text.AlignEnd},
+	} {
+		// A size no other test uses, so that nothing of it is kept yet.
+		spans := plain("fresh on one line", 14.25)
+		before := f.KeptLayouts()
+		fresh := f.LayoutFresh(spans, opt)
+		if n := f.KeptLayouts() - before; n != 0 {
+			t.Errorf("%s: LayoutFresh kept %d layouts", name, n)
+		}
+		if f.LayoutFresh(spans, opt) == fresh {
+			t.Errorf("%s: LayoutFresh handed out the same layout twice", name)
+		}
+		if differ := text.Differ(fresh, f.Layout(spans, opt)); differ != "" {
+			t.Errorf("%s: LayoutFresh and Layout differ: %s", name, differ)
+		}
+		// Layout has kept its own by now, which LayoutFresh is not to use.
+		whole := f.Layout(spans, text.Options{})
+		if f.LayoutFresh(spans, opt) == whole {
+			t.Errorf("%s: LayoutFresh handed out a kept layout", name)
 		}
 	}
 }

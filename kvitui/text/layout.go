@@ -262,13 +262,18 @@ func (f *Fonts) LayoutFresh(spans []Span, opt Options) *Layout {
 	return f.lay(spans, opt, false)
 }
 
-// lay is Layout without the store; again is whether the text may be asked
-// for again with a change in it, so that lines may be taken from the layout
-// before it, and from it.
+// lay lays out text that is not in the store; again is whether the text may be
+// asked for again, as it is or with a change in it, so that the layouts it is
+// made from may be kept, and lines taken from the layout before it, and from
+// it.
 func (f *Fonts) lay(spans []Span, opt Options, again bool) *Layout {
 	var l *Layout
 	if opt.Elide && opt.MaxWidth > 0 {
-		l = f.elided(spans, opt)
+		l = f.elided(spans, opt, again)
+		if opt.Align != AlignStart {
+			// It may be a layout kept for other callers too.
+			l = l.movable()
+		}
 	} else {
 		l = f.layout(spans, opt, again && opt.Align == AlignStart)
 	}
@@ -276,8 +281,22 @@ func (f *Fonts) lay(spans []Span, opt Options, again bool) *Layout {
 	return l
 }
 
+// movable is a copy of the layout whose lines can be moved across without
+// moving the layout's own: it has its own runs and caret stops, and shares the
+// glyphs.
+func (l *Layout) movable() *Layout {
+	own := *l
+	own.lines = slices.Clone(l.lines)
+	for i := range own.lines {
+		ln := &own.lines[i]
+		ln.runs, ln.stops = slices.Clone(ln.runs), slices.Clone(ln.stops)
+	}
+	return &own
+}
+
 // align moves each line across the layout's width, carrying its caret stops
-// with it so hit tests agree with what is drawn.
+// with it so hit tests agree with what is drawn. It changes the layout in
+// place, so it is only for one that nothing else has yet.
 func (l *Layout) align(opt Options) {
 	if opt.Align == AlignStart {
 		return
@@ -679,10 +698,17 @@ func onGrid(out *shaping.Output, grid float32) {
 
 // elided lays the spans out on one line no wider than opt.MaxWidth: as they
 // are when they fit, otherwise the longest start that fits with "…" after it,
-// the ellipsis in the style of the last character kept.
-func (f *Fonts) elided(spans []Span, opt Options) *Layout {
+// the ellipsis in the style of the last character kept. The line is at the
+// start, whatever opt.Align is, and the layout may be one that Layout keeps, so
+// the caller copies it before changing it. Without again, none of the layouts
+// it is found with is kept or was kept earlier.
+func (f *Fonts) elided(spans []Span, opt Options, again bool) *Layout {
+	lay := f.Layout
+	if !again {
+		lay = f.LayoutFresh
+	}
 	one := opt
-	one.Elide, one.MaxWidth = false, 0
+	one.Elide, one.MaxWidth, one.Align = false, 0, AlignStart
 	var flat []Span
 	for _, sp := range spans {
 		// One line: line breaks become spaces, one for one, so that the
@@ -695,14 +721,20 @@ func (f *Fonts) elided(spans []Span, opt Options) *Layout {
 		}, sp.Text)
 		flat = append(flat, Span{Text: one, Style: sp.Style})
 	}
-	full := f.Layout(flat, one)
+	full := lay(flat, one)
 	if full.width <= opt.MaxWidth || full.Len() == 0 {
 		return full
 	}
 	// The longest prefix whose width plus the ellipsis's fits.
 	lastStyle := func(n int) Style { return full.styles[full.styleAt(max(0, n-1))] }
+	// Asked for at every caret stop, so it is measured once for each style.
+	ellipses := map[Style]float32{}
 	ellipsisWidth := func(st Style) float32 {
-		w, _ := f.Layout([]Span{{Text: "…", Style: st}}, one).Size()
+		w, ok := ellipses[st]
+		if !ok {
+			w, _ = lay([]Span{{Text: "…", Style: st}}, one).Size()
+			ellipses[st] = w
+		}
 		return w
 	}
 	if opt.ElideMiddle && len(flat) == 1 {
@@ -719,7 +751,7 @@ func (f *Fonts) elided(spans []Span, opt Options) *Layout {
 			}
 		}
 		head := (keep + 1) / 2
-		return f.Layout([]Span{{Text: string(rs[:head]) + "…" + string(rs[len(rs)-(keep-head):]), Style: st}}, one)
+		return lay([]Span{{Text: string(rs[:head]) + "…" + string(rs[len(rs)-(keep-head):]), Style: st}}, one)
 	}
 	keep := 0
 	for _, s := range full.lines[0].stops {
@@ -744,7 +776,7 @@ func (f *Fonts) elided(spans []Span, opt Options) *Layout {
 			out = append(out, sp)
 		}
 		out = append(out, Span{Text: "…", Style: lastStyle(n)})
-		return f.Layout(out, one)
+		return lay(out, one)
 	}
 	// A letter can widen when it loses its neighbour. In right-to-left
 	// text the caret at the end can even be at the left edge. If the
