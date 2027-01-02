@@ -1,8 +1,6 @@
 package kvitui
 
 import (
-	"runtime"
-
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
@@ -241,14 +239,11 @@ func (s *Select) listLines() []MenuItem {
 }
 
 func (s *Select) open() {
-	if s.Plain && runtime.GOOS == "darwin" {
+	if s.Plain && systemMenus {
 		// The system's menu holds the program until it closes, so the ground
-		// that marks the row has to be drawn before it opens.
+		// that marks the row is drawn before it opens (nativeMenuAt).
 		s.systemMenu = true
 		s.MarkForRedraw()
-		if w := s.Window(); w != nil {
-			w.FlushDrawing()
-		}
 		defer func() {
 			s.systemMenu = false
 			s.MarkForRedraw()

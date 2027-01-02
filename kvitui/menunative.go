@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"slices"
 
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/check"
@@ -13,15 +14,116 @@ import (
 // application's menu bar use.
 var menuIDs = 0x40000000
 
+// systemMenus reports whether unison's menus are the system's own, as they are
+// on a Mac, and menuFactory makes them. Tests set both, to see on any system
+// what a Mac is asked for.
+var (
+	systemMenus = runtime.GOOS == "darwin"
+	menuFactory = unison.DefaultMenuFactory
+)
+
 // nativeMenuAt opens unison's menu: the system's own on macOS, and drawn by
-// unison outside a Kvit window elsewhere.
-func (u *UI) nativeMenuAt(owner unison.Paneler, part geom.Rect, title string, items []MenuItem) func() {
-	f := unison.DefaultMenuFactory()
-	m := nativeMenu(f, u.form, title, items)
-	// No line is lit when the menu opens, until the pointer or an arrow key
-	// reaches one.
-	m.Popup(owner.AsPanel().RectToRoot(part), -1)
-	return m.Dispose
+// unison outside a Kvit window elsewhere. list is set for a select's options.
+// Where the system's menu opens is tested as far as what unison is asked for;
+// not yet run on a Mac.
+func (u *UI) nativeMenuAt(owner unison.Paneler, part geom.Rect, title string, items []MenuItem, list bool) func() {
+	m := nativeMenu(menuFactory(), u.form, title, items)
+	if m.Count() == 0 {
+		m.Dispose()
+		return func() {}
+	}
+	at := owner.AsPanel().RectToRoot(part)
+	if !systemMenus {
+		// No line is lit when the menu opens, until the pointer or an arrow key
+		// reaches one.
+		m.Popup(at, -1)
+		return m.Dispose
+	}
+	var room geom.Rect
+	if w := owner.AsPanel().Window(); w != nil {
+		room = screenRoom(w, at)
+		// Nothing is drawn while the system's menu is open, so what the press
+		// changed, such as the row a right-click selected, is drawn before.
+		w.FlushDrawing()
+	}
+	where, line := systemMenuPlace(m, at, room, list)
+	// It returns once the menu has closed. The chosen line runs after that,
+	// from the event loop, and no longer needs the menu.
+	m.Popup(where, line)
+	m.Dispose()
+	return func() {}
+}
+
+// screenRoom is the usable area of the screen that at, a part of a window,
+// is on, in the window's coordinates.
+func screenRoom(w *unison.Window, at geom.Rect) geom.Rect {
+	origin := w.ContentRect().Point
+	at.Point = at.Point.Add(origin)
+	d := unison.BestDisplayForRect(at)
+	if d == nil {
+		return geom.Rect{}
+	}
+	room := d.Usable
+	room.Point = room.Point.Sub(origin)
+	return room
+}
+
+// macMenuOutline is the line round a Mac's menu. macMenuLeast is the width of
+// the rectangle a Mac is given to open a menu at, other than a select's list:
+// the system makes the menu at least that wide, so it leaves the width to the
+// lines.
+const macMenuOutline, macMenuLeast = 1, 1
+
+// systemMenuPlace says how to ask a Mac for a menu that is not empty, opened
+// from at: the rectangle to give it, and the index of the line the system puts
+// over that rectangle. It has to be the index of a line that exists, since
+// unison opens nothing for any other.
+//
+// A select's list has its chosen option over the select, or its first line
+// when none is chosen, as a Mac's pop-up button does. Any other menu opens
+// below at, or above it when only there is room for the whole menu in room,
+// the usable screen. With room on neither side, it is moved up from below as
+// far as it has to be, since the system would not move it. An empty room
+// limits nothing.
+//
+// unison does not say how tall the system's menu is, so its height is reckoned
+// from the sizes of a Mac's menus, which the interface size does not change.
+func systemMenuPlace(m unison.Menu, at, room geom.Rect, list bool) (where geom.Rect, line int) {
+	if list {
+		return at, max(0, checkedLine(m))
+	}
+	sizes := tokens.MacMetrics()
+	lineHeight, edge := float32(sizes.MenuLine), float32(sizes.MenuEdge)+macMenuOutline
+	height := 2 * edge
+	for i := range m.Count() {
+		if m.ItemAtIndex(i).IsSeparator() {
+			height += float32(sizes.MenuRule)
+		} else {
+			height += lineHeight
+		}
+	}
+	where = geom.NewRect(at.X, at.Bottom()+edge, macMenuLeast, lineHeight)
+	switch {
+	case room.Empty() || at.Bottom()+height <= room.Bottom():
+	case at.Y-height >= room.Y:
+		// The last line stands just above.
+		where.Y = at.Y - edge - lineHeight
+		line = m.Count() - 1
+	default:
+		where.Y = max(room.Y, room.Bottom()-height) + edge
+	}
+	return where, line
+}
+
+// checkedLine is the index of the first ticked line of one of unison's menus,
+// or -1 for none.
+func checkedLine(m unison.Menu) int {
+	for i := range m.Count() {
+		if mi := m.ItemAtIndex(i); !mi.IsSeparator() && mi.CheckState() == check.On {
+			return i
+		}
+	}
+	return -1
 }
 
 // nativeMenu builds unison's menu of items, a submenu for a line with items,

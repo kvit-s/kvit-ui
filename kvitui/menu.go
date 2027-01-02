@@ -1,7 +1,6 @@
 package kvitui
 
 import (
-	"runtime"
 	"slices"
 	"strings"
 	"unicode"
@@ -171,7 +170,8 @@ func PlainMenuText(s string) string { return strings.ReplaceAll(s, "&", "&&") }
 // popup layer, with symbols, a destructive line in the danger colour,
 // explanations as tooltips, and the arrow keys, Home, End, Return and
 // Escape. On macOS it is the system's own menu, which draws only
-// the words, the tick and the shortcut.
+// the words, the tick and the shortcut, and ShowMenu returns once that menu has
+// closed.
 //
 // The Kvit menu is as wide as its longest line, and never wider than the
 // window: there the words are cut short, with the shortcut after them still
@@ -208,8 +208,8 @@ func (u *UI) openMenuAt(owner unison.Paneler, part geom.Rect, title string, item
 		focus = w.CurrentFocus()
 	}
 	items = u.menuLines(items, context, focus, u.windowOf(owner))
-	if runtime.GOOS == "darwin" || u.windowOf(owner) == nil {
-		return u.nativeMenuAt(owner, part, title, items)
+	if systemMenus || u.windowOf(owner) == nil {
+		return u.nativeMenuAt(owner, part, title, items, list)
 	}
 	m := newMenu(u, title, items)
 	m.context, m.list = context, list
