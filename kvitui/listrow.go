@@ -102,6 +102,13 @@ type ListRow struct {
 	// something. With it set, a release counts anywhere in the row's box,
 	// margins included.
 	Margins unison.Border
+	// opensInside ends the chevron where Margins end the content of a row that
+	// opens nothing, in place of the row's edge.
+	opensInside bool
+	// page makes the page a row of the settings opens, and setting is the row's
+	// words (NewSettingPageLink).
+	page    func() SettingsPane
+	setting *SettingRow
 	// Place, when set, places the row's children itself, given the box
 	// inside the margins, in place of the row's own line. The row then asks
 	// for the width it is offered.
@@ -689,6 +696,9 @@ func (r *ListRow) opensStrip() geom.Rect {
 		// The chevron ends where the row's content does on a row that opens
 		// nothing.
 		return geom.NewRect(b.Right()-float32(m.Px(l.RowEnd)-m.SpaceTight())-w, b.Y, w, b.Height)
+	}
+	if r.opensInside && r.Margins != nil {
+		return geom.NewRect(b.Right()-(r.Margins.Insets().Right-float32(m.SpaceTight()))-w, b.Y, w, b.Height)
 	}
 	return geom.NewRect(b.Right()-w, b.Y, w, b.Height)
 }

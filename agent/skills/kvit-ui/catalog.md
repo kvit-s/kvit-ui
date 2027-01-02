@@ -16,14 +16,14 @@ the build.
 
 ## What there is
 
-101 components, grouped by what they are for.
+102 components, grouped by what they are for.
 
 **Foundation** — `KvitLabel`, `KvitIcon`, `KvitIconButton`, `KvitLink`
 **Structure** — `KvitStack`, `KvitLine`, `KvitFlowLayout`, `KvitHeader`, `KvitSidebar`, `KvitSidebarItem`, `KvitSidebarHeading`, `KvitBreadcrumb`, `KvitRegion`, `KvitViewHead`, `KvitStatusBar`, `KvitWindow`, `KvitHistory`, `KvitPages`, `KvitTransition`
 **Content** — `KvitSectionHeading`, `KvitRow`, `KvitSlimRow`, `KvitCard`, `KvitPanel`, `KvitPane`, `KvitDivider`, `KvitDisclosure`, `KvitDisclosureMark`, `KvitDisclosureName`, `KvitEmptyState`
 **Marks** — `KvitChip`, `KvitTag`, `KvitBadge`, `KvitSlug`, `KvitDot`, `KvitSignal`, `KvitPip`
 **Quantities** — `KvitFigure`, `KvitBeforeAfter`
-**Controls** — `KvitButton`, `KvitChipButton`, `KvitStepper`, `KvitField`, `KvitTextArea`, `KvitSearchField`, `KvitCheck`, `KvitSelect`, `KvitCalendar`, `KvitCalendarPicker`, `KvitTab`, `KvitFormRow`, `KvitSettingRow`, `KvitSettingsWindow`, `KvitPhoneSettings`
+**Controls** — `KvitButton`, `KvitChipButton`, `KvitStepper`, `KvitField`, `KvitTextArea`, `KvitSearchField`, `KvitCheck`, `KvitSelect`, `KvitCalendar`, `KvitCalendarPicker`, `KvitTab`, `KvitFormRow`, `KvitSettingRow`, `KvitSettingsSection`, `KvitSettingsView`, `KvitPhoneSettings`
 **Commands** — `KvitCommand`, `KvitMenuBar`, `KvitToolbar`, `KvitMenuButton`, `KvitSplitButton`, `KvitChoiceButton`, `KvitUndoStack`
 **Feedback** — `KvitTooltip`, `KvitPopover`, `KvitHint`, `KvitHoverCard`, `KvitToast`, `KvitNotice`, `KvitDialog`, `KvitTip`, `KvitHelpLink`, `KvitFloatingView`
 **Data** — `KvitBar`, `KvitStackedBar`, `KvitSpark`, `KvitNetFlow`, `KvitTrend`, `KvitDistribution`, `KvitGauge`, `KvitDelta`, `KvitStatTile`, `KvitFigureBlock`, `KvitCell`, `KvitTable`
@@ -647,7 +647,7 @@ func NewSidebar(ui *UI, items ...unison.Paneler) *Sidebar
 |---|---|---|
 | `Collapsed` | `bool` | Collapsed draws the sidebar as its rail. |
 
-Methods: `AddFooter`, `Commands`, `Position`, `Rows`, `ScrollTo`.
+Methods: `AddFooter`, `Commands`, `Position`, `Rows`, `ScrollTo`, `SetHead`.
 
 *Expanded and collapsed*
 
@@ -1114,7 +1114,7 @@ func NewWindow(ui *UI, title string) (*Window, error)
 | `OnKeyDown` | `func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool` | OnKeyDown is offered every key press before the focused control, for the application's own shortcuts; true says it used the key. |
 | `OnFocusHidden` | `func(hidden *unison.Panel)` | OnFocusHidden, when set, is given the panel that has the keyboard once it is hidden, or a panel it is in is, for the application to give the keyboard to another control; unison leaves it where it was, and typing can still go there. |
 
-Methods: `AccessKeys`, `AddCommands`, `Busy`, `Commands`, `DocumentTitle`, `Edited`, `FitToScreen`, `FullScreenCommand`, `FullScreen`, `MenuBar`, `Narrow`, `OffSurface`, `Popups`, `RememberFrame`, `SetBody`, `SetDocument`, `SetEdited`, `SetFullScreen`, `SetHeader`, `SetMenuBar`, `SetSidebar`, `SetStatusBar`, `Show`, `Showing`, `ShownMenus`, `ShowsAccessKeys`, `SidebarCollapsed`, `SidebarExpanded`, `SidebarNarrow`, `UI`.
+Methods: `AccessKeys`, `AddCommands`, `Busy`, `Commands`, `DocumentTitle`, `Edited`, `FitToScreen`, `FullScreenCommand`, `FullScreen`, `MenuBar`, `Narrow`, `OffSurface`, `Popups`, `RememberFrame`, `SetBody`, `SetDocument`, `SetEdited`, `SetFullScreen`, `SetHeader`, `SetMenuBar`, `SetSidebar`, `SetStatusBar`, `SettingsView`, `Show`, `Showing`, `ShownMenus`, `ShowsAccessKeys`, `SidebarCollapsed`, `SidebarExpanded`, `SidebarNarrow`, `UI`.
 
 *The whole shell*
 
@@ -3782,7 +3782,7 @@ func formRows(ui *kvitui.UI) unison.Paneler {
 
 ### KvitSettingRow
 
-One setting: its name and one short line at the leading side, the control at the trailing edge, applying at once with no OK or Apply. A switch says On or Off beside it on Windows and Linux. On those systems the settings page ends with `NewAboutSection`, and Settings is the last item of the sidebar, at its foot. `NewLookSetting` is the row for choosing between Kvit's look and the system's, and `NewInterfaceSizeStepper` is the stepper for the interface size. Both save what is chosen.
+One setting: its name and one short line at the leading side, the control at the trailing edge, applying at once with no OK or Apply. A switch says On or Off beside it on Windows and Linux. Related rows stand together in a `KvitSettingsSection`, and a `KvitSettingsView` holds the sections. `NewAboutSection` is what an app says about itself, for the window a Mac opens from the app menu; the settings have the same as their last page. `NewLookSetting` is the row for choosing between Kvit's look and the system's, and `NewInterfaceSizeStepper` is the stepper for the interface size. Both save what is chosen.
 
 ```go
 func NewLookSetting(ui *UI) (*SettingRow, bool)
@@ -3811,12 +3811,12 @@ func settingRows(ui *kvitui.UI) unison.Paneler {
 }
 ```
 
-*The About section at the end of the page*
+*The About section*
 
 ```go
 func settingsAbout(ui *kvitui.UI) unison.Paneler {
-    // On Windows and Linux the settings page ends with About; on a Mac About
-    // is in the app menu, which opens the same section in a window.
+    // About is the last page of the settings (NewSettingsView), and on a Mac also
+    // in the app menu, which opens the same section in a window.
     return kvitui.Width(ui, kvitui.Px(520), kvitui.NewAboutSection(ui, kvitui.About{
         Name: "Ledger", Version: "2.4.1", Details: []string{"Build 2026-10-24"},
         Links: []kvitui.AboutLink{{Text: "Report a problem"}, {Text: "Third-party notices"}, {Text: "Terms of use"}},
@@ -3839,61 +3839,98 @@ func settingLook(ui *kvitui.UI) unison.Paneler {
 }
 ```
 
-### KvitSettingsWindow
+### KvitSettingsSection
 
-An app's settings as a Mac has them: a window of its own, opened by Settings… in the app menu, with its panes in a row across the top, each a symbol over its name. The window is titled with the pane shown, takes that pane's height, cannot be resized, and has no OK, Cancel or Apply, since each setting applies as it is changed; Command-W closes it. When a pane is taller than the screen, the window stays on the screen and the pane scrolls under the row, so an app gives a pane its content without a scrolling region of its own. The window follows a pane that grows or shrinks while it is shown. `SettingsPanes` is what the window holds. On Windows and Linux the same panes make a page in the app's window instead (`Page`, or `NewSettingsPage`): one scrolling column with each pane a section under its name and About last. `Command` gives the Settings command, which opens the window on a Mac and shows the page on Windows and Linux, so an app writes its settings once. unison cannot take the minimise button off the window.
+Related settings on one card: a title over it, a line between each two rows, and under it, where needed, a line saying what goes for all of them. `SettingsColumn` stacks a pane's sections the same space apart in every app. `NewSettingPageLink` is the row that opens a further page in the `SettingsView` it is in, such as one account's; the whole row is pressed, and it can show a value before its chevron. The search finds what is on that page too. `NewSettingLink` is the same row for something else it opens, such as a dialog.
 
 ```go
-func NewSettingsWindow(ui *UI, panes ...SettingsPane) *SettingsWindow
+func NewSettingsSection(ui *UI, title, foot string, rows ...unison.Paneler) *SettingsSection
 ```
 
 | Field | Type | |
 |---|---|---|
-| `Panes` | `*SettingsPanes` | Panes are what the window holds. |
+| `Title` | `string` | Title names the group; "" has none, for a pane's only group. |
+| `Foot` | `string` | Foot is the line under the card, "" for none. |
 
-Methods: `Close`, `Command`, `Open`, `Page`, `Window`.
+Methods: `Rows`, `SetRows`.
 
-*Three panes, as the window holds them*
+*Rows that open a page, and a switch*
 
 ```go
-func settingsPanesOnPage(ui *kvitui.UI) unison.Paneler {
-    // The panes as a Mac's settings window holds them, drawn on the page in
-    // a ruled frame where the window would be.
-    frame := kvitui.NewPanel(ui)
-    frame.RuleTop, frame.RuleBottom, frame.RuleLeft, frame.RuleRight = true, true, true, true
-    frame.SetLayout(&unison.FlexLayout{Columns: 1})
-    frame.AddChild(kvitui.FullWidth(kvitui.NewSettingsPanes(ui, settingsPanes(ui)...)))
-    return kvitui.Width(ui, kvitui.Px(560), frame)
+func settingsSections(ui *kvitui.UI) unison.Paneler {
+    // Related settings stand on one card under their title, with a line under
+    // the card for what goes for all of them.
+    value := func(words string) *kvitui.Label { return kvitui.NewLabel(ui, words) }
+    // The page a row opens in the SettingsView around it, under the row's name.
+    page := func() kvitui.SettingsPane {
+        return kvitui.SettingsPane{Content: kvitui.NewSettingsSection(ui, "", "",
+            kvitui.NewSettingRow(ui, "Download statements", "On the first of each month", kvitui.NewSwitch(ui, "")))}
+    }
+    return kvitui.Width(ui, kvitui.Px(560), kvitui.SettingsColumn(ui,
+        kvitui.NewSettingsSection(ui, "Statements", "A statement removed here is kept by your bank.",
+            kvitui.NewSettingPageLink(ui, "Everyday", "36 statements", value("48 MB"), page),
+            kvitui.NewSettingPageLink(ui, "Savings", "12 statements", value("9 MB"), page)),
+        kvitui.NewSettingsSection(ui, "Cleanup", "",
+            kvitui.NewSettingRow(ui, "Remove old statements", "After seven years", kvitui.NewSwitch(ui, "")))))
 }
 ```
 
-*The same panes as the page on Windows and Linux*
+### KvitSettingsView
+
+An app's settings, the same in every app and on every system. `Command` is the Settings command, and `OpenIn` puts the settings in the app's window in place of its sidebar and body: at the left the panes in their groups (`SettingsPane.Group`), under Search settings and over the way back, and at the right the pane chosen, under its name and `Description`. The search keeps the panes that hold every word typed. It reads their rows, headings, buttons and choices by itself; `Find` adds words for what a pane reads only once it is shown. While there is a search, each pane has the number of rows found beside its name. Return opens the first pane found, with the rows found and the words typed marked, and the first row in view; a row found by a choice in its closed `Select` names the choice under its label, and one found by the page it opens (`NewSettingPageLink`) names the settings there. Ctrl+F comes back to the search, Command-F on a Mac. A `NewSettingPageLink` row opens a further page of a pane, with the way back over its name, and `OpenSubpage` does it from elsewhere. Escape goes back one step. `Back` names the place the settings go back to, `OnShow` runs when another pane is opened, and a pane that is `Wide` takes the whole width, for a table or a list beside a form. The panes end with About where `NewSettingsView` is given one. While the settings are open, `SetBody` and `SetSidebar` change what is shown once they close, so a command that goes elsewhere in the app calls `Close` too.
 
 ```go
-func settingsPageOnPage(ui *kvitui.UI) unison.Paneler {
-    // On Windows and Linux the same panes make a page in the app's window,
-    // one scrolling column ending with About, shown here in a ruled frame
-    // where the window's body would be.
-    page := kvitui.NewSettingsPage(ui, &kvitui.About{Name: "Ledger", Version: "2.4.1"}, settingsPanes(ui)...)
+func NewSettingsView(ui *UI, about *About, panes ...SettingsPane) *SettingsView
+```
+
+| Field | Type | |
+|---|---|---|
+| `Back` | `string` | Back is what the way back says, "Back to Mail"; "Back" unless set. |
+| `OnShow` | `func(pane string)` | OnShow runs when the reader or Show opens another pane, with its name, so the app can read again what the pane shows or open the settings on it the next time. |
+| `OnClose` | `func()` | OnClose runs after the settings have given the window back. |
+
+Methods: `CloseSubpage`, `Close`, `Command`, `Current`, `FocusSearch`, `OpenIn`, `OpenSubpage`, `Panes`, `Parts`, `SetPanes`, `Show`, `Subpage`, `Window`.
+
+*The list and a page, as the window holds them*
+
+```go
+func settingsViewOnPage(ui *kvitui.UI) unison.Paneler {
+    // The list and the page as the app's window holds them, drawn on the page
+    // in a ruled frame. An app calls OpenIn(w) instead.
+    view := kvitui.NewSettingsView(ui, &kvitui.About{Name: "Ledger", Version: "2.4.1"}, settingsPanes(ui)...)
+    view.Back = "Back to accounts"
+    list, page := view.Parts()
+    side := kvitui.NewPanel(ui)
+    side.RuleRight = true
+    side.SetLayout(&unison.FlexLayout{Columns: 1, HAlign: align.Fill, VAlign: align.Fill})
+    list.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, VAlign: align.Fill, HGrab: true, VGrab: true})
+    side.AddChild(list)
     frame := kvitui.NewPanel(ui)
     frame.RuleTop, frame.RuleBottom, frame.RuleLeft, frame.RuleRight = true, true, true, true
-    frame.SetLayout(&unison.FlexLayout{Columns: 1, HAlign: align.Fill, VAlign: align.Fill})
-    frame.AddChild(page)
+    frame.SetLayout(&unison.FlexLayout{Columns: 2, HAlign: align.Fill, VAlign: align.Fill})
+    side.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, VAlign: align.Fill, VGrab: true})
     page.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, VAlign: align.Fill, HGrab: true, VGrab: true})
-    return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(380), frame))
+    frame.AddChild(side)
+    frame.AddChild(page)
+    return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(440), frame))
 }
 ```
 
-*Opened in a window of its own*
+*Opened in the window*
 
 ```go
-func settingsWindowOpen(ui *kvitui.UI) unison.Paneler {
-    // Settings… in a Mac's app menu runs the window's Command, which opens
-    // the window there; on Windows and Linux the same command shows the
-    // app's settings page. This button opens the window on either.
-    window := kvitui.NewSettingsWindow(ui, settingsPanes(ui)...)
-    open := kvitui.NewButton(ui, "Open settings window")
-    open.OnClick = func() { _ = window.Open() }
+func settingsViewOpen(ui *kvitui.UI) unison.Paneler {
+    // The Settings command (view.Command(w)) opens the view in the app's window,
+    // in place of its sidebar and body. This button opens it in the gallery's
+    // own window.
+    view := kvitui.NewSettingsView(ui, &kvitui.About{Name: "Ledger", Version: "2.4.1"}, settingsPanes(ui)...)
+    view.Back = "Back to gallery"
+    open := kvitui.NewButton(ui, "Show settings")
+    open.OnClick = func() {
+        if w := ui.WindowOf(open); w != nil {
+            view.OpenIn(w)
+        }
+    }
     return kvitui.Left(open)
 }
 ```

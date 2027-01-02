@@ -597,21 +597,28 @@ var catalog = []entry{
 	{
 		name:    "KvitSettingRow",
 		group:   "Controls",
-		summary: "One setting: its name and one short line at the leading side, the control at the trailing edge, applying at once with no OK or Apply. A switch says On or Off beside it on Windows and Linux. On those systems the settings page ends with `NewAboutSection`, and Settings is the last item of the sidebar, at its foot. `NewLookSetting` is the row for choosing between Kvit's look and the system's, and `NewInterfaceSizeStepper` is the stepper for the interface size. Both save what is chosen.",
+		summary: "One setting: its name and one short line at the leading side, the control at the trailing edge, applying at once with no OK or Apply. A switch says On or Off beside it on Windows and Linux. Related rows stand together in a `KvitSettingsSection`, and a `KvitSettingsView` holds the sections. `NewAboutSection` is what an app says about itself, for the window a Mac opens from the app menu; the settings have the same as their last page. `NewLookSetting` is the row for choosing between Kvit's look and the system's, and `NewInterfaceSizeStepper` is the stepper for the interface size. Both save what is chosen.",
 		specimens: []specimen{
 			{caption: "A switch, a select and a stepper", build: settingRows},
-			{caption: "The About section at the end of the page", build: settingsAbout},
+			{caption: "The About section", build: settingsAbout},
 			{caption: "The app's look, from `NewLookSetting`", build: settingLook},
 		},
 	},
 	{
-		name:    "KvitSettingsWindow",
+		name:    "KvitSettingsSection",
 		group:   "Controls",
-		summary: "An app's settings as a Mac has them: a window of its own, opened by Settings… in the app menu, with its panes in a row across the top, each a symbol over its name. The window is titled with the pane shown, takes that pane's height, cannot be resized, and has no OK, Cancel or Apply, since each setting applies as it is changed; Command-W closes it. When a pane is taller than the screen, the window stays on the screen and the pane scrolls under the row, so an app gives a pane its content without a scrolling region of its own. The window follows a pane that grows or shrinks while it is shown. `SettingsPanes` is what the window holds. On Windows and Linux the same panes make a page in the app's window instead (`Page`, or `NewSettingsPage`): one scrolling column with each pane a section under its name and About last. `Command` gives the Settings command, which opens the window on a Mac and shows the page on Windows and Linux, so an app writes its settings once. unison cannot take the minimise button off the window.",
+		summary: "Related settings on one card: a title over it, a line between each two rows, and under it, where needed, a line saying what goes for all of them. `SettingsColumn` stacks a pane's sections the same space apart in every app. `NewSettingPageLink` is the row that opens a further page in the `SettingsView` it is in, such as one account's; the whole row is pressed, and it can show a value before its chevron. The search finds what is on that page too. `NewSettingLink` is the same row for something else it opens, such as a dialog.",
 		specimens: []specimen{
-			{caption: "Three panes, as the window holds them", build: settingsPanesOnPage},
-			{caption: "The same panes as the page on Windows and Linux", build: settingsPageOnPage},
-			{caption: "Opened in a window of its own", build: settingsWindowOpen},
+			{caption: "Rows that open a page, and a switch", build: settingsSections},
+		},
+	},
+	{
+		name:    "KvitSettingsView",
+		group:   "Controls",
+		summary: "An app's settings, the same in every app and on every system. `Command` is the Settings command, and `OpenIn` puts the settings in the app's window in place of its sidebar and body: at the left the panes in their groups (`SettingsPane.Group`), under Search settings and over the way back, and at the right the pane chosen, under its name and `Description`. The search keeps the panes that hold every word typed. It reads their rows, headings, buttons and choices by itself; `Find` adds words for what a pane reads only once it is shown. While there is a search, each pane has the number of rows found beside its name. Return opens the first pane found, with the rows found and the words typed marked, and the first row in view; a row found by a choice in its closed `Select` names the choice under its label, and one found by the page it opens (`NewSettingPageLink`) names the settings there. Ctrl+F comes back to the search, Command-F on a Mac. A `NewSettingPageLink` row opens a further page of a pane, with the way back over its name, and `OpenSubpage` does it from elsewhere. Escape goes back one step. `Back` names the place the settings go back to, `OnShow` runs when another pane is opened, and a pane that is `Wide` takes the whole width, for a table or a list beside a form. The panes end with About where `NewSettingsView` is given one. While the settings are open, `SetBody` and `SetSidebar` change what is shown once they close, so a command that goes elsewhere in the app calls `Close` too.",
+		specimens: []specimen{
+			{caption: "The list and a page, as the window holds them", build: settingsViewOnPage},
+			{caption: "Opened in the window", build: settingsViewOpen},
 		},
 	},
 	{

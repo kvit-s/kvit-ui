@@ -187,3 +187,20 @@ func SetCalendarNow(now func() time.Time) (restore func()) {
 	calendarNow = now
 	return func() { calendarNow = saved }
 }
+
+// MarkedWords are the parts of the labels inside p that are drawn on the
+// ground of a search match, top to bottom.
+func MarkedWords(p *unison.Panel) []string {
+	var out []string
+	if l, ok := p.Self.(*Label); ok && !l.Hidden {
+		for _, s := range l.spans(l.Text) {
+			if s.Style.Background.A > 0 {
+				out = append(out, s.Text)
+			}
+		}
+	}
+	for _, c := range p.Children() {
+		out = append(out, MarkedWords(c)...)
+	}
+	return out
+}

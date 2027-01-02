@@ -12,24 +12,13 @@ import (
 	"github.com/richardwilkes/unison/enums/role"
 )
 
-// SettingsPane is one pane of an app's settings: its name, the symbol drawn
-// over the name, and what it holds, a column of SettingRows.
-type SettingsPane struct {
-	// Name is a noun for what the pane covers, "General" or "Accounts":
-	// the pane's button, and the window's title while it is shown.
-	Name string
-	// Symbol is the meaning name of the symbol over the name.
-	Symbol string
-	// Content is what the pane holds.
-	Content unison.Paneler
-}
-
 // SettingsPanes are an app's settings in panes, as the macOS form has them
 // (WIN-16): the panes' buttons in a row across the top, each a symbol over
 // its name, and the pane shown under them. Each change takes effect as it is
 // made, so there is no OK, Cancel or Apply (WIN-23). A SettingsWindow holds
-// it; on the Windows form, which Linux takes, the same panes make a page in
-// the app's window instead (NewSettingsPage).
+// it.
+//
+// Deprecated: see SettingsWindow.
 type SettingsPanes struct {
 	unison.Panel
 	ui *UI
@@ -388,13 +377,15 @@ func (b *settingsPaneButton) ProvideAccessibility(bl *unison.AccessibilityBuilde
 	}
 }
 
-// NewSettingsPage returns an app's settings as the Windows form has them,
-// which Linux takes (WIN-16): a page for the app's window, filling it as one
+// NewSettingsPage returns an app's settings as one page for the app's window, a
 // scrolling column with each pane a section under its name, in order, and
 // About last, at most a readable width wide. Each change takes effect as it
 // is made, so there is no OK, Cancel or Apply (WIN-23). The same panes make
 // the SettingsWindow of the macOS form, so an app writes its settings once;
 // a pane's content is in one place at a time, the page or the window.
+//
+// Deprecated: an app shows its settings in a SettingsView (SettingsView),
+// which has a list of the panes and a search.
 func NewSettingsPage(ui *UI, about *About, panes ...SettingsPane) *Region {
 	var sections []unison.Paneler
 	for _, pane := range panes {
@@ -452,9 +443,11 @@ func (l settingsPageLayout) PerformLayout(target *unison.Panel) {
 // screen, the window is as tall as the screen's usable area and the pane
 // scrolls under the row of buttons. unison cannot take the minimise
 // button off a window, which a Mac's settings window does not have. On the
-// Windows form, which Linux takes, settings are a page in the app's window
-// made of the same panes (Page), and Command runs the app's own way of
-// showing it.
+// Windows form, which Linux takes, the same panes are shown in the app's window,
+// and Command runs the app's own way of showing them.
+//
+// Deprecated: an app shows its settings in its own window on every system, in a
+// SettingsView. SettingsWindow stays for the apps that have not moved yet.
 type SettingsWindow struct {
 	ui *UI
 	// Panes are what the window holds.
@@ -549,16 +542,16 @@ func (s *SettingsWindow) Close() {
 // Window is the window while it is open, or nil.
 func (s *SettingsWindow) Window() *Window { return s.window }
 
-// Page is the Windows form's settings page made of the window's panes,
-// ending with about where it is given: what showPage, given to Command, puts
-// in the app's window.
+// Page is the window's panes as one page, ending with about where it is given.
+//
+// Deprecated: see SettingsWindow.
 func (s *SettingsWindow) Page(about *About) *Region {
 	return NewSettingsPage(s.ui, about, s.Panes.Panes...)
 }
 
 // Command is the Settings command: on the macOS form it opens the window;
-// on the Windows form it runs showPage, which shows the settings page in
-// the app's window.
+// on the Windows form it runs showPage, which shows the settings in the
+// app's window.
 func (s *SettingsWindow) Command(showPage func()) *Command {
 	return &Command{Std: StdSettings, Run: func() {
 		if s.ui.form == FormMac {

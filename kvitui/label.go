@@ -1,10 +1,13 @@
 package kvitui
 
 import (
+	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/kvit-s/kvit-ui/kvitui/palette"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
+	"github.com/kvit-s/kvit-ui/kvitui/tokens"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/mod"
@@ -84,6 +87,11 @@ type Label struct {
 	// Role first: a size of its own is for text that follows something
 	// other than the seven roles.
 	Size Measure
+
+	// seek are the words of a search that are marked in the text (markWords),
+	// from the character seekFrom on.
+	seek     []string
+	seekFrom int
 }
 
 // NewLabel returns a label in the body role.
@@ -182,7 +190,65 @@ func (l *Label) layout(width float32) *text.Layout {
 		opt.Elide = width > 0
 		opt.ElideMiddle = l.Middle
 	}
-	return l.ui.Fonts.Layout([]text.Span{{Text: l.Text, Style: l.style()}}, opt)
+	return l.ui.Fonts.Layout(l.spans(l.Text), opt)
+}
+
+// markWords marks the words of a search wherever the text has them, a part of a
+// word too; the words are in lower case, and nil marks none.
+func (l *Label) markWords(words []string) {
+	if slices.Equal(l.seek, words) {
+		return
+	}
+	l.seek = slices.Clone(words)
+	l.MarkForLayoutRecursivelyUpward()
+	l.MarkForRedraw()
+}
+
+// spans are s in the label's style, with the words of a search on the ground of
+// a match. The high contrast theme underlines them too, since its ground for a
+// match is about as light as the one of a row found. A label cut short in its
+// middle has none marked: it is laid out in one style.
+func (l *Label) spans(s string) []text.Span {
+	st := l.style()
+	plain := []text.Span{{Text: s, Style: st}}
+	if len(l.seek) == 0 || l.lit() || l.Middle && !l.Wrap {
+		return plain
+	}
+	runes := []rune(s)
+	lower := make([]rune, len(runes))
+	for i, r := range runes {
+		lower[i] = unicode.ToLower(r)
+	}
+	marked := make([]bool, len(runes))
+	for _, word := range l.seek {
+		w := []rune(word)
+		for i := l.seekFrom; len(w) > 0 && i+len(w) <= len(lower); i++ {
+			if slices.Equal(lower[i:i+len(w)], w) {
+				for j := range w {
+					marked[i+j] = true
+				}
+			}
+		}
+	}
+	if !slices.Contains(marked, true) {
+		return plain
+	}
+	t := l.ui.Theme.Tokens()
+	match := st
+	match.Color, match.Background = TextColor(t.TextPrimary), TextColor(t.SearchCurrentBackground)
+	match.Underline = l.ui.Theme.ResolvedTheme() == tokens.HighContrast
+	var out []text.Span
+	for start, i := 0, 1; i <= len(runes); i++ {
+		if i < len(runes) && marked[i] == marked[start] {
+			continue
+		}
+		part := text.Span{Text: string(runes[start:i]), Style: st}
+		if marked[start] {
+			part.Style = match
+		}
+		out, start = append(out, part), i
+	}
+	return out
 }
 
 // Layout is the label's text as it is laid out in a width, 0 for one
@@ -207,10 +273,10 @@ func (l *Label) limited(width float32) (body, last *text.Layout) {
 	if l.MaxLines > 1 {
 		// The line break that ends the lines kept is not a line of its own.
 		_, end, _, _ := body.LineBounds(l.MaxLines - 2)
-		head = l.ui.Fonts.Layout([]text.Span{{Text: string(runes[:end]), Style: l.style()}}, opt)
+		head = l.ui.Fonts.Layout(l.spans(string(runes[:end])), opt)
 	}
 	opt.Elide = true
-	return head, l.ui.Fonts.Layout([]text.Span{{Text: rest, Style: l.style()}}, opt)
+	return head, l.ui.Fonts.Layout(l.spans(rest), opt)
 }
 
 // limitedHeight is the height of the text in a width, as limited gives it.

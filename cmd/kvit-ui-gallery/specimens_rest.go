@@ -37,60 +37,96 @@ func settingLook(ui *kvitui.UI) unison.Paneler {
 }
 
 func settingsAbout(ui *kvitui.UI) unison.Paneler {
-	// On Windows and Linux the settings page ends with About; on a Mac About
-	// is in the app menu, which opens the same section in a window.
+	// About is the last page of the settings (NewSettingsView), and on a Mac also
+	// in the app menu, which opens the same section in a window.
 	return kvitui.Width(ui, kvitui.Px(520), kvitui.NewAboutSection(ui, kvitui.About{
 		Name: "Ledger", Version: "2.4.1", Details: []string{"Build 2026-10-24"},
 		Links: []kvitui.AboutLink{{Text: "Report a problem"}, {Text: "Third-party notices"}, {Text: "Terms of use"}},
 	}))
 }
 
-// settingsPanes are three panes of an app's settings, each a column of
-// setting rows.
+// settingsPanes are the panes of an app's settings, in their groups.
 func settingsPanes(ui *kvitui.UI) []kvitui.SettingsPane {
 	row := func(label, description string) unison.Paneler {
-		return kvitui.FullWidth(kvitui.NewSettingRow(ui, label, description, kvitui.NewSwitch(ui, "")))
+		return kvitui.NewSettingRow(ui, label, description, kvitui.NewSwitch(ui, ""))
+	}
+	theme := kvitui.NewSelect(ui, "", kvitui.Option{Value: "system", Label: "Follow system"},
+		kvitui.Option{Value: "light", Label: "Light"}, kvitui.Option{Value: "dark", Label: "Dark"})
+	// Each account has a page of its own, which the search reads too.
+	account := func(name, about string) unison.Paneler {
+		return kvitui.NewSettingPageLink(ui, name, about, nil, func() kvitui.SettingsPane {
+			return kvitui.SettingsPane{Description: "Statements and alerts of this account.",
+				Content: kvitui.SettingsColumn(ui, kvitui.NewSettingsSection(ui, "", "",
+					row("Download statements", "On the first of each month"), row("Warn when low", "Under 100 in the account")))}
+		})
 	}
 	return []kvitui.SettingsPane{
-		{Name: "General", Symbol: "settings", Content: kvitui.Column(ui, kvitui.Px(0),
-			row("Reduce motion", "Open panels without sliding."), row("Open last vault", ""))},
-		{Name: "Accounts", Symbol: "bank", Content: kvitui.Column(ui, kvitui.Px(0),
-			row("Hide closed accounts", ""), row("Group by bank", ""), row("Show balances", "In the sidebar, beside each account."))},
-		{Name: "Privacy", Symbol: "lock", Content: kvitui.Column(ui, kvitui.Px(0),
-			row("Lock when idle", "After five minutes without input."))},
+		{Name: "Appearance", Symbol: "eye", Group: "App", Description: "How Ledger looks on this computer.",
+			Content: kvitui.SettingsColumn(ui,
+				kvitui.NewSettingsSection(ui, "Look", "",
+					kvitui.NewSettingRow(ui, "Theme", "", theme),
+					row("Reduce motion", "Open panels without sliding")),
+				kvitui.NewSettingsSection(ui, "Startup", "", row("Open last account", "")))},
+		{Name: "Accounts", Symbol: "bank", Group: "App", Description: "How accounts are listed, and what each one does.",
+			Content: kvitui.SettingsColumn(ui,
+				kvitui.NewSettingsSection(ui, "Sidebar", "Closed accounts stay in reports.",
+					row("Hide closed accounts", ""), row("Group by bank", ""), row("Show balances", "In the sidebar, beside each account")),
+				kvitui.NewSettingsSection(ui, "Each account", "", account("Everyday", "Current account"), account("Savings", "Instant access")))},
+		{Name: "Locking", Symbol: "lock", Group: "Privacy and security", Description: "When Ledger asks for your password.",
+			Content: kvitui.SettingsColumn(ui, kvitui.NewSettingsSection(ui, "", "", row("Lock when idle", "After five minutes without input")))},
 	}
 }
 
-func settingsPanesOnPage(ui *kvitui.UI) unison.Paneler {
-	// The panes as a Mac's settings window holds them, drawn on the page in
-	// a ruled frame where the window would be.
-	frame := kvitui.NewPanel(ui)
-	frame.RuleTop, frame.RuleBottom, frame.RuleLeft, frame.RuleRight = true, true, true, true
-	frame.SetLayout(&unison.FlexLayout{Columns: 1})
-	frame.AddChild(kvitui.FullWidth(kvitui.NewSettingsPanes(ui, settingsPanes(ui)...)))
-	return kvitui.Width(ui, kvitui.Px(560), frame)
+func settingsSections(ui *kvitui.UI) unison.Paneler {
+	// Related settings stand on one card under their title, with a line under
+	// the card for what goes for all of them.
+	value := func(words string) *kvitui.Label { return kvitui.NewLabel(ui, words) }
+	// The page a row opens in the SettingsView around it, under the row's name.
+	page := func() kvitui.SettingsPane {
+		return kvitui.SettingsPane{Content: kvitui.NewSettingsSection(ui, "", "",
+			kvitui.NewSettingRow(ui, "Download statements", "On the first of each month", kvitui.NewSwitch(ui, "")))}
+	}
+	return kvitui.Width(ui, kvitui.Px(560), kvitui.SettingsColumn(ui,
+		kvitui.NewSettingsSection(ui, "Statements", "A statement removed here is kept by your bank.",
+			kvitui.NewSettingPageLink(ui, "Everyday", "36 statements", value("48 MB"), page),
+			kvitui.NewSettingPageLink(ui, "Savings", "12 statements", value("9 MB"), page)),
+		kvitui.NewSettingsSection(ui, "Cleanup", "",
+			kvitui.NewSettingRow(ui, "Remove old statements", "After seven years", kvitui.NewSwitch(ui, "")))))
 }
 
-func settingsPageOnPage(ui *kvitui.UI) unison.Paneler {
-	// On Windows and Linux the same panes make a page in the app's window,
-	// one scrolling column ending with About, shown here in a ruled frame
-	// where the window's body would be.
-	page := kvitui.NewSettingsPage(ui, &kvitui.About{Name: "Ledger", Version: "2.4.1"}, settingsPanes(ui)...)
+func settingsViewOnPage(ui *kvitui.UI) unison.Paneler {
+	// The list and the page as the app's window holds them, drawn on the page
+	// in a ruled frame. An app calls OpenIn(w) instead.
+	view := kvitui.NewSettingsView(ui, &kvitui.About{Name: "Ledger", Version: "2.4.1"}, settingsPanes(ui)...)
+	view.Back = "Back to accounts"
+	list, page := view.Parts()
+	side := kvitui.NewPanel(ui)
+	side.RuleRight = true
+	side.SetLayout(&unison.FlexLayout{Columns: 1, HAlign: align.Fill, VAlign: align.Fill})
+	list.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, VAlign: align.Fill, HGrab: true, VGrab: true})
+	side.AddChild(list)
 	frame := kvitui.NewPanel(ui)
 	frame.RuleTop, frame.RuleBottom, frame.RuleLeft, frame.RuleRight = true, true, true, true
-	frame.SetLayout(&unison.FlexLayout{Columns: 1, HAlign: align.Fill, VAlign: align.Fill})
-	frame.AddChild(page)
+	frame.SetLayout(&unison.FlexLayout{Columns: 2, HAlign: align.Fill, VAlign: align.Fill})
+	side.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, VAlign: align.Fill, VGrab: true})
 	page.SetLayoutData(&unison.FlexLayoutData{HAlign: align.Fill, VAlign: align.Fill, HGrab: true, VGrab: true})
-	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(380), frame))
+	frame.AddChild(side)
+	frame.AddChild(page)
+	return kvitui.FullWidth(kvitui.Height(ui, kvitui.Px(440), frame))
 }
 
-func settingsWindowOpen(ui *kvitui.UI) unison.Paneler {
-	// Settings… in a Mac's app menu runs the window's Command, which opens
-	// the window there; on Windows and Linux the same command shows the
-	// app's settings page. This button opens the window on either.
-	window := kvitui.NewSettingsWindow(ui, settingsPanes(ui)...)
-	open := kvitui.NewButton(ui, "Open settings window")
-	open.OnClick = func() { _ = window.Open() }
+func settingsViewOpen(ui *kvitui.UI) unison.Paneler {
+	// The Settings command (view.Command(w)) opens the view in the app's window,
+	// in place of its sidebar and body. This button opens it in the gallery's
+	// own window.
+	view := kvitui.NewSettingsView(ui, &kvitui.About{Name: "Ledger", Version: "2.4.1"}, settingsPanes(ui)...)
+	view.Back = "Back to gallery"
+	open := kvitui.NewButton(ui, "Show settings")
+	open.OnClick = func() {
+		if w := ui.WindowOf(open); w != nil {
+			view.OpenIn(w)
+		}
+	}
 	return kvitui.Left(open)
 }
 

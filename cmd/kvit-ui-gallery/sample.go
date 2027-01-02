@@ -18,7 +18,8 @@ const (
 	sampleHeight = 844
 )
 
-// newSampleWindow opens the sample app's window. Its commands do nothing.
+// newSampleWindow opens the sample app's window. Its commands do nothing, but
+// for Settings.
 func newSampleWindow(ui *kvitui.UI) (*kvitui.Window, error) {
 	ui.AppName = "Ledger"
 	w, err := kvitui.NewWindow(ui, "Ledger")
@@ -27,7 +28,9 @@ func newSampleWindow(ui *kvitui.UI) (*kvitui.Window, error) {
 	}
 	run := func() {}
 	find := &kvitui.Command{Std: kvitui.StdFind, Run: run}
-	settings := &kvitui.Command{Std: kvitui.StdSettings, Run: run}
+	view := kvitui.NewSettingsView(ui, &kvitui.About{Version: "2.4.1"}, settingsPanes(ui)...)
+	view.Back = "Back to accounts"
+	settings := view.Command(w)
 	help := &kvitui.Command{Std: kvitui.StdHelp, Run: run}
 	add := &kvitui.Command{Name: "Add transaction", Symbol: "plus", Run: run,
 		Shortcut: kvitui.Keys(unison.KeyT, kvitui.ModPrimary)}

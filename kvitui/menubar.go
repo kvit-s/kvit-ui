@@ -639,12 +639,17 @@ func (w *Window) SetMenuBar(b *MenuBar) {
 // MenuBar is the window's menu bar, or nil.
 func (w *Window) MenuBar() *MenuBar { return w.menuBar }
 
-// sidebarCommands are the commands the items of the window's sidebar run.
+// sidebarCommands are the commands the items of the window's sidebar run, which
+// is the app's own while the settings are shown in its place.
 func (w *Window) sidebarCommands() []*Command {
-	if w.sidebar == nil {
+	side := w.sidebar
+	if w.settingsView != nil {
+		side = w.behindSidebar
+	}
+	if side == nil {
 		return nil
 	}
-	if s, ok := w.sidebar.AsPanel().Self.(*Sidebar); ok {
+	if s, ok := side.AsPanel().Self.(*Sidebar); ok {
 		return s.Commands()
 	}
 	return nil

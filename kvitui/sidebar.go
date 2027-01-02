@@ -38,6 +38,7 @@ type Sidebar struct {
 
 	entries []*unison.Panel   // the top level, as given: places and headings
 	footer  []*unison.Panel   // the items held at the foot
+	head    *unison.Panel     // held above the places, nil for none (SetHead)
 	places  *unison.Panel     // holds the rows shown, and scrolls them
 	column  unison.Layout     // stacks the rows in places
 	bar     *unison.ScrollBar // at the right-hand edge of the sidebar
@@ -162,6 +163,32 @@ func (s *Sidebar) AddFooter(items ...unison.Paneler) {
 	s.MarkForLayoutAndRedraw()
 }
 
+// SetHead puts p above the places, where it stays while they scroll: a search
+// field that filters them. The rail, which has no room for it, leaves it out.
+// nil takes it away.
+func (s *Sidebar) SetHead(p unison.Paneler) {
+	if s.head != nil {
+		s.head.RemoveFromParent()
+		s.head = nil
+	}
+	if p != nil {
+		s.head = p.AsPanel()
+		// Before the places, so that Tab comes to it first.
+		s.AddChildAtIndex(s.head, s.IndexOfChild(s.places))
+	}
+	s.MarkForLayoutAndRedraw()
+}
+
+// setPlaces makes rows the top level in place of what it holds.
+func (s *Sidebar) setPlaces(rows ...unison.Paneler) {
+	s.entries = s.entries[:0]
+	for _, r := range rows {
+		fillSidebar(r.AsPanel())
+		s.entries = append(s.entries, r.AsPanel())
+	}
+	s.MarkForLayoutAndRedraw()
+}
+
 // fillSidebar makes a row as wide as the sidebar unless it says otherwise.
 func fillSidebar(p *unison.Panel) {
 	if p.LayoutData() == nil {
@@ -204,6 +231,10 @@ func (s *Sidebar) sync() {
 	known := map[*unison.Panel]bool{s.places: true, s.bar.AsPanel(): true}
 	for _, p := range slices.Concat(s.entries, s.footer) {
 		known[p] = true
+	}
+	if s.head != nil {
+		known[s.head] = true
+		s.head.Hidden = s.Collapsed
 	}
 	nests := false
 	s.each(func(it *SidebarItem) {
@@ -303,15 +334,24 @@ func (l sidebarLayout) foot(width float32) float32 {
 	return h
 }
 
+// top is the height the head takes at a width.
+func (l sidebarLayout) top(width float32) float32 {
+	if l.s.head == nil || l.s.Collapsed {
+		return 0
+	}
+	_, pref, _ := l.s.head.Sizes(geom.NewSize(width, 0))
+	return pref.Height
+}
+
 func (l sidebarLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
 	m := l.s.ui.Interface
 	_, places, _ := l.s.places.Sizes(geom.NewSize(hint.Width, 0))
-	foot := l.foot(hint.Width)
+	foot := l.foot(hint.Width) + l.top(hint.Width)
 	prefSize = geom.NewSize(float32(m.SidebarWidth()), places.Height+foot)
 	if l.s.Collapsed {
 		prefSize.Width = float32(m.RailWidth())
 	}
-	// It can be as short as its foot and one row, scrolling the rest.
+	// It can be as short as its head, its foot and one row, scrolling the rest.
 	minSize = geom.NewSize(min(float32(m.RailWidth()), prefSize.Width), foot+min(places.Height, sidebarRowHeight(l.s.ui)))
 	return minSize, prefSize, geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)
 }
@@ -329,7 +369,11 @@ func (l sidebarLayout) PerformLayout(target *unison.Panel) {
 		y -= pref.Height
 		p.SetFrameRect(geom.NewRect(r.X, y, r.Width, pref.Height))
 	}
-	view := geom.NewRect(r.X, r.Y, r.Width, max(0, y-r.Y))
+	top := l.top(r.Width)
+	if s.head != nil {
+		s.head.SetFrameRect(geom.NewRect(r.X, r.Y, r.Width, top))
+	}
+	view := geom.NewRect(r.X, r.Y+top, r.Width, max(0, y-r.Y-top))
 	// Check whether the rows fit at full width. Only Kvit's look needs
 	// the bar beside the rows. The system looks leave room inside each row.
 	_, places, _ := s.places.Sizes(geom.NewSize(view.Width, 0))

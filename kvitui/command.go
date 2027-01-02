@@ -258,7 +258,7 @@ func StdKeys(s StdCommand, f Form) []Shortcut {
 // form Settings and About go in the app menu, Rename in File, as Finder and
 // document apps have it, and the next and previous tab in Window; on the Windows form
 // Settings goes last in Tools, Exit last in File, and About in no menu,
-// since it is a section of the Settings page there (CMD-3).
+// since it is a page of the settings there (CMD-3).
 func StdMenuOf(s StdCommand, f Form) StdMenu {
 	switch {
 	case f == FormMac && (s == StdSettings || s == StdAbout || s == StdQuit):

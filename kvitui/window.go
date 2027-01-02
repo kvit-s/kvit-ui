@@ -57,6 +57,8 @@ type Window struct {
 	OnFocusHidden func(hidden *unison.Panel)
 
 	header, sidebar, body, status unison.Paneler
+	settingsView                  *SettingsView  // the settings shown in place of the sidebar and the body
+	behindSidebar, behindBody     unison.Paneler // the app's own while the settings are shown
 	menuBar                       *MenuBar
 	altHeld                       bool                    // Alt is held, which shows the access keys
 	dragUndo                      func()                  // puts things back as they were before the drag under way
@@ -177,6 +179,9 @@ func newWindow(ui *UI, title string, options ...unison.WindowOption) (*Window, e
 		if !repeat && w.contextKeys(key, mods) {
 			return true
 		}
+		if w.settingsView != nil && w.settingsView.windowKey(key, mods) {
+			return true
+		}
 		if w.commandKeys(key, mods) || w.windowKeys(key, mods) {
 			return true
 		}
@@ -229,11 +234,54 @@ func (w *Window) UI() *UI { return w.ui }
 func (w *Window) SetHeader(p unison.Paneler) { w.header = p; w.rebuild() }
 
 // SetSidebar puts the sidebar down the left. A *Sidebar is drawn as its rail
-// whenever the window says so; anything else can ask SidebarCollapsed.
-func (w *Window) SetSidebar(p unison.Paneler) { w.sidebar = p; w.rebuild() }
+// whenever the window says so; anything else can ask SidebarCollapsed. While a
+// SettingsView is open in the window, the sidebar is the one shown once it
+// closes.
+func (w *Window) SetSidebar(p unison.Paneler) {
+	if w.settingsView != nil {
+		w.behindSidebar = p
+		return
+	}
+	w.sidebar = p
+	w.rebuild()
+}
 
-// SetBody puts the body in the space the rest leaves.
-func (w *Window) SetBody(p unison.Paneler) { w.body = p; w.rebuild() }
+// SetBody puts the body in the space the rest leaves. While a SettingsView is
+// open in the window, the body is the one shown once it closes, so an app that
+// goes to another place closes the settings too.
+func (w *Window) SetBody(p unison.Paneler) {
+	if w.settingsView != nil {
+		w.behindBody = p
+		return
+	}
+	w.body = p
+	w.rebuild()
+}
+
+// SettingsView is the settings open in the window, or nil.
+func (w *Window) SettingsView() *SettingsView { return w.settingsView }
+
+// showSettings puts v's list and page in place of the sidebar and the body, or
+// puts those back for nil.
+func (w *Window) showSettings(v *SettingsView) {
+	if w.settingsView == nil {
+		w.behindSidebar, w.behindBody = w.sidebar, w.body
+	}
+	w.settingsView = v
+	if v != nil {
+		w.sidebar, w.body = v.side, v.page
+	} else {
+		w.sidebar, w.body = w.behindSidebar, w.behindBody
+		w.behindSidebar, w.behindBody = nil, nil
+	}
+	w.rebuild()
+}
+
+// sidebarShown reports whether there is a sidebar or a rail at the left. The
+// list of the settings shows even when the reader has hidden the sidebar.
+func (w *Window) sidebarShown() bool {
+	return w.sidebar != nil && (w.SidebarVisible || w.settingsView != nil)
+}
 
 // SetStatusBar puts the status bar across the bottom.
 func (w *Window) SetStatusBar(p unison.Paneler) { w.status = p; w.rebuild() }
@@ -282,7 +330,7 @@ func (w *Window) SidebarNarrow() bool {
 
 // SidebarExpanded reports whether the rail is open over the body now.
 func (w *Window) SidebarExpanded() bool {
-	return w.SidebarNarrow() && w.SidebarVisible && w.SidebarExpandsOnHover && (w.railHovered || w.railFocused)
+	return w.SidebarNarrow() && w.sidebarShown() && w.SidebarExpandsOnHover && (w.railHovered || w.railFocused)
 }
 
 // SidebarCollapsed reports whether the sidebar is drawn as its rail now.
@@ -311,7 +359,7 @@ func (w *Window) watchPointer() {
 	uw := w.Window
 	over := func(where geom.Point) {
 		in := false
-		if w.sidebar != nil && w.SidebarVisible {
+		if w.sidebarShown() {
 			in = where.In(w.panel.FrameRect())
 		}
 		w.setRail(in, w.railFocused)
@@ -346,7 +394,7 @@ func (w *Window) sidebarTarget() float32 {
 
 func (w *Window) sidebarRest() float32 {
 	m := w.ui.Interface
-	if w.sidebar == nil || !w.SidebarVisible {
+	if !w.sidebarShown() {
 		return 0
 	}
 	if w.SidebarNarrow() {
@@ -432,7 +480,7 @@ func (l windowLayout) PerformLayout(target *unison.Panel) {
 			s.Collapsed = w.SidebarCollapsed()
 		}
 		w.ease()
-		w.panel.Hidden = !w.SidebarVisible
+		w.panel.Hidden = !w.sidebarShown()
 		w.panel.SetFrameRect(geom.NewRect(r.X, top, w.drawnWidth, bottom-top))
 	}
 	if w.body != nil {

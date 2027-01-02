@@ -1,6 +1,8 @@
 package kvitui
 
 import (
+	"strings"
+
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
@@ -23,7 +25,10 @@ type SettingRow struct {
 	Description string
 
 	name, desc *Label
-	control    unison.Paneler
+	// within names what a search of the settings found in the row that it does
+	// not show (showWithin), a line of its own while it has words.
+	within  *Label
+	control unison.Paneler
 }
 
 // NewSettingRow returns a row for one setting.
@@ -33,6 +38,8 @@ func NewSettingRow(ui *UI, label, description string, control unison.Paneler) *S
 	r.name = NewLabel(ui, "")
 	r.desc = NewLabel(ui, "")
 	r.desc.Role, r.desc.Ink = RoleSmall, InkTextMuted
+	r.within = NewLabel(ui, "")
+	r.within.Role, r.within.Ink = RoleSmall, InkTextMuted
 	r.SetLayout(syncing{Layout: settingRowLayout{r}, sync: r.sync})
 	r.sync()
 	return r
@@ -43,6 +50,9 @@ func (r *SettingRow) sync() {
 	parts := []unison.Paneler{r.name}
 	if r.Description != "" {
 		parts = append(parts, r.desc)
+	}
+	if r.within.Text != "" {
+		parts = append(parts, r.within)
 	}
 	showOnly(r.AsPanel(), append(parts, r.control)...)
 	// The control is named by the setting where it has no name of its own.
@@ -72,7 +82,25 @@ func (r *SettingRow) sync() {
 
 type settingRowLayout struct{ r *SettingRow }
 
-// arrange places the name and description at the leading side and the
+// showWithin names what a search found in the row's closed list or on the page
+// it opens, the first three of them after lead, under the setting. It takes the
+// line away with none.
+func (r *SettingRow) showWithin(lead string, found []string) {
+	words := ""
+	if len(found) > 3 {
+		words = lead + strings.Join(found[:3], ", ") + ", …"
+	} else if len(found) > 0 {
+		words = lead + strings.Join(found, ", ")
+	}
+	r.within.seekFrom = len(lead)
+	r.within.SetText(words)
+	if (r.within.Parent() != nil) != (words != "") {
+		r.MarkForLayoutRecursivelyUpward()
+		r.MarkForRedraw()
+	}
+}
+
+// arrange places the name and the lines under it at the leading side and the
 // control at the trailing edge, centred on the row, and returns the row's
 // height.
 func (l settingRowLayout) arrange(box geom.Rect, set bool) float32 {
@@ -82,17 +110,23 @@ func (l settingRowLayout) arrange(box geom.Rect, set bool) float32 {
 	textWidth := max(0, box.Width-cp.Width-gap)
 	_, np, _ := r.name.Sizes(geom.NewSize(textWidth, 0))
 	textHeight := np.Height
-	var dp geom.Size
-	if r.Description != "" {
-		_, dp, _ = r.desc.Sizes(geom.NewSize(textWidth, 0))
-		textHeight += float32(m.SpaceTight()) + dp.Height
+	var under []*Label
+	for _, l := range []*Label{r.desc, r.within} {
+		if l.Text != "" {
+			_, p, _ := l.Sizes(geom.NewSize(textWidth, 0))
+			under = append(under, l)
+			textHeight += float32(m.SpaceTight()) + p.Height
+		}
 	}
 	h := max(float32(m.RowHeight()), textHeight+float32(2*m.SpaceNear()), cp.Height)
 	if set {
 		top := box.Y + (h-textHeight)/2
 		r.name.SetFrameRect(geom.NewRect(box.X, top, textWidth, np.Height))
-		if r.Description != "" {
-			r.desc.SetFrameRect(geom.NewRect(box.X, top+np.Height+float32(m.SpaceTight()), textWidth, dp.Height))
+		top += np.Height
+		for _, l := range under {
+			_, p, _ := l.Sizes(geom.NewSize(textWidth, 0))
+			l.SetFrameRect(geom.NewRect(box.X, top+float32(m.SpaceTight()), textWidth, p.Height))
+			top += float32(m.SpaceTight()) + p.Height
 		}
 		r.control.AsPanel().SetFrameRect(geom.NewRect(box.Right()-cp.Width, box.Y+(h-cp.Height)/2, cp.Width, cp.Height))
 	}
@@ -144,19 +178,30 @@ type AboutLink struct {
 	OnActivate func()
 }
 
-// NewAboutSection returns the About section that ends the settings page on
-// the Windows form (CMD-3, WIN-16): a heading naming the app, its version
-// and facts, and its links. On the macOS form About is in the app menu, and
-// the app shows the same section in a window of its own from there.
-func NewAboutSection(ui *UI, a About) *unison.Panel {
-	name := a.Name
-	if name == "" {
-		name = ui.AppName
+// name is the app's name, as the section gives it.
+func (a About) name(ui *UI) string {
+	if a.Name != "" {
+		return a.Name
 	}
-	heading := NewSectionHeading(ui, "About")
-	title := NewLabel(ui, name)
+	return ui.AppName
+}
+
+// NewAboutSection returns what an app says about itself (CMD-3): a heading,
+// its name, its version and facts, and its links. On the macOS form About is
+// in the app menu, and the app shows the section in a window of its own from
+// there. The settings have the same as their last pane (NewSettingsView).
+func NewAboutSection(ui *UI, a About) *unison.Panel {
+	parts := append([]unison.Paneler{FullWidth(NewSectionHeading(ui, "About"))}, aboutParts(ui, a)...)
+	section := Column(ui, SizeSpaceNear, parts...)
+	section.Accessibility.Role, section.Accessibility.Name = role.Group, "About "+a.name(ui)
+	return section
+}
+
+// aboutParts are the lines of an About section under its heading.
+func aboutParts(ui *UI, a About) []unison.Paneler {
+	title := NewLabel(ui, a.name(ui))
 	title.Role, title.Weight = RoleStrong, text.Bold
-	parts := []unison.Paneler{FullWidth(heading), title}
+	parts := []unison.Paneler{title}
 	if a.Version != "" {
 		version := NewLabel(ui, "Version "+a.Version)
 		version.Ink = InkTextSecondary
@@ -172,7 +217,5 @@ func NewAboutSection(ui *UI, a About) *unison.Panel {
 		l.OnActivate = link.OnActivate
 		parts = append(parts, Left(l))
 	}
-	section := Column(ui, SizeSpaceNear, parts...)
-	section.Accessibility.Role, section.Accessibility.Name = role.Group, "About "+name
-	return section
+	return parts
 }

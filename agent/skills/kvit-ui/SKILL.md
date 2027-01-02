@@ -492,7 +492,7 @@ keyboard. A text field undoes and redoes what was typed by itself, with or
 without these commands in the window; `SetText` from the app clears that. On
 Windows and Linux, Settings is the last item of the sidebar
 (`Sidebar.AddFooter(NewSidebarCommand(ui, settings))`) or of Tools, and About
-is `NewAboutSection` at the bottom of the Settings page; on macOS both are in
+is the last page of the settings (`NewSettingsView`); on macOS both are in
 the app menu. Exit on Windows, Quit on macOS. (CMD-2 to CMD-8)
 
 **17. Menus: most used first, grouped, short, destructive last.** Separate
@@ -783,10 +783,57 @@ passive: say what the thing does, name who acts, or use the passive.
 
 - "Atlas leaves the sidebar" → "Atlas is removed from the sidebar"
 
-**27. Settings apply at once.** An app's settings are written once, as
-`SettingsPane`s given to `NewSettingsWindow`: a page in the app's window on
-Windows and Linux (`Page`), a window of panes on macOS, and `Command` shows
-the right one. Each change takes effect as it is made: no OK, Cancel or
+**27. Settings look the same in every app.** On every system, Settings
+replaces the sidebar and the body of the app's window with a `SettingsView`: a
+list of pages at the left, in groups, under Search settings and over the way
+back, and the page chosen at the right:
+
+```go
+view := kvitui.NewSettingsView(ui, &kvitui.About{Version: version}, // About is the last page
+	kvitui.SettingsPane{Name: "Appearance", Symbol: "eye", Group: "App",
+		Description: "How Ledger looks on this computer.",
+		Content: kvitui.SettingsColumn(ui,
+			kvitui.NewSettingsSection(ui, "Look", "", themeRow, sizeRow),
+			kvitui.NewSettingsSection(ui, "Startup", "", lastAccountRow))},
+	// …
+)
+view.Back = "Back to accounts"
+settings := view.Command(w)
+```
+
+- Don't build another arrangement: no tabs, no dialog, no window of its own, no
+  single long page, no page of settings inside one of the app's own screens.
+  `SettingsWindow`, `SettingsPanes` and `NewSettingsPage` are deprecated.
+- An app with several windows, or one a Mac can leave running with no window
+  open, writes its own `&kvitui.Command{Std: kvitui.StdSettings, Run: …}`, which
+  picks or opens the window and calls `OpenIn`.
+- A page covers one subject a person would look for, named by a noun
+  ("Storage", "Notifications"), with a symbol and a one-line `Description`.
+  Groups have a few words too ("App", "Privacy and security"). Leave `Group`
+  out of an app with five pages or fewer. Put the pages people open most first.
+- Everything on a page is in a `NewSettingsSection`: a title, the rows on one
+  card, and a line under it where one goes for all of them. Related settings
+  share a section; a page with one section leaves its title out.
+- What needs more room than a row opens a page of its own, from a
+  `NewSettingPageLink` row, with the way back over the page's name. The function
+  you give the row makes the page, for the search too, so it changes nothing and
+  starts nothing. `NewSettingLink` is for a row that opens something else. A
+  thing the person adds several of, such as an account, is a page in the list with its
+  picture (`Lead`), or a link on a page; call `SetPanes` when they change.
+- The search reads the words of the rows by itself, puts the number of rows found
+  beside each page's name, marks those rows and the words typed in them, and
+  scrolls to the first. A `SettingRow` found by a choice in its closed `Select`
+  names the choice under its label, and a `NewSettingPageLink` row names the
+  settings found on its page. It counts and marks only rows in a
+  `NewSettingsSection`. Give a page `Find` for what it reads only when it is
+  shown (`OnShow`), and for other names people use.
+- A table, or a list beside a form, sets `Wide`.
+- A link elsewhere in the app that leads to a setting calls `view.Show(name)`
+  and then `view.OpenIn(w)`. A command that goes to another place in the app
+  calls `view.Close()`, since `SetBody` changes only what is behind the
+  settings.
+
+Each change takes effect as it is made: no OK, Cancel or
 Apply. On Windows a setting that applies at once is a switch, not a
 checkbox; on macOS only one of large scope is, so set the Switch's
 `SmallScope` on one that governs a single thing and it is drawn as a

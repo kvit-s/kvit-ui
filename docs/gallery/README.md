@@ -18,7 +18,7 @@ go run github.com/kvit-s/kvit-ui/cmd/kvit-ui-gallery@latest
 
 **[Buttons, menus and commands](#buttons-menus-and-commands):** [Button](#button), [IconButton](#iconbutton), [MenuButton](#menubutton), [SplitButton](#splitbutton), [ChoiceButton](#choicebutton), [Menu](#menu), [MenuItem](#menuitem), [MenuBar](#menubar), [Toolbar](#toolbar), [Command](#command), [UndoStack](#undostack)
 
-**[Fields and choices](#fields-and-choices):** [Field](#field), [TextArea](#textarea), [SearchField](#searchfield), [NumberField](#numberfield), [MoneyField](#moneyfield), [TypeAhead](#typeahead), [Select](#select), [Calendar](#calendar), [CalendarPicker](#calendarpicker), [Segmented](#segmented), [RadioGroup](#radiogroup), [Check](#check), [Switch](#switch), [Stepper](#stepper), [Slider](#slider), [DualList](#duallist), [FormRow](#formrow), [SettingRow](#settingrow), [SettingsWindow](#settingswindow), [PhoneSettings](#phonesettings)
+**[Fields and choices](#fields-and-choices):** [Field](#field), [TextArea](#textarea), [SearchField](#searchfield), [NumberField](#numberfield), [MoneyField](#moneyfield), [TypeAhead](#typeahead), [Select](#select), [Calendar](#calendar), [CalendarPicker](#calendarpicker), [Segmented](#segmented), [RadioGroup](#radiogroup), [Check](#check), [Switch](#switch), [Stepper](#stepper), [Slider](#slider), [DualList](#duallist), [FormRow](#formrow), [SettingRow](#settingrow), [SettingsSection](#settingssection), [SettingsView](#settingsview), [PhoneSettings](#phonesettings)
 
 **[Tables and lists](#tables-and-lists):** [Table](#table), [Cell](#cell), [Row](#row), [SlimRow](#slimrow), [Tree](#tree), [SectionHeading](#sectionheading), [Timeline](#timeline), [EmptyState](#emptystate)
 
@@ -522,13 +522,22 @@ A row on a settings page, with the setting's name, a short explanation and the c
   <img src="pictures/light-SettingRow.png" alt="SettingRow">
 </picture>
 
-### SettingsWindow
+### SettingsSection
 
-A settings window with a row of sections across the top, as Mac apps have. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsettingswindow)
+Related settings on one card, with a title and a note. A row can open a page of its own. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsettingssection)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-SettingsWindow.png">
-  <img src="pictures/light-SettingsWindow.png" alt="SettingsWindow">
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-SettingsSection.png">
+  <img src="pictures/light-SettingsSection.png" alt="SettingsSection">
+</picture>
+
+### SettingsView
+
+An app's settings, shown in the app's window with a list of pages and a search. [Code](../../agent/skills/kvit-ui/catalog.md#kvitsettingsview)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/dark-SettingsView.png">
+  <img src="pictures/light-SettingsView.png" alt="SettingsView">
 </picture>
 
 ### PhoneSettings

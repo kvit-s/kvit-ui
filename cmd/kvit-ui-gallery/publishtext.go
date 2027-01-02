@@ -99,7 +99,8 @@ var publicGroups = []publicGroup{
 		{name: "KvitDualList", about: "Two lists for choosing items and putting them in order, either with buttons or by dragging."},
 		{name: "KvitFormRow", about: "A field with its label, which is above the field on Windows and Linux and beside it on a Mac."},
 		{name: "KvitSettingRow", about: "A row on a settings page, with the setting's name, a short explanation and the control.", pick: []int{0}},
-		{name: "KvitSettingsWindow", about: "A settings window with a row of sections across the top, as Mac apps have.", pick: []int{0}},
+		{name: "KvitSettingsSection", about: "Related settings on one card, with a title and a note. A row can open a page of its own."},
+		{name: "KvitSettingsView", about: "An app's settings, shown in the app's window with a list of pages and a search.", pick: []int{0}},
 		{name: "KvitPhoneSettings", about: "Settings for the pages your app serves to a paired iPhone over Tailscale.", pick: []int{0}},
 	}},
 	{"Tables and lists", []publicComponent{
