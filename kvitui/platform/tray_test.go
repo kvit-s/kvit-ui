@@ -3,6 +3,7 @@ package platform
 import (
 	"image"
 	"image/color"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -94,7 +95,7 @@ func TestNotificationsNeedAuthorizationAndTheIcon(t *testing.T) {
 	if !tray.Notify("Kvit", "Note captured", "note:one") {
 		t.Error("not posted while shown and authorized")
 	}
-	if got := tray.LastNotification(); got != (Notification{Title: "Kvit", Message: "Note captured", ID: "note:one"}) {
+	if got := tray.LastNotification(); !reflect.DeepEqual(got, Notification{Title: "Kvit", Message: "Note captured", ID: "note:one"}) {
 		t.Errorf("last notification %+v", got)
 	}
 	if len(b.posted) != 1 || b.posted[0].ID != "note:one" {
@@ -108,6 +109,22 @@ func TestNotificationsNeedAuthorizationAndTheIcon(t *testing.T) {
 	}
 	if denied.LastNotification().Message != "Denied" {
 		t.Error("a notification not posted should still be recorded")
+	}
+}
+
+// A notification's picture reaches the desktop, and comes back from
+// LastNotification for an app's test to look at, as it was when posted.
+func TestANotificationHasItsPicture(t *testing.T) {
+	tray, b := syncTray(Authorized)
+	tray.Show()
+	red := square(40, color.NRGBA{255, 0, 0, 255})
+	given := []image.Image{red, square(80, color.NRGBA{255, 0, 0, 255})}
+	tray.Post(Notification{Title: "Corner Shop", ID: "shop", Icon: given})
+	given[0] = nil
+	for name, n := range map[string]Notification{"the last notification": tray.LastNotification(), "the one posted": b.posted[0]} {
+		if len(n.Icon) != 2 || n.Icon[0] != red {
+			t.Errorf("%s has the pictures %v", name, n.Icon)
+		}
 	}
 }
 
@@ -130,7 +147,7 @@ func TestANotificationIsWithdrawnByItsID(t *testing.T) {
 		t.Errorf("withdrawing another notification cleared the last one: %+v", tray.LastNotification())
 	}
 	tray.Withdraw("import:1")
-	if tray.LastNotification() != (Notification{}) {
+	if !reflect.DeepEqual(tray.LastNotification(), Notification{}) {
 		t.Errorf("the last notification is %+v after it was withdrawn", tray.LastNotification())
 	}
 	tray.Close()

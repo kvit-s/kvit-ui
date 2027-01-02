@@ -1,8 +1,13 @@
 package platform
 
 import (
+	"image"
+	"image/color"
+	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -23,7 +28,7 @@ func TestWindowsTakesTheToast(t *testing.T) {
 		{Title: "The backup must start by 12:15", Message: "It waits for the disk.", ID: "backup", Urgent: true},
 		{Title: `A < B & "C"`, Message: "A control\x01character", Urgent: true},
 	} {
-		object, err := newToast(n)
+		object, err := newToast(n, "")
 		if err != nil {
 			t.Fatalf("%q: %v", n.Title, err)
 		}
@@ -68,7 +73,7 @@ func TestARefusedToastBecomesABalloonWhileItIsWanted(t *testing.T) {
 	}
 	hold := func(id string) {
 		n := Notification{Title: "The backup must start by 12:15", ID: id, Urgent: true}
-		object, err := newToast(n)
+		object, err := newToast(n, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -120,5 +125,28 @@ func TestTheToastHandlerIsAComObject(t *testing.T) {
 	object.release()
 	if _, held := toastHandlers.Load(h); held {
 		t.Error("a handler with no references is still held")
+	}
+}
+
+// A toast's picture is one file however often it is posted, and those no
+// toast can still be showing are deleted.
+func TestAToastsPictureIsKeptWhileItIsNeeded(t *testing.T) {
+	t.Setenv("LocalAppData", t.TempDir())
+	picture := func(c color.Color) []image.Image { return []image.Image{square(48, c)} }
+	if path := saveToastPicture("Kvit.test", nil); path != "" {
+		t.Errorf("no picture was saved as %s", path)
+	}
+	old := saveToastPicture("Kvit.test", picture(color.White))
+	if again := saveToastPicture("Kvit.test", picture(color.White)); old == "" || again != old {
+		t.Fatalf("the same picture is %q and %q", old, again)
+	}
+	past := time.Now().Add(-toastPictureAge - time.Hour)
+	if err := os.Chtimes(old, past, past); err != nil {
+		t.Fatal(err)
+	}
+	current := saveToastPicture("Kvit.test", picture(color.Black))
+	files, err := os.ReadDir(filepath.Dir(current))
+	if err != nil || len(files) != 1 || files[0].Name() != filepath.Base(current) {
+		t.Errorf("the folder has %v (%v), want %s alone", files, err, filepath.Base(current))
 	}
 }

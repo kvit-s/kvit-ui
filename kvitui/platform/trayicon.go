@@ -1,10 +1,13 @@
 package platform
 
-// The tray icon's picture at the size a system draws it: the app gives it
-// at a few sizes, and each backend asks for the one it needs.
+// The tray icon's picture, and a notification's, at the size a system draws
+// it: the app gives it at a few sizes, and each backend asks for the one it
+// needs.
 
 import (
+	"bytes"
 	"image"
+	"image/png"
 
 	"golang.org/x/image/draw"
 )
@@ -34,6 +37,17 @@ func iconAt(sizes []image.Image, size int) *image.NRGBA {
 	out := image.NewNRGBA(image.Rect(0, 0, size, size))
 	draw.CatmullRom.Scale(out, out.Bounds(), best, best.Bounds(), draw.Src, nil)
 	return out
+}
+
+// pngAt is the picture size pixels square as a PNG file's content, nil when
+// there is none.
+func pngAt(sizes []image.Image, size int) []byte {
+	img := iconAt(sizes, size)
+	var b bytes.Buffer
+	if img == nil || png.Encode(&b, img) != nil {
+		return nil
+	}
+	return b.Bytes()
 }
 
 func bestSide(img image.Image) int { return min(img.Bounds().Dx(), img.Bounds().Dy()) }

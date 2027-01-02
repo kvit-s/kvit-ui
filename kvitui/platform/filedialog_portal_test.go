@@ -1,22 +1,25 @@
 package platform
 
 import (
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
 )
 
 // A folder picker asks the system for folders, with its title and no file
-// filters: zenity takes --directory, kdialog --getexistingdirectory.
+// filters: zenity takes --directory, kdialog --getexistingdirectory. The
+// folder ends with the separator of the system the test runs on.
 func TestAFolderPickerAsksForFoldersWithoutFilters(t *testing.T) {
+	sep := string(filepath.Separator)
 	d := FileDialog{Title: "Add project", Folder: "/home/reader", Directories: true}
 	if got, want := d.zenityArgs(), []string{
-		"--file-selection", "--title=Add project", "--filename=/home/reader/", "--directory",
+		"--file-selection", "--title=Add project", "--filename=/home/reader" + sep, "--directory",
 	}; !slices.Equal(got, want) {
 		t.Errorf("zenity is given %q", got)
 	}
 	if got, want := d.kdialogArgs(), []string{
-		"--title", "Add project", "--getexistingdirectory", "/home/reader/",
+		"--title", "Add project", "--getexistingdirectory", "/home/reader" + sep,
 	}; !slices.Equal(got, want) {
 		t.Errorf("kdialog is given %q", got)
 	}
@@ -27,7 +30,7 @@ func TestAFolderPickerAsksForFoldersWithoutFilters(t *testing.T) {
 		t.Errorf("zenity is given %q for several folders", got)
 	}
 	if got, want := several.kdialogArgs(), []string{
-		"--getexistingdirectory", "--multiple", "--separate-output", "./",
+		"--getexistingdirectory", "--multiple", "--separate-output", "." + sep,
 	}; !slices.Equal(got, want) {
 		t.Errorf("kdialog is given %q for several folders", got)
 	}

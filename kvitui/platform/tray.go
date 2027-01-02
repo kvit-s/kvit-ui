@@ -114,6 +114,21 @@ type Notification struct {
 	// On macOS they also choose whether it stays (Alerts) or goes by itself
 	// (Banners).
 	Urgent bool
+	// Icon is a square picture the desktop shows in the notification, such
+	// as the symbol of what the notification is about (icons.Picture draws
+	// one). Give it at several sizes where there are several, as for
+	// Tray.SetIcon. Without one a notification looks as its system makes it.
+	//
+	// On Windows it takes the place of the information symbol, and a failure
+	// and a problem are shown without it, urgent or not, since the error and
+	// warning symbols say more (MSG-11). It is drawn 40 pixels wide at a
+	// scale of 100 % (60 at 150 %, 80 at 200 %), so a picture drawn at that
+	// size is the sharpest; an urgent one is made from 96 pixels at 100 %.
+	// LastNotification returns it whatever the kind. On Linux the
+	// notification server decides whether and where to show it. On macOS it
+	// is the notification's attachment, beside the app's own icon, which has
+	// not yet been tried on a Mac.
+	Icon []image.Image
 }
 
 // Tray is the app's icon in the notification area, its menu, and the
@@ -330,6 +345,7 @@ func (t *Tray) Notify(title, message, id string) bool {
 
 // Post posts a notification of a kind, as Notify does.
 func (t *Tray) Post(n Notification) bool {
+	n.Icon = slices.Clone(n.Icon) // a backend reads it later, on a thread of its own
 	t.mu.Lock()
 	t.last = n
 	post := t.auth == Authorized && t.visible && !t.closed

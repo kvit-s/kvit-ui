@@ -135,6 +135,8 @@ The review used two EPUB files from MicrosoftDocs/windows-dev-docs (CC BY 4.0) o
 
 The copy omitted six pages on keyboard accessibility, keyboard interactions, access keys, keyboard accelerators, focus navigation, and guidelines for visual feedback. The keyboard rules that depend on them still rest on the Windows 7 guide.
 
+MSG-11 also rests on one page outside those files, [App notification content](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-content), read on the live site on 2027-01-02.
+
 Where the current guidance and the Windows 7 guide disagree on behaviour, the Windows form follows the current guidance.
 
 ### Other sources

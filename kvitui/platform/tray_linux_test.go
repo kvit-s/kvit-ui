@@ -7,6 +7,7 @@ package platform
 import (
 	"bufio"
 	"context"
+	"image"
 	"image/color"
 	"os"
 	"os/exec"
@@ -416,6 +417,41 @@ func TestLinuxOnlyAnUrgentNotificationStaysAndSounds(t *testing.T) {
 			n.hints["sound-name"] != want.sound {
 			t.Errorf("%q: expires %d, hints %v; want %+v", n.summary, n.expire, n.hints, want)
 		}
+	}
+}
+
+// A notification's picture goes to the server as the image-data hint, whose
+// fields and byte order the specification sets; one without a picture has no
+// such hint.
+func TestLinuxANotificationHasItsPicture(t *testing.T) {
+	privateBus(t)
+	startWatcher(t)
+	notifier := startNotifier(t)
+	tray := newSystemTray(func(f func()) { f() })
+	defer tray.Close()
+	tray.Show()
+	tray.Post(Notification{Title: "Backup finished"})
+	tray.Post(Notification{Title: "Corner Shop", Icon: []image.Image{square(40, color.NRGBA{0x12, 0x34, 0x56, 0x80})}})
+	eventually(t, "the notifications", func() bool { return len(notifier.received()) == 2 })
+	if hint, ok := notifier.received()[0].hints["image-data"]; ok {
+		t.Errorf("one without a picture has the hint %v", hint)
+	}
+	hint := notifier.received()[1].hints["image-data"]
+	if signature := dbus.SignatureOf(noticePicture{}).String(); signature != "(iiibiiay)" {
+		t.Errorf("the hint is a %s", signature)
+	}
+	var got noticePicture
+	if err := dbus.Store([]any{hint}, &got); err != nil {
+		t.Fatalf("%v in %v", err, hint)
+	}
+	const side = noticePictureSide
+	if got.Width != side || got.Height != side || got.RowStride != 4*side || !got.HasAlpha || got.BitsPerSample != 8 ||
+		got.Channels != 4 || len(got.Data) != 4*side*side {
+		t.Fatalf("%d by %d, %d bytes a row, alpha %v, %d bits, %d channels, %d bytes", got.Width, got.Height, got.RowStride,
+			got.HasAlpha, got.BitsPerSample, got.Channels, len(got.Data))
+	}
+	if px := got.Data[:4]; !slices.Equal(px, []byte{0x12, 0x34, 0x56, 0x80}) {
+		t.Errorf("a pixel is %x, want RGBA 12345680", px)
 	}
 }
 

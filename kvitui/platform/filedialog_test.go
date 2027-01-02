@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -36,8 +37,10 @@ func TestANameFilterShowsItsWholeStringAndMatchesItsLastParentheses(t *testing.T
 }
 
 // Each system is handed the title and the filters under their own names,
-// the first filter first.
+// the first filter first. The folder ends with the separator of the system
+// the test runs on.
 func TestEachSystemIsGivenTheTitleAndTheNamedFilters(t *testing.T) {
+	sep := string(filepath.Separator)
 	// Windows adds " (*)" to a name whose pattern is "*" itself.
 	if got, want := workspacePicker.fileTypes(), [][2]string{
 		{"Ledger workspace (*.sqlite)", "*.sqlite"}, {"All files", "*"},
@@ -45,13 +48,13 @@ func TestEachSystemIsGivenTheTitleAndTheNamedFilters(t *testing.T) {
 		t.Errorf("Windows is given %q", got)
 	}
 	if got, want := workspacePicker.zenityArgs(), []string{
-		"--file-selection", "--title=Open a Ledger workspace", "--filename=/home/reader/finance/",
+		"--file-selection", "--title=Open a Ledger workspace", "--filename=/home/reader/finance" + sep,
 		"--file-filter=Ledger workspace (*.sqlite) | *.sqlite", "--file-filter=All files (*) | *",
 	}; !slices.Equal(got, want) {
 		t.Errorf("zenity is given %q", got)
 	}
 	if got, want := workspacePicker.kdialogArgs(), []string{
-		"--title", "Open a Ledger workspace", "--getopenfilename", "/home/reader/finance/",
+		"--title", "Open a Ledger workspace", "--getopenfilename", "/home/reader/finance" + sep,
 		"*.sqlite|Ledger workspace (*.sqlite)\n*|All files (*)",
 	}; !slices.Equal(got, want) {
 		t.Errorf("kdialog is given %q", got)
@@ -61,7 +64,7 @@ func TestEachSystemIsGivenTheTitleAndTheNamedFilters(t *testing.T) {
 		"--file-filter=*.csv *.tsv | *.csv *.tsv"}; !slices.Equal(got, want) {
 		t.Errorf("zenity is given %q for several files", got)
 	}
-	if got, want := several.kdialogArgs(), []string{"--getopenfilename", "--multiple", "--separate-output", "./",
+	if got, want := several.kdialogArgs(), []string{"--getopenfilename", "--multiple", "--separate-output", "." + sep,
 		"*.csv *.tsv|*.csv *.tsv"}; !slices.Equal(got, want) {
 		t.Errorf("kdialog is given %q for several files", got)
 	}

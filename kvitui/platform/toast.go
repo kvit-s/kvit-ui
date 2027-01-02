@@ -10,7 +10,10 @@ import (
 	"strings"
 )
 
-// toastXML is an urgent notification as a toast.
+// toastXML is an urgent notification as a toast, with the picture in the file
+// at a path, or none for "". The path is given as it is: written as a file:///
+// address, with its letters escaped as an address has them, Windows 11 leaves
+// out a picture whose path has any outside ASCII, as a person's folder may.
 //
 // The "reminder" scenario is what keeps it on the screen until it is closed
 // or clicked, and Windows ignores the scenario unless the toast has a button.
@@ -20,9 +23,14 @@ import (
 // through Do Not Disturb and does not keep the toast on the screen.
 //
 // https://learn.microsoft.com/windows/apps/develop/notifications/app-notifications/app-notifications-content
-func toastXML(n Notification) string {
+func toastXML(n Notification, picture string) string {
 	var b strings.Builder
 	b.WriteString(`<toast scenario="reminder"><visual><binding template="ToastGeneric">`)
+	if picture != "" {
+		b.WriteString(`<image placement="appLogoOverride" src="`)
+		_ = xml.EscapeText(&b, []byte(picture))
+		b.WriteString(`"/>`)
+	}
 	for _, text := range []string{n.Title, n.Message} {
 		if text == "" {
 			continue

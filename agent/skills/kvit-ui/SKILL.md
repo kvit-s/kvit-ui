@@ -132,6 +132,8 @@ glyph works too, for a symbol that has no meaning name yet. For an unknown name
 `Icon` draws a marked placeholder and logs a warning, which fails the gallery's
 screenshot test. Some components, such as `Button`, draw no symbol then and log
 nothing, so look at the picture.
+Outside a window, as in a desktop notification, a symbol is an image drawn by
+`icons.Picture` (rule 34).
 
 **A mark an app draws itself takes its colour from `UI.WordInk`.** For a logo
 in one colour that the font has no symbol for, write a panel and fill it with
@@ -731,6 +733,32 @@ problem or the question, specific, never "Error". The detail adds the cause
 and the fix. An input error sits under its field and says how to put it
 right. No "Oops", no blame, and no "we": write "Couldn't save the file",
 which reads right on both systems. (MSG-4, MSG-5, MSG-6, WRD-14, WRD-28)
+
+**34. A notification's picture says what it is about.** When an app has
+several accounts, projects or people, give a desktop notification
+(`platform.Notification`) the picture the app's window shows for that one, in
+`Icon`. Name it in the title or the message too, since a picture is not read
+aloud and some systems leave it out. Never give the app's own icon, which the
+system shows already. On Windows, kvit-ui shows a failure and a problem
+without the picture, so that the error or warning symbol stays. Look at
+`Tray.LastNotification` in a test. (MSG-11)
+
+`icons.Picture` draws a symbol as an image without a window, on a filled disc
+that can be read on a light and on a dark notification. Draw each size rather
+than scaling one: Windows shows 40 pixels at a scale of 100 %, 60 at 150 % and
+80 at 200 %, and makes an urgent one from 96.
+
+```go
+t := ui.Theme.Tokens()
+var icon []image.Image
+for _, size := range []int{40, 60, 80, 96} {
+	if p, ok := icons.Picture("storefront", size, kvitui.Color(t.OnAccent), kvitui.Color(t.Accent)); ok {
+		icon = append(icon, p)
+	}
+}
+ui.Notify(tray, platform.Notification{Title: "Corner Shop", ID: "shop",
+	Message: "Which supplier should the order go to?", Icon: icon})
+```
 
 **26. Explanations stay short.** A setting gets a label and at most one
 short line. A longer explanation goes behind a Hint. A paragraph that is

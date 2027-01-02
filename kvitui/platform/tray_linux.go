@@ -44,6 +44,9 @@ const (
 	// urgentSound is the sound of an urgent notification, a name from the
 	// freedesktop.org sound naming specification.
 	urgentSound = "dialog-warning"
+	// noticePictureSide is the size a notification's picture is sent at. The
+	// server scales it to its own, about 48 pixels on a screen at 100 %.
+	noticePictureSide = 96
 )
 
 // sniIconSizes are the sizes the icon is offered at; the desktop picks.
@@ -199,6 +202,15 @@ func (t *sniTray) requestAuthorization() {}
 type sniPixmap struct {
 	Width, Height int32
 	Data          []byte
+}
+
+// noticePicture is the image-data hint: a picture's pixels as red, green,
+// blue and alpha, not multiplied in, row after row.
+type noticePicture struct {
+	Width, Height, RowStride int32
+	HasAlpha                 bool
+	BitsPerSample, Channels  int32
+	Data                     []byte
 }
 
 // sniToolTip is the item's ToolTip property.
@@ -454,6 +466,10 @@ func (t *sniTray) notify(n Notification) {
 // sound where the server plays them (MSG-10, MSG-12).
 func (t *sniTray) hints(n Notification) (hints map[string]dbus.Variant, expire int32) {
 	hints = map[string]dbus.Variant{"desktop-entry": dbus.MakeVariant(t.id)}
+	if img := iconAt(n.Icon, noticePictureSide); img != nil {
+		hints["image-data"] = dbus.MakeVariant(noticePicture{Width: noticePictureSide, Height: noticePictureSide,
+			RowStride: int32(img.Stride), HasAlpha: true, BitsPerSample: 8, Channels: 4, Data: img.Pix})
+	}
 	if n.Urgent {
 		hints["urgency"] = dbus.MakeVariant(byte(2))
 		hints["sound-name"] = dbus.MakeVariant(urgentSound)

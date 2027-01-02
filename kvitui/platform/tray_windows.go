@@ -78,7 +78,9 @@ const (
 	niifInfo           = 0x01
 	niifWarning        = 0x02
 	niifError          = 0x03
+	niifUser           = 0x04
 	niifNoSound        = 0x10
+	niifLargeIcon      = 0x20
 	notifyIconVersion4 = 4
 
 	wmNull        = 0x0000
@@ -110,6 +112,7 @@ const (
 	tpmNoNotify    = 0x0080
 	tpmReturnCmd   = 0x0100
 
+	smCxIcon            = 11
 	smMenuDropAlignment = 40
 	smCxSmIcon          = 49
 
@@ -240,6 +243,7 @@ type winTray struct {
 	state     trayState // what it shows
 	icon      uintptr
 	balloon   string    // the ID of the notification last shown
+	picture   uintptr   // and its picture
 	pending   string    // a balloon click waiting out balloonWait
 	clickedAt time.Time // the last click on the icon
 	toasts    winToasts // the urgent notifications
@@ -414,7 +418,7 @@ func (t *winTray) apply() {
 	d.CallbackMessage = wmTrayIcon
 	copyUTF16(d.Tip[:], t.state.tooltip)
 	old := t.icon
-	t.icon = makeIcon(t.state.icons)
+	t.icon = makeIcon(t.state.icons, systemMetric(smCxSmIcon))
 	if t.icon != 0 {
 		d.Flags |= nifIcon
 		d.Icon = t.icon
@@ -426,9 +430,7 @@ func (t *winTray) apply() {
 		d.TimeoutOrVersion = notifyIconVersion4
 		shellNotifyIcon(nimSetVersion, &d)
 	}
-	if old != 0 {
-		procDestroyIcon.Call(old)
-	}
+	destroyIcon(old)
 }
 
 func (t *winTray) hide() { t.do(t.remove) }
@@ -478,8 +480,15 @@ func (t *winTray) showBalloon(n Notification) {
 	d.InfoFlags = balloonFlags(n)
 	copyUTF16(d.InfoTitle[:], title)
 	copyUTF16(d.Info[:], text)
+	old := t.picture
+	t.picture = makeIcon(windowsPicture(n), pictureSide())
+	if t.picture != 0 {
+		d.InfoFlags = pictureFlags(d.InfoFlags)
+		d.BalloonIcon = t.picture
+	}
 	t.balloon = n.ID
 	shellNotifyIcon(nimModify, &d)
+	destroyIcon(old)
 }
 
 // balloonFlags are the symbol of the notification's kind, and silence unless
@@ -498,6 +507,21 @@ func balloonFlags(n Notification) uint32 {
 	return flags
 }
 
+// windowsPicture is the picture Windows shows in a notification: the app's,
+// and none for a failure or a problem, whose own symbol says more (MSG-11).
+func windowsPicture(n Notification) []image.Image {
+	if n.Kind == NotifyFailure || n.Kind == NotifyProblem {
+		return nil
+	}
+	return n.Icon
+}
+
+// pictureFlags are a balloon's flags with a picture of the app's in place of
+// the information symbol.
+func pictureFlags(flags uint32) uint32 {
+	return flags&^niifInfo | niifUser | niifLargeIcon
+}
+
 // withdraw takes an urgent notification off the screen and out of the
 // notification centre, and the balloon away while it shows the notification:
 // a balloon with no text is how Windows is told to stop showing one. A
@@ -512,7 +536,8 @@ func (t *winTray) withdraw(id string) {
 		d := t.data()
 		d.Flags = nifInfo
 		shellNotifyIcon(nimModify, &d)
-		t.balloon = ""
+		destroyIcon(t.picture)
+		t.balloon, t.picture = "", 0
 	})
 }
 
@@ -522,10 +547,9 @@ func (t *winTray) close() {
 	t.do(func() {
 		t.remove()
 		t.toasts.close()
-		if t.icon != 0 {
-			procDestroyIcon.Call(t.icon)
-			t.icon = 0
-		}
+		destroyIcon(t.icon)
+		destroyIcon(t.picture)
+		t.icon, t.picture = 0, 0
 		procDestroyWindow.Call(t.hwnd)
 	})
 	select {
@@ -629,16 +653,27 @@ func followMenuTheme() {
 	}
 }
 
-// makeIcon makes an icon of the picture at the size Windows draws small
-// icons, from its pixels: a 32-bit colour bitmap whose fourth byte is
-// alpha, and a mask of zeros, which a 32-bit icon's alpha takes the place
-// of. It is 0 without a picture.
-func makeIcon(icons []image.Image) uintptr {
-	side, _, _ := procGetSystemMetrics.Call(smCxSmIcon)
-	if side == 0 {
-		side = 16
+func systemMetric(index uintptr) int {
+	r, _, _ := procGetSystemMetrics.Call(index)
+	return int(int32(r))
+}
+
+// pictureSide is how many pixels wide Windows 11 draws the picture in a
+// balloon: 40 where a large icon is 32, which is at a scale of 100 %, and as
+// much more at a larger one. Windows takes an icon of the large size itself
+// too, which it enlarges and so blurs.
+func pictureSide() int { return systemMetric(smCxIcon) * 5 / 4 }
+
+func destroyIcon(icon uintptr) {
+	if icon != 0 {
+		procDestroyIcon.Call(icon)
 	}
-	n := int(side)
+}
+
+// makeIcon makes an icon n pixels square of the picture, from its pixels: a
+// 32-bit colour bitmap whose fourth byte is alpha, and a mask of zeros,
+// which a 32-bit icon's alpha takes the place of. It is 0 without a picture.
+func makeIcon(icons []image.Image, n int) uintptr {
 	img := iconAt(icons, n)
 	if img == nil {
 		return 0

@@ -25,13 +25,13 @@ import (
 	"bytes"
 	"fmt"
 	"image"
-	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 
@@ -85,9 +85,13 @@ const (
 	toast2PutGroup        = 8
 	failedGetErrorCode    = 6
 
-	settingEnabled   = 0 // NotificationSetting.Enabled
-	eNoInterface     = 0x80004002
-	toastIconSide    = 48
+	settingEnabled = 0 // NotificationSetting.Enabled
+	eNoInterface   = 0x80004002
+	toastIconSide  = 48
+	// toastPictureAge is how long a notification's picture is kept: Windows
+	// reads the file again when it shows the toast in the notification
+	// centre, which drops a toast after three days.
+	toastPictureAge  = 7 * 24 * time.Hour
 	toastAppIDs      = `Software\Classes\AppUserModelId\`
 	toastDisplayName = "DisplayName"
 	toastIcon        = "IconUri"
@@ -176,7 +180,7 @@ func (w *winToasts) show(n Notification, icons []image.Image) error {
 	if r := w.notifier.call(notifierGetSetting, uintptr(unsafe.Pointer(&setting))); failure("", r) == nil && setting != settingEnabled {
 		return fmt.Errorf("notifications are turned off for %s (NotificationSetting %d)", w.appID, setting)
 	}
-	object, err := newToast(n)
+	object, err := newToast(n, saveToastPicture(w.appID, windowsPicture(n)))
 	if err != nil {
 		return err
 	}
@@ -350,8 +354,9 @@ func removeToast(tag, appID string) error {
 	return failure("RemoveGroupedTagWithId", history.call(historyRemove, uintptr(name), uintptr(group), uintptr(id)))
 }
 
-// newToast makes the notification's IToastNotification, tagged with its ID.
-func newToast(n Notification) (*comObject, error) {
+// newToast makes the notification's IToastNotification, tagged with its ID,
+// with the picture in the file at a path, or none for "".
+func newToast(n Notification, picture string) (*comObject, error) {
 	class, err := newHString(xmlDocumentClass)
 	if err != nil {
 		return nil, err
@@ -368,7 +373,7 @@ func newToast(n Notification) (*comObject, error) {
 		return nil, err
 	}
 	defer loader.release()
-	content, err := newHString(toastXML(n))
+	content, err := newHString(toastXML(n, picture))
 	if err != nil {
 		return nil, err
 	}
@@ -611,20 +616,50 @@ func registerToastApp(appID, name string, icons []image.Image) error {
 // saveToastIcon keeps the tray icon's picture as a file, which is the only
 // form Windows takes a toast's icon in, and returns its path, "" without one.
 func saveToastIcon(appID string, icons []image.Image) string {
-	img := iconAt(icons, toastIconSide)
+	content := pngAt(icons, toastIconSide)
+	return saveToastFile(appID+".png", content)
+}
+
+// toastPictureSide is how many pixels wide a toast's picture is saved: twice
+// the 48 Windows draws it at on a screen at 100 %, which it reduces sharply.
+func toastPictureSide() int { return systemMetric(smCxIcon) * 3 }
+
+// saveToastPicture keeps a notification's own picture as a file and returns
+// its path, "" without one. The file is named by what is in it, so the same
+// picture is one file however often it is posted; the app's others are
+// deleted once they are toastPictureAge old.
+func saveToastPicture(appID string, icons []image.Image) string {
+	content := pngAt(icons, toastPictureSide())
+	if content == nil {
+		return ""
+	}
+	path := saveToastFile(filepath.Join(appID, toastTag(string(content))+".png"), content)
+	if path == "" {
+		return ""
+	}
+	now := time.Now()
+	_ = os.Chtimes(path, now, now)
+	files, _ := os.ReadDir(filepath.Dir(path))
+	for _, f := range files {
+		if info, err := f.Info(); err == nil && now.Sub(info.ModTime()) > toastPictureAge {
+			_ = os.Remove(filepath.Join(filepath.Dir(path), f.Name()))
+		}
+	}
+	return path
+}
+
+// saveToastFile writes a file for Windows to read a toast's pictures from,
+// unless it is there already, and returns its path, "" if it could not.
+func saveToastFile(name string, content []byte) string {
 	base, err := os.UserCacheDir()
-	if img == nil || err != nil {
+	if content == nil || err != nil {
 		return ""
 	}
-	var b bytes.Buffer
-	if png.Encode(&b, img) != nil {
-		return ""
-	}
-	path := filepath.Join(base, "kvit", "notifications", appID+".png")
-	if have, err := os.ReadFile(path); err == nil && bytes.Equal(have, b.Bytes()) {
+	path := filepath.Join(base, "kvit", "notifications", name)
+	if have, err := os.ReadFile(path); err == nil && bytes.Equal(have, content) {
 		return path
 	}
-	if os.MkdirAll(filepath.Dir(path), 0o755) != nil || os.WriteFile(path, b.Bytes(), 0o644) != nil {
+	if os.MkdirAll(filepath.Dir(path), 0o755) != nil || os.WriteFile(path, content, 0o644) != nil {
 		return ""
 	}
 	return path

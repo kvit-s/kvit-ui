@@ -1155,10 +1155,13 @@ A desktop notification is for something that happened in the background, not the
 
 A notification's title is short and specific without the app's name; the body is complete sentences; the system shortens it, not the app.
 
-- **Windows:** Title in sentence case, within 48 English characters (Windows cuts it at 63) and a body within 200 (cut at 255), so translations fit.
+A notification gets a picture when the picture shows what it is about: the one the app's own window shows for that account, project or person, so the reader recognises it at a glance. It is never the app's icon, which the system shows already, and never decoration. The words name the subject too, since a picture is not read aloud and some systems leave it out. The picture is readable on a light and on a dark notification, as a symbol on a filled disc is.
+
+- **Windows:** Title in sentence case, within 48 English characters (Windows cuts it at 63) and a body within 200 (cut at 255), so translations fit. A picture takes the place of Windows' symbol, so a notification of a failure or a problem is shown without one and keeps the error or warning symbol, which kvit-ui sees to; any other is better with a picture than with the information symbol, which says nothing.
 - **macOS:** Title in title case.
 - **Sources:**
   - Apple: [notifications](https://developer.apple.com/design/human-interface-guidelines/notifications)
+  - Fluent: [app-notifications-content](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-content)
   - Windows 7: [mess-notif](https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-notif), [inter-accessibility](https://learn.microsoft.com/en-us/windows/win32/uxguide/inter-accessibility)
 
 ### MSG-12

@@ -19,8 +19,8 @@ package platform
 // Info.plist and a bundle identifier, reports notifications as Unsupported.
 
 import (
-	"bytes"
-	"image/png"
+	"image"
+	"os"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -36,6 +36,9 @@ const (
 	// statusIconPoints is the height of a menu bar icon; it is drawn from
 	// a picture twice as large for Retina screens.
 	statusIconPoints = 18
+	// attachmentSide is the size a notification's picture is given at. macOS
+	// makes its thumbnail from it.
+	attachmentSide = 128
 
 	unAuthorizationOptionSound    = 1 << 1
 	unAuthorizationOptionAlert    = 1 << 2
@@ -299,15 +302,10 @@ func (t *macTray) show(s trayState) {
 // statusImage is the icon as an autoreleased NSImage, from the picture as
 // PNG, or 0 without one.
 func statusImage(s trayState) objc.ID {
-	img := iconAt(s.icons, 2*statusIconPoints)
-	if img == nil {
+	b := pngAt(s.icons, 2*statusIconPoints)
+	if b == nil {
 		return 0
 	}
-	var buf bytes.Buffer
-	if png.Encode(&buf, img) != nil {
-		return 0
-	}
-	b := buf.Bytes()
 	data := class("NSData").Send(sel("dataWithBytes:length:"), unsafe.Pointer(&b[0]), uint64(len(b)))
 	image := class("NSImage").Send(sel("alloc")).Send(sel("initWithData:"), data)
 	if image == 0 {
@@ -372,6 +370,9 @@ func (t *macTray) notify(n Notification) {
 		if n.Urgent {
 			content.Send(sel("setSound:"), class("UNNotificationSound").Send(sel("defaultSound")))
 		}
+		if picture := attachment(n.Icon); picture != 0 {
+			content.Send(sel("setAttachments:"), class("NSArray").Send(sel("arrayWithObject:"), picture))
+		}
 		content.Send(sel("setUserInfo:"), class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"),
 			nsString(n.ID), nsString(activationKey)))
 		// The request is named by the notification's ID, so Withdraw can
@@ -385,6 +386,34 @@ func (t *macTray) notify(n Notification) {
 		t.center.Send(sel("addNotificationRequest:withCompletionHandler:"), request, objc.ID(0))
 		content.Send(sel("release"))
 	})
+}
+
+// attachment is a notification's picture as an autoreleased
+// UNNotificationAttachment, or 0 without one. macOS takes it as a file, which
+// it moves to a place of its own when the notification is posted.
+func attachment(icons []image.Image) objc.ID {
+	b := pngAt(icons, attachmentSide)
+	if b == nil {
+		return 0
+	}
+	f, err := os.CreateTemp("", "kvit-notification-*.png")
+	if err != nil {
+		return 0
+	}
+	_, err = f.Write(b)
+	if closed := f.Close(); err == nil {
+		err = closed
+	}
+	var picture objc.ID
+	if err == nil {
+		url := class("NSURL").Send(sel("fileURLWithPath:"), nsString(f.Name()))
+		picture = class("UNNotificationAttachment").Send(sel("attachmentWithIdentifier:URL:options:error:"),
+			nsString(""), url, objc.ID(0), uintptr(0))
+	}
+	if picture == 0 {
+		_ = os.Remove(f.Name())
+	}
+	return picture
 }
 
 // withdraw takes the notification named by its ID out of Notification

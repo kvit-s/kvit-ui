@@ -31,8 +31,8 @@ func TestTheToastStaysAndSounds(t *testing.T) {
 		{Notification{Title: "A control\x01character"}, []string{"A control\uFFFDcharacter"}},
 	} {
 		var got toast
-		if err := xml.Unmarshal([]byte(toastXML(c.n)), &got); err != nil {
-			t.Errorf("%q: %v in %s", c.n.Title, err, toastXML(c.n))
+		if err := xml.Unmarshal([]byte(toastXML(c.n, "")), &got); err != nil {
+			t.Errorf("%q: %v in %s", c.n.Title, err, toastXML(c.n, ""))
 			continue
 		}
 		if strings.Join(got.Texts, "|") != strings.Join(c.want, "|") {
@@ -43,6 +43,30 @@ func TestTheToastStaysAndSounds(t *testing.T) {
 		}
 		if got.Audio.Src == "" {
 			t.Errorf("%q has no sound", c.n.Title)
+		}
+	}
+}
+
+// The toast names its picture's file by the path as it is, whatever
+// characters are in it, and has no image without one.
+func TestTheToastNamesItsPicture(t *testing.T) {
+	type toast struct {
+		Images []struct {
+			Placement string `xml:"placement,attr"`
+			Src       string `xml:"src,attr"`
+		} `xml:"visual>binding>image"`
+	}
+	path := `C:\Users\Zoë & "Co" #1 100%\kvit\picture.png`
+	for _, c := range []struct {
+		picture string
+		want    int
+	}{{"", 0}, {path, 1}} {
+		var got toast
+		if err := xml.Unmarshal([]byte(toastXML(Notification{Title: "Corner Shop"}, c.picture)), &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Images) != c.want || c.want == 1 && (got.Images[0].Src != path || got.Images[0].Placement != "appLogoOverride") {
+			t.Errorf("for %q the images are %+v", c.picture, got.Images)
 		}
 	}
 }
