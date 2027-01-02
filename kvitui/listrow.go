@@ -373,7 +373,7 @@ func (r *ListRow) mouseDown(where geom.Point, button, clicks int, _ mod.Modifier
 		if !r.RingKeptOnPress {
 			r.keyboardFocus = false
 		}
-		r.RequestFocus()
+		r.ui.FocusPressed(r.AsPanel())
 	}
 	r.MarkForRedraw()
 	if r.OnPress != nil {

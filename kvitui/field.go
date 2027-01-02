@@ -102,6 +102,8 @@ type Field struct {
 	// rest stops the caret blinking once the field is left alone
 	// (fieldcaret.go).
 	rest caretRest
+	// press keeps the field still while it is pressed (fieldpress.go).
+	press fieldPress
 	// hovered says the pointer is over the field, which a system look
 	// draws, as Windows draws a text box under the pointer.
 	hovered bool
@@ -275,6 +277,7 @@ func (f *Field) initField(ui *UI, multi bool) {
 		f.caretInput()
 		return pressed(where, button, clickCount, mods)
 	}
+	f.watchPress()
 	keyDown := e.KeyDownCallback
 	e.KeyDownCallback = func(key unison.KeyCode, mods mod.Modifiers, repeat bool) bool {
 		f.caretInput()

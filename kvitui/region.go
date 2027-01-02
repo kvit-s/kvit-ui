@@ -22,7 +22,10 @@ import (
 // It answers the wheel with the distance the wheel was turned, the keys every
 // desktop scrolling view answers (Page Up, Page Down, Home, End and the
 // arrows) when nothing inside wanted them, and it brings whatever the
-// keyboard has just reached into view.
+// keyboard has just reached into view. What is pressed while the region's edge
+// cuts through it stays where it is, under the pointer. A field is brought into
+// view a moment after the click, for typing in it. A panel of an application's
+// own stays too when its press gives it the focus with UI.FocusPressed.
 type Region struct {
 	unison.Panel
 	ui *UI
@@ -201,9 +204,9 @@ func (r *Region) keyDown(key unison.KeyCode, mods mod.Modifiers, _ bool) bool {
 
 // reveal brings a panel that has just taken the focus inside the region into
 // view, a space clear of the edge: a focus ring below the fold is a focus
-// ring nobody can see.
+// ring nobody can see. What was pressed is left where it is (FocusPressed).
 func (r *Region) reveal(p *unison.Panel) {
-	if p == nil || !r.Scrolls() {
+	if p == nil || r.ui.tookPress(p) || !r.Scrolls() {
 		return
 	}
 	inside := false

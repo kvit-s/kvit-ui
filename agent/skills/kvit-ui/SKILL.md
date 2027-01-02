@@ -315,6 +315,12 @@ off. Prefer a `Region` where one will do. The check takes the panel's word
 for it, so test that the wheel and Tab bring the child's last control into
 view.
 
+A panel of the app's own that takes the focus when it is pressed calls
+`ui.FocusPressed(panel)` there, not `panel.RequestFocus()`. A `Region` then
+leaves it under the pointer when its edge cuts through the panel; otherwise it
+scrolls while the button is held, and the release misses what was pressed.
+Kvit's own controls do this already.
+
 ### Labels
 
 **1. A command is a verb that names what happens.** Buttons and menu items

@@ -22,6 +22,28 @@ func (u *UI) WatchKeys(w *unison.Window) {
 	}
 }
 
+// FocusPressed gives p the focus because the pointer was pressed on it. Call it
+// from the MouseDownCallback of a panel of an application's own, in place of
+// the panel's RequestFocus. Kvit's controls do the same.
+//
+// A Region or a Sidebar around p then leaves it where it is, though it would
+// bring all of p into view for the keyboard. Content that scrolls while the
+// button is held takes p from under the pointer, so that the release misses it,
+// falls on another of its rows or counts as a drag.
+func (u *UI) FocusPressed(p unison.Paneler) { u.whilePressed(p.AsPanel(), p.AsPanel().RequestFocus) }
+
+// whilePressed runs do, which gives p the focus because of a press on it.
+func (u *UI) whilePressed(p *unison.Panel, do func()) {
+	previous := u.pressed
+	u.pressed = p
+	defer func() { u.pressed = previous }()
+	do()
+}
+
+// tookPress reports whether the focus is coming to p from a press on it or on
+// what holds it.
+func (u *UI) tookPress(p *unison.Panel) bool { return u.pressed != nil && within(p, u.pressed) }
+
 // KeyFocus tracks, for a panel that takes the focus itself, whether the
 // focus it holds came from the keyboard, by the rule Kvit's controls use: a
 // key moved it there, or the component asked for it as an arrow key does,
@@ -29,8 +51,9 @@ func (u *UI) WatchKeys(w *unison.Window) {
 // Shows answers true.
 //
 // Call Pressed from the panel's MouseDownCallback before it asks for the
-// focus, Asked before the component gives the panel the focus itself, Gained
-// from its GainedFocusCallback and Lost from its LostFocusCallback.
+// focus, which it does with UI.FocusPressed, Asked before the component gives
+// the panel the focus itself, Gained from its GainedFocusCallback and Lost
+// from its LostFocusCallback.
 type KeyFocus struct {
 	// KeptOnPress keeps the keyboard focus shown on a panel that holds it
 	// when the panel is pressed, where Pressed otherwise ends it. A press on

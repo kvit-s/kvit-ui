@@ -60,6 +60,9 @@ type UI struct {
 	// keyTurn is set while a window is handling a key press, so focus that
 	// moves then came from the keyboard.
 	keyTurn bool
+	// pressed is the panel a press of the pointer is giving the focus now; see
+	// FocusPressed.
+	pressed *unison.Panel
 	// form is the system whose conventions the windows follow; see Form.
 	form Form
 	// look is how the components are drawn; see Look. appLook is the look

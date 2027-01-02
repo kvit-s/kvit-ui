@@ -86,6 +86,7 @@ kerning, emoji sequences or right-to-left ordering.
 - **Anything pressable embeds `control`** (`control.go`): hover and press, activation by pointer, keys and a screen reader's press, and the focus
   ring, drawn by the window outside the control. Focus counts as keyboard
   focus only when a key moved it or `Focus()` asked for it; the focus unison gives the first control when a window becomes active does not.
+- **A panel that takes the focus when it is pressed** asks for it with `UI.FocusPressed` (`keyfocus.go`), not `RequestFocus`, so that a `Region` does not scroll it from under the pointer. A field comes into view once the click is over (`fieldpress.go`).
 - **A group that is one Tab stop,** as a row of tabs is, calls `rove` on each member straight after `initControl`, with its `oneStop` (`roving.go`). A press on any member then gives it the keyboard, and Tab leaves the group from wherever the keyboard is in it.
 - **A tooltip over a whole panel** (`Tooltip.Whole`) gives way to the parts inside that answer for themselves (`answersForItself` in `tooltip.go`). A component that embeds `control` but is pressed only when the app says so, as a `ListRow` is, answers `takesPress`, and one that shows a tooltip for its parts with `partTip` answers `disclosesAt`.
 - **Fields drive children through a `syncing` layout,** which copies the fields into child panels before every size question and layout.

@@ -140,7 +140,7 @@ func (c *control) initControl(ui *UI, activate func(), keys ...unison.KeyCode) {
 		// from until then. A click also ends any keyboard focus shown.
 		c.pointerFocus = true
 		c.keyboardFocus = false
-		c.RequestFocus()
+		ui.FocusPressed(c)
 		c.MarkForRedraw()
 		return true
 	}

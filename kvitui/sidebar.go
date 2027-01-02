@@ -108,9 +108,10 @@ func (s *Sidebar) scrollTo(y float32) {
 	}
 }
 
-// reveal brings the row the keyboard has just reached into view.
+// reveal brings the row the keyboard has just reached into view. A row that
+// was pressed is left where it is (FocusPressed).
 func (s *Sidebar) reveal(to *unison.Panel) {
-	if to == nil || to.Parent() != s.places {
+	if to == nil || to.Parent() != s.places || s.ui.tookPress(to) {
 		return
 	}
 	// Rows that have just come are placed before one of them is looked for.

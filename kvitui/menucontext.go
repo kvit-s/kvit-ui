@@ -99,7 +99,7 @@ func (w *Window) contextPress(where geom.Point) bool {
 	for q := target; q != nil; q = q.Parent() {
 		if _, ok := q.ClientData()[contextMenuKey].(contextOpener); ok {
 			if q.Focusable() && !q.Focused() {
-				q.RequestFocus()
+				w.ui.FocusPressed(q)
 			}
 			break
 		}

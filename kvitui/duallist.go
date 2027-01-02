@@ -192,7 +192,7 @@ func newDualSide(d *DualList, chosen bool) *dualSide {
 			return false
 		}
 		s.look.keyboard = false
-		s.RequestFocus()
+		d.ui.FocusPressed(s.AsPanel())
 		if i := s.rowAt(where); i >= 0 {
 			s.cursor = i
 			// A press on an available item shows it once the button is let

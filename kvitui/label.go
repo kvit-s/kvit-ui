@@ -97,7 +97,7 @@ func NewLabel(ui *UI, s string) *Label {
 			return false
 		}
 		l.SetFocusable(true)
-		l.RequestFocus()
+		ui.FocusPressed(l)
 		return true
 	}
 	l.GainedFocusCallback = l.MarkForRedraw

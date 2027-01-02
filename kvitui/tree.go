@@ -447,7 +447,7 @@ func (t *Tree) wordsAt(depth int) float32 {
 
 func (t *Tree) mouseDown(where geom.Point, button, clicks int, _ mod.Modifiers) bool {
 	t.look.keyboard = false
-	t.RequestFocus()
+	t.ui.FocusPressed(t.AsPanel())
 	i := t.rowAt(where)
 	if button != unison.ButtonLeft || i < 0 {
 		return true

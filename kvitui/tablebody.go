@@ -342,7 +342,7 @@ func (t *Table) toggleCheck(row, column int, cell *CellValue) bool {
 func (b *tableBody) mouseDown(where geom.Point, button, clicks int, mods mod.Modifiers) bool {
 	t := b.t
 	b.look.keyboard = false
-	b.RequestFocus()
+	t.ui.FocusPressed(b.AsPanel())
 	b.tip.clear()
 	b.card.clear()
 	if button != unison.ButtonLeft {
