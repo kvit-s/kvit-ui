@@ -118,16 +118,31 @@ func (w *Window) RememberFrame(key string) {
 // whole on the usable area of its screen, the area the task bar and the menu
 // bar leave.
 func (w *Window) FitToScreen() {
-	d := w.Display()
-	if d == nil {
-		d = unison.PrimaryDisplay()
-	}
+	d := w.display()
 	if d == nil {
 		return
 	}
 	if r := w.FrameRect(); r != d.FitRectOnto(r) {
 		w.SetFrameRect(d.FitRectOnto(r))
 	}
+}
+
+// display is the screen the window is on, or the primary one while it is on
+// none.
+func (w *Window) display() *unison.Display {
+	if d := w.Display(); d != nil {
+		return d
+	}
+	return unison.PrimaryDisplay()
+}
+
+// usableArea is the area the task bar and the menu bar leave of the window's
+// screen, empty with no screen.
+func (w *Window) usableArea() geom.Rect {
+	if d := w.display(); d != nil {
+		return d.Usable
+	}
+	return geom.Rect{}
 }
 
 // SetFullScreen fills the screen with the window, or puts it back where it

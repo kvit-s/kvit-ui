@@ -1,6 +1,8 @@
 package kvitui
 
 import (
+	"time"
+
 	"github.com/kvit-s/kvit-ui/kvitui/icons"
 	"github.com/kvit-s/kvit-ui/kvitui/text"
 	"github.com/richardwilkes/toolbox/v2/geom"
@@ -40,10 +42,16 @@ type SettingsPanes struct {
 	OnShow func(pane int)
 
 	shownHook func() // what holds the panes does when another is shown
+	laidHook  func() // and when they have been laid out again
 	row       *unison.Panel
 	buttons   []*settingsPaneButton
 	rule      *Divider
 	shown     unison.Paneler
+	// scroll holds the pane shown while a SettingsWindow holds the panes, so
+	// that a pane taller than the screen can be read to its end; nil while
+	// something else does, as an app's page that scrolls by itself.
+	scroll *Region
+	inner  *unison.Panel // what scroll scrolls: the pane inside its margins
 }
 
 // NewSettingsPanes returns the panes with the first one shown.
@@ -78,6 +86,9 @@ func (s *SettingsPanes) Show(pane int) {
 	}
 	s.Current = pane
 	s.sync()
+	if s.scroll != nil {
+		s.scroll.ScrollTo(0)
+	}
 	s.MarkForLayoutAndRedraw()
 	if s.shownHook != nil {
 		s.shownHook()
@@ -120,24 +131,84 @@ func (s *SettingsPanes) sync() {
 	if len(s.Panes) > 0 {
 		want = s.Panes[s.Current].Content
 	}
+	holder := s.AsPanel()
+	if s.scroll != nil {
+		holder = s.inner
+		if s.scroll.Parent() != s.AsPanel() {
+			s.AddChild(s.scroll)
+		}
+	}
 	if s.shown != nil && (want == nil || s.shown.AsPanel() != want.AsPanel()) {
 		s.shown.AsPanel().RemoveFromParent()
 		s.shown = nil
 	}
-	if want != nil && want.AsPanel().Parent() != s.AsPanel() {
-		s.AddChild(want)
+	if want != nil && want.AsPanel().Parent() != holder {
+		holder.AddChild(want)
 	}
 	s.shown = want
+}
+
+// setScrolls puts the pane shown in a region that scrolls what the panes'
+// height leaves out, or takes it out of one.
+func (s *SettingsPanes) setScrolls(on bool) {
+	if on == (s.scroll != nil) {
+		return
+	}
+	if s.shown != nil {
+		s.shown.AsPanel().RemoveFromParent()
+		s.shown = nil
+	}
+	if on {
+		s.inner = unison.NewPanel()
+		s.inner.SetLayout(settingsPaneMargins{s})
+		s.scroll = NewRegion(s.ui, s.inner)
+		// The bar lies over the margin, so a pane is as wide whether or not
+		// it scrolls.
+		s.scroll.Padding, s.scroll.BarOverContent = Px(0), true
+	} else {
+		s.scroll.RemoveFromParent()
+		s.scroll, s.inner = nil, nil
+	}
+	s.sync()
+	s.MarkForLayoutAndRedraw()
+}
+
+// settingsPaneMargins puts the pane shown inside the margins it has under the
+// rule, with the margins scrolling with it.
+type settingsPaneMargins struct{ s *SettingsPanes }
+
+func (l settingsPaneMargins) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
+	size := geom.NewSize(hint.Width, l.s.arrangePane(geom.NewRect(0, 0, hint.Width, 0), false))
+	return size, size, size
+}
+
+func (l settingsPaneMargins) PerformLayout(target *unison.Panel) {
+	l.s.arrangePane(target.ContentRect(false), true)
+}
+
+// arrangePane places the pane shown inside a view margin, at the top of r,
+// and returns the height they take.
+func (s *SettingsPanes) arrangePane(r geom.Rect, set bool) float32 {
+	if s.shown == nil {
+		return 0
+	}
+	margin, gap := float32(s.ui.Interface.ViewMargin()), float32(s.ui.Interface.Space())
+	inner := max(0, r.Width-2*margin)
+	_, cp, _ := s.shown.AsPanel().Sizes(geom.NewSize(inner, 0))
+	if set {
+		s.shown.AsPanel().SetFrameRect(geom.NewRect(r.X+margin, r.Y+gap, inner, cp.Height))
+	}
+	return gap + cp.Height + margin
 }
 
 type settingsPanesLayout struct{ s *SettingsPanes }
 
 // arrange places the row of buttons centred at the top, the rule under it
 // across the whole width, and the pane under the rule inside a view margin,
-// and returns the height they take.
+// and returns the height they take. In a region, the pane gets the height r
+// leaves it and scrolls the rest.
 func (l settingsPanesLayout) arrange(r geom.Rect, set bool) float32 {
 	s, m := l.s, l.s.ui.Interface
-	margin, gap := float32(m.ViewMargin()), float32(m.Space())
 	_, rp, _ := s.row.Sizes(geom.Size{})
 	y := r.Y + float32(m.SpaceNear())
 	if set {
@@ -149,16 +220,11 @@ func (l settingsPanesLayout) arrange(r geom.Rect, set bool) float32 {
 		s.rule.SetFrameRect(geom.NewRect(r.X, y, r.Width, dp.Height))
 	}
 	y += dp.Height
-	if s.shown != nil {
-		inner := max(0, r.Width-2*margin)
-		_, cp, _ := s.shown.AsPanel().Sizes(geom.NewSize(inner, 0))
-		y += gap
-		if set {
-			s.shown.AsPanel().SetFrameRect(geom.NewRect(r.X+margin, y, inner, cp.Height))
-		}
-		y += cp.Height + margin
+	if s.scroll != nil && set {
+		s.scroll.SetFrameRect(geom.NewRect(r.X, y, r.Width, max(0, r.Bottom()-y)))
+		return r.Height
 	}
-	return y - r.Y
+	return y + s.arrangePane(geom.NewRect(r.X, y, r.Width, 0), set) - r.Y
 }
 
 func (l settingsPanesLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
@@ -174,6 +240,9 @@ func (l settingsPanesLayout) LayoutSizes(_ *unison.Panel, hint geom.Size) (minSi
 
 func (l settingsPanesLayout) PerformLayout(target *unison.Panel) {
 	l.arrange(target.ContentRect(true), true)
+	if l.s.laidHook != nil {
+		l.s.laidHook()
+	}
 }
 
 // ProvideAccessibility leaves the holder out: the row is a tab list, and the
@@ -379,7 +448,9 @@ func (l settingsPageLayout) PerformLayout(target *unison.Panel) {
 // SettingsWindow is the app's settings on the macOS form (WIN-16): a window
 // of its own, opened by Settings… in the app menu, holding SettingsPanes.
 // It is titled with the pane shown, takes the height of the pane shown, and
-// cannot be resized; Command-W closes it. unison cannot take the minimise
+// cannot be resized; Command-W closes it. When a pane is taller than the
+// screen, the window is as tall as the screen's usable area and the pane
+// scrolls under the row of buttons. unison cannot take the minimise
 // button off a window, which a Mac's settings window does not have. On the
 // Windows form, which Linux takes, settings are a page in the app's window
 // made of the same panes (Page), and Command runs the app's own way of
@@ -393,12 +464,25 @@ type SettingsWindow struct {
 	// top is where the window's content was last left, its top-left corner
 	// on the screen, so it opens there again; nil until it has been open.
 	top *geom.Point
+	// fitted is the size the window was last fitted to, which the system may
+	// not have given it.
+	fitted geom.Size
+	// movedAt is when the window last moved, and settling whether resettle is
+	// waiting for it to have stopped.
+	movedAt  time.Time
+	settling bool
 }
+
+// settingsSettle is how long the window has been still when a move counts as
+// over. A Mac reports a drag as a run of moves and not where it ends, and a
+// window resized under the pointer would jump.
+const settingsSettle = 300 * time.Millisecond
 
 // NewSettingsWindow returns the settings window for panes, not yet open.
 func NewSettingsWindow(ui *UI, panes ...SettingsPane) *SettingsWindow {
 	s := &SettingsWindow{ui: ui, Panes: NewSettingsPanes(ui, panes...)}
 	s.Panes.shownHook = s.fit
+	s.Panes.laidHook = s.follow
 	return s
 }
 
@@ -415,6 +499,7 @@ func (s *SettingsWindow) Open() error {
 	}
 	s.window = w
 	w.settings = true
+	s.Panes.setScrolls(true)
 	w.SetBody(s.Panes)
 	w.AddCommands(&Command{Std: StdClose, Run: s.Close})
 	willClose := w.WillCloseCallback
@@ -424,8 +509,10 @@ func (s *SettingsWindow) Open() error {
 		s.top = &at
 		if s.window == w {
 			s.window = nil
+			s.Panes.setScrolls(false)
 		}
 	}
+	w.MovedCallback = s.moved
 	w.MinMaxContentSizeCallback = func() (minimum, maximum geom.Size) {
 		size := s.contentSize()
 		return size, size
@@ -436,7 +523,6 @@ func (s *SettingsWindow) Open() error {
 	s.ui.OnChangedWhile(func() bool { return s.window == w }, func() {
 		if w.ContentRect().Size != s.contentSize() {
 			s.fit()
-			w.FitToScreen()
 		}
 	})
 	s.place()
@@ -483,11 +569,18 @@ func (s *SettingsWindow) Command(showPage func()) *Command {
 	}}
 }
 
-// contentSize is the size the pane shown wants.
+// contentSize is the size the pane shown wants, no taller than the usable area
+// of the window's screen leaves room for under the title bar.
 func (s *SettingsWindow) contentSize() geom.Size {
 	_, p, _ := s.Panes.Sizes(geom.Size{})
 	_, h, _ := s.Panes.Sizes(geom.NewSize(p.Width, 0))
-	return geom.NewSize(p.Width, h.Height)
+	height := h.Height
+	if w := s.window; w != nil {
+		if u := w.usableArea(); u.Height > 0 {
+			height = min(height, max(0, u.Height-(w.FrameRect().Height-w.ContentRect().Height)))
+		}
+	}
+	return geom.NewSize(p.Width, height)
 }
 
 // place sizes the window for the pane shown and puts it where it was last
@@ -510,7 +603,7 @@ func (s *SettingsWindow) place() {
 
 // fit titles the window with the pane shown and gives it the pane's height,
 // keeping its top edge where it is, as a Mac's settings window grows and
-// shrinks downwards.
+// shrinks downwards, and moves it up by what would pass the screen's bottom.
 func (s *SettingsWindow) fit() {
 	w := s.window
 	if w == nil {
@@ -518,7 +611,47 @@ func (s *SettingsWindow) fit() {
 	}
 	w.SetTitle(s.Panes.Title())
 	size := s.contentSize()
+	s.fitted = size
 	r := w.ContentRect()
 	w.SetContentRect(geom.NewRect(r.X, r.Y, size.Width, size.Height))
+	w.FitToScreen()
 	w.Content().MarkForLayoutAndRedraw()
+}
+
+// moved fits the window again once it is still, when it was moved to a screen
+// with room for another height: a smaller one, which would cut it off, or a
+// larger one, which shows more of the pane.
+func (s *SettingsWindow) moved() {
+	s.movedAt = time.Now()
+	if !s.settling {
+		s.settling = true
+		Later(s, settingsSettle, (*SettingsWindow).resettle)
+	}
+}
+
+func (s *SettingsWindow) resettle() {
+	if left := settingsSettle - time.Since(s.movedAt); left > 0 {
+		Later(s, left, (*SettingsWindow).resettle)
+		return
+	}
+	s.settling = false
+	if s.window != nil && s.contentSize() != s.fitted {
+		s.fit()
+	}
+}
+
+// follow fits the window again once what the pane holds has changed its
+// height, as a list that grows or a part the reader opens does. It waits for
+// the layout under way to end, and fits once for each size, so a window the
+// system keeps at another size is not asked again and again.
+func (s *SettingsWindow) follow() {
+	w := s.window
+	if w == nil || s.contentSize() == s.fitted {
+		return
+	}
+	unison.InvokeTask(func() {
+		if s.window == w && s.contentSize() != s.fitted {
+			s.fit()
+		}
+	})
 }
