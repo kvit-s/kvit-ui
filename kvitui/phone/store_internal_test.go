@@ -2,8 +2,10 @@ package phone
 
 import (
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +27,48 @@ const schemaOneFile = `{
     {"id": "00000002", "name": "Old phone", "token": "99ee", "pairedAt": "2026-11-03T10:00:00.000Z"}
   ]
 }`
+
+// With every port of the range taken, the error calls the computer what the
+// system the app runs on calls it, and listenPort gives that error.
+func TestNoFreePortNamesTheComputer(t *testing.T) {
+	for goos, want := range map[string]string{
+		"darwin":  "no port from 47310 to 47399 is free on this Mac",
+		"windows": "no port from 47310 to 47399 is free on this PC",
+		"linux":   "no port from 47310 to 47399 is free on this PC",
+	} {
+		if got := noFreePort(47310, 47399, goos).Error(); got != want {
+			t.Errorf("on %s the error is %q, not %q", goos, got, want)
+		}
+	}
+
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	port := taken.Addr().(*net.TCPAddr).Port
+	s, err := openStore(filepath.Join(t.TempDir(), "phone.json"), port, port, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := noFreePort(port, port, runtime.GOOS).Error()
+	if _, err := s.listenPort(); err == nil || err.Error() != want {
+		t.Errorf("with the only port taken the error is %v, not %q", err, want)
+	}
+}
+
+// The pairing page's own line calls the computer what its system calls it.
+func TestPairHintNamesTheComputer(t *testing.T) {
+	for goos, want := range map[string]string{
+		"darwin":  "Shown in the settings of Ledger on the Mac, under Phone",
+		"windows": "Shown in the settings of Ledger on the PC, under Phone",
+		"linux":   "Shown in the settings of Ledger on the PC, under Phone",
+	} {
+		if got := pairHint("Ledger", goos); got != want {
+			t.Errorf("on %s the line is %q, not %q", goos, got, want)
+		}
+	}
+}
 
 // Opening and saving a pairing file must preserve every existing field.
 func TestSchemaOnePairingsSurviveSave(t *testing.T) {

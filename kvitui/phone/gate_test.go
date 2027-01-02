@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -338,7 +339,7 @@ func TestPairingGoesOnToThePageAskedFor(t *testing.T) {
 		}
 	}
 	_, page := p.Get("/pair?next=/c/abc")
-	if !strings.Contains(page, `value="/c/abc"`) || !strings.Contains(page, "Shown in the settings of Test app on the PC") {
+	if !strings.Contains(page, `value="/c/abc"`) || !strings.Contains(page, phone.PairHint("Test app", runtime.GOOS)) {
 		t.Fatalf("the pairing page is\n%s", page)
 	}
 }

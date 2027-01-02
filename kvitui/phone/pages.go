@@ -208,6 +208,12 @@ func AgeWords(age time.Duration) string {
 
 type pairView struct{ Next, Hint, Problem string }
 
+// pairHint is the line under the pairing page's code when the app gives none
+// (Options.PairHint); goos is runtime.GOOS of the computer, not the phone.
+func pairHint(app, goos string) string {
+	return "Shown in the settings of " + app + " on the " + computerName(goos) + ", under Phone"
+}
+
 func (s *Server) pairPage(w http.ResponseWriter, r *http.Request) {
 	s.Render(w, r, s.pair, Page{Title: "Pair this phone", Data: pairView{Next: nextOf(r), Hint: s.opts.PairHint}})
 }

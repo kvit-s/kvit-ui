@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net"
 	"net/http"
+	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -160,7 +161,7 @@ func New(opts Options) (*Server, error) {
 		opts.PushClient = &http.Client{Timeout: 30 * time.Second}
 	}
 	if opts.PairHint == "" {
-		opts.PairHint = "Shown in the settings of " + opts.Name + " on the PC, under Phone"
+		opts.PairHint = pairHint(opts.Name, runtime.GOOS)
 	}
 	said := map[string]string{"paired": "Paired"}
 	for code, words := range opts.Said {

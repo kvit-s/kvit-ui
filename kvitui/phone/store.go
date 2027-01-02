@@ -31,6 +31,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -221,8 +222,23 @@ func (s *store) listenPort() (int, error) {
 		s.port = port
 		return port, s.save()
 	}
-	return 0, errors.New("no port from " + strconv.Itoa(s.firstPort) + " to " + strconv.Itoa(s.lastPort) +
-		" is free on this PC")
+	return 0, noFreePort(s.firstPort, s.lastPort, runtime.GOOS)
+}
+
+// noFreePort is the error when every port of the app's range is taken, which
+// the app's settings show; goos is runtime.GOOS.
+func noFreePort(first, last int, goos string) error {
+	return errors.New("no port from " + strconv.Itoa(first) + " to " + strconv.Itoa(last) +
+		" is free on this " + computerName(goos))
+}
+
+// computerName is what the words a person reads call the computer: a Mac on
+// macOS ("darwin"), a PC on the other systems. goos is runtime.GOOS.
+func computerName(goos string) string {
+	if goos == "darwin" {
+		return "Mac"
+	}
+	return "PC"
 }
 
 // newCode is a pairing code for a phone, valid once until it expires; it
